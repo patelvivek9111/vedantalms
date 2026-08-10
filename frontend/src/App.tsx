@@ -16,6 +16,7 @@ import { store } from './store/store';
 import GlobalSidebar from './components/layout/GlobalSidebar';
 import BottomNav from './components/layout/BottomNav';
 import LandingPage from './pages/LandingPage';
+import FindSchool from './pages/FindSchool';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { MobileKeyboardProvider } from './contexts/MobileKeyboardContext';
@@ -297,6 +298,10 @@ function AppContent() {
           {/* Public Routes */}
           <Route path="/" element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : <LandingPage />} />
           <Route path="/login" element={<LoginRoute />} />
+          <Route
+            path="/find-school"
+            element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : withRouteLoader(<FindSchool />)}
+          />
           <Route path="/signup" element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : withRouteLoader(<Signup />)} />
           <Route
             path="/accept-invite"

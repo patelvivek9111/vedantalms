@@ -11,7 +11,7 @@ import { loginRedirectPath } from '../utils/loginRedirect';
 import { getImageUrl } from '../services/api';
 import { API_URL } from '../config';
 
-const CREDENTIALS_ERROR = 'Incorrect Username or Password.';
+const CREDENTIALS_ERROR = 'Incorrect login details or school selected.';
 
 function messageFromLoginError(err: unknown): string {
   if (!axios.isAxiosError(err)) {
@@ -19,13 +19,15 @@ function messageFromLoginError(err: unknown): string {
   }
   const status = err.response?.status;
   const raw = err.response?.data?.message;
+  const code = err.response?.data?.code;
   const apiMessage = typeof raw === 'string' ? raw.trim() : '';
 
-  // Wrong email/password — always use the clear on-page copy.
+  // Same copy for bad password and wrong school — avoid leaking which failed.
   if (
+    code === 'WRONG_SCHOOL' ||
     status === 401 ||
     /invalid credentials/i.test(apiMessage) ||
-    /incorrect.*(username|email|password)/i.test(apiMessage)
+    /incorrect.*(username|email|password|login|school)/i.test(apiMessage)
   ) {
     return CREDENTIALS_ERROR;
   }
@@ -47,18 +49,22 @@ export function Login() {
   const emailInputRef = useRef<HTMLInputElement>(null);
   const errorAlertRef = useRef<HTMLDivElement>(null);
   const { login, loginWithToken, user } = useAuth();
-  const { tenant } = useTenant();
+  const { tenant, loading: tenantLoading } = useTenant();
   const logoFallbackUsed = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = loginRedirectPath(location.state, user?.role);
+
   const brandLogo = tenant?.brand?.logoUrl;
   const primaryLogo = brandLogo
     ? getImageUrl(brandLogo)
     : `${import.meta.env.BASE_URL}assets/MySl8te_logo.png`;
   const fallbackLogo = `${import.meta.env.BASE_URL}assets/MySl8te_logo.png`;
-  const [logoSrc, setLogoSrc] = useState(primaryLogo);
-  const wordmark = tenant?.brand?.wordmark || 'MYSL8TE';
+  const [logoSrc, setLogoSrc] = useState(
+    `${import.meta.env.BASE_URL}assets/MySl8te_logo.png`
+  );
+  const wordmark =
+    tenant?.brand?.displayName || tenant?.brand?.wordmark || tenant?.name || 'MYSL8TE';
   const accent = tenant?.brand?.primaryColor || '#4F46E5';
   const loginBackground = tenant?.brand?.loginBackgroundUrl
     ? getImageUrl(tenant.brand.loginBackgroundUrl)
@@ -104,7 +110,7 @@ export function Login() {
     return () => {
       cancelled = true;
     };
-  }, [location.search, loginWithToken, navigate, redirectTo]);
+  }, [location.search, loginWithToken, navigate, redirectTo, location.state]);
 
   const startSso = (providerId: string, authType: string) => {
     const apiBase = (API_URL || '').replace(/\/$/, '');
@@ -116,8 +122,8 @@ export function Login() {
   };
 
   useEffect(() => {
-    setLogoSrc(brandLogo || primaryLogo);
-  }, [brandLogo, primaryLogo]);
+    setLogoSrc(primaryLogo);
+  }, [primaryLogo]);
 
   useEffect(() => {
     const mq = window.matchMedia('(pointer: coarse)');
@@ -164,6 +170,14 @@ export function Login() {
     if (!error) return;
     errorAlertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [error]);
+
+  if (tenantLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500 dark:bg-slate-950">
+        Loading…
+      </div>
+    );
+  }
 
   const validateEmail = (emailValue: string) => {
     if (!emailValue) {
@@ -374,16 +388,16 @@ export function Login() {
               <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-slate-400">
                 {wordmark}
               </p>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                {loginTagline || 'Welcome back.'}{' '}
-                <span className="text-slate-500 dark:text-slate-500">New here?</span>{' '}
+              <p className="mt-1">
                 <Link
-                  to="/signup"
-                  style={{ color: accent }}
-                  className="font-semibold underline-offset-2 transition hover:underline"
+                  to="/find-school"
+                  className="text-xs font-medium text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline dark:hover:text-slate-300"
                 >
-                  Create an account
+                  Not your school? Find yours
                 </Link>
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {loginTagline || 'Welcome back.'}
               </p>
             </div>
 

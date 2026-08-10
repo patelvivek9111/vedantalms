@@ -30,7 +30,7 @@ const ltiPlatformConfigSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-ltiPlatformConfigSchema.plugin(tenantScopePlugin);
+ltiPlatformConfigSchema.plugin(tenantScopePlugin, { skipDefaultIndexes: true });
 ltiPlatformConfigSchema.index(
   { rootAccountId: 1 },
   { unique: true, partialFilterExpression: { rootAccountId: { $type: 'objectId' } } }

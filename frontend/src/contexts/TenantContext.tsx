@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { useBrandTheme } from '../hooks/useBrandTheme';
+import {
+  resolveInstitutionCodeFromLocation,
+  setStoredInstitutionCode,
+} from '../utils/institutionSession';
 
 export type TenantBrand = {
   displayName?: string;
@@ -14,9 +19,10 @@ export type TenantBrand = {
 };
 
 export type TenantInfo = {
-  rootAccountId: string;
+  portal?: 'marketing' | 'school';
+  rootAccountId: string | null;
   name: string;
-  code: string;
+  code: string | null;
   institutionMode?: string;
   timezone?: string;
   studentEmailMode?: 'auto-generate' | 'already-provided';
@@ -29,18 +35,27 @@ export type TenantInfo = {
 type TenantContextValue = {
   tenant: TenantInfo | null;
   loading: boolean;
+  isMarketingPortal: boolean;
   refresh: () => Promise<void>;
 };
 
 const TenantContext = createContext<TenantContextValue | undefined>(undefined);
 
 export function TenantProvider({ children }: { children: ReactNode }) {
+  const location = useLocation();
   const [tenant, setTenant] = useState<TenantInfo | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const institutionCode = resolveInstitutionCodeFromLocation(location.search);
+
   const refresh = async () => {
     try {
-      const res = await api.get('/tenant/current');
+      const code = resolveInstitutionCodeFromLocation(location.search);
+      if (code) setStoredInstitutionCode(code);
+
+      const res = await api.get('/tenant/current', {
+        params: code ? { account: code } : undefined,
+      });
       if (res.data?.success && res.data.data) {
         setTenant(res.data.data as TenantInfo);
       } else {
@@ -54,13 +69,23 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    setLoading(true);
     void refresh();
-  }, []);
+    // Re-resolve when the school code in the URL changes (Find Your School → login).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: location.search drives tenant
+  }, [location.search, institutionCode]);
 
-  useBrandTheme(tenant?.brand);
+  useBrandTheme(tenant?.portal === 'marketing' ? undefined : tenant?.brand);
 
   return (
-    <TenantContext.Provider value={{ tenant, loading, refresh }}>
+    <TenantContext.Provider
+      value={{
+        tenant,
+        loading,
+        isMarketingPortal: tenant?.portal === 'marketing',
+        refresh,
+      }}
+    >
       {children}
     </TenantContext.Provider>
   );

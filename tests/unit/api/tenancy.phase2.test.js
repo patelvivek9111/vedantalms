@@ -209,9 +209,13 @@ describe('Phase 2 identity + memberships', () => {
     expect(refreshed.status).toBe('provisioned');
   });
 
-  it('tenant/current exposes auth providers', async () => {
-    const res = await request(app).get('/api/tenant/current').set('Host', 'localhost');
+  it('tenant/current exposes auth providers for a selected school', async () => {
+    const res = await request(app)
+      .get('/api/tenant/current')
+      .query({ account: rootA.code })
+      .set('Host', 'localhost');
     expect(res.status).toBe(200);
+    expect(res.body.data.portal).toBe('school');
     expect(Array.isArray(res.body.data.authProviders)).toBe(true);
     expect(res.body.data.authProviders.some((p) => p.authType === 'password')).toBe(true);
   });

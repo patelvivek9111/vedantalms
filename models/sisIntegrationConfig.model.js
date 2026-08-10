@@ -31,7 +31,7 @@ const sisIntegrationConfigSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-sisIntegrationConfigSchema.plugin(tenantScopePlugin);
+sisIntegrationConfigSchema.plugin(tenantScopePlugin, { skipDefaultIndexes: true });
 sisIntegrationConfigSchema.index(
   { rootAccountId: 1 },
   { unique: true, partialFilterExpression: { rootAccountId: { $type: 'objectId' } } }

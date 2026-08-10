@@ -177,12 +177,6 @@ const LandingPage: React.FC = () => {
           </nav>
 
           <div className="hidden items-center gap-2 sm:flex">
-            <Link
-              to="/login"
-              className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
-            >
-              Sign in
-            </Link>
             <button
               type="button"
               onClick={openContact}
@@ -217,16 +211,9 @@ const LandingPage: React.FC = () => {
                   </Link>
                 )
               )}
-              <Link
-                to="/login"
-                className="mt-2 rounded-xl border border-slate-200 py-2.5 text-center text-sm font-semibold dark:border-slate-700"
-                onClick={closeMobile}
-              >
-                Sign in
-              </Link>
               <button
                 type="button"
-                className="rounded-xl bg-indigo-600 py-2.5 text-center text-sm font-semibold text-white"
+                className="mt-2 rounded-xl bg-indigo-600 py-2.5 text-center text-sm font-semibold text-white"
                 onClick={openContact}
               >
                 Contact
@@ -446,7 +433,7 @@ const LandingPage: React.FC = () => {
                   </Link>
                 </li>
                 <li>
-                  <Link to="/login" className={footerLinkClass}>
+                  <Link to="/find-school" className={footerLinkClass}>
                     Sign in
                   </Link>
                 </li>

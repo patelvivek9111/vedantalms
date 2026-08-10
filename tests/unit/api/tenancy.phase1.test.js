@@ -100,10 +100,21 @@ describe('Phase 1 multi-tenant isolation', () => {
     }
   });
 
-  it('GET /api/tenant/current resolves default institution', async () => {
+  it('GET /api/tenant/current on marketing host is the Find-your-school portal', async () => {
     const res = await request(app).get('/api/tenant/current').set('Host', 'localhost');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+    expect(res.body.data.portal).toBe('marketing');
+    expect(res.body.data.code).toBeNull();
+  });
+
+  it('GET /api/tenant/current?account=CODE resolves the selected school on a marketing host', async () => {
+    const res = await request(app)
+      .get('/api/tenant/current')
+      .query({ account: rootA.code })
+      .set('Host', 'localhost');
+    expect(res.status).toBe(200);
+    expect(res.body.data.portal).toBe('school');
     expect(res.body.data.code).toBe(rootA.code);
     expect(String(res.body.data.rootAccountId)).toBe(String(rootA._id));
   });
@@ -151,6 +162,27 @@ describe('Phase 1 multi-tenant isolation', () => {
     expect(loginB.status).toBe(200);
     expect(loginB.body.user.lastName).toBe('Other');
     expect(String(loginB.body.user.rootAccountId)).toBe(String(rootB._id));
+  });
+
+  it('rejects login when the account belongs to a different school', async () => {
+    await User.create({
+      firstName: 'Only',
+      lastName: 'OnA',
+      email: 'only-a@tenant-phase1.example.com',
+      password: 'Password1!',
+      role: 'student',
+      rootAccountId: rootA._id,
+      accountId: rootA._id,
+    });
+
+    const wrongSchool = await request(app)
+      .post('/api/auth/login')
+      .set('Host', 'schoolb.test')
+      .send({ email: 'only-a@tenant-phase1.example.com', password: 'Password1!' });
+
+    expect(wrongSchool.status).toBe(401);
+    expect(wrongSchool.body.code).toBe('WRONG_SCHOOL');
+    expect(wrongSchool.body.message).toMatch(/Incorrect login details or school selected/i);
   });
 
   it('teacher from A cannot list courses when Host is school B', async () => {

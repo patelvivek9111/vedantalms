@@ -42,6 +42,38 @@ async function loadRootAccount(id) {
 /** Public: branding + identity + auth providers for the resolved tenant host. */
 exports.getCurrentTenant = async (req, res) => {
   try {
+    // Canvas gateway: marketing hosts are not a school until Find Your School picks one.
+    if (req.isMarketingPortal) {
+      return res.json({
+        success: true,
+        data: {
+          portal: 'marketing',
+          rootAccountId: null,
+          name: 'MYSL8TE',
+          code: null,
+          planCode: null,
+          workflowState: 'active',
+          institutionMode: null,
+          timezone: null,
+          studentEmailMode: null,
+          studentActivationEnabled: false,
+          brand: {
+            displayName: 'MYSL8TE',
+            wordmark: 'MYSL8TE',
+            logoUrl: '',
+            faviconUrl: '',
+            loginBackgroundUrl: '',
+            loginTagline: 'Find your school to continue.',
+            primaryColor: '#4F46E5',
+            secondaryColor: '#7C3AED',
+          },
+          domains: [],
+          authProviders: [],
+          publicRegistrationDisabled: true,
+        },
+      });
+    }
+
     const account = req.account || (req.rootAccountId ? await Account.findById(req.rootAccountId) : null);
     if (!account) {
       return res.status(404).json({ success: false, message: 'Institution not found' });
@@ -61,6 +93,7 @@ exports.getCurrentTenant = async (req, res) => {
     return res.json({
       success: true,
       data: {
+        portal: 'school',
         rootAccountId: rootId,
         name: account.name,
         code: account.code,

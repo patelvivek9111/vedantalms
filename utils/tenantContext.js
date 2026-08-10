@@ -29,6 +29,8 @@ function setRequestTenant(req, context) {
   req.account = context?.account || null;
   req.tenantHost = context?.host || null;
   req.isPlatformAdmin = Boolean(context?.isPlatformAdmin);
+  req.isMarketingPortal = Boolean(context?.isMarketingPortal);
+  req.tenantResolvedVia = context?.resolvedVia || null;
 }
 
 /**

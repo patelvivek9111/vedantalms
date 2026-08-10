@@ -47,6 +47,6 @@ const previewManifestSchema = new mongoose.Schema(
 );
 
 previewManifestSchema.index({ status: 1, updatedAt: -1 });
-previewManifestSchema.index({ fileAssetId: 1 });
+// fileAssetId already indexed via unique: true on the path
 
 module.exports = mongoose.model('PreviewManifest', previewManifestSchema);

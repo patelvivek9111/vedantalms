@@ -322,7 +322,10 @@ describe('Phase 5 platform ops + isolation hardening', () => {
     expect(row.domain).toBe('lincolnhigh.edu');
 
     clearTenantCache();
-    const tenant = await request(app).get('/api/tenant/current').set('Host', 'localhost');
+    const tenant = await request(app)
+      .get('/api/tenant/current')
+      .query({ account: rootA.code })
+      .set('Host', 'localhost');
     expect(tenant.status).toBe(200);
     expect(tenant.body.data.studentEmailMode).toBe('auto-generate');
     expect(tenant.body.data.studentActivationEnabled).toBe(true);

@@ -27,7 +27,7 @@ const accountQuotaSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-accountQuotaSchema.plugin(tenantScopePlugin);
+accountQuotaSchema.plugin(tenantScopePlugin, { skipDefaultIndexes: true });
 
 accountQuotaSchema.index(
   { rootAccountId: 1 },

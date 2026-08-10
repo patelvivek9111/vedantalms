@@ -6,6 +6,10 @@ const {
   setRequestTenant,
 } = require('../utils/tenantContext');
 const { ensureDefaultRootAccount } = require('../services/tenancy/ensureDefaultRootAccount.service');
+const {
+  isMarketingHost,
+  findRootAccountByCode,
+} = require('../services/tenancy/institutionDirectory.service');
 
 let defaultRootCache = { id: null, loadedAt: 0 };
 const DEFAULT_CACHE_MS = 60_000;
@@ -26,27 +30,58 @@ function hostFromRequest(req) {
   return AccountDomain.normalizeHost(raw.split(',')[0]);
 }
 
+function accountOverrideFromRequest(req) {
+  const headerAccountId = req.get('x-account-id') || req.query.accountId;
+  const codeRaw =
+    req.get('x-account-code') || req.query.account || req.query.institution || '';
+  return {
+    headerAccountId: headerAccountId ? String(headerAccountId).trim() : '',
+    accountCode: codeRaw ? String(codeRaw).trim().toUpperCase() : '',
+  };
+}
+
 /**
- * Resolve root Account from Host / X-Account-Id / fallback default.
- * Runs the rest of the request inside tenant AsyncLocalStorage.
+ * Resolve root Account from Host / X-Account-Id / account code / fallback default.
+ * Marketing hosts (Canvas gateway) set isMarketingPortal unless a school is explicitly chosen.
  */
 async function resolveTenant(req, res, next) {
   try {
     const host = hostFromRequest(req);
+    const { headerAccountId, accountCode } = accountOverrideFromRequest(req);
+    const marketingHost = isMarketingHost(host);
+
     let rootAccountId = null;
     let account = null;
+    let resolvedVia = 'default';
+    let isMarketingPortal = false;
 
-    const headerAccountId = req.get('x-account-id') || req.query.accountId;
     if (headerAccountId && mongoose.isValidObjectId(String(headerAccountId))) {
       account = await Account.findOne({
         _id: headerAccountId,
         parentAccountId: null,
         workflowState: 'active',
       });
-      if (account) rootAccountId = account._id;
+      if (account) {
+        rootAccountId = account._id;
+        resolvedVia = 'accountId';
+      }
     }
 
-    if (!rootAccountId && host) {
+    if (!rootAccountId && accountCode) {
+      account = await findRootAccountByCode(accountCode);
+      if (account) {
+        rootAccountId = account._id;
+        resolvedVia = 'accountCode';
+      } else {
+        return res.status(404).json({
+          success: false,
+          message: 'Institution not found for this account code',
+          code: 'INSTITUTION_NOT_FOUND',
+        });
+      }
+    }
+
+    if (!rootAccountId && host && !marketingHost) {
       const domain = await AccountDomain.findOne({ host }).lean();
       if (domain) {
         const candidate = await Account.findOne({ _id: domain.rootAccountId });
@@ -58,12 +93,22 @@ async function resolveTenant(req, res, next) {
         }
         rootAccountId = candidate._id;
         account = candidate;
+        resolvedVia = 'host';
       }
+    }
+
+    if (!rootAccountId && marketingHost) {
+      // Canvas gateway: marketing site is not a school login until the user picks one.
+      isMarketingPortal = true;
+      rootAccountId = await resolveDefaultRootId();
+      account = (await Account.findById(rootAccountId)) || (await ensureDefaultRootAccount());
+      resolvedVia = 'marketing';
     }
 
     if (!rootAccountId) {
       rootAccountId = await resolveDefaultRootId();
       account = (await Account.findById(rootAccountId)) || (await ensureDefaultRootAccount());
+      resolvedVia = 'default';
     }
 
     if (!account) {
@@ -76,9 +121,13 @@ async function resolveTenant(req, res, next) {
       account,
       host,
       isPlatformAdmin: false,
+      isMarketingPortal,
+      resolvedVia,
     };
 
     setRequestTenant(req, context);
+    req.isMarketingPortal = isMarketingPortal;
+    req.tenantResolvedVia = resolvedVia;
     return runWithTenant(context, () => next());
   } catch (err) {
     console.error('resolveTenant failed:', err.message);
@@ -98,4 +147,5 @@ module.exports = {
   hostFromRequest,
   clearTenantCache,
   resolveDefaultRootId,
+  accountOverrideFromRequest,
 };

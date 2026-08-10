@@ -144,15 +144,13 @@ async function ensureDefaultRootAccount() {
     }
   }
 
-  // Claim orphan users/courses (single-tenant migration + test bootstrap)
+  // Claim orphan courses only (single-tenant migration + test bootstrap).
+  // Orphan *users* are claimed on login via ALLOW_LEGACY_USER_CLAIM so the gate + audit stay authoritative.
   const User = require('../../models/user.model');
   const Course = require('../../models/course.model');
   const orphanFilter = {
     $or: [{ rootAccountId: null }, { rootAccountId: { $exists: false } }],
   };
-  await User.updateMany(orphanFilter, {
-    $set: { rootAccountId: root._id, accountId: root._id },
-  });
   await Course.updateMany(orphanFilter, {
     $set: { rootAccountId: root._id, accountId: root._id },
   });

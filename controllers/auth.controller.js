@@ -212,14 +212,34 @@ exports.login = async (req, res) => {
     }
 
     if (!user) {
+      // Canvas-style: email exists at another institution → wrong school, not bad password.
+      let wrongSchool = false;
+      if (req.rootAccountId) {
+        const elsewhere = await User.findOne({
+          email: normalizedEmail,
+          rootAccountId: { $ne: req.rootAccountId },
+        })
+          .select('_id rootAccountId')
+          .lean();
+        wrongSchool = Boolean(elsewhere?.rootAccountId);
+      }
+
       await LoginActivity.create({
         userId: null,
         ipAddress: req.ip || req.connection.remoteAddress,
         userAgent: req.get('User-Agent') || 'Unknown',
         success: false,
-        failureReason: 'User not found',
+        failureReason: wrongSchool ? 'Wrong school' : 'User not found',
       });
-      return res.status(401).json({ message: 'Incorrect Username or Password.' });
+
+      if (wrongSchool) {
+        return res.status(401).json({
+          message: 'Incorrect login details or school selected.',
+          code: 'WRONG_SCHOOL',
+        });
+      }
+
+      return res.status(401).json({ message: 'Incorrect login details or school selected.' });
     }
 
     if (policy.maintenanceMode && user.role !== 'admin') {
@@ -249,7 +269,7 @@ exports.login = async (req, res) => {
         success: false,
         failureReason: 'Invalid password',
       });
-      return res.status(401).json({ message: 'Incorrect Username or Password.' });
+      return res.status(401).json({ message: 'Incorrect login details or school selected.' });
     }
 
     if (user.accountStatus === 'suspended') {

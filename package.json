@@ -6,9 +6,10 @@
   "scripts": {
     "start": "node server.js",
     "predev": "node scripts/stopDev.js 5000",
-    "dev": "nodemon",
-    "dev:clean": "node scripts/stopDev.js 5000 && nodemon",
+    "dev": "node --watch scripts/devServer.js",
+    "dev:clean": "node scripts/stopDev.js 5000 && node --watch scripts/devServer.js",
     "stop:dev": "node scripts/stopDev.js 5000",
+    "dev:nodemon": "nodemon",
     "check:mongo": "node scripts/testMongoConnection.js",
     "worker:quizwave-cleanup": "node workers/quizwaveCleanupWorker.js",
     "worker:grading-jobs": "node workers/gradingJobsWorker.js",

@@ -2,6 +2,7 @@ import axios from 'axios';
 import { API_URL, getBackendOrigin } from '../config';
 import { getMemoryAuthToken } from '../utils/authToken';
 import { optimizeCloudinaryUrl } from '../utils/cloudinaryUrl';
+import { resolveInstitutionCodeFromLocation } from '../utils/institutionSession';
 
 const getBaseURL = () => {
   if (!API_URL || API_URL === '') {
@@ -25,6 +26,7 @@ const PUBLIC_APP_PATHS = new Set([
   '/reset-password',
   '/privacy',
   '/terms',
+  '/find-school',
   '/',
 ]);
 
@@ -63,6 +65,10 @@ api.interceptors.request.use(
     const token = getMemoryAuthToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    const institutionCode = resolveInstitutionCodeFromLocation();
+    if (institutionCode) {
+      config.headers['X-Account-Code'] = institutionCode;
     }
     return config;
   },
