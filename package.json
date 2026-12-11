@@ -233,6 +233,7 @@
     "multer": "^2.0.0",
     "nodemailer": "^9.0.3",
     "openid-client": "^5.7.1",
+    "pdf-lib": "^1.17.1",
     "pdfkit": "^0.19.1",
     "pino": "^10.3.1",
     "pino-http": "^11.0.0",

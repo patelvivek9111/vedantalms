@@ -16,6 +16,14 @@ const submitLimiter = rateLimit({
 // Create a submission (student only)
 router.post('/', protect, authorize(['student']), submitLimiter, submissionController.createSubmission);
 
+// Ensure draft for student_annotation DocViewer marking
+router.post(
+  '/student-annotation/draft',
+  protect,
+  authorize(['student']),
+  submissionController.ensureStudentAnnotationDraft
+);
+
 // Get all submissions for an assignment (instructor only)
 router.get('/assignment/:assignmentId', protect, authorize(['teacher', 'admin']), submissionController.getAssignmentSubmissions);
 

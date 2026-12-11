@@ -20,6 +20,9 @@ const {
 } = require('../services/notification/academicNotificationProducers.service');
 const rubricService = require('../services/rubric.service');
 const {
+  applyStudentAnnotationFields,
+} = require('../services/docviewer/studentAnnotation.service');
+const {
   parseQuizSubmissionMode,
   isPaperUploadQuiz,
   applyPaperUploadQuizFields,
@@ -145,6 +148,12 @@ exports.createAssignment = async (req, res) => {
       isOfflineAssignment: req.body.isOfflineAssignment === 'true' || req.body.isOfflineAssignment === true,
       totalPoints,
     };
+
+    try {
+      await applyStudentAnnotationFields(req.body, assignmentData);
+    } catch (annErr) {
+      return res.status(annErr.statusCode || 400).json({ message: annErr.message });
+    }
 
     const explicitPeriodId =
       req.body.gradingPeriodId !== undefined && req.body.gradingPeriodId
@@ -517,6 +526,24 @@ exports.updateAssignment = async (req, res) => {
     if (req.body.isTimedQuiz !== undefined) assignment.isTimedQuiz = req.body.isTimedQuiz === 'true' || req.body.isTimedQuiz === true;
     if (req.body.quizTimeLimit !== undefined) assignment.quizTimeLimit = req.body.quizTimeLimit ? parseInt(req.body.quizTimeLimit) : null;
     if (req.body.allowStudentUploads !== undefined) assignment.allowStudentUploads = req.body.allowStudentUploads === 'true' || req.body.allowStudentUploads === true;
+    try {
+      const patch = {
+        fileAssets: assignment.fileAssets,
+      };
+      await applyStudentAnnotationFields(req.body, patch, { existing: assignment });
+      if (req.body.isStudentAnnotation !== undefined || req.body.annotatableAttachmentId !== undefined) {
+        assignment.isStudentAnnotation = patch.isStudentAnnotation;
+        assignment.annotatableAttachmentId = patch.annotatableAttachmentId;
+        if (patch.isStudentAnnotation) {
+          assignment.allowStudentUploads = false;
+          assignment.isGradedQuiz = false;
+          assignment.isOfflineAssignment = false;
+          if (patch.fileAssets) assignment.fileAssets = patch.fileAssets;
+        }
+      }
+    } catch (annErr) {
+      return res.status(annErr.statusCode || 400).json({ message: annErr.message });
+    }
     if (req.body.displayMode !== undefined) assignment.displayMode = req.body.displayMode;
     if (req.body.showCorrectAnswers !== undefined) assignment.showCorrectAnswers = req.body.showCorrectAnswers === 'true' || req.body.showCorrectAnswers === true;
     if (req.body.showStudentAnswers !== undefined) assignment.showStudentAnswers = req.body.showStudentAnswers === 'true' || req.body.showStudentAnswers === true;

@@ -133,6 +133,17 @@ const submissionSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'FileAsset',
   }],
+  /** DocViewer attempt scope for student_annotation (and grading feedback). */
+  annotationAttempt: {
+    type: Number,
+    min: 1,
+    default: 1,
+  },
+  submissionKind: {
+    type: String,
+    enum: ['standard', 'student_annotation'],
+    default: 'standard',
+  },
   teacherFeedbackFiles: [{
     type: String
   }],

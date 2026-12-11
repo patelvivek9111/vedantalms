@@ -8,6 +8,8 @@ export interface AsyncJobStatus {
   result?: unknown;
   error?: string;
   hasDownload?: boolean;
+  downloadUrl?: string | null;
+  fileName?: string | null;
   downloadExpiresAt?: string;
 }
 

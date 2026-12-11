@@ -135,6 +135,8 @@ interface FormData {
   isGroupAssignment: boolean;
   groupSetId: string | null;
   allowStudentUploads: boolean;
+  isStudentAnnotation: boolean;
+  annotatableAttachmentId: string;
   displayMode: 'single' | 'scrollable';
   isGradedQuiz: boolean;
   quizSubmissionMode: 'online' | 'paper_upload';
@@ -178,6 +180,8 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
     isGroupAssignment: false,
     groupSetId: null,
     allowStudentUploads: false,
+    isStudentAnnotation: false,
+    annotatableAttachmentId: '',
     displayMode: 'single',
     isGradedQuiz: false,
     quizSubmissionMode: 'online',
@@ -261,6 +265,8 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
         isGroupAssignment: false,
         groupSetId: null,
         allowStudentUploads: false,
+        isStudentAnnotation: false,
+        annotatableAttachmentId: '',
         displayMode: 'single',
         isGradedQuiz: false,
         quizSubmissionMode: 'online',
@@ -443,6 +449,10 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
         isGroupAssignment: Boolean(assignmentData.isGroupAssignment),
         groupSetId: assignmentData.groupSet || null,
         allowStudentUploads: allowStudentUploads,
+        isStudentAnnotation: Boolean(assignmentData.isStudentAnnotation),
+        annotatableAttachmentId: assignmentData.annotatableAttachmentId
+          ? String(assignmentData.annotatableAttachmentId)
+          : '',
         displayMode: assignmentData.displayMode || 'single',
         isGradedQuiz: Boolean(assignmentData.isGradedQuiz),
         quizSubmissionMode:
@@ -756,6 +766,13 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
       formDataToSend.append('questions', JSON.stringify(formData.questions));
       formDataToSend.append('isGroupAssignment', formData.isGroupAssignment.toString());
       formDataToSend.append('allowStudentUploads', formData.allowStudentUploads.toString());
+      formDataToSend.append('isStudentAnnotation', formData.isStudentAnnotation.toString());
+      if (formData.isStudentAnnotation && formData.annotatableAttachmentId) {
+        formDataToSend.append('annotatableAttachmentId', formData.annotatableAttachmentId);
+        formDataToSend.set('allowStudentUploads', 'false');
+        formDataToSend.set('isGradedQuiz', 'false');
+        formDataToSend.set('isOfflineAssignment', 'false');
+      }
       formDataToSend.append('displayMode', formData.displayMode);
       formDataToSend.append('isGradedQuiz', formData.isGradedQuiz.toString());
       formDataToSend.append('quizSubmissionMode', formData.quizSubmissionMode);
@@ -1329,11 +1346,59 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
             ) : (
               <FormFieldGroup
                 title="Student submissions"
-                description="Control whether students can attach files when submitting"
+                description="Control whether students upload files or annotate a course document"
               >
+                <FormCheckboxOption
+                  id="isStudentAnnotation"
+                  checked={formData.isStudentAnnotation}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      isStudentAnnotation: e.target.checked,
+                      allowStudentUploads: e.target.checked ? false : formData.allowStudentUploads,
+                      annotatableAttachmentId: e.target.checked
+                        ? formData.annotatableAttachmentId
+                        : '',
+                    })
+                  }
+                  title="Student annotation"
+                  description="Students mark an instructor-provided PDF or Office file in DocViewer, then submit."
+                />
+                {formData.isStudentAnnotation && (
+                  <div className="mt-3 space-y-2" data-testid="student-annotation-file-picker">
+                    <label
+                      htmlFor="annotatableAttachmentId"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
+                      Annotatable file
+                    </label>
+                    <select
+                      id="annotatableAttachmentId"
+                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                      value={formData.annotatableAttachmentId}
+                      onChange={(e) =>
+                        setFormData({ ...formData, annotatableAttachmentId: e.target.value })
+                      }
+                      required={formData.isStudentAnnotation}
+                    >
+                      <option value="">Select a PDF or Office attachment…</option>
+                      {attachmentFiles
+                        .filter((f) => f.fileAssetId)
+                        .map((f) => (
+                          <option key={f.fileAssetId} value={f.fileAssetId}>
+                            {f.name || f.fileAssetId}
+                          </option>
+                        ))}
+                    </select>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Upload the course file in step 3 (Questions &amp; Files), then select it here.
+                    </p>
+                  </div>
+                )}
                 <FormCheckboxOption
                   id="allowStudentUploads"
                   checked={formData.allowStudentUploads}
+                  disabled={formData.isStudentAnnotation}
                   onChange={(e) => setFormData({ ...formData, allowStudentUploads: e.target.checked })}
                   title="Allow students to upload files"
                   description="Students can attach documents, images, or other files with their submission."
@@ -1785,7 +1850,14 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                   </div>
                 </FormFieldGroup>
 
-                <FormFieldGroup title="Attachments" description="Optional files for students to download">
+                <FormFieldGroup
+                  title="Attachments"
+                  description={
+                    formData.isStudentAnnotation
+                      ? 'Upload the PDF or Office file students will annotate'
+                      : 'Optional files for students to download'
+                  }
+                >
                   <FileAttachmentPanel
                     files={attachmentFiles}
                     onChange={setAttachmentFiles}
@@ -1797,6 +1869,34 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                       if (file.fileAssetId) setRemoveAssetIds((prev) => [...prev, file.fileAssetId!]);
                     }}
                   />
+                  {formData.isStudentAnnotation && (
+                    <div className="mt-3 space-y-2" data-testid="student-annotation-file-picker-step3">
+                      <label
+                        htmlFor="annotatableAttachmentIdStep3"
+                        className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                      >
+                        Annotatable file <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        id="annotatableAttachmentIdStep3"
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                        value={formData.annotatableAttachmentId}
+                        onChange={(e) =>
+                          setFormData({ ...formData, annotatableAttachmentId: e.target.value })
+                        }
+                        required={formData.isStudentAnnotation}
+                      >
+                        <option value="">Select uploaded PDF or Office file…</option>
+                        {attachmentFiles
+                          .filter((f) => f.fileAssetId)
+                          .map((f) => (
+                            <option key={f.fileAssetId} value={f.fileAssetId}>
+                              {f.name || f.fileAssetId}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
                 </FormFieldGroup>
               </>
             )}

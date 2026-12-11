@@ -698,35 +698,14 @@ const CourseDetail: React.FC = () => {
 
   const handleExportGradebookCSV = async () => {
     if (!id) return;
+    // Client-side export on click — browsers block downloads that start only after
+    // async job polling, which is why "export completed" toasts had no file.
+    const periodLabel =
+      selectedGradingPeriod === ALL_GRADING_PERIODS
+        ? 'All grading periods'
+        : gradingPeriods.find((p) => p._id === selectedGradingPeriod)?.name ||
+          'Selected period';
     try {
-      const res = await enqueueGradebookExport(id, {
-        gradingPeriodId: gradingPeriodParam,
-      });
-      if (res.success && res.data.jobId) {
-        if (res.data.downloadUrl) {
-          setExportDownloadUrl(res.data.downloadUrl);
-          openJobDownload(res.data.downloadUrl);
-          toast.success('Gradebook export ready.');
-        } else {
-          await exportJob.startFromEnqueue(res.data.jobId, {
-            onComplete: (job) => {
-              if (job.status === 'completed') {
-                toast.success('Gradebook export completed.');
-              }
-            },
-          });
-        }
-        return;
-      }
-    } catch {
-      /* fall through to client export */
-    }
-    try {
-      const periodLabel =
-        selectedGradingPeriod === ALL_GRADING_PERIODS
-          ? 'All grading periods'
-          : gradingPeriods.find((p) => p._id === selectedGradingPeriod)?.name ||
-            'Selected period';
       await exportGradebookXlsx(
         gradebookData,
         course,
@@ -738,7 +717,39 @@ const CourseDetail: React.FC = () => {
           periodLabel,
         }
       );
-      toast.success('Gradebook exported (this device).');
+      toast.success('Gradebook Excel downloaded.');
+      return;
+    } catch {
+      /* fall through to server job */
+    }
+
+    try {
+      const res = await enqueueGradebookExport(id, {
+        gradingPeriodId: gradingPeriodParam,
+      });
+      if (res.success && res.data.jobId) {
+        if (res.data.downloadUrl) {
+          setExportDownloadUrl(res.data.downloadUrl);
+          await openJobDownload(res.data.downloadUrl);
+          toast.success('Gradebook export ready.');
+          return;
+        }
+        await exportJob.startFromEnqueue(res.data.jobId, {
+          autoDownload: false,
+          onComplete: (job) => {
+            if (job.status === 'completed' && job.downloadUrl) {
+              setExportDownloadUrl(job.downloadUrl);
+              toast.success('Export ready — click Download in the banner above.');
+            } else if (job.status === 'completed') {
+              toast.error('Export finished but no download link was available.');
+            } else if (job.status === 'failed') {
+              toast.error(job.error || 'Gradebook export failed.');
+            }
+          },
+        });
+        return;
+      }
+      toast.error('Failed to export gradebook.');
     } catch {
       toast.error('Failed to export gradebook.');
     }

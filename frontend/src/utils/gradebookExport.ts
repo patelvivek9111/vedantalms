@@ -277,6 +277,10 @@ export const exportGradebookXlsx = async (
     .replace(/^_+|_+$/g, '')
     .toLowerCase();
   a.download = `gradebook_${(course?.title || 'Unknown_Course').replace(/\s+/g, '_')}_${periodSlug}_${new Date().toISOString().split('T')[0]}.xlsx`;
+  a.rel = 'noopener';
+  // Must be in the document for browsers to honor the download attribute.
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   window.URL.revokeObjectURL(url);
 };

@@ -24,6 +24,59 @@ institutionGradingPolicySchema.index(
 );
 
 /**
+ * Race-safe ensure for one policy doc per root account (unique rootAccountId index).
+ * Concurrent resolveTenant / getPolicy callers must not 500 on E11000.
+ */
+institutionGradingPolicySchema.statics.ensureForRootAccount = async function (rootAccountId) {
+  const id = rootAccountId;
+  if (!id) {
+    throw new Error('rootAccountId is required');
+  }
+
+  let doc = await this.findOne({ rootAccountId: id });
+  if (doc) return doc;
+
+  const orphan = await this.findOne({
+    $or: [{ key: 'default' }, { rootAccountId: null }, { rootAccountId: { $exists: false } }],
+  });
+  if (orphan && !orphan.rootAccountId) {
+    try {
+      orphan.rootAccountId = id;
+      orphan.accountId = id;
+      orphan.key = `account:${id}`;
+      await orphan.save();
+      return orphan;
+    } catch (err) {
+      if (err?.code !== 11000) throw err;
+      doc = await this.findOne({ rootAccountId: id });
+      if (doc) return doc;
+    }
+  }
+
+  try {
+    return await this.findOneAndUpdate(
+      { rootAccountId: id },
+      {
+        $setOnInsert: {
+          key: `account:${id}`,
+          rootAccountId: id,
+          accountId: id,
+          policy: { ...DEFAULT_GRADING_POLICY },
+          version: 1,
+        },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+  } catch (err) {
+    if (err?.code === 11000) {
+      doc = await this.findOne({ rootAccountId: id });
+      if (doc) return doc;
+    }
+    throw err;
+  }
+};
+
+/**
  * @param {import('mongoose').Types.ObjectId|string} [rootAccountId]
  */
 institutionGradingPolicySchema.statics.getPolicy = async function (rootAccountId) {
@@ -31,31 +84,20 @@ institutionGradingPolicySchema.statics.getPolicy = async function (rootAccountId
   const id = rootAccountId || getTenantRootAccountId();
 
   if (id) {
-    let doc = await this.findOne({ rootAccountId: id });
-    if (!doc) {
-      const orphan = await this.findOne({
-        $or: [{ key: 'default' }, { rootAccountId: null }, { rootAccountId: { $exists: false } }],
-      });
-      if (orphan && !orphan.rootAccountId) {
-        orphan.rootAccountId = id;
-        orphan.accountId = id;
-        orphan.key = `account:${id}`;
-        await orphan.save();
-        return orphan;
-      }
-      doc = await this.create({
-        key: `account:${id}`,
-        rootAccountId: id,
-        accountId: id,
-        policy: { ...DEFAULT_GRADING_POLICY },
-      });
-    }
-    return doc;
+    return this.ensureForRootAccount(id);
   }
 
   let doc = await this.findOne({ key: 'default' });
   if (!doc) {
-    doc = await this.create({ key: 'default', policy: { ...DEFAULT_GRADING_POLICY } });
+    try {
+      doc = await this.create({ key: 'default', policy: { ...DEFAULT_GRADING_POLICY } });
+    } catch (err) {
+      if (err?.code === 11000) {
+        doc = await this.findOne({ key: 'default' });
+      } else {
+        throw err;
+      }
+    }
   }
   return doc;
 };

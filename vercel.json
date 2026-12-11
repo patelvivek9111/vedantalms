@@ -2,6 +2,14 @@
   "installCommand": "cd frontend && npm ci",
   "buildCommand": "cd frontend && npm run build",
   "outputDirectory": "frontend/dist",
+  "env": {
+    "VITE_DOCVIEWER_ANNOTATIONS": "true"
+  },
+  "build": {
+    "env": {
+      "VITE_DOCVIEWER_ANNOTATIONS": "true"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

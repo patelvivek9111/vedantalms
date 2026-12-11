@@ -27,10 +27,18 @@ accountBrandSchema.statics.getForRoot = async function (rootAccountId) {
   if (!doc) {
     const Account = require('./account.model');
     const account = await Account.findById(rootAccountId).select('name').lean();
-    doc = await this.create({
-      rootAccountId,
-      displayName: account?.name || '',
-    });
+    try {
+      doc = await this.create({
+        rootAccountId,
+        displayName: account?.name || '',
+      });
+    } catch (err) {
+      if (err?.code === 11000) {
+        doc = await this.findOne({ rootAccountId });
+      } else {
+        throw err;
+      }
+    }
   } else if (!doc.displayName) {
     const Account = require('./account.model');
     const account = await Account.findById(rootAccountId).select('name').lean();

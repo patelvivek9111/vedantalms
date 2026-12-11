@@ -149,8 +149,15 @@ async function applySubmissionFiles(submission, assignmentDoc, req) {
   const course = await resolveCourseForAssignment(assignmentDoc._id);
   await fileAssetService.assertStudentEnrolledInCourse(req.user, course);
 
-  if (assignmentDoc.allowStudentUploads === false && req.body.uploadedFiles?.length) {
-    const err = new Error('File uploads are not allowed for this assignment');
+  if (
+    (assignmentDoc.allowStudentUploads === false || assignmentDoc.isStudentAnnotation) &&
+    req.body.uploadedFiles?.length
+  ) {
+    const err = new Error(
+      assignmentDoc.isStudentAnnotation
+        ? 'File uploads are not allowed for student annotation assignments'
+        : 'File uploads are not allowed for this assignment'
+    );
     err.statusCode = 400;
     throw err;
   }
@@ -487,7 +494,11 @@ exports.createSubmission = async (req, res) => {
       if (!hasFiles) {
         return res.status(400).json({ message: 'Please upload at least one file before submitting your quiz' });
       }
-    } else if (assignmentDoc.questions && assignmentDoc.questions.length > 0) {
+    } else if (
+      !assignmentDoc.isStudentAnnotation &&
+      assignmentDoc.questions &&
+      assignmentDoc.questions.length > 0
+    ) {
       const hasAnyAnswers = hasAnswers && Object.values(answers).some(answer =>
         answer && answer.toString().trim() !== ''
       );
@@ -495,6 +506,12 @@ exports.createSubmission = async (req, res) => {
       if (!hasAnyAnswers) {
         return res.status(400).json({ message: 'Please provide answers for the assignment questions' });
       }
+    }
+
+    if (assignmentDoc.isStudentAnnotation && req.body.uploadedFiles?.length) {
+      return res.status(400).json({
+        message: 'File uploads are not allowed for student annotation assignments',
+      });
     }
     const timedQuizSubmission = paperUploadQuiz
       ? null
@@ -544,11 +561,16 @@ exports.createSubmission = async (req, res) => {
         existingSubmission.answers = answers;
         existingSubmission.submittedAt = new Date();
         existingSubmission.submittedBy = req.user._id;
+        if (assignmentDoc.isStudentAnnotation) {
+          existingSubmission.submissionKind = 'student_annotation';
+          // Attempt bump happens when student opens Annotate again (ensureDraft).
+          existingSubmission.attemptStatus = 'submitted';
+        }
       }
       if (submitIdempotencyKey) {
         existingSubmission.lastSubmitIdempotencyKey = submitIdempotencyKey;
       }
-      if (req.body.uploadedFiles && !assignmentDoc.isTimedQuiz) {
+      if (req.body.uploadedFiles && !assignmentDoc.isTimedQuiz && !assignmentDoc.isStudentAnnotation) {
         await applySubmissionFiles(existingSubmission, assignmentDoc, req);
       }
       
@@ -572,11 +594,14 @@ exports.createSubmission = async (req, res) => {
       lastSubmitIdempotencyKey: submitIdempotencyKey,
       files: [],
       fileAssets: [],
+      annotationAttempt: 1,
+      submissionKind: assignmentDoc.isStudentAnnotation ? 'student_annotation' : 'standard',
+      attemptStatus: assignmentDoc.isStudentAnnotation ? 'submitted' : undefined,
     });
 
     await submission.save();
 
-    if (req.body.uploadedFiles?.length) {
+    if (req.body.uploadedFiles?.length && !assignmentDoc.isStudentAnnotation) {
       await applySubmissionFiles(submission, assignmentDoc, req);
       await submission.save();
     }
@@ -1761,4 +1786,19 @@ exports.deleteSubmission = async (req, res) => {
     console.error('[DeleteSubmission] Error:', error);
     res.status(500).json({ message: error.message });
   }
-}; 
+};
+
+/** Draft submission for student_annotation DocViewer marking (DV-6). */
+exports.ensureStudentAnnotationDraft = async (req, res) => {
+  try {
+    const studentAnnotationService = require('../services/docviewer/studentAnnotation.service');
+    const assignmentId = req.body.assignmentId || req.body.assignment;
+    const data = await studentAnnotationService.ensureDraftSubmission(req.user, assignmentId);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || 'Failed to open student annotation draft',
+    });
+  }
+};

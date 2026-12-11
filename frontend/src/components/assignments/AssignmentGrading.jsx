@@ -30,6 +30,9 @@ import {
 import FileAttachmentChips from '../files/FileAttachmentChips';
 import FileAttachmentPanel from '../files/FileAttachmentPanel';
 import { SpeedGraderRubricPanel } from './SpeedGraderRubricPanel';
+import DocViewerPanel from '../../features/docviewer/DocViewerPanel';
+import DocViewerAnnotateButton from '../../features/docviewer/DocViewerAnnotateButton';
+import { listDocViewerPdfFiles } from '../../features/docviewer/pdfGate';
 
 function questionTypeLabel(type) {
   if (type === 'multiple-choice') return 'Multiple choice';
@@ -79,6 +82,7 @@ const AssignmentGrading = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedSubmission, setSelectedSubmission] = useState(null);
+  const [docViewerTarget, setDocViewerTarget] = useState(null);
   const [questionGrades, setQuestionGrades] = useState({});
   const [feedback, setFeedback] = useState('');
   const [feedbackFiles, setFeedbackFiles] = useState([]);
@@ -134,6 +138,11 @@ const AssignmentGrading = () => {
       return !(sub.teacherApproved || sub.gradedBy);
     }).length;
   }, [submissions]);
+
+  // Close DocViewer when switching students so marks never leak across submissions.
+  useEffect(() => {
+    setDocViewerTarget(null);
+  }, [selectedSubmission?._id]);
 
   // Navigate to next/previous submission
   const navigateToNextSubmission = useCallback(() => {
@@ -1692,19 +1701,77 @@ const AssignmentGrading = () => {
                     ) : null}
 
                     {submissionHasAttachments(selectedSubmission) ? (
-                      <div>
+                      <div data-testid="grading-uploaded-files">
                         <div className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                           Uploaded files
                         </div>
                         <FileAttachmentChips
                           files={normalizeSubmissionAttachments(selectedSubmission)}
                         />
+                        {listDocViewerPdfFiles(normalizeSubmissionAttachments(selectedSubmission)).length > 0 ? (
+                          <div
+                            className="mt-2 flex flex-wrap gap-2"
+                            data-testid="docviewer-annotate-row"
+                          >
+                            {listDocViewerPdfFiles(
+                              normalizeSubmissionAttachments(selectedSubmission)
+                            ).map((file) => (
+                              <DocViewerAnnotateButton
+                                key={file.fileAssetId}
+                                file={file}
+                                label={`Annotate ${file.name || 'PDF'}`}
+                                onClick={(f) =>
+                                  setDocViewerTarget({
+                                    fileAssetId: f.fileAssetId,
+                                    submissionId: selectedSubmission._id,
+                                    attempt:
+                                      selectedSubmission.annotationAttempt ||
+                                      selectedSubmission.attemptNumber ||
+                                      selectedSubmission.attempt ||
+                                      1,
+                                    title: f.name || 'Submission PDF',
+                                  })
+                                }
+                              />
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {assignment?.isStudentAnnotation && assignment?.annotatableAttachmentId ? (
+                      <div className="mt-3" data-testid="docviewer-student-annotation-grade-row">
+                        <div className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                          Student annotation document
+                        </div>
+                        <DocViewerAnnotateButton
+                          file={{
+                            fileAssetId: String(assignment.annotatableAttachmentId),
+                            name: 'Annotatable document',
+                            url: `/api/files/${assignment.annotatableAttachmentId}/download`,
+                            mimeType: 'application/pdf',
+                          }}
+                          label="Annotate / review marks"
+                          onClick={(f) =>
+                            setDocViewerTarget({
+                              fileAssetId: f.fileAssetId,
+                              submissionId: selectedSubmission._id,
+                              attempt:
+                                selectedSubmission.annotationAttempt ||
+                                selectedSubmission.attemptNumber ||
+                                selectedSubmission.attempt ||
+                                1,
+                              title: f.name || 'Student annotation',
+                            })
+                          }
+                        />
                       </div>
                     ) : null}
 
                     {!submissionHasAttachments(selectedSubmission) &&
                       !selectedSubmission.submissionText?.trim() &&
-                      !assignment.questions?.length && (
+                      !assignment.questions?.length &&
+                      !assignment?.isStudentAnnotation && (
                         <p className="text-sm text-gray-500 dark:text-gray-400">
                           No written response or files were submitted.
                         </p>
@@ -2275,6 +2342,42 @@ const AssignmentGrading = () => {
           ariaLabel="Quick actions"
         />
       )}
+
+      <DocViewerPanel
+        open={Boolean(docViewerTarget?.fileAssetId)}
+        target={docViewerTarget}
+        onClose={() => setDocViewerTarget(null)}
+        onFeedbackAttached={(payload) => {
+          const fa = payload?.fileAsset;
+          if (!fa?.fileAssetId) return;
+          if (
+            selectedSubmission?._id &&
+            String(payload.submissionId) !== String(selectedSubmission._id)
+          ) {
+            return;
+          }
+          const nextFile = {
+            fileAssetId: fa.fileAssetId,
+            name: fa.originalName,
+            originalName: fa.originalName,
+            mimeType: fa.mimeType,
+            size: fa.size,
+            url: fa.url || fa.path,
+            path: fa.path || fa.url,
+          };
+          setFeedbackFiles((prev) => {
+            if (prev.some((f) => String(f.fileAssetId) === String(fa.fileAssetId))) {
+              return prev;
+            }
+            const next = [...prev, nextFile];
+            if (selectedSubmission?._id) {
+              void autoSaveFeedback(feedback, selectedSubmission._id, next);
+            }
+            return next;
+          });
+          toast.success('Annotated PDF added to student feedback files');
+        }}
+      />
     </div>
   );
 };

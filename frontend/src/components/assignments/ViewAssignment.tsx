@@ -8,10 +8,21 @@ import { format } from 'date-fns';
 import { safeFormatDate } from '../../utils/dateUtils';
 import { Lock, Unlock, HelpCircle, CheckCircle, Circle, Bookmark, BarChart3, Edit, Eye, X, Download, Calendar, Clock, Trash2, Users, ClipboardList } from 'lucide-react';
 import FilePreviewModal from '../files/FilePreviewModal';
-import { normalizeSubmissionAttachments, normalizeTeacherFeedbackAttachments, type NormalizedFile } from '../../utils/fileTypes';
+import {
+  normalizeAttachmentSources,
+  normalizeSubmissionAttachments,
+  normalizeTeacherFeedbackAttachments,
+  type NormalizedFile,
+} from '../../utils/fileTypes';
 import AssignmentFileUploadSection from './AssignmentFileUploadSection';
 import { isPaperUploadQuiz } from '../../utils/quizSubmissionMode';
 import FileAttachmentChips from '../files/FileAttachmentChips';
+import DocViewerPanel from '../../features/docviewer/DocViewerPanel';
+import type { DocViewerPanelTarget } from '../../features/docviewer/DocViewerPanel';
+import DocViewerAnnotateButton from '../../features/docviewer/DocViewerAnnotateButton';
+import { listDocViewerPdfFiles } from '../../features/docviewer/pdfGate';
+import { ensureStudentAnnotationDraft } from '../../features/docviewer/api/docviewerApi';
+import { isDocViewerAnnotationsEnabled } from '../../features/docviewer/flags';
 import { fetchCourseLifecycleStatus } from '../../services/gradingApi';
 import ScrollableQuizSidebar from './ScrollableQuizSidebar';
 import MobileQuizChrome, {
@@ -79,6 +90,8 @@ interface Assignment {
   isGradedQuiz?: boolean;
   quizSubmissionMode?: 'online' | 'paper_upload';
   allowStudentUploads?: boolean;
+  isStudentAnnotation?: boolean;
+  annotatableAttachmentId?: string;
   isTimedQuiz?: boolean;
   quizTimeLimit?: number;
   isGroupAssignment?: boolean;
@@ -130,6 +143,9 @@ interface Submission {
     email?: string;
   };
   submittedAt: string;
+  attemptStatus?: string;
+  annotationAttempt?: number;
+  submissionKind?: string;
   answers?: Record<string, string | Record<number, string>>;
   grade?: number | null;
   finalGrade?: number | null;
@@ -438,6 +454,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   const [showQuestionPicker, setShowQuestionPicker] = useState<boolean>(false);
   const [shuffledOptions, setShuffledOptions] = useState<Record<number, Question['rightItems']>>({});
   const [previewModalFile, setPreviewModalFile] = useState<NormalizedFile | null>(null);
+  const [docViewerTarget, setDocViewerTarget] = useState<DocViewerPanelTarget | null>(null);
   const [showTeacherRubric, setShowTeacherRubric] = useState(false);
   const [showStudentRubric, setShowStudentRubric] = useState(false);
   const [hasAutoSubmitted, setHasAutoSubmitted] = useState<boolean>(false);
@@ -1022,10 +1039,11 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
       return;
     }
     const requiresFileUpload =
-      isPaperUploadQuiz(assignment) ||
-      (Boolean(assignment?.allowStudentUploads) &&
-        !assignment?.isGradedQuiz &&
-        !assignment?.isOfflineAssignment);
+      !assignment?.isStudentAnnotation &&
+      (isPaperUploadQuiz(assignment) ||
+        (Boolean(assignment?.allowStudentUploads) &&
+          !assignment?.isGradedQuiz &&
+          !assignment?.isOfflineAssignment));
     if (requiresFileUpload && uploadedFiles.length === 0) {
       setError(
         isPaperUploadQuiz(assignment)
@@ -1191,7 +1209,11 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   const canInteractAsStudent = showStudentExperience && !effectivePastDue && !isLockedUntil && !isLockedManual;
   const isTeacherDashboard = isInstructor && !studentPreviewMode;
   /** In student preview, ignore any loaded submission so the UI stays blank. */
-  const activeSubmission = viewAsStudent ? null : submission;
+  const isStudentAnnotationDraft =
+    Boolean(assignment?.isStudentAnnotation) &&
+    submission?.attemptStatus === 'in_progress' &&
+    (submission?.submissionKind === 'student_annotation' || Boolean(assignment?.isStudentAnnotation));
+  const activeSubmission = viewAsStudent || isStudentAnnotationDraft ? null : submission;
   const studentSubmissionFiles = submission
     ? normalizeSubmissionAttachments(submission)
     : [];
@@ -1212,10 +1234,25 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
     canInteractAsStudent &&
     !activeSubmission &&
     !assignment.isTimedQuiz &&
+    !assignment.isStudentAnnotation &&
     (paperUploadQuiz ||
       (Boolean(assignment.allowStudentUploads) &&
         !assignment.isGradedQuiz &&
         assignment.group !== 'Quizzes'));
+  const annotatableTeacherFiles = normalizeAttachmentSources({
+    attachmentFiles: assignment.attachmentFiles,
+    attachments: assignment.attachments,
+    fileAssets: assignment.fileAssets,
+  }).filter(
+    (f) =>
+      f.fileAssetId &&
+      String(f.fileAssetId) === String(assignment.annotatableAttachmentId || '')
+  );
+  const showStudentAnnotationSection =
+    Boolean(assignment.isStudentAnnotation) &&
+    isDocViewerAnnotationsEnabled() &&
+    isStudent &&
+    annotatableTeacherFiles.length > 0;
   const assignmentGradeScore =
     isStudent && submission ? getAssignmentGradeScore(submission, assignment) : null;
   const isScrollableQuiz = assignment.displayMode !== 'single';
@@ -1579,7 +1616,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                           </div>
                           <p className="min-w-0 flex-1 break-all text-sm font-medium text-slate-900 dark:text-slate-100">{file.name || `File ${index + 1}`}</p>
                         </div>
-                        <div className="flex shrink-0 items-center gap-2 self-start pl-12 sm:self-center sm:pl-0">
+                        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start pl-12 sm:self-center sm:pl-0">
                           <button
                             type="button"
                             onClick={() => setPreviewModalFile(file)}
@@ -1589,6 +1626,18 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                             <Eye className="h-4 w-4" />
                             <span className="sm:hidden">Preview</span>
                           </button>
+                          <DocViewerAnnotateButton
+                            file={file}
+                            label="View annotated feedback"
+                            onClick={(f) =>
+                              setDocViewerTarget({
+                                fileAssetId: f.fileAssetId!,
+                                submissionId: submission?._id,
+                                attempt: submission?.annotationAttempt || 1,
+                                title: f.name || 'Annotated feedback',
+                              })
+                            }
+                          />
                           <a
                             href={file.url}
                             target="_blank"
@@ -1602,6 +1651,11 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                         </div>
                       </div>
                     ))}
+                  {listDocViewerPdfFiles(studentSubmissionFiles).length > 0 ? (
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" data-testid="docviewer-student-hint">
+                      Open annotated feedback to see instructor marks on your PDF (when available).
+                    </p>
+                  ) : null}
                 </div>
               </div>
             )}
@@ -1651,6 +1705,48 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
             finalized={courseFinalized}
             disabled={viewAsStudent}
           />
+        )}
+
+        {showStudentAnnotationSection && (
+          <div
+            className="mt-6 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
+            data-testid="student-annotation-section"
+          >
+            <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100">
+              Annotate document
+            </h3>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              Open the course file, add your marks, then submit this assignment.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {annotatableTeacherFiles.map((file) => (
+                <DocViewerAnnotateButton
+                  key={file.fileAssetId}
+                  file={file}
+                  label={`Annotate ${file.name || 'document'}`}
+                  onClick={async (f) => {
+                    if (viewAsStudent || !id) return;
+                    try {
+                      const draft = await ensureStudentAnnotationDraft(id);
+                      setDocViewerTarget({
+                        fileAssetId: f.fileAssetId || draft.annotatableAttachmentId,
+                        submissionId: draft.submissionId,
+                        attempt: draft.annotationAttempt,
+                        title: f.name || 'Student annotation',
+                      });
+                    } catch (err: unknown) {
+                      const ax = err as { response?: { data?: { message?: string } }; message?: string };
+                      setError(
+                        ax.response?.data?.message ||
+                          ax.message ||
+                          'Failed to open annotation draft'
+                      );
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          </div>
         )}
 
         {paperUploadQuiz && canInteractAsStudent && !activeSubmission && (
@@ -3191,6 +3287,12 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
         file={previewModalFile}
         open={!!previewModalFile}
         onClose={() => setPreviewModalFile(null)}
+      />
+
+      <DocViewerPanel
+        open={Boolean(docViewerTarget?.fileAssetId)}
+        target={docViewerTarget}
+        onClose={() => setDocViewerTarget(null)}
       />
 
       {/* Delete Assignment Confirmation Modal */}

@@ -69,6 +69,9 @@ const AssignmentDetailsWrapper = lazyWithRetry(
 const AssignmentGradingWrapper = lazyWithRetry(
   () => import('./components/assignments/AssignmentGradingWrapper')
 );
+const DocViewerHarnessPage = lazyWithRetry(
+  () => import('./features/docviewer/DocViewerHarnessPage')
+);
 const ThreadView = lazyWithRetry(() => import('./components/threads/ThreadView'));
 const ThreadViewWrapper = lazyWithRetry(() => import('./components/threads/ThreadViewWrapper'));
 const GroupDiscussion = lazyWithRetry(() => import('./components/groups/GroupDiscussion'));
@@ -425,6 +428,15 @@ function AppContent() {
             element={
               <PrivateRoute allowedRoles={['teacher', 'admin']}>
                 {withRouteLoader(<AssignmentGradingWrapper />)}
+              </PrivateRoute>
+            }
+          />
+          {/* Phase 1 DocViewer harness — flag-gated; does not replace Eye/FilePreviewModal */}
+          <Route
+            path="/docviewer/dev/:fileAssetId"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'admin', 'platform_admin']}>
+                {withRouteLoader(<DocViewerHarnessPage />)}
               </PrivateRoute>
             }
           />

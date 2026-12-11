@@ -9,13 +9,12 @@ function isRedisConfigured() {
 function getBullmqConnection() {
   if (!isRedisConfigured()) return null;
   if (connection) return connection;
+  // Do NOT set commandTimeout: BullMQ workers use blocking commands (BZPOPMIN / XREAD BLOCK)
+  // that intentionally wait for jobs; a short timeout spam-logs "Command timed out".
   connection = new IORedis(process.env.REDIS_URL, {
     maxRetriesPerRequest: null,
     enableReadyCheck: false,
     connectTimeout: parseInt(process.env.REDIS_CONNECT_TIMEOUT_MS || '3000', 10),
-    commandTimeout: parseInt(process.env.REDIS_COMMAND_TIMEOUT_MS || '5000', 10),
-    enableOfflineQueue: false,
-    retryStrategy: () => null,
   });
   connection.on('error', (err) => {
     console.error('bullmq redis connection error', err?.message || err);

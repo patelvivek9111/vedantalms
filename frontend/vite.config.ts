@@ -29,6 +29,9 @@ export default defineConfig({
           if (id.includes('jszip') || id.includes('docx-preview')) {
             return 'docxVendor';
           }
+          if (id.includes('pdfjs-dist')) {
+            return 'pdfjsVendor';
+          }
           // Calendar UI only — date-fns is shared app-wide and must not pull the calendar into preload.
           if (id.includes('react-big-calendar')) return 'calendarVendor';
           if (id.includes('@tiptap') || id.includes('tinymce')) return 'editorVendor';

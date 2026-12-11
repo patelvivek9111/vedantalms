@@ -611,6 +611,7 @@ app.use('/api/quizwave', require('./routes/quizwave.routes'));
 app.use('/api/integrations/zoho-meeting', require('./routes/zohoMeeting.routes'));
 app.use('/api/integrations', require('./routes/integrations.routes'));
 app.use('/api/files', require('./routes/file.routes'));
+app.use('/api/docviewer', require('./routes/docviewer.routes'));
 
 // Upload route for file uploads (staged FileAssets — Phase U3)
 const upload = require('./middleware/upload');

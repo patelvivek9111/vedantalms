@@ -51,13 +51,35 @@ export function useAsyncJob() {
   const startFromEnqueue = useCallback(
     async (
       jobId: string,
-      options?: { downloadUrl?: string | null; onComplete?: (j: AsyncJobStatus) => void }
+      options?: {
+        downloadUrl?: string | null;
+        fileName?: string | null;
+        onComplete?: (j: AsyncJobStatus) => void;
+        /** When true (default), open downloadUrl as soon as the job completes. */
+        autoDownload?: boolean;
+      }
     ) => {
+      const autoDownload = options?.autoDownload !== false;
       if (options?.downloadUrl) {
-        openJobDownload(options.downloadUrl);
+        if (autoDownload) {
+          try {
+            await openJobDownload(options.downloadUrl, options.fileName);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Export download failed.');
+          }
+        }
         return;
       }
       await pollJob(jobId, (completed) => {
+        if (
+          autoDownload &&
+          completed.status === 'completed' &&
+          completed.downloadUrl
+        ) {
+          void openJobDownload(completed.downloadUrl, completed.fileName).catch((err) => {
+            setError(err instanceof Error ? err.message : 'Export download failed.');
+          });
+        }
         options?.onComplete?.(completed);
       });
     },

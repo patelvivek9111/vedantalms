@@ -128,6 +128,17 @@ const assignmentSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  /** Student marks an instructor-provided course file in DocViewer, then submits. */
+  isStudentAnnotation: {
+    type: Boolean,
+    default: false,
+  },
+  /** Required when isStudentAnnotation — FileAsset students annotate. */
+  annotatableAttachmentId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'FileAsset',
+    default: null,
+  },
   displayMode: {
     type: String,
     enum: ['single', 'scrollable'],

@@ -1,0 +1,45 @@
+# Render Blueprint — DocViewer scale + Office convert
+# Apply: connect this repo in Render Dashboard → Blueprint, or `render blueprint sync`
+# REDIS_URL is provided by the redis service below; LibreOffice comes from Dockerfile.
+
+services:
+  - type: web
+    name: vedantalms-backend
+    runtime: docker
+    plan: standard
+    healthCheckPath: /health/ready
+    dockerContext: .
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: REQUIRE_REDIS
+        value: "true"
+      - key: DOCVIEWER_ANNOTATIONS_ENABLED
+        value: "true"
+      - key: DOCVIEWER_LIBREOFFICE_PATH
+        value: /usr/bin/soffice
+      - key: DOCVIEWER_CONVERT_CONCURRENCY
+        value: "2"
+      - key: DOCVIEWER_DOCUMENT_RATE_MAX
+        value: "120"
+      - key: DOCVIEWER_DOWNLOAD_RATE_MAX
+        value: "30"
+      - key: DOCVIEWER_ANNOTATE_RATE_MAX
+        value: "180"
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: vedantalms-redis
+          property: connectionString
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+
+  - type: redis
+    name: vedantalms-redis
+    plan: starter
+    maxmemoryPolicy: allkeys-lru

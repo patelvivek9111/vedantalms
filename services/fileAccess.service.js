@@ -258,6 +258,7 @@ function verifyFileDownloadToken(fileAssetId, userId, token, { rootAccountId } =
 
 module.exports = {
   loadFileAsset,
+  resolveCourseContext,
   assertCanAccessFileAsset,
   createFileDownloadToken,
   verifyFileDownloadToken,

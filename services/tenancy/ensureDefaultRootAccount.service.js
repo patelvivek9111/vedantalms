@@ -124,24 +124,39 @@ async function ensureDefaultRootAccount() {
     }
   }
 
-  // Claim legacy institution grading policy
+  // Claim legacy institution grading policy (race-safe; unique on rootAccountId).
+  // If this root already has a policy, drop orphans — reassigning them causes E11000.
   const orphanPolicy = await InstitutionGradingPolicy.find({
     $or: [{ rootAccountId: null }, { rootAccountId: { $exists: false } }],
-  });
-  if (orphanPolicy.length) {
-    await InstitutionGradingPolicy.updateMany(
-      { _id: { $in: orphanPolicy.map((p) => p._id) } },
-      { $set: { rootAccountId: root._id, accountId: root._id } }
-    );
-  } else {
-    const hasPolicy = await InstitutionGradingPolicy.findOne({ rootAccountId: root._id });
-    if (!hasPolicy) {
-      await InstitutionGradingPolicy.create({
-        key: `account:${root._id}`,
-        rootAccountId: root._id,
-        accountId: root._id,
+  }).sort({ updatedAt: -1 });
+  const existingPolicy = await InstitutionGradingPolicy.findOne({ rootAccountId: root._id });
+  if (existingPolicy) {
+    if (orphanPolicy.length) {
+      await InstitutionGradingPolicy.deleteMany({
+        _id: { $in: orphanPolicy.map((p) => p._id) },
       });
     }
+  } else if (orphanPolicy.length) {
+    const [keep, ...extras] = orphanPolicy;
+    keep.rootAccountId = root._id;
+    keep.accountId = root._id;
+    keep.key = `account:${root._id}`;
+    try {
+      await keep.save();
+    } catch (err) {
+      if (err?.code !== 11000) throw err;
+      await InstitutionGradingPolicy.ensureForRootAccount(root._id);
+      await InstitutionGradingPolicy.deleteMany({
+        _id: { $in: orphanPolicy.map((p) => p._id) },
+      });
+    }
+    if (extras.length) {
+      await InstitutionGradingPolicy.deleteMany({
+        _id: { $in: extras.map((p) => p._id) },
+      });
+    }
+  } else {
+    await InstitutionGradingPolicy.ensureForRootAccount(root._id);
   }
 
   // Claim orphan courses only (single-tenant migration + test bootstrap).

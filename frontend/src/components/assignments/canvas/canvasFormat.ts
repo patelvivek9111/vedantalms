@@ -95,9 +95,11 @@ export function resolveCanvasSubmittingLabel(assignment: {
   isGradedQuiz?: boolean;
   quizSubmissionMode?: string;
   allowStudentUploads?: boolean;
+  isStudentAnnotation?: boolean;
   group?: string;
 }): string {
   if (assignment.isOfflineAssignment) return 'on paper';
+  if (assignment.isStudentAnnotation) return 'student annotation';
   if (assignment.isGradedQuiz && assignment.quizSubmissionMode === 'paper_upload') {
     return 'a file upload';
   }

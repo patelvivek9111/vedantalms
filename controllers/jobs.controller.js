@@ -10,6 +10,7 @@ exports.getJobStatus = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Job not found' });
     }
 
+    const hasDownload = Boolean(job.filePath && job.status === 'completed' && job.downloadToken);
     res.json({
       success: true,
       data: {
@@ -21,8 +22,13 @@ exports.getJobStatus = async (req, res) => {
         error: job.error,
         createdAt: job.createdAt,
         updatedAt: job.updatedAt,
-        hasDownload: Boolean(job.filePath && job.status === 'completed'),
+        hasDownload,
         downloadExpiresAt: job.downloadExpiresAt,
+        // Needed so the UI can trigger download after async jobs finish (enqueue may not include it).
+        downloadUrl: hasDownload
+          ? `/api/jobs/${job._id}/download?token=${encodeURIComponent(job.downloadToken)}`
+          : null,
+        fileName: hasDownload ? job.fileName || null : null,
       },
     });
   } catch (error) {

@@ -22,10 +22,18 @@ services:
       QUIZWAVE_DISTRIBUTED_TIMERS: 'true'
       PLANNER_UX_ENABLED: 'true'
       REDIS_URL: redis://redis:6379
+      # DocViewer (annotate + Office convert + multi-instance sessions)
+      DOCVIEWER_ANNOTATIONS_ENABLED: 'true'
+      DOCVIEWER_LIBREOFFICE_PATH: /usr/bin/soffice
+      DOCVIEWER_CONVERT_CONCURRENCY: '2'
+      DOCVIEWER_DOCUMENT_RATE_MAX: '120'
+      DOCVIEWER_DOWNLOAD_RATE_MAX: '30'
+      DOCVIEWER_ANNOTATE_RATE_MAX: '180'
     volumes:
       - lms-job-exports:/app/uploads/job-exports
       - lms-institution-exports:/app/uploads/exports/institution
       - lms-grade-archives:/app/uploads/archives/grade-snapshots
+      - lms-docviewer-converted:/app/uploads/docviewer-converted
     depends_on:
       redis:
         condition: service_healthy
@@ -118,3 +126,4 @@ volumes:
   lms-job-exports:
   lms-institution-exports:
   lms-grade-archives:
+  lms-docviewer-converted:

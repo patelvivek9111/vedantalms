@@ -46,8 +46,11 @@ npm run worker:grading-jobs   # BullMQ worker (requires REDIS_URL)
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `REDIS_URL` | — | BullMQ + Socket.IO adapter |
+| `REDIS_URL` | — | BullMQ + Socket.IO adapter + DocViewer shared sessions |
 | `REQUIRE_REDIS` | `false` | `/health/ready` fails if Redis adapter unavailable |
+| `DOCVIEWER_ANNOTATIONS_ENABLED` | `false` | Enable DocViewer annotate API (`true` in prod) |
+| `DOCVIEWER_LIBREOFFICE_PATH` | — | `soffice` path for Office→PDF (Docker: `/usr/bin/soffice`) |
+| `VITE_DOCVIEWER_ANNOTATIONS` | — | Frontend build-time flag (Vercel: `true`, then redeploy) |
 | `REQUIRE_JOB_QUEUE` | `false` | `/health/ready` fails if Redis missing for BullMQ |
 | `GRADING_ASYNC_STUDENT_THRESHOLD` | `50` | Auto-async finalize/recompute above this enrollment |
 | `JOB_DOWNLOAD_SECRET` | `JWT_SECRET` | HMAC for export download tokens |
@@ -79,7 +82,10 @@ Use before each production deployment.
 - [ ] `JWT_SECRET` is strong (not a default)
 - [ ] `MONGODB_URI` points to correct production database
 - [ ] `FRONTEND_URL` matches deployed frontend domain
-- [ ] `REDIS_URL` set if required for scale/queues
+- [ ] `REDIS_URL` set if required for scale/queues (`docker-compose.prod.yml` / `render.yaml` wire this)
+- [x] `DOCVIEWER_ANNOTATIONS_ENABLED=true` — baked into `Dockerfile`, `docker-compose.prod.yml`, `render.yaml`
+- [x] `VITE_DOCVIEWER_ANNOTATIONS=true` — baked into `vercel.json`, `frontend/.env.production`, Docker frontend build ARG
+- [x] LibreOffice for Office annotate — local `DOCVIEWER_LIBREOFFICE_PATH`; Docker image installs `soffice` at `/usr/bin/soffice`
 - [ ] Cloudinary (or cloud storage) credentials set for uploads
 
 ### 2) Predeploy validation
