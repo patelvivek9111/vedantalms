@@ -23,6 +23,10 @@ const {
   applyStudentAnnotationFields,
 } = require('../services/docviewer/studentAnnotation.service');
 const {
+  normalizePeerReviewFields,
+  applyPeerReviewFields,
+} = require('../services/peerReview/peerReviewConfig.service');
+const {
   parseQuizSubmissionMode,
   isPaperUploadQuiz,
   applyPaperUploadQuizFields,
@@ -154,6 +158,9 @@ exports.createAssignment = async (req, res) => {
     } catch (annErr) {
       return res.status(annErr.statusCode || 400).json({ message: annErr.message });
     }
+
+    const peerFields = normalizePeerReviewFields(req.body);
+    if (peerFields) applyPeerReviewFields(assignmentData, peerFields);
 
     const explicitPeriodId =
       req.body.gradingPeriodId !== undefined && req.body.gradingPeriodId
@@ -550,6 +557,18 @@ exports.updateAssignment = async (req, res) => {
     if (req.body.gradeReleaseMode !== undefined) assignment.gradeReleaseMode = req.body.gradeReleaseMode;
     if (req.body.defaultGradeHidden !== undefined) assignment.defaultGradeHidden = req.body.defaultGradeHidden === 'true' || req.body.defaultGradeHidden === true;
     if (req.body.isOfflineAssignment !== undefined) assignment.isOfflineAssignment = req.body.isOfflineAssignment === 'true' || req.body.isOfflineAssignment === true;
+    if (
+      req.body.peerReviews !== undefined ||
+      req.body.peer_reviews !== undefined ||
+      req.body.automaticPeerReviews !== undefined ||
+      req.body.peerReviewCount !== undefined ||
+      req.body.anonymousPeerReviews !== undefined ||
+      req.body.intraGroupPeerReviews !== undefined ||
+      req.body.peerReviewsAssignAt !== undefined
+    ) {
+      const peerFields = normalizePeerReviewFields(req.body, assignment);
+      if (peerFields) applyPeerReviewFields(assignment, peerFields);
+    }
     if (req.body.totalPoints !== undefined) assignment.totalPoints = req.body.totalPoints ? parseFloat(req.body.totalPoints) : 0;
     if (req.body.gradingPeriodId !== undefined && req.body.gradingPeriodId) {
       assignment.gradingPeriodId = req.body.gradingPeriodId;

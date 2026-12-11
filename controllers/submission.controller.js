@@ -447,6 +447,12 @@ exports.submitAssignment = async (req, res) => {
     });
     
     await submission.save();
+    try {
+      const peerReviewService = require('../services/peerReview/peerReview.service');
+      await peerReviewService.onSubmissionCreated(assignmentId);
+    } catch (_) {
+      /* never block submit */
+    }
     res.status(201).json(serializeSubmissionForApi(submission));
   } catch (error) {
     // If there's an error, delete any uploaded files
@@ -605,8 +611,13 @@ exports.createSubmission = async (req, res) => {
       await applySubmissionFiles(submission, assignmentDoc, req);
       await submission.save();
     }
-    
 
+    try {
+      const peerReviewService = require('../services/peerReview/peerReview.service');
+      await peerReviewService.onSubmissionCreated(assignment);
+    } catch (_) {
+      /* never block submit */
+    }
 
     const finalSubmission = await autoGradeSubmissionOnce(submission, assignmentDoc);
 

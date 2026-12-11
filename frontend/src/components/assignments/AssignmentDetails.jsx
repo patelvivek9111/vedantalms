@@ -8,6 +8,7 @@ import { safeFormatDate } from '../../utils/dateUtils';
 import { Lock, Unlock } from 'lucide-react';
 import { parseSubmissionAnswers } from '../../utils/submissionAnswers';
 import { API_URL } from '../../config';
+import ConfirmationModal from '../common/ConfirmationModal';
 
 const AssignmentDetails = () => {
   const { id } = useParams();
@@ -203,6 +204,15 @@ const AssignmentDetails = () => {
                 >
                   Grade Submissions
                 </button>
+                {assignment?.peerReviews && (
+                  <button
+                    onClick={() => navigate(`/assignments/${id}/peer-reviews`)}
+                    className="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-indigo-400"
+                    data-testid="peer-reviews-nav"
+                  >
+                    Peer Reviews
+                  </button>
+                )}
               </>
             )}
             {userRole === 'student' && (

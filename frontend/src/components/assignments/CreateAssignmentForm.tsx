@@ -148,6 +148,12 @@ interface FormData {
   defaultGradeHidden: boolean;
   lockAfterDue: boolean;
   isOfflineAssignment: boolean; // Offline/paper-based assignment (manual grade entry)
+  peerReviews: boolean;
+  automaticPeerReviews: boolean;
+  peerReviewCount: number;
+  anonymousPeerReviews: boolean;
+  intraGroupPeerReviews: boolean;
+  peerReviewsAssignAt: string;
 }
 
 interface GroupSet {
@@ -192,7 +198,13 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
     gradeReleaseMode: 'immediate',
     defaultGradeHidden: false,
     lockAfterDue: true,
-    isOfflineAssignment: false
+    isOfflineAssignment: false,
+    peerReviews: false,
+    automaticPeerReviews: false,
+    peerReviewCount: 1,
+    anonymousPeerReviews: false,
+    intraGroupPeerReviews: false,
+    peerReviewsAssignAt: '',
   });
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState('');
@@ -277,7 +289,13 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
         gradeReleaseMode: 'immediate',
         defaultGradeHidden: false,
         lockAfterDue: true,
-        isOfflineAssignment: false
+        isOfflineAssignment: false,
+        peerReviews: false,
+        automaticPeerReviews: false,
+        peerReviewCount: 1,
+        anonymousPeerReviews: false,
+        intraGroupPeerReviews: false,
+        peerReviewsAssignAt: '',
       });
       setTotalPointsInput('');
       setFieldErrors({});
@@ -464,7 +482,15 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
         gradeReleaseMode: assignmentData.gradeReleaseMode || 'immediate',
         defaultGradeHidden: Boolean(assignmentData.defaultGradeHidden),
         lockAfterDue: assignmentData.lockAfterDue !== false,
-        isOfflineAssignment: Boolean(assignmentData.isOfflineAssignment)
+        isOfflineAssignment: Boolean(assignmentData.isOfflineAssignment),
+        peerReviews: Boolean(assignmentData.peerReviews),
+        automaticPeerReviews: Boolean(assignmentData.automaticPeerReviews),
+        peerReviewCount: Number(assignmentData.peerReviewCount) || 1,
+        anonymousPeerReviews: Boolean(assignmentData.anonymousPeerReviews),
+        intraGroupPeerReviews: Boolean(assignmentData.intraGroupPeerReviews),
+        peerReviewsAssignAt: assignmentData.peerReviewsAssignAt
+          ? format(new Date(assignmentData.peerReviewsAssignAt), "yyyy-MM-dd'T'HH:mm")
+          : '',
       };
       
       setFormData(formDataToSet);
@@ -789,6 +815,12 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
       formDataToSend.append('defaultGradeHidden', formData.defaultGradeHidden.toString());
       formDataToSend.append('lockAfterDue', formData.lockAfterDue.toString());
       formDataToSend.append('isOfflineAssignment', formData.isOfflineAssignment.toString());
+      formDataToSend.append('peerReviews', formData.peerReviews.toString());
+      formDataToSend.append('automaticPeerReviews', formData.automaticPeerReviews.toString());
+      formDataToSend.append('peerReviewCount', String(formData.peerReviewCount || 1));
+      formDataToSend.append('anonymousPeerReviews', formData.anonymousPeerReviews.toString());
+      formDataToSend.append('intraGroupPeerReviews', formData.intraGroupPeerReviews.toString());
+      formDataToSend.append('peerReviewsAssignAt', formData.peerReviewsAssignAt || '');
       if (rubricDraft?.criteria?.length) {
         formDataToSend.append('rubric', JSON.stringify(rubricDraft));
         formDataToSend.append('useRubricForGrading', 'true');
@@ -1078,6 +1110,104 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
               </div>
             </FormFieldGroup>
 
+            {import.meta.env.VITE_PEER_REVIEWS !== 'false' && (
+              <FormFieldGroup
+                title="Peer reviews"
+                description="Require students to review each other's submissions after they submit"
+              >
+                <div className="space-y-3">
+                  <FormCheckboxOption
+                    id="peerReviews"
+                    checked={formData.peerReviews}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        peerReviews: e.target.checked,
+                        automaticPeerReviews: e.target.checked ? formData.automaticPeerReviews : false,
+                      })
+                    }
+                    title="Require peer reviews"
+                    description="Students review other students' work. Instructor grading stays separate."
+                  />
+                  {formData.peerReviews && (
+                    <>
+                      <div className="space-y-2 pl-1">
+                        <FormRadioOption
+                          id="peerManual"
+                          name="peerAssignMode"
+                          checked={!formData.automaticPeerReviews}
+                          onChange={() => setFormData({ ...formData, automaticPeerReviews: false })}
+                          title="Manually assign peer reviews"
+                          description="Use the Peer Reviews page to choose who reviews whom."
+                        />
+                        <FormRadioOption
+                          id="peerAuto"
+                          name="peerAssignMode"
+                          checked={formData.automaticPeerReviews}
+                          onChange={() => setFormData({ ...formData, automaticPeerReviews: true })}
+                          title="Automatically assign peer reviews"
+                          description="After students submit, assign reviews among submitters."
+                        />
+                      </div>
+                      {formData.automaticPeerReviews && (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                          <div>
+                            <label htmlFor="peerReviewCount" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                              Reviews per user
+                            </label>
+                            <input
+                              id="peerReviewCount"
+                              type="number"
+                              min={1}
+                              max={50}
+                              value={formData.peerReviewCount}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  peerReviewCount: Math.max(1, Number(e.target.value) || 1),
+                                })
+                              }
+                              className={`${FORM_SELECT} mt-1`}
+                            />
+                          </div>
+                          <DatePicker
+                            id="peerReviewsAssignAt"
+                            name="peerReviewsAssignAt"
+                            label="Assign reviews at (optional)"
+                            showTime={true}
+                            value={formData.peerReviewsAssignAt}
+                            onChange={(e) =>
+                              setFormData({ ...formData, peerReviewsAssignAt: e.target.value })
+                            }
+                          />
+                        </div>
+                      )}
+                      <FormCheckboxOption
+                        id="anonymousPeerReviews"
+                        checked={formData.anonymousPeerReviews}
+                        onChange={(e) =>
+                          setFormData({ ...formData, anonymousPeerReviews: e.target.checked })
+                        }
+                        title="Peer reviews appear anonymously"
+                        description="Hide student names from reviewers and reviewees. Instructors still see names."
+                      />
+                      {formData.isGroupAssignment && (
+                        <FormCheckboxOption
+                          id="intraGroupPeerReviews"
+                          checked={formData.intraGroupPeerReviews}
+                          onChange={(e) =>
+                            setFormData({ ...formData, intraGroupPeerReviews: e.target.checked })
+                          }
+                          title="Allow intra-group peer reviews"
+                          description="By default, automatic assignment excludes classmates in the same group."
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+              </FormFieldGroup>
+            )}
+
             {/* Graded quiz options */}
             {formData.isGradedQuiz && (
               <FormFieldGroup
@@ -1355,6 +1485,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                     setFormData({
                       ...formData,
                       isStudentAnnotation: e.target.checked,
+                      // Mutually exclusive with file uploads
                       allowStudentUploads: e.target.checked ? false : formData.allowStudentUploads,
                       annotatableAttachmentId: e.target.checked
                         ? formData.annotatableAttachmentId
@@ -1398,8 +1529,17 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 <FormCheckboxOption
                   id="allowStudentUploads"
                   checked={formData.allowStudentUploads}
-                  disabled={formData.isStudentAnnotation}
-                  onChange={(e) => setFormData({ ...formData, allowStudentUploads: e.target.checked })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      allowStudentUploads: e.target.checked,
+                      // Clicking uploads switches off student annotation so you can change modes
+                      isStudentAnnotation: e.target.checked ? false : formData.isStudentAnnotation,
+                      annotatableAttachmentId: e.target.checked
+                        ? ''
+                        : formData.annotatableAttachmentId,
+                    })
+                  }
                   title="Allow students to upload files"
                   description="Students can attach documents, images, or other files with their submission."
                 />

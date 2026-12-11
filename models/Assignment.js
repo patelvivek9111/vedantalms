@@ -199,6 +199,37 @@ const assignmentSchema = new mongoose.Schema({
     ref: 'CourseGradingPeriod',
     default: null,
   },
+  /**
+   * Canvas-style Peer Review (CAP-026).
+   * All defaults false/off so existing assignments are unchanged.
+   */
+  peerReviews: {
+    type: Boolean,
+    default: false,
+  },
+  automaticPeerReviews: {
+    type: Boolean,
+    default: false,
+  },
+  peerReviewCount: {
+    type: Number,
+    min: 1,
+    max: 50,
+    default: 1,
+  },
+  anonymousPeerReviews: {
+    type: Boolean,
+    default: false,
+  },
+  intraGroupPeerReviews: {
+    type: Boolean,
+    default: false,
+  },
+  /** When set with automaticPeerReviews, allocator waits until this time (else uses dueDate). */
+  peerReviewsAssignAt: {
+    type: Date,
+    default: null,
+  },
 }, {
   timestamps: true
 });

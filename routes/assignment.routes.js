@@ -61,4 +61,7 @@ router.get('/course/:courseId/group-assignments', protect, assignmentController.
 // Get assignment statistics (teacher/admin only)
 router.get('/:id/stats', protect, authorize(['teacher', 'admin']), assignmentController.getAssignmentStats);
 
+// Canvas-style Peer Reviews (nested under assignment)
+router.use('/:id/peer_reviews', require('./peerReview.routes'));
+
 module.exports = router; 

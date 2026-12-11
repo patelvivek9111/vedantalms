@@ -69,6 +69,12 @@ const AssignmentDetailsWrapper = lazyWithRetry(
 const AssignmentGradingWrapper = lazyWithRetry(
   () => import('./components/assignments/AssignmentGradingWrapper')
 );
+const PeerReviewsManager = lazyWithRetry(
+  () => import('./components/assignments/PeerReviewsManager')
+);
+const PeerReviewWorkbench = lazyWithRetry(
+  () => import('./components/assignments/PeerReviewWorkbench')
+);
 const DocViewerHarnessPage = lazyWithRetry(
   () => import('./features/docviewer/DocViewerHarnessPage')
 );
@@ -428,6 +434,22 @@ function AppContent() {
             element={
               <PrivateRoute allowedRoles={['teacher', 'admin']}>
                 {withRouteLoader(<AssignmentGradingWrapper />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/assignments/:id/peer-reviews"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'admin']}>
+                {withRouteLoader(<PeerReviewsManager />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/assignments/:id/peer-reviews/:prid"
+            element={
+              <PrivateRoute>
+                {withRouteLoader(<PeerReviewWorkbench />)}
               </PrivateRoute>
             }
           />

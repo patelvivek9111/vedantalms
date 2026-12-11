@@ -39,6 +39,7 @@ import { RubricViewer } from './RubricViewer';
 import { CanvasAssignmentShowHeader } from './canvas/CanvasAssignmentShowHeader';
 import { resolveCanvasAvailability } from './canvas/canvasFormat';
 import StudentSubmissionSidebar from './StudentSubmissionSidebar';
+import AssignedPeerReviewsPanel from './AssignedPeerReviewsPanel';
 
 interface ViewAssignmentProps {
   courseId?: string;
@@ -1426,6 +1427,9 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                   />
                 </div>
               ) : null}
+              {showStudentExperience && assignment?.peerReviews && id ? (
+                <AssignedPeerReviewsPanel assignmentId={String(id)} enabled />
+              ) : null}
             </div>
             <StudentSubmissionSidebar
               className="w-full md:sticky md:top-4"
@@ -1514,6 +1518,8 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                 </p>
               </div>
             )}
+
+            {/* Peer reviews for students live in the sidebar layout above (useStudentSidebarLayout). */}
 
             {/* Show teacher feedback files if student and files exist */}
             {isStudent && studentFeedbackFiles.length > 0 && (
@@ -2092,6 +2098,17 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                             <BarChart3 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                             <span>Grade Submissions</span>
                           </button>
+                          {assignment.peerReviews && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/assignments/${id}/peer-reviews`)}
+                              className="w-full text-left px-3 py-2 text-sm bg-indigo-50 dark:bg-indigo-900/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 rounded-md transition-colors flex items-center space-x-2 text-gray-900 dark:text-gray-100"
+                              data-testid="peer-reviews-quick-action"
+                            >
+                              <Users className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                              <span>Peer Reviews</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => navigate(`/assignments/${id}/edit`)}

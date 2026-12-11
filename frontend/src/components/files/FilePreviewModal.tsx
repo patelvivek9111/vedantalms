@@ -125,13 +125,23 @@ const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, open, onClose
     Promise.all([metaPromise, previewPromise])
       .then(([metaRes, previewRes]) => {
         let next = { ...base };
-        if (metaRes?.data?.success && metaRes.data.data) {
-          const m = metaRes.data.data;
+        // Axios body is { success, data }; tolerate either nested shape.
+        const body = metaRes?.data as
+          | { success?: boolean; data?: FileMetadata }
+          | FileMetadata
+          | undefined;
+        const m =
+          body && typeof body === 'object' && 'success' in body && body.success
+            ? body.data
+            : body && typeof body === 'object' && 'originalName' in body
+              ? (body as FileMetadata)
+              : undefined;
+        if (m) {
           next = {
             ...next,
             name: preferFileDisplayName(next.name, m.originalName),
-            mimeType: m.mimeType,
-            size: m.size,
+            mimeType: m.mimeType || next.mimeType,
+            size: m.size ?? next.size,
           };
         }
         setResolvedFile(next);
@@ -253,7 +263,9 @@ const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, open, onClose
         </p>
       )}
 
-      {!fileAssetId && !legacyDirectUrl ? (
+      {(previewLoading || isBlobLoading) && kind === 'unsupported' ? (
+        <LoadingInline label="Loading preview…" />
+      ) : !fileAssetId && !legacyDirectUrl ? (
         <UnsupportedFileBanner />
       ) : kind === 'image' ? (
         effectiveBlobUrl || (legacyFetchFailed && legacyDirectUrl) ? (

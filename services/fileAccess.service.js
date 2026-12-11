@@ -44,6 +44,27 @@ async function resolveCourseContext(asset) {
 }
 
 /**
+ * True when the user is an active peer-review assessor for this submission.
+ * Used only for read access (preview/download/stream/metadata) — not annotate.
+ */
+async function isAssignedPeerReviewerForSubmission(userId, submissionId, assignmentId) {
+  if (!userId || !submissionId) return false;
+  try {
+    const PeerReviewAllocation = require('../models/peerReviewAllocation.model');
+    const filter = {
+      assessor: userId,
+      submission: submissionId,
+      deletedAt: null,
+    };
+    if (assignmentId) filter.assignment = assignmentId;
+    const row = await PeerReviewAllocation.findOne(filter).select('_id').lean();
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Institutional access decision for FileAsset download/stream/metadata.
  */
 async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, rootAccountId } = {}) {
@@ -119,6 +140,15 @@ async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, root
     if (user.role === 'student') {
       if (!isEnrolledStudent(user, course)) throw accessDenied();
       if (sub && String(sub.student) !== String(user._id)) {
+        // Peer reviewers need read access to the submission they were assigned to review.
+        const allowedAsPeerReviewer = await isAssignedPeerReviewerForSubmission(
+          user._id,
+          sub._id,
+          sub.assignment
+        );
+        if (allowedAsPeerReviewer) {
+          return { asset, course };
+        }
         await ferpaAudit.recordFerpaEvent({
           actorId: user._id,
           action: 'ferpa_cross_student_attempt',
@@ -259,6 +289,7 @@ function verifyFileDownloadToken(fileAssetId, userId, token, { rootAccountId } =
 module.exports = {
   loadFileAsset,
   resolveCourseContext,
+  isAssignedPeerReviewerForSubmission,
   assertCanAccessFileAsset,
   createFileDownloadToken,
   verifyFileDownloadToken,
