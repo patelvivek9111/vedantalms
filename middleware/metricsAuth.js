@@ -1,10 +1,14 @@
 const { extractTokenFromRequest } = require('../utils/authCookie');
 const jwt = require('jsonwebtoken');
 
+const METRICS_ROLES = new Set(['admin', 'platform_admin']);
+
 /**
  * Protect /metrics, /health/ops, and /health/dependencies in production. Accepts METRICS_TOKEN bearer or admin JWT.
+ * A JWT is checked against the database (user exists, not suspended, session not revoked, role still admin),
+ * so a signed-out or demoted admin's old token no longer opens these endpoints.
  */
-function metricsAuth(req, res, next) {
+async function metricsAuth(req, res, next) {
   if (process.env.NODE_ENV !== 'production') {
     return next();
   }
@@ -20,16 +24,26 @@ function metricsAuth(req, res, next) {
     return res.status(401).send('Unauthorized');
   }
 
+  let allowed = false;
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    if (decoded.role === 'admin') {
-      return next();
+    if (decoded && decoded.id && !decoded.studentView && !decoded.impersonatorId) {
+      const User = require('../models/user.model');
+      const user = await User.findById(decoded.id).select('role accountStatus tokenVersion').lean();
+      allowed =
+        Boolean(user) &&
+        user.accountStatus !== 'suspended' &&
+        (decoded.tv ?? 0) === (user.tokenVersion || 0) &&
+        METRICS_ROLES.has(user.role);
     }
   } catch {
-    /* fall through */
+    allowed = false;
   }
 
-  return res.status(401).send('Unauthorized');
+  if (!allowed) {
+    return res.status(401).send('Unauthorized');
+  }
+  return next();
 }
 
 module.exports = { metricsAuth };
