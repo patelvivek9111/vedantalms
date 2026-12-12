@@ -1763,6 +1763,19 @@ exports.createOrUpdateManualGrade = async (req, res) => {
 }; 
 
 // Delete a submission
+function isSubmissionGraded(submission) {
+  return (
+    (submission.grade !== undefined && submission.grade !== null) ||
+    (submission.finalGrade !== undefined && submission.finalGrade !== null) ||
+    Boolean(submission.gradedAt) ||
+    Boolean(submission.gradedBy) ||
+    Boolean(submission.gradesReleasedAt) ||
+    submission.autoGraded === true ||
+    submission.teacherApproved === true ||
+    submission.excused === true
+  );
+}
+
 exports.deleteSubmission = async (req, res) => {
   try {
     
@@ -1787,6 +1800,12 @@ exports.deleteSubmission = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to delete this submission' });
     }
     if (!isOwnSubmission && (await denySubmissionCourseAccess(req, res, submission.assignment, 'submission.deleteSubmission'))) return;
+
+    // A student may withdraw their own ungraded work, but never a submission that
+    // has been graded, excused, approved or released: that would erase the grade record.
+    if (!isTeacher && isOwnSubmission && isSubmissionGraded(submission)) {
+      return res.status(403).json({ message: 'Graded submissions cannot be deleted. Ask your instructor.' });
+    }
 
     // Delete any uploaded files
     if (submission.files && submission.files.length > 0) {
