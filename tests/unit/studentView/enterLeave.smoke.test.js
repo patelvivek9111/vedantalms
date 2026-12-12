@@ -6,6 +6,7 @@ process.env.JWT_SECRET = 'student-view-smoke-secret';
 
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
+const { resolveJwtSecret } = require('../../../utils/jwtSecret');
 const { createMongoMemoryServer } = require('../../mongoMemoryServer');
 
 describe('Student View enter/leave smoke (Phase 7)', () => {
@@ -61,7 +62,7 @@ describe('Student View enter/leave smoke (Phase 7)', () => {
         courseId: course._id,
       });
       lastTestStudentId = String(entered.testStudent._id);
-      const decoded = jwt.verify(entered.token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(entered.token, resolveJwtSecret());
       expect(String(decoded.id)).toBe(lastTestStudentId);
       expect(decoded.studentView.sessionId).toBeTruthy();
 

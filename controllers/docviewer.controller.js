@@ -100,6 +100,9 @@ exports.downloadAnnotatedPdf = async (req, res) => {
       buildContentDisposition('attachment', result.filename)
     );
     res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Binary PDF built server-side, sent as an attachment with an explicit Content-Type: not HTML.
+    // nosemgrep: javascript.express.security.audit.xss.direct-response-write.direct-response-write
     res.send(result.buffer);
   } catch (error) {
     if (!res.headersSent) {

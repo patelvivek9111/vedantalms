@@ -7,6 +7,7 @@ process.env.JWT_SECRET = 'student-view-mustpass-secret';
 
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
+const { resolveJwtSecret } = require('../../../utils/jwtSecret');
 const { createMongoMemoryServer } = require('../../mongoMemoryServer');
 
 describe('Student View must-pass suite (Phase 7)', () => {
@@ -199,7 +200,7 @@ describe('Student View must-pass suite (Phase 7)', () => {
         sessionId: entered.session.id,
       },
     });
-    const decoded = jwt.verify(left.token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(left.token, resolveJwtSecret());
     expect(String(decoded.id)).toBe(String(teacherA._id));
     expect(decoded.studentView).toBeUndefined();
     expect(left.session.active).toBe(false);
@@ -361,7 +362,7 @@ describe('Student View must-pass suite (Phase 7)', () => {
           sessionId: entered.session.id,
         },
       },
-      process.env.JWT_SECRET,
+      resolveJwtSecret(),
       { expiresIn: '1h' }
     );
     const { res, next } = await runProtect(forged);
@@ -387,7 +388,7 @@ describe('Student View must-pass suite (Phase 7)', () => {
           sessionId: entered.session.id,
         },
       },
-      process.env.JWT_SECRET,
+      resolveJwtSecret(),
       { expiresIn: '1h' }
     );
     const { res, next } = await runProtect(mismatched);
