@@ -5,6 +5,7 @@ process.env.STUDENT_VIEW_ENABLED = 'true';
 process.env.JWT_SECRET = 'student-view-auth-unit-secret';
 
 const jwt = require('jsonwebtoken');
+const { resolveJwtSecret } = require('../../../utils/jwtSecret');
 const mongoose = require('mongoose');
 const { createMongoMemoryServer } = require('../../mongoMemoryServer');
 
@@ -97,7 +98,7 @@ describe('auth.protect studentView claim', () => {
           sessionId: String(session._id),
         },
       },
-      process.env.JWT_SECRET,
+      resolveJwtSecret(),
       { expiresIn: '1h' }
     );
 
@@ -132,7 +133,7 @@ describe('auth.protect studentView claim', () => {
           sessionId: String(session._id),
         },
       },
-      process.env.JWT_SECRET,
+      resolveJwtSecret(),
       { expiresIn: '1h' }
     );
 

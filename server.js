@@ -337,9 +337,13 @@ app.use('/api/auth', authLimiter);
 app.use(['/api/submissions', '/api/inbox', '/api/grades', '/api/upload'], writeLimiterUnlessRead);
 
 
-// Set default JWT secret if not in environment
-if (!process.env.JWT_SECRET && process.env.NODE_ENV !== 'production') {
-  process.env.JWT_SECRET = 'your-super-secret-jwt-key-123';
+// Resolve the JWT secret once at startup. Fails closed outside local development
+// (see utils/jwtSecret.js) so a deploy that forgets NODE_ENV cannot run on the dev secret.
+try {
+  process.env.JWT_SECRET = require('./utils/jwtSecret').resolveJwtSecret();
+} catch (err) {
+  console.error(`❌ Startup blocked: ${err.message}`);
+  process.exit(1);
 }
 process.env.JWT_EXPIRE = process.env.JWT_EXPIRE || '30d';
 const { isCloudinaryConfigured } = require('./utils/cloudinary');

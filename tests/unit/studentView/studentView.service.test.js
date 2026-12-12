@@ -6,6 +6,7 @@ process.env.JWT_SECRET = 'student-view-unit-test-secret';
 
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
+const { resolveJwtSecret } = require('../../../utils/jwtSecret');
 const { createMongoMemoryServer } = require('../../mongoMemoryServer');
 
 let mongoServer;
@@ -148,7 +149,7 @@ describe('studentView.service (Phases 0–1)', () => {
     expect(result.token).toBeTruthy();
     expect(result.testStudent.isTestStudent).toBe(true);
 
-    const decoded = jwt.verify(result.token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(result.token, resolveJwtSecret());
     expect(decoded.studentView.courseId).toBe(String(courseA._id));
     expect(decoded.studentView.instructorUserId).toBe(String(teacherA._id));
     expect(String(decoded.id)).toBe(result.testStudent._id);
@@ -185,7 +186,7 @@ describe('studentView.service (Phases 0–1)', () => {
       },
     });
     expect(left.session.active).toBe(false);
-    const decoded = jwt.verify(left.token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(left.token, resolveJwtSecret());
     expect(String(decoded.id)).toBe(String(teacherA._id));
     expect(decoded.role).toBe('teacher');
     expect(decoded.studentView).toBeUndefined();
