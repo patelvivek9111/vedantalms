@@ -18,6 +18,7 @@ exports.protect = async (req, res, next) => {
     });
   }
 
+  let tenantCtx;
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
@@ -154,13 +155,32 @@ exports.protect = async (req, res, next) => {
       isPlatformAdmin: req.isPlatformAdmin,
     };
     setRequestTenant(req, nextCtx);
-
-    return runWithTenant(nextCtx, () => next());
+    tenantCtx = nextCtx;
   } catch (err) {
+    const isTokenError =
+      err && ['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(err.name);
+    if (!isTokenError) {
+      // Database or other server-side failure: do not report it as a bad session,
+      // which would sign the user out of the app during an outage.
+      console.error('[auth.protect] Authentication check failed:', err && err.message);
+      return res.status(503).json({
+        success: false,
+        error: 'Unable to verify your session right now. Please try again.',
+      });
+    }
     return res.status(401).json({
       success: false,
       error: 'Not authorized to access this route',
     });
+  }
+
+  // Run the rest of the chain outside the auth try, so an error thrown by a later
+  // handler is not mistaken for an authentication failure. Hand it to Express's
+  // error handler instead of letting the promise reject (which would be unhandled).
+  try {
+    return runWithTenant(tenantCtx, () => next());
+  } catch (err) {
+    return next(err);
   }
 };
 
