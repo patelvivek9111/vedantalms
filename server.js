@@ -291,7 +291,9 @@ const generalLimiter = rateLimit({
 
 const authLimiter = rateLimit({
   windowMs: parseInt(process.env.AUTH_RATE_LIMIT_WINDOW_MS || `${15 * 60 * 1000}`, 10),
-  max: parseInt(process.env.AUTH_RATE_LIMIT_MAX || '30', 10),
+  // Per IP. Schools often share one public IP, so keep this high enough for a class
+  // logging in at once; per-account lockout in the login controller stops password guessing.
+  max: parseInt(process.env.AUTH_RATE_LIMIT_MAX || '200', 10),
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many authentication requests, try again later.' },
@@ -335,7 +337,18 @@ const writeLimiterUnlessRead = (req, res, next) => {
 };
 
 app.use('/api', generalLimiter);
-app.use('/api/auth', authLimiter);
+// Only the credential endpoints share the strict auth limit. /api/auth/me runs on every
+// page load and must not count against it (the general /api limiter still applies).
+app.use(
+  [
+    '/api/auth/login',
+    '/api/auth/register',
+    '/api/auth/forgot-password',
+    '/api/auth/reset-password',
+    '/api/auth/accept-invite',
+  ],
+  authLimiter
+);
 app.use(['/api/submissions', '/api/inbox', '/api/grades', '/api/upload'], writeLimiterUnlessRead);
 
 
