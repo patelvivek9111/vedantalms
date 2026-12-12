@@ -21,6 +21,8 @@ export interface Announcement {
   delayedUntil?: string;
   attachments?: Array<string | Record<string, unknown>>;
   fileAssets?: Array<string | Record<string, unknown>>;
+  /** Server-resolved file records (name, size, secure path), as assignments use. */
+  attachmentFiles?: Array<Record<string, unknown>>;
 }
 
 interface AnnouncementListProps {
@@ -83,7 +85,9 @@ const AnnouncementList: React.FC<AnnouncementListProps> = ({ announcements, onSe
                     {authorName}
                   </p>
                 ) : null}
-                <FileAttachmentChips files={a.fileAssets || a.attachments} />
+                <FileAttachmentChips
+                  attachmentSources={{ attachmentFiles: a.attachmentFiles, attachments: a.attachments, fileAssets: a.fileAssets }}
+                />
               </div>
               <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-slate-300 transition group-hover:text-indigo-500 dark:text-slate-600" />
             </button>
