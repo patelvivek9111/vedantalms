@@ -18,25 +18,27 @@ exports.searchUsers = async (req, res) => {
       });
     }
 
-    // Build $or conditions for name and email search
+    // Build $or conditions for name and email search.
+    // Escape user input so it is matched literally (prevents regex injection / ReDoS).
+    const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const orConditions = [];
     
     // If both name and email are provided with the same value, treat it as a general search
     if (email && name && email === name) {
       const searchTerm = email; // or name, they're the same
       orConditions.push(
-        { email: { $regex: searchTerm, $options: 'i' } },
-        { firstName: { $regex: searchTerm, $options: 'i' } },
-        { lastName: { $regex: searchTerm, $options: 'i' } }
+        { email: { $regex: escapeRegex(searchTerm), $options: 'i' } },
+        { firstName: { $regex: escapeRegex(searchTerm), $options: 'i' } },
+        { lastName: { $regex: escapeRegex(searchTerm), $options: 'i' } }
       );
     } else {
       // Handle individual parameters
       if (email) {
-        orConditions.push({ email: { $regex: email, $options: 'i' } });
+        orConditions.push({ email: { $regex: escapeRegex(email), $options: 'i' } });
       }
       if (name) {
-        orConditions.push({ firstName: { $regex: name, $options: 'i' } });
-        orConditions.push({ lastName: { $regex: name, $options: 'i' } });
+        orConditions.push({ firstName: { $regex: escapeRegex(name), $options: 'i' } });
+        orConditions.push({ lastName: { $regex: escapeRegex(name), $options: 'i' } });
       }
     }
 
@@ -67,14 +69,49 @@ exports.searchUsers = async (req, res) => {
 
 
     // Search for users with matching criteria (cap results — typeahead never needs thousands)
+    // Tenant scoping (COURSE_ACCESS_MODE): "enforce" limits results to the caller's school;
+    // "log" (default) keeps today's results but logs when other schools' users are returned.
+    const { getMode } = require('../services/courseAccess.service');
+    const accessMode = getMode();
+    const tenantId = req.rootAccountId || req.user?.rootAccountId;
+    const scopeToTenant = accessMode === 'enforce' && tenantId && req.user?.role !== 'platform_admin';
+    if (scopeToTenant) {
+      searchQuery.rootAccountId = tenantId;
+    }
+
     const users = await User.find(searchQuery)
-      .select('firstName lastName email role profilePicture')
+      .select('firstName lastName email role profilePicture rootAccountId')
       .limit(50);
+
+    if (accessMode === 'log' && tenantId && req.user?.role !== 'platform_admin') {
+      const crossTenant = users.filter(
+        (u) => u.rootAccountId && String(u.rootAccountId) !== String(tenantId)
+      ).length;
+      if (crossTenant > 0) {
+        const entry = {
+          event: 'course_access.denied',
+          mode: 'log',
+          route: 'user.searchUsers',
+          reason: 'cross_tenant',
+          userId: String(req.user._id),
+          role: req.user.role,
+          requestRootAccountId: String(tenantId),
+          crossTenantResults: crossTenant,
+          requestId: req.requestId,
+        };
+        if (req.log && typeof req.log.warn === 'function') req.log.warn(entry, 'course_access.denied');
+        else console.warn(JSON.stringify(entry));
+      }
+    }
     
 
     res.json({
       success: true,
-      data: users
+      data: users.map((u) => {
+        const row = u.toObject();
+        delete row.rootAccountId;
+        return row;
+      }),
     });
   } catch (err) {
     console.error('Search users error:', err);

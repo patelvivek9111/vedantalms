@@ -171,6 +171,7 @@ const buildHealthOpsPayload = () => {
       connectionErrors: socketEngineConnectionErrors
     },
     socketMetrics: getSocketMetrics(),
+    courseAccess: require('./services/courseAccess.service').getCourseAccessStats(),
     messagingSocketMetrics,
     notificationSocketMetrics,
     costGovernance: costGovernanceMetrics.buildRealtimeEfficiencySnapshot({
