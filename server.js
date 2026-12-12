@@ -638,6 +638,7 @@ const { protect } = require('./middleware/auth');
 const fileAssetService = require('./services/fileAsset.service');
 
 const chunkedUploadService = require('./services/chunkedUpload.service');
+const { checkUploadMetadata } = require('./services/uploadAccess.service');
 const expressRaw = express.raw({ type: 'application/octet-stream', limit: '10mb' });
 
 app.post('/api/upload/chunk/init', protect, async (req, res) => {
@@ -646,6 +647,7 @@ app.post('/api/upload/chunk/init', protect, async (req, res) => {
     if (!fileName || !fileSize || !totalChunks) {
       return res.status(400).json({ message: 'fileName, fileSize, and totalChunks required' });
     }
+    if (await checkUploadMetadata(req, res, { category, courseId, assignmentId }, 'upload.chunkInit')) return;
     const session = await chunkedUploadService.initSession({
       userId: req.user._id,
       fileName,
@@ -717,6 +719,11 @@ app.post('/api/upload', protect, upload.array('files', 10), async (req, res) => 
     const category = req.body.category || 'temporary';
     const courseId = req.body.courseId || null;
     const assignmentId = req.body.assignmentId || null;
+    if (await checkUploadMetadata(req, res, { category, courseId, assignmentId }, 'upload.create')) {
+      // Disk storage has already written the files; remove them when the upload is refused.
+      await Promise.all(req.files.map((f) => (f.path ? fs.promises.unlink(f.path).catch(() => {}) : null)));
+      return;
+    }
 
     const fileQuotaService = require('./services/fileQuota.service');
     const totalBytes = req.files.reduce((sum, f) => sum + (f.size || 0), 0);
