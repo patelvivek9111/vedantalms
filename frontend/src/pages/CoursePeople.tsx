@@ -13,6 +13,7 @@ interface Student {
   lastName: string;
   email: string;
   profilePicture?: string;
+  isTestStudent?: boolean;
 }
 
 interface EnrollmentRequest {

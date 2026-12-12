@@ -111,6 +111,7 @@ interface Assignment {
   displayMode?: 'single' | 'scrollable';
   showCorrectAnswers?: boolean;
   showStudentAnswers?: boolean;
+  peerReviews?: boolean;
   rubric?: {
     title?: string;
     pointsPossible?: number;
