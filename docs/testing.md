@@ -147,3 +147,18 @@ Answers only in `QUESTION_ACTIVE`; one answer per question; server `phaseStarted
 **Key files:** `config/quizwaveScoringConfig.js`, `services/quizScoringEngine.js`, `socket/quizwave.socket.js`, `tests/quizScoringEngine.test.js`
 
 **Manual smoke:** two students, fast vs slow correct answer, streak reset on wrong, scoreboard deltas, MVP badges on finish.
+
+---
+
+## Instructor Student View (CAP-009)
+
+Flags default **off**. Automated suite:
+
+```bash
+npx jest tests/unit/studentView --forceExit
+cd frontend && npx vitest run tests/unit/studentView
+```
+
+Must-pass: `tests/unit/studentView/mustPass.test.js` (MP-1…MP-12).  
+Smoke: `tests/unit/studentView/enterLeave.smoke.test.js` (enter/leave ×50).  
+Instructor help: [instructor_student_view.md](./instructor_student_view.md).

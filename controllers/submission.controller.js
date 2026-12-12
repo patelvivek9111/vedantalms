@@ -807,7 +807,7 @@ exports.getAssignmentSubmissions = async (req, res) => {
     const submissions = await Submission.find(query)
       .sort({ submittedAt: -1, _id: -1 })
       .limit(limit + 1)
-      .populate('student', 'firstName lastName email')
+      .populate('student', 'firstName lastName email isTestStudent')
       .populate('submittedBy', 'firstName lastName email')
       .populate({
         path: 'group',
@@ -826,6 +826,10 @@ exports.getAssignmentSubmissions = async (req, res) => {
     const data = await Promise.all(
       pageItems.map(async (submission) => {
         const row = serializeSubmissionForApi(submission);
+        if (submission.student?.isTestStudent) {
+          row.student = row.student || {};
+          row.student.isTestStudent = true;
+        }
         const clientFiles = await buildClientFileList(submission, req.user._id);
         row.clientFiles = clientFiles;
         // Match student submission payload so grading preview uses the same

@@ -15,7 +15,16 @@ const ENROLLMENT_STATUSES = [
   'rejected',
 ];
 
-const ENROLLMENT_TYPES = ['regular', 'audit', 'pass_fail', 'honors', 'credit', 'no_credit'];
+const ENROLLMENT_TYPES = [
+  'regular',
+  'audit',
+  'pass_fail',
+  'honors',
+  'credit',
+  'no_credit',
+  /** Canvas-style Test Student preview enrollment (Instructor Student View). */
+  'student_view',
+];
 
 const ENROLLMENT_ROLES = ['student', 'ta', 'teacher', 'observer'];
 

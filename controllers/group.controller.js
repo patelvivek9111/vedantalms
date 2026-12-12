@@ -113,6 +113,14 @@ exports.addGroupMember = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to modify group members' });
     }
 
+    // Phase 6: Test Student cannot be added to groups (Canvas VERIFIED_LIMITATION)
+    const User = require('../models/user.model');
+    const target = await User.findById(userId).select('isTestStudent').lean();
+    if (target?.isTestStudent) {
+      const { limitationJson } = require('../services/studentView/limitations.service');
+      return res.status(403).json(limitationJson('groups'));
+    }
+
     if (group.members.some((memberId) => String(memberId) === String(userId))) {
       return res.status(400).json({ message: 'User already in group' });
     }
@@ -135,6 +143,11 @@ exports.getMyGroups = async (req, res) => {
         success: false, 
         message: 'Authentication required' 
       });
+    }
+
+    const { isActingAsTestStudent, limitationJson } = require('../services/studentView/limitations.service');
+    if (isActingAsTestStudent(req)) {
+      return res.status(403).json(limitationJson('groups'));
     }
     
     const userId = req.user._id;

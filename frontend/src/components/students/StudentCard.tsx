@@ -11,6 +11,7 @@ interface StudentCardProps {
         lastName: string;
         email: string;
         profilePicture?: string;
+        isTestStudent?: boolean;
       }
     | null
     | undefined;
@@ -66,8 +67,18 @@ const StudentCard: React.FC<StudentCardProps> = ({
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[11px] font-semibold text-gray-900 dark:text-gray-100 sm:text-xs">
-          {student.firstName} {student.lastName}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <div className="truncate text-[11px] font-semibold text-gray-900 dark:text-gray-100 sm:text-xs">
+            {student.firstName} {student.lastName}
+          </div>
+          {student.isTestStudent ? (
+            <span
+              data-testid="test-student-badge"
+              className="shrink-0 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100"
+            >
+              Test Student
+            </span>
+          ) : null}
         </div>
         <div className="truncate text-[10px] text-gray-500 dark:text-gray-400 sm:text-[11px]">
           {student.email}

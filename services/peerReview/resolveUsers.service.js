@@ -25,7 +25,7 @@ async function resolveUsersByIds(ids = []) {
 
   const objectIds = unique.filter((id) => mongoose.Types.ObjectId.isValid(id));
   const users = await User.find({ _id: { $in: objectIds } })
-    .select('firstName lastName email')
+    .select('firstName lastName email isTestStudent')
     .lean();
 
   for (const u of users) {
@@ -34,6 +34,7 @@ async function resolveUsersByIds(ids = []) {
       firstName: u.firstName || '',
       lastName: u.lastName || '',
       email: u.email || '',
+      isTestStudent: u.isTestStudent === true,
     });
   }
 
@@ -60,6 +61,7 @@ function toPublicUser(user) {
     firstName: user.firstName || '',
     lastName: user.lastName || '',
     email: user.email || '',
+    ...(user.isTestStudent ? { isTestStudent: true } : {}),
   };
 }
 

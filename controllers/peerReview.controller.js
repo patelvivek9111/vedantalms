@@ -122,6 +122,10 @@ exports.autoAssignPeerReviews = async (req, res) => {
 
 exports.listMyPeerReviews = async (req, res) => {
   try {
+    const { isActingAsTestStudent, limitationJson } = require('../services/studentView/limitations.service');
+    if (isActingAsTestStudent(req)) {
+      return res.status(403).json(limitationJson('peer_reviews'));
+    }
     const assignment = await peerReviewService.loadAssignment(req.params.id);
     if (!assignment.peerReviews) {
       return res.json({ data: { allocations: [], config: { peerReviews: false } } });
@@ -286,6 +290,10 @@ exports.getPeerReviewForAssessor = async (req, res) => {
 
 exports.addPeerReviewComment = async (req, res) => {
   try {
+    const { isActingAsTestStudent, limitationJson } = require('../services/studentView/limitations.service');
+    if (isActingAsTestStudent(req)) {
+      return res.status(403).json(limitationJson('peer_reviews'));
+    }
     const row = await peerReviewService.addComment({
       allocationId: req.params.prid,
       authorId: req.user._id,
@@ -302,6 +310,10 @@ exports.addPeerReviewComment = async (req, res) => {
 
 exports.savePeerReviewRubric = async (req, res) => {
   try {
+    const { isActingAsTestStudent, limitationJson } = require('../services/studentView/limitations.service');
+    if (isActingAsTestStudent(req)) {
+      return res.status(403).json(limitationJson('peer_reviews'));
+    }
     const row = await peerReviewService.saveRubricAssessment({
       allocationId: req.params.prid,
       authorId: req.user._id,

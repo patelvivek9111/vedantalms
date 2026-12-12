@@ -98,7 +98,10 @@ async function recomputeAndPersistCourseClassAverage(courseId, options = {}) {
     .select('currentPercent student')
     .lean();
 
-  const enrolledIds = new Set((course.students || []).map(normalizeId));
+  const rawEnrolledIds = (course.students || []).map(normalizeId);
+  const { excludeTestStudentIds } = require('./studentView/testStudentFilter.service');
+  const enrolledList = await excludeTestStudentIds(rawEnrolledIds);
+  const enrolledIds = new Set(enrolledList);
   const validPercents = stored
     .filter((row) => enrolledIds.has(normalizeId(row.student)))
     .map((row) => row.currentPercent)
@@ -132,7 +135,8 @@ async function recomputeEntireCourse(courseId) {
   const policyMeta = await resolvePolicyMeta(course);
   const assignments = await loadCourseGradeAssignments(cid);
   const policyCache = new Map();
-  const studentIds = (course.students || []).map(normalizeId);
+  const { excludeTestStudentIds } = require('./studentView/testStudentFilter.service');
+  const studentIds = await excludeTestStudentIds((course.students || []).map(normalizeId));
 
   await Promise.all(
     studentIds.map((sid) =>

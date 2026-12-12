@@ -71,6 +71,22 @@ const userSchema = new mongoose.Schema({
     enum: ['active', 'suspended'],
     default: 'active',
   },
+  /**
+   * Synthetic Test Student used for Instructor Student View (course-scoped).
+   * Never flip a real instructor account to this; create a dedicated user instead.
+   */
+  isTestStudent: {
+    type: Boolean,
+    default: false,
+    index: true,
+  },
+  /** Course that owns this Test Student identity (when isTestStudent). */
+  testStudentCourseId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Course',
+    default: null,
+    index: true,
+  },
   bio: {
     type: String,
     default: '',

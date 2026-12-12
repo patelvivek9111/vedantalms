@@ -25,9 +25,15 @@ function normalizeStudentId(id) {
   return String(id);
 }
 
-async function resolveRosterStudentIds(course) {
-  const ids = await listActiveStudentIds(course._id, { rootAccountId: course.rootAccountId });
-  return (ids || []).map(normalizeStudentId);
+async function resolveRosterStudentIds(course, { includeTestStudents = true } = {}) {
+  const ids = await listActiveStudentIds(course._id, {
+    rootAccountId: course.rootAccountId,
+    includeTestStudents,
+  });
+  const normalized = (ids || []).map(normalizeStudentId);
+  if (!includeTestStudents || !normalized.length) return normalized;
+  const { orderIdsTestStudentsLast } = require('./studentView/testStudentFilter.service');
+  return orderIdsTestStudentsLast(normalized);
 }
 
 function buildPolicyMeta(resolved, snapshotBundle) {
@@ -108,7 +114,8 @@ async function computeCourseClassAverage(courseId) {
     throw err;
   }
 
-  const studentIds = await resolveRosterStudentIds(course);
+  // Class averages must not include Student View Test Student scores (Phase 4).
+  const studentIds = await resolveRosterStudentIds(course, { includeTestStudents: false });
   if (studentIds.length === 0) {
     return { average: null, studentCount: 0, gradedCount: 0 };
   }
@@ -209,7 +216,7 @@ async function getCourseGradebookPage(
   const studentIds = await resolveRosterStudentIds(course);
   const rosterUsers = studentIds.length
     ? await User.find({ _id: { $in: studentIds } })
-        .select('firstName lastName email profilePicture')
+        .select('firstName lastName email profilePicture isTestStudent')
         .lean()
     : [];
   const byId = new Map(rosterUsers.map((u) => [String(u._id), u]));

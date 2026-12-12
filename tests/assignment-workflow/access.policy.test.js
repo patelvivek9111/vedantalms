@@ -16,6 +16,7 @@ const gradeLifecycleService = require('../../services/gradeLifecycle.service');
 const access = require('../../services/assignmentAccess.service');
 
 const student = { _id: 'student1', role: 'student' };
+const testStudent = { _id: 'sv1', role: 'student', isTestStudent: true };
 const teacher = { _id: 'teacher1', role: 'teacher' };
 const ta = { _id: 'ta1', role: 'teaching_assistant' };
 const now = new Date('2026-01-15T12:00:00.000Z');
@@ -106,6 +107,28 @@ describe('assignment access policy', () => {
       }
     }
   );
+
+  it('P3-T1: Test Student cannot view unpublished assignment', async () => {
+    mockContext({
+      assignmentPublished: false,
+      coursePatch: { students: ['student1', 'sv1'] },
+    });
+    await expect(
+      access.assertStudentCanViewAssignment(testStudent, 'assignment1', { now })
+    ).rejects.toMatchObject({ code: 'ASSIGNMENT_NOT_PUBLISHED' });
+  });
+
+  it('P3-T3: Test Student can view published assignment', async () => {
+    mockContext({
+      assignmentPublished: true,
+      coursePatch: { students: ['student1', 'sv1'] },
+    });
+    await expect(
+      access.assertStudentCanViewAssignment(testStudent, 'assignment1', { now })
+    ).resolves.toMatchObject({
+      assignment: expect.objectContaining({ _id: 'assignment1' }),
+    });
+  });
 
   it('blocks student submission after finalized course term', async () => {
     mockContext();

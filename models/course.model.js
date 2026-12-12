@@ -229,7 +229,8 @@ const courseSchema = new mongoose.Schema({
             id: { type: String, required: true },
             label: { type: String, required: true },
             visible: { type: Boolean, default: true },
-            order: { type: Number, required: true }
+            order: { type: Number, required: true },
+            _id: false,
           }
         ],
         default: [
@@ -259,6 +260,7 @@ const courseSchema = new mongoose.Schema({
           assignments: { type: Boolean, default: true },
           quizzes: { type: Boolean, default: true },
           quizwave: { type: Boolean, default: true },
+          rubrics: { type: Boolean, default: false },
           discussions: { type: Boolean, default: true },
           announcements: { type: Boolean, default: true },
           polls: { type: Boolean, default: true },
@@ -267,7 +269,8 @@ const courseSchema = new mongoose.Schema({
           attendance: { type: Boolean, default: true },
           grades: { type: Boolean, default: true },
           gradebook: { type: Boolean, default: false },
-          students: { type: Boolean, default: true }
+          students: { type: Boolean, default: true },
+          _id: false,
         },
         default: {
           overview: true,
@@ -277,6 +280,7 @@ const courseSchema = new mongoose.Schema({
           assignments: true,
           quizzes: true,
           quizwave: true,
+          rubrics: false,
           discussions: true,
           announcements: true,
           polls: true,
@@ -287,7 +291,8 @@ const courseSchema = new mongoose.Schema({
           gradebook: false,
           students: true
         }
-      }
+      },
+      _id: false,
     },
     default: {
       items: [

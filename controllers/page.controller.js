@@ -110,14 +110,17 @@ exports.getPagesByModule = async (req, res) => {
       });
     }
 
-    const isStudent = req.user.role === 'student';
+    const {
+      treatAsStudent,
+      studentPageListQuery,
+    } = require('../services/studentView/visibility.service');
+    const isStudent = treatAsStudent(req);
     let pages;
     if (isStudent) {
       if (!module.published) {
         pages = [];
       } else {
-        // Return all pages, ignore page.published for students if module is published
-        pages = await Page.find({ module: moduleId });
+        pages = await Page.find({ module: moduleId, ...studentPageListQuery(true) });
       }
     } else {
       // Teacher/admin: return all pages
@@ -156,6 +159,32 @@ exports.getPageById = async (req, res) => {
     if (!page) {
       return res.status(404).json({ success: false, message: 'Page not found' });
     }
+
+    const {
+      treatAsStudent,
+      assertStudentPageReadable,
+    } = require('../services/studentView/visibility.service');
+    const isStudent = treatAsStudent(req);
+    if (isStudent && page.module) {
+      const Module = require('../models/module.model');
+      const parentModule = await Module.findById(page.module).select('published').lean();
+      const readable = assertStudentPageReadable(isStudent, page, parentModule);
+      if (!readable.ok) {
+        return res.status(readable.status).json({
+          success: false,
+          message: readable.message,
+        });
+      }
+    } else if (isStudent) {
+      const readable = assertStudentPageReadable(isStudent, page, null);
+      if (!readable.ok) {
+        return res.status(readable.status).json({
+          success: false,
+          message: readable.message,
+        });
+      }
+    }
+
     res.json({ success: true, data: page });
   } catch (err) {
     console.error('Get page error:', err);

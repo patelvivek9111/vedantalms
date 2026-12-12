@@ -47,16 +47,18 @@ exports.getModulesByCourse = async (req, res) => {
       });
     }
 
-    const isStudent = req.user.role === 'student';
+    const { treatAsStudent, studentModuleQuery } = require('../services/studentView/visibility.service');
+    const isStudent = treatAsStudent(req);
     const modules = await Module.find({
       course: req.params.courseId,
-      ...(isStudent ? { published: true } : {})
+      ...studentModuleQuery(isStudent),
     })
       .sort({ createdAt: 1 })
       // List view only needs titles — full HTML content is loaded per-page on open.
       .populate({
         path: 'pages',
-        select: 'title attachments fileAssets createdAt updatedAt published'
+        select: 'title attachments fileAssets createdAt updatedAt published',
+        ...(isStudent ? { match: { published: true } } : {}),
       });
     res.json({ 
       success: true, 
@@ -85,17 +87,29 @@ exports.getModuleById = async (req, res) => {
       });
     }
 
+    const { treatAsStudent, assertStudentModuleReadable } = require('../services/studentView/visibility.service');
+    const isStudent = treatAsStudent(req);
+
     const module = await Module.findById(req.params.id)
       .populate('course', 'title')
       .populate({
         path: 'pages',
-        select: 'title content attachments createdAt updatedAt'
+        select: 'title content attachments createdAt updatedAt published',
+        ...(isStudent ? { match: { published: true } } : {}),
       });
 
     if (!module) {
       return res.status(404).json({
         success: false,
         message: 'Module not found'
+      });
+    }
+
+    const readable = assertStudentModuleReadable(isStudent, module);
+    if (!readable.ok) {
+      return res.status(readable.status).json({
+        success: false,
+        message: readable.message,
       });
     }
 

@@ -12,6 +12,12 @@ const viteE2eEnv = {
   VITE_USE_SAME_ORIGIN_API: 'true',
   VITE_PROXY_TARGET: apiProxyTarget,
   VITE_SOCKET_ORIGIN: apiProxyTarget,
+  // Student View chrome (CAP-009). Enable via E2E_STUDENT_VIEW=1 or VITE_STUDENT_VIEW=true.
+  VITE_STUDENT_VIEW:
+    process.env.VITE_STUDENT_VIEW ||
+    (process.env.E2E_STUDENT_VIEW === '1' || process.env.E2E_STUDENT_VIEW === 'true'
+      ? 'true'
+      : 'false'),
 };
 if (fs.existsSync(e2eEnvLocal)) {
   for (const line of fs.readFileSync(e2eEnvLocal, 'utf8').split(/\r?\n/)) {
@@ -57,7 +63,12 @@ export default defineConfig({
         command: `npx vite --host 127.0.0.1 --port ${frontendPort}`,
         cwd: frontendDir,
         url: frontendBaseURL,
-        reuseExistingServer: true,
+        // When Student View E2E forces VITE_STUDENT_VIEW, prefer a fresh Vite so the flag applies.
+        reuseExistingServer: !(
+          process.env.E2E_STUDENT_VIEW === '1' ||
+          process.env.E2E_STUDENT_VIEW === 'true' ||
+          String(process.env.VITE_STUDENT_VIEW || '').toLowerCase() === 'true'
+        ),
         timeout: 120_000,
         env: viteE2eEnv,
       },

@@ -1172,6 +1172,27 @@ exports.updateSidebarConfig = async (req, res) => {
 
     const { items, studentVisibility } = req.body;
 
+    const validVisibilityKeys = [
+      'overview',
+      'syllabus',
+      'modules',
+      'pages',
+      'assignments',
+      'quizzes',
+      'quizwave',
+      'rubrics',
+      'discussions',
+      'announcements',
+      'polls',
+      'groups',
+      'meetings',
+      'attendance',
+      'grades',
+      'gradebook',
+      'students',
+    ];
+
+    let normalizedItems = null;
     // Validate items if provided
     if (items) {
       if (!Array.isArray(items)) {
@@ -1181,70 +1202,55 @@ exports.updateSidebarConfig = async (req, res) => {
         });
       }
 
-      // Validate each item
+      // Validate each item (coerce order; ignore unknown fields like Mongo _id)
+      const cleaned = [];
       for (const item of items) {
-        if (!item.id || !item.label || typeof item.visible !== 'boolean' || typeof item.order !== 'number') {
+        const id = item?.id != null ? String(item.id).trim() : '';
+        const label = item?.label != null ? String(item.label).trim() : '';
+        const visible = Boolean(item?.visible);
+        const order = Number(item?.order);
+        if (!id || !label || !Number.isFinite(order)) {
           return res.status(400).json({
             success: false,
             message: 'Each item must have id, label, visible (boolean), and order (number)'
           });
         }
+        cleaned.push({ id, label, visible, order });
       }
 
-      // Check for duplicate orders
-      const orders = items.map(item => item.order);
-      if (new Set(orders).size !== orders.length) {
-        return res.status(400).json({
-          success: false,
-          message: 'Item orders must be unique'
-        });
-      }
+      // Stable unique orders: sort by incoming order, then reindex 0..n-1
+      cleaned.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+      normalizedItems = cleaned.map((item, index) => ({
+        id: item.id,
+        label: item.label,
+        visible: item.visible,
+        order: index,
+      }));
     }
 
-    // Validate studentVisibility if provided
-    if (studentVisibility) {
-      const validKeys = [
-        'overview',
-        'syllabus',
-        'modules',
-        'pages',
-        'assignments',
-        'quizzes',
-        'quizwave',
-        'discussions',
-        'announcements',
-        'polls',
-        'groups',
-        'meetings',
-        'attendance',
-        'grades',
-        'gradebook',
-        'students',
-      ];
-
-      for (const key of Object.keys(studentVisibility)) {
-        if (!validKeys.includes(key)) {
-          return res.status(400).json({
-            success: false,
-            message: `Invalid key in studentVisibility: ${key}`
-          });
-        }
+    let normalizedVisibility = null;
+    // Validate studentVisibility if provided — strip Mongo subdoc `_id` / unknown keys
+    if (studentVisibility && typeof studentVisibility === 'object') {
+      normalizedVisibility = {};
+      for (const key of validVisibilityKeys) {
+        if (!Object.prototype.hasOwnProperty.call(studentVisibility, key)) continue;
         if (typeof studentVisibility[key] !== 'boolean') {
           return res.status(400).json({
             success: false,
             message: `studentVisibility.${key} must be a boolean`
           });
         }
+        normalizedVisibility[key] = studentVisibility[key];
       }
     }
 
     // Update the sidebar configuration
     const updateData = {};
-    if (items) {
-      updateData['sidebarConfig.items'] = items;
+    if (normalizedItems) {
+      updateData['sidebarConfig.items'] = normalizedItems;
     }
-    if (studentVisibility) {
-      updateData['sidebarConfig.studentVisibility'] = studentVisibility;
+    if (normalizedVisibility) {
+      updateData['sidebarConfig.studentVisibility'] = normalizedVisibility;
     }
 
     const updatedCourse = await Course.findByIdAndUpdate(

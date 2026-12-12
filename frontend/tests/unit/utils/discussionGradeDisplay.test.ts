@@ -46,6 +46,48 @@ describe('resolveStudentDiscussionEarnedScore', () => {
     ).toBe(72);
   });
 
+  it('does not show another student\'s lone grade when viewer id does not match', () => {
+    expect(
+      resolveStudentDiscussionEarnedScore(
+        {
+          studentGrades: [
+            {
+              student: 'other-student',
+              grade: 10,
+              gradeVisibility: { scoreVisible: true },
+            },
+          ],
+        },
+        'test-student'
+      )
+    ).toBeNull();
+  });
+
+  it('ignores top-level grade when studentGrades has no row for the viewer', () => {
+    expect(
+      resolveStudentDiscussionEarnedScore(
+        {
+          grade: 10,
+          studentGrades: [{ student: 'other-student', grade: 10 }],
+        },
+        'test-student'
+      )
+    ).toBeNull();
+  });
+
+  it('uses hoisted grade when studentGrades was redacted for the viewer', () => {
+    expect(
+      resolveStudentDiscussionEarnedScore(
+        {
+          grade: 10,
+          studentGrades: [],
+          gradeVisibility: { scoreVisible: true },
+        },
+        'test-student'
+      )
+    ).toBe(10);
+  });
+
   it('matches student id stored as a bare ObjectId string', () => {
     const studentId = '507f1f77bcf86cd799439011';
     expect(

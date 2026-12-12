@@ -975,8 +975,11 @@ const ThreadView: React.FC = () => {
   };
 
   useEffect(() => {
+    // Clear instructor grade rows before refetch when entering Student View.
+    setLoading(true);
+    setThread(null);
     fetchThreadAndStudents();
-  }, [resolvedCourseId, threadId, groupId, user?._id]);
+  }, [resolvedCourseId, threadId, groupId, user?._id, user?.role]);
 
   useEffect(() => {
     if (!thread?._id) return;

@@ -177,6 +177,10 @@ exports.getConversations = async (req, res) => {
 // Start a new conversation
 exports.createConversation = async (req, res) => {
   try {
+    const { limitationJson, isActingAsTestStudent } = require('../services/studentView/limitations.service');
+    if (isActingAsTestStudent(req)) {
+      return res.status(403).json(limitationJson('inbox'));
+    }
     const { subject, participantIds, body, sendIndividually, course, attachments, fileAssetIds } = req.body;
     const userId = req.user._id;
 
@@ -449,6 +453,10 @@ exports.getMessages = async (req, res) => {
 // Send a new message in a conversation
 exports.sendMessage = async (req, res) => {
   try {
+    const { limitationJson, isActingAsTestStudent } = require('../services/studentView/limitations.service');
+    if (isActingAsTestStudent(req)) {
+      return res.status(403).json(limitationJson('inbox'));
+    }
     const { conversationId } = req.params;
     const validation = validateObjectId(conversationId, 'conversation ID');
     if (!validation.valid) {

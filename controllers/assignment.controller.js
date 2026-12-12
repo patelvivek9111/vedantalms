@@ -232,7 +232,11 @@ exports.createAssignment = async (req, res) => {
 // Get all assignments for a module
 exports.getModuleAssignments = async (req, res) => {
   try {
-    const isStudent = req.user.role === 'student';
+    const {
+      treatAsStudent,
+      studentAssignmentListQuery,
+    } = require('../services/studentView/visibility.service');
+    const isStudent = treatAsStudent(req);
     if (isStudent) {
       const moduleDoc = await Module.findById(req.params.moduleId).select('published').lean();
       if (!moduleDoc || moduleDoc.published === false) {
@@ -242,7 +246,7 @@ exports.getModuleAssignments = async (req, res) => {
     const now = new Date();
     const assignments = await Assignment.find({
       module: req.params.moduleId,
-      ...(isStudent ? { published: true, availableFrom: { $lte: now } } : {})
+      ...studentAssignmentListQuery(isStudent, now),
     })
       .populate('createdBy', 'firstName lastName profilePicture')
       .sort({ createdAt: -1 });
@@ -266,10 +270,15 @@ exports.getCourseModuleAssignmentsBulk = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(courseId)) {
       return res.status(400).json({ message: 'Invalid course ID' });
     }
-    const isStudent = req.user.role === 'student';
+    const {
+      treatAsStudent,
+      studentModuleQuery,
+      studentAssignmentListQuery,
+    } = require('../services/studentView/visibility.service');
+    const isStudent = treatAsStudent(req);
     const modules = await Module.find({
       course: courseId,
-      ...(isStudent ? { published: true } : {}),
+      ...studentModuleQuery(isStudent),
     }).select('_id').lean();
     const moduleIds = modules.map((m) => m._id);
     const byModuleId = {};
@@ -282,7 +291,7 @@ exports.getCourseModuleAssignmentsBulk = async (req, res) => {
     const now = new Date();
     const query = {
       module: { $in: moduleIds },
-      ...(isStudent ? { published: true, availableFrom: { $lte: now } } : {})
+      ...studentAssignmentListQuery(isStudent, now),
     };
     const assignments = await Assignment.find(query)
       .populate('createdBy', 'firstName lastName profilePicture')
@@ -885,7 +894,8 @@ exports.getGroupSetAssignments = async (req, res) => {
 exports.getCourseGroupAssignments = async (req, res) => {
   try {
     const courseId = req.params.courseId;
-    const isStudent = req.user.role === 'student';
+    const { treatAsStudent } = require('../services/studentView/visibility.service');
+    const isStudent = treatAsStudent(req);
     // Find all group assignments for the course by finding assignments with groupSet
     // that belongs to the course
     const assignments = await Assignment.find({
@@ -995,9 +1005,15 @@ exports.getAssignmentStats = async (req, res) => {
     }
 
     // Get all submissions for this assignment
-    const submissions = await Submission.find({ assignment: assignmentId })
-      .populate('student', 'firstName lastName')
+    const allSubmissions = await Submission.find({ assignment: assignmentId })
+      .populate('student', 'firstName lastName isTestStudent')
       .populate('group', 'name');
+
+    // Phase 4: exclude Student View Test Student from analytics aggregates
+    const {
+      excludeTestStudentSubmissions,
+    } = require('../services/studentView/testStudentFilter.service');
+    const submissions = excludeTestStudentSubmissions(allSubmissions);
 
     // Calculate basic statistics
     const totalStudents = submissions.length;

@@ -23,6 +23,7 @@ import { MobileKeyboardProvider } from './contexts/MobileKeyboardContext';
 import { QueryProvider } from './providers/QueryProvider';
 import SkipToMain from './design-system/SkipToMain';
 import NetworkOfflineBanner from './design-system/NetworkOfflineBanner';
+import StudentViewGlobalChrome from './components/course/StudentViewGlobalChrome';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useMessagingSocketConnection } from './hooks/inbox/useMessagingSocketConnection';
 import { useNotificationSocketConnection } from './hooks/notifications/useNotificationSocketConnection';
@@ -290,6 +291,7 @@ function AppContent() {
     >
       {isAuthenticated && <SkipToMain />}
       {isAuthenticated && offline && <NetworkOfflineBanner />}
+      {isAuthenticated && <StudentViewGlobalChrome />}
       {isAuthenticated && <GlobalSidebar />}
       {isAuthenticated && !hideMobileBottomNav && <BottomNav />}
       <main

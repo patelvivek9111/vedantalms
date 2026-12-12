@@ -29,8 +29,9 @@ exports.getAnnouncementsByCourse = async (req, res) => {
 
     let query = { course: courseId };
     const groupsetId = req.query.groupset;
-    // Only filter for students
-    if (req.user && req.user.role === 'student') {
+    // Only filter for students (includes Instructor Student View act-as)
+    const { treatAsStudent } = require('../services/studentView/visibility.service');
+    if (req.user && treatAsStudent(req)) {
       const now = new Date();
       if (groupsetId) {
         query = { ...query, postTo: 'groupset', groupset: groupsetId };

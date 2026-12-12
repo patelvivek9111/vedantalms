@@ -4,6 +4,13 @@ import { disconnectMessagingSocket } from '../utils/messagingSocket';
 import { clearDownloadTokenCache } from '../services/fileUploadApi';
 import { setMemoryAuthToken } from '../utils/authToken';
 
+export interface StudentViewClaim {
+  courseId?: string;
+  testStudentUserId?: string;
+  instructorUserId?: string;
+  sessionId?: string;
+}
+
 export interface User {
   _id: string;
   firstName: string;
@@ -13,6 +20,10 @@ export interface User {
   bio?: string;
   profilePicture?: string;
   rootAccountId?: string | null;
+  /** Synthetic Test Student used by Instructor Student View */
+  isTestStudent?: boolean;
+  /** Present while JWT carries a course-scoped studentView claim */
+  studentView?: StudentViewClaim | null;
 }
 
 interface AuthContextType {
@@ -40,6 +51,17 @@ if (import.meta.hot && hotData) {
 }
 
 function mapUser(userData: Record<string, unknown>): User {
+  const rawClaim = userData.studentView;
+  let studentView: StudentViewClaim | null = null;
+  if (rawClaim && typeof rawClaim === 'object') {
+    const c = rawClaim as Record<string, unknown>;
+    studentView = {
+      courseId: c.courseId ? String(c.courseId) : undefined,
+      testStudentUserId: c.testStudentUserId ? String(c.testStudentUserId) : undefined,
+      instructorUserId: c.instructorUserId ? String(c.instructorUserId) : undefined,
+      sessionId: c.sessionId ? String(c.sessionId) : undefined,
+    };
+  }
   return {
     _id: String(userData.id || userData._id),
     firstName: String(userData.firstName),
@@ -49,6 +71,8 @@ function mapUser(userData: Record<string, unknown>): User {
     bio: String(userData.bio || ''),
     profilePicture: String(userData.profilePicture || ''),
     rootAccountId: userData.rootAccountId ? String(userData.rootAccountId) : null,
+    isTestStudent: Boolean(userData.isTestStudent),
+    studentView,
   };
 }
 

@@ -75,12 +75,25 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+function isStudentViewSessionEndedError(error: {
+  response?: { data?: { error?: string; message?: string } };
+}): boolean {
+  const msg = String(error.response?.data?.error || error.response?.data?.message || '');
+  return /Student View session has ended/i.test(msg);
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       const requestUrl = error.config?.url;
-      if (!isSessionBootstrapRequest(requestUrl) && !isPublicAppPath()) {
+      // Leave Student View closes the session while in-flight SV Bearer requests may still
+      // land as 401. Do not hard-redirect to /login — Leave swaps back to the instructor JWT.
+      if (
+        !isSessionBootstrapRequest(requestUrl) &&
+        !isPublicAppPath() &&
+        !isStudentViewSessionEndedError(error)
+      ) {
         window.location.href = '/login';
       }
     }

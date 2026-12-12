@@ -54,6 +54,85 @@ exports.protect = async (req, res, next) => {
       req.isImpersonating = true;
     }
 
+    // Instructor Student View (course-scoped act-as Test Student) — separate from platform impersonation.
+    if (decoded.studentView && decoded.studentView.instructorUserId) {
+      const { isStudentViewEnabled } = require('../services/studentView/flags.service');
+      if (!isStudentViewEnabled()) {
+        return res.status(403).json({
+          success: false,
+          error: 'Student View is disabled on this platform',
+        });
+      }
+      const StudentViewSession = require('../models/studentViewSession.model');
+      const sessionId = decoded.studentView.sessionId;
+      let sessionActive = true;
+      if (sessionId) {
+        const session = await StudentViewSession.findById(sessionId).select('active courseId').lean();
+        if (!session || !session.active) {
+          return res.status(401).json({
+            success: false,
+            error: 'Student View session has ended. Please sign in again or re-enter Student View.',
+          });
+        }
+        if (
+          decoded.studentView.courseId &&
+          String(session.courseId) !== String(decoded.studentView.courseId)
+        ) {
+          return res.status(401).json({
+            success: false,
+            error: 'Student View session is invalid for this course.',
+          });
+        }
+      }
+      const instructor = await User.findById(decoded.studentView.instructorUserId);
+      if (!instructor) {
+        return res.status(401).json({
+          success: false,
+          error: 'Student View instructor not found',
+        });
+      }
+      if (instructor.accountStatus === 'suspended') {
+        return res.status(403).json({
+          success: false,
+          error: 'Your account has been suspended. Please contact an administrator.',
+        });
+      }
+      // Phase 7 hardening: claim must bind to Test Student identity only (never a real student).
+      const claimTestStudentId = decoded.studentView.testStudentUserId
+        ? String(decoded.studentView.testStudentUserId)
+        : null;
+      if (!claimTestStudentId || String(decoded.id) !== claimTestStudentId) {
+        return res.status(401).json({
+          success: false,
+          error: 'Student View token identity is invalid.',
+        });
+      }
+      if (!user.isTestStudent || String(user._id) !== claimTestStudentId) {
+        return res.status(401).json({
+          success: false,
+          error: 'Student View token must act as the course Test Student.',
+        });
+      }
+      if (
+        user.testStudentCourseId &&
+        decoded.studentView.courseId &&
+        String(user.testStudentCourseId) !== String(decoded.studentView.courseId)
+      ) {
+        return res.status(401).json({
+          success: false,
+          error: 'Student View token is not valid for this course.',
+        });
+      }
+      req.isStudentView = true;
+      req.studentViewClaim = decoded.studentView;
+      req.studentViewInstructor = instructor;
+      req.studentViewCourseId = decoded.studentView.courseId
+        ? String(decoded.studentView.courseId)
+        : undefined;
+      // req.user remains the Test Student (decoded.id)
+      void sessionActive;
+    }
+
     // Hard tenancy: non-platform users must match resolved root account
     // (impersonation tokens act as the target user and must also match)
     if (!req.isPlatformAdmin && user.rootAccountId && req.rootAccountId) {

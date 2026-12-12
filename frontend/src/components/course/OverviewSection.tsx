@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getMemoryAuthToken, authFetchInit } from '../../utils/authToken';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Unlock, Settings, Layout, Gamepad2 } from 'lucide-react';
+import { Lock, Unlock, Settings, Layout, Gamepad2, Eye } from 'lucide-react';
 import LatestAnnouncements from '../announcements/LatestAnnouncements';
 import ConfirmationModal from '../common/ConfirmationModal';
 import CourseEnrollmentQrCard from './CourseEnrollmentQrCard';
@@ -21,6 +21,9 @@ interface OverviewSectionProps {
   setShowOverviewConfigModal: (show: boolean) => void;
   setShowSidebarConfigModal: (show: boolean) => void;
   setActiveSection: (section: string) => void;
+  showViewAsStudent?: boolean;
+  enteringStudentView?: boolean;
+  onEnterStudentView?: () => void;
 }
 
 const OverviewSection: React.FC<OverviewSectionProps> = ({
@@ -35,6 +38,9 @@ const OverviewSection: React.FC<OverviewSectionProps> = ({
   setShowOverviewConfigModal,
   setShowSidebarConfigModal,
   setActiveSection,
+  showViewAsStudent = false,
+  enteringStudentView = false,
+  onEnterStudentView,
 }) => {
   const navigate = useNavigate();
   const { deleteCourse } = useCourse();
@@ -112,7 +118,7 @@ const OverviewSection: React.FC<OverviewSectionProps> = ({
           </div>
         </div>
         {(isInstructor || isAdmin) && (
-          <div className="mt-3 flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end md:mt-0">
+          <div className="mt-3 flex w-full flex-wrap items-stretch justify-end gap-2 sm:w-auto md:mt-0">
             {/* Publish/Unpublish toggle for teachers/admins only */}
             <button
               onClick={handleToggleCoursePublish}
@@ -134,22 +140,34 @@ const OverviewSection: React.FC<OverviewSectionProps> = ({
                 ? 'Unpublish'
                 : 'Publish'}
             </button>
-            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            {showViewAsStudent && onEnterStudentView ? (
               <button
-                onClick={() => navigate(`/courses/${course._id}/edit`)}
-                className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto sm:text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                type="button"
+                data-testid="view-as-student"
+                onClick={onEnterStudentView}
+                disabled={enteringStudentView}
+                className={`min-h-[42px] inline-flex items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-800 transition-colors hover:bg-indigo-100 sm:text-sm dark:border-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-100 dark:hover:bg-indigo-900/50 ${
+                  enteringStudentView ? 'cursor-not-allowed opacity-60' : ''
+                }`}
               >
-                Edit Course
+                <Eye className="mr-1.5 h-3.5 w-3.5 sm:mr-2 sm:h-4 sm:w-4" aria-hidden />
+                {enteringStudentView ? 'Entering…' : 'Student View'}
               </button>
-              {isAdmin && (
-                <button
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className="min-h-[44px] w-full rounded-lg border border-red-600 bg-red-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-red-700 sm:w-auto sm:px-4 sm:text-sm"
-                >
-                  Delete Course
-                </button>
-              )}
-            </div>
+            ) : null}
+            <button
+              onClick={() => navigate(`/courses/${course._id}/edit`)}
+              className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+            >
+              Edit Course
+            </button>
+            {isAdmin && (
+              <button
+                onClick={() => setShowDeleteConfirm(true)}
+                className="min-h-[44px] rounded-lg border border-red-600 bg-red-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-red-700 sm:px-4 sm:text-sm"
+              >
+                Delete Course
+              </button>
+            )}
           </div>
         )}
       </div>

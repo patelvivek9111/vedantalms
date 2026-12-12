@@ -652,7 +652,14 @@ const GradebookView: React.FC<GradebookViewProps> = ({
                   size="md"
                 />
                 <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900 dark:text-gray-100">{student.firstName} {student.lastName}</h3>
+                  <h3 className="flex flex-wrap items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100">
+                    <span>{student.firstName} {student.lastName}</span>
+                    {student.isTestStudent ? (
+                      <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100">
+                        Test Student
+                      </span>
+                    ) : null}
+                  </h3>
                   <div className="text-sm">
                     <span className={`font-bold ${gradeColor}`}>
                       {overallPercent == null
@@ -920,7 +927,14 @@ const GradebookView: React.FC<GradebookViewProps> = ({
                             profilePicture={student.profilePicture}
                             size="sm"
                           />
-                          <span>{student.firstName} {student.lastName}</span>
+                          <span className="inline-flex flex-wrap items-center gap-1.5">
+                            <span>{student.firstName} {student.lastName}</span>
+                            {student.isTestStudent ? (
+                              <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100">
+                                Test Student
+                              </span>
+                            ) : null}
+                          </span>
                         </div>
                       </td>
                       {assignments.map((assignment: any, assIdx: number) => {

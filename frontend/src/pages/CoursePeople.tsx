@@ -238,13 +238,23 @@ const CoursePeople: React.FC = () => {
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-sm sm:text-base text-gray-800 dark:text-gray-100 truncate">
-                      {student.firstName} {student.lastName}
+                    <p className="flex min-w-0 items-center gap-2 font-medium text-sm sm:text-base text-gray-800 dark:text-gray-100">
+                      <span className="truncate">
+                        {student.firstName} {student.lastName}
+                      </span>
+                      {student.isTestStudent ? (
+                        <span
+                          data-testid="test-student-badge"
+                          className="shrink-0 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100"
+                        >
+                          Test Student
+                        </span>
+                      ) : null}
                     </p>
                     <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">{student.email}</p>
                   </div>
                 </div>
-                {isTeacherOrAdmin && (
+                {isTeacherOrAdmin && !student.isTestStudent && (
                   <button
                     onClick={() => handleRemoveStudent(student._id)}
                     className="flex-shrink-0 p-2 bg-red-600 dark:bg-red-600 text-white rounded-lg hover:bg-red-700 dark:hover:bg-red-700 transition-colors"

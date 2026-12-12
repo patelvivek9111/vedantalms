@@ -340,6 +340,9 @@ exports.getMe = async (req, res) => {
         bio: user.bio || '',
         profilePicture,
         rootAccountId: user.rootAccountId || null,
+        isTestStudent: Boolean(user.isTestStudent),
+        // Course-scoped Student View claim (present only while acting as Test Student)
+        studentView: req.isStudentView && req.studentViewClaim ? req.studentViewClaim : null,
       },
     });
   } catch (err) {

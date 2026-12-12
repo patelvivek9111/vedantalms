@@ -398,6 +398,10 @@ router
   .put(protect, authorize('teacher', 'admin'), updateCourseValidation, updateCourse)
   .delete(protect, authorize('teacher', 'admin'), deleteCourse);
 
+// Instructor Student View (CAP-009) — flag-gated; 403 when STUDENT_VIEW_ENABLED is off
+router.use('/:id/student_view', require('./studentView.routes'));
+router.use('/:id/test_student', require('./testStudent.routes'));
+
 router
   .route('/:id/publish')
   .patch(protect, authorize('teacher', 'admin'), publishCourse);

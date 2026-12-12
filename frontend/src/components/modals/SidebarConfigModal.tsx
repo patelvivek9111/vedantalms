@@ -107,15 +107,12 @@ const SidebarConfigModal: React.FC<SidebarConfigModalProps> = ({
     newItems.splice(dragIndex, 1);
     newItems.splice(dropIndex, 0, draggedItem);
 
-    const updatedItems = newItems.map((item, index) => {
-      if (item.fixed) {
-        return item;
-      }
-      return {
-        ...item,
-        order: index,
-      };
-    });
+    // Always reindex 0..n-1 (including fixed Overview) so orders stay unique for the API.
+    const updatedItems = newItems.map((item, index) => ({
+      ...item,
+      order: index,
+      fixed: item.id === 'overview',
+    }));
 
     setItems(updatedItems);
   };
@@ -144,11 +141,21 @@ const SidebarConfigModal: React.FC<SidebarConfigModalProps> = ({
     setError('');
 
     try {
-      const cleanItems = items.map((item) => ({
+      // Re-normalize before save so drag/reorder never sends duplicate orders.
+      const normalized = normalizeSidebarItemsForModal(
+        items.map((item) => ({
+          id: item.id,
+          label: item.label,
+          visible: Boolean(item.visible),
+          order: Number.isFinite(Number(item.order)) ? Number(item.order) : 0,
+          fixed: item.id === 'overview',
+        }))
+      );
+      const cleanItems = normalized.map((item) => ({
         id: item.id,
         label: item.label,
         visible: Boolean(item.visible),
-        order: Number(item.order),
+        order: item.order,
       }));
 
       const visibilityPayload = buildStudentVisibilityForSave(studentVisibility);
@@ -165,7 +172,13 @@ const SidebarConfigModal: React.FC<SidebarConfigModalProps> = ({
         setError(response.data.message || 'Failed to save configuration');
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to save configuration');
+      const apiMessage =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        (Array.isArray(err.response?.data?.errors)
+          ? err.response.data.errors.map((e: any) => e.message || e.msg).filter(Boolean).join('; ')
+          : null);
+      setError(apiMessage || 'Failed to save configuration');
     } finally {
       setSaving(false);
     }

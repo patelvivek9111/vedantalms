@@ -278,3 +278,14 @@ Historical discussion rollout/certification checklists are in [archive/](./archi
 All upload surfaces use `FileAttachmentPanel` → `useFileUploadQueue` → `POST /api/upload` → domain APIs with secure file URLs. Surfaces: assignments, pages, syllabus, announcements, discussions, inbox.
 
 Notifications: `institutionalNotification.service.js` templates for upload, export, lifecycle, safety events.
+
+---
+
+## Instructor Student View kill switch
+
+| Env | Purpose |
+|-----|---------|
+| `STUDENT_VIEW_ENABLED` | API enter/leave/reset + act-as claim |
+| `VITE_STUDENT_VIEW` | UI “View as Student” / banner |
+
+Default both **false**. Staging: enable both, run must-pass suite, soak. Production: pilot school then expand. Incidents: set both to `false` (deploy/restart as needed). See [instructor_student_view.md](./instructor_student_view.md).

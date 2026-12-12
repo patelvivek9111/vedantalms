@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { navigationItems } from '../constants/courseNavigation';
 import { DEFAULT_SIDEBAR_STUDENT_VISIBILITY } from '../constants/sidebarConfigDefaults';
 import { ClipboardList } from 'lucide-react';
+import { INSTRUCTOR_ONLY_NAV_IDS } from '../features/studentView/studentViewUi';
 
 interface UseSidebarConfigProps {
   course: any;
@@ -73,15 +74,24 @@ export const useSidebarConfig = ({
       });
 
     const role = String(user?.role || '').toLowerCase();
+    const inStudentView = Boolean(user?.isTestStudent && user?.studentView);
+    // While in Student View, honor student visibility even if role claim is odd.
+    const treatAsStudent = role === 'student' || inStudentView;
+
     return customNavigationItems.filter((item: any) => {
+      if (treatAsStudent && INSTRUCTOR_ONLY_NAV_IDS.has(item.id)) {
+        return false;
+      }
+
       if (item.roles?.length) {
         const allowed = item.roles.map((r: string) => String(r).toLowerCase());
-        if (!allowed.includes(role)) {
+        const effectiveRole = treatAsStudent ? 'student' : role;
+        if (!allowed.includes(effectiveRole)) {
           return false;
         }
       }
 
-      if (role === 'student') {
+      if (treatAsStudent) {
         return (
           item.visible &&
           sidebarConfig.studentVisibility[item.id as keyof typeof sidebarConfig.studentVisibility]
@@ -90,7 +100,7 @@ export const useSidebarConfig = ({
 
       return true;
     });
-  }, [sidebarConfig, user?.role]);
+  }, [sidebarConfig, user?.role, user?.isTestStudent, user?.studentView]);
 
   return {
     sidebarConfig,

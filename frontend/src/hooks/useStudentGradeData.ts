@@ -3,6 +3,7 @@ import { getMemoryAuthToken, authFetchInit } from '../utils/authToken';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { normalizeMongoIdRef } from '../utils/mongoId';
+import { resolveStudentDiscussionEarnedScore } from '../utils/discussionGradeDisplay';
 
 interface UseStudentGradeDataProps {
   activeSection: string;
@@ -113,20 +114,22 @@ export const useStudentGradeData = ({
               );
             }
 
-            const gradeVisible = thread.gradeVisibility?.scoreVisible === true;
+            // Resolve against this viewer only — never prefer a hoisted/instructor grade.
+            const earned = resolveStudentDiscussionEarnedScore(thread, userId);
+            const gradeVisible = earned !== null;
 
             return {
               ...thread,
               isDiscussion: true,
-              grade: gradeVisible
-                ? typeof thread.grade === 'number'
-                  ? thread.grade
-                  : (typeof studentGradeObj?.grade === 'number' ? studentGradeObj.grade : null)
-                : null,
+              grade: earned,
               gradeVisibility: thread.gradeVisibility ?? studentGradeObj?.gradeVisibility,
-              feedback: gradeVisible && typeof studentGradeObj?.feedback === 'string' ? studentGradeObj.feedback : '',
-              hasSubmitted: hasSubmitted || thread.hasPosted === true,
-              hasPosted: thread.hasPosted === true || hasSubmitted,
+              feedback:
+                gradeVisible && typeof studentGradeObj?.feedback === 'string'
+                  ? studentGradeObj.feedback
+                  : '',
+              // Only count participation for this viewer (ignore instructor hasPosted cache).
+              hasSubmitted,
+              hasPosted: hasSubmitted,
               studentReplyCreatedAt: thread.studentReplyCreatedAt ?? null,
               replies: thread.replies || []
             };

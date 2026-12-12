@@ -40,6 +40,13 @@ import { CanvasAssignmentShowHeader } from './canvas/CanvasAssignmentShowHeader'
 import { resolveCanvasAvailability } from './canvas/canvasFormat';
 import StudentSubmissionSidebar from './StudentSubmissionSidebar';
 import AssignedPeerReviewsPanel from './AssignedPeerReviewsPanel';
+import { toast } from 'react-toastify';
+import { isStudentViewUiEnabled } from '../../features/studentView/flags';
+import {
+  STUDENT_PREVIEW_DESCRIPTION,
+  STUDENT_PREVIEW_LABEL,
+} from '../../features/studentView/limits';
+import { enterStudentView } from '../../services/studentViewApi';
 
 interface ViewAssignmentProps {
   courseId?: string;
@@ -433,7 +440,8 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
-  const { user } = useAuth();
+  const { user, loginWithToken } = useAuth();
+  const [enteringFullStudentView, setEnteringFullStudentView] = useState(false);
   const [answers, setAnswers] = useState<Answers>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isStartingQuiz, setIsStartingQuiz] = useState<boolean>(false);
@@ -492,10 +500,21 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   const viewAsStudent = isInstructor && studentPreviewMode;
   const showStudentExperience = isStudent || viewAsStudent;
 
-  const enterStudentPreview = () => {
-    const next = new URLSearchParams(searchParams);
-    next.set('studentPreview', '1');
-    setSearchParams(next, { replace: true });
+  const openFullStudentView = async () => {
+    if (!courseId || enteringFullStudentView || !isStudentViewUiEnabled()) return;
+    setEnteringFullStudentView(true);
+    try {
+      const data = await enterStudentView(courseId);
+      await loginWithToken(data.token);
+      toast.success('Entered Student View');
+      navigate(`/courses/${courseId}/overview`, { replace: true });
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message || err?.message || 'Failed to enter Student View'
+      );
+    } finally {
+      setEnteringFullStudentView(false);
+    }
   };
 
   const exitStudentPreview = () => {
@@ -651,6 +670,8 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   };
 
   useEffect(() => {
+    // Drop previous viewer's submission immediately on Student View enter/leave.
+    setSubmission(null);
     const fetchData = async () => {
       try {
         const assignmentRes = await api.get(`/assignments/${id}`);
@@ -1772,24 +1793,44 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
         )}
 
         {viewAsStudent && (
-          <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-700 dark:bg-amber-900/30">
+          <div
+            data-testid="student-preview-banner"
+            className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-700 dark:bg-amber-900/30"
+          >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 <Eye className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-700 dark:text-amber-300" />
                 <div>
-                  <p className="font-semibold text-amber-900 dark:text-amber-100">Student preview</p>
+                  <p className="font-semibold text-amber-900 dark:text-amber-100">
+                    {STUDENT_PREVIEW_LABEL}
+                  </p>
                   <p className="text-sm text-amber-800 dark:text-amber-200">
-                    You are viewing this assignment as students see it. Answers and uploads are not saved.
+                    {STUDENT_PREVIEW_DESCRIPTION}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={exitStudentPreview}
-                className="inline-flex items-center justify-center rounded-md border border-amber-400 bg-white px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-100 dark:hover:bg-amber-900/50"
-              >
-                Exit student preview
-              </button>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                {isStudentViewUiEnabled() && courseId ? (
+                  <button
+                    type="button"
+                    data-testid="open-full-student-view"
+                    onClick={openFullStudentView}
+                    disabled={enteringFullStudentView}
+                    className="inline-flex items-center justify-center rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-200 dark:bg-slate-100 dark:text-slate-900"
+                  >
+                    {enteringFullStudentView
+                      ? 'Opening…'
+                      : 'Open full Student View for this course'}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={exitStudentPreview}
+                  className="inline-flex items-center justify-center rounded-md border border-amber-400 bg-white px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-100 dark:hover:bg-amber-900/50"
+                >
+                  Exit student preview
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1828,14 +1869,6 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                             <span>Loading stats...</span>
                           </div>
                         )}
-                        <button
-                          type="button"
-                          onClick={enterStudentPreview}
-                          className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-600 dark:bg-amber-900/40 dark:text-amber-100 dark:hover:bg-amber-900/60"
-                        >
-                          <Eye className="mr-2 h-4 w-4" />
-                          Student preview
-                        </button>
                         {isCreator ? (
                           <button
                             type="button"
@@ -2156,14 +2189,6 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                                 <span>{isLocking ? 'Locking…' : 'Lock assignment'}</span>
                               </>
                             )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={enterStudentPreview}
-                            className="w-full text-left px-3 py-2 text-sm bg-amber-50 dark:bg-amber-900/50 hover:bg-amber-100 dark:hover:bg-amber-900/70 rounded-md transition-colors flex items-center space-x-2 text-gray-900 dark:text-gray-100"
-                          >
-                            <Eye className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                            <span>Student preview</span>
                           </button>
                           {isCreator && !viewAsStudent && (
                             <button

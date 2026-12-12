@@ -106,12 +106,30 @@ function formatCanvasDue(d: Date): string {
   return format(d, "MMM d 'at' h:mmaaa");
 }
 
+function submissionBelongsToStudent(submission: any, studentId: string): boolean {
+  if (!submission || !studentId) return false;
+  const sid = String(studentId);
+  const ownerId = submission.student?._id || submission.student;
+  if (ownerId != null && String(ownerId) === sid) return true;
+  if (Array.isArray(submission.group?.members)) {
+    return submission.group.members.some(
+      (m: any) => String(m?._id || m) === sid
+    );
+  }
+  if (Array.isArray(submission.memberGrades)) {
+    return submission.memberGrades.some(
+      (m: any) => String(m.student?._id || m.student) === sid
+    );
+  }
+  return false;
+}
+
 function getEarnedScoreForItem(item: any, submission: any | undefined, studentId?: string): number | null {
   if (!studentId) return null;
   if (item.type === 'discussion') {
     return resolveStudentDiscussionEarnedScore(item, studentId);
   }
-  if (!submission) return null;
+  if (!submission || !submissionBelongsToStudent(submission, studentId)) return null;
   if (submission.useIndividualGrades && Array.isArray(submission.memberGrades)) {
     const mg = submission.memberGrades.find(
       (m: any) => String(m.student?._id || m.student) === String(studentId)
@@ -246,7 +264,7 @@ function hasStudentSubmittedItem(
   if (!studentId) return false;
 
   if (item.type === 'discussion') {
-    if (item.hasSubmitted || item.hasPosted) return true;
+    // Never trust hasSubmitted/hasPosted from a previous viewer (instructor cache).
     if (Array.isArray(item.replies)) {
       const posted = item.replies.some(
         (reply: any) =>
@@ -266,7 +284,7 @@ function hasStudentSubmittedItem(
   }
 
   const submission = submissionByAssignmentId.get(String(item._id));
-  if (submission) {
+  if (submission && submissionBelongsToStudent(submission, studentId)) {
     return Boolean(
       submission._id ||
         submission.submittedAt ||
@@ -594,10 +612,14 @@ const AssignmentList: React.FC<AssignmentListProps> = ({ moduleId, assignments: 
     const map = new Map<string, any>();
     (studentSubmissions || []).forEach((submission: any) => {
       const assignmentId = submission.assignment?._id || submission.assignment;
-      if (assignmentId) map.set(String(assignmentId), submission);
+      if (!assignmentId) return;
+      // When rendering as a specific student, ignore other students' rows left in
+      // instructor-cached submission lists (Student View enter race).
+      if (studentId && !submissionBelongsToStudent(submission, studentId)) return;
+      map.set(String(assignmentId), submission);
     });
     return map;
-  }, [studentSubmissions]);
+  }, [studentSubmissions, studentId]);
 
   const handleRowClick = (item: any, event: React.MouseEvent) => {
     const target = event.target as HTMLElement;

@@ -48,15 +48,20 @@ async function getSubmittedPool(assignmentId) {
     .lean();
 
   const userMap = await resolveUsersByIds(rows.map((r) => r.student));
-  return rows.map((r) => {
-    const sid = asId(r.student);
-    return {
-      _id: r._id,
-      group: r.group,
-      submittedAt: r.submittedAt,
-      student: toPublicUser(userMap.get(sid)) || { _id: sid, firstName: '', lastName: '', email: '' },
-    };
-  });
+  // Phase 4: never put Student View Test Student into peer-review pools
+  return rows
+    .map((r) => {
+      const sid = asId(r.student);
+      const resolved = userMap.get(sid);
+      if (resolved?.isTestStudent) return null;
+      return {
+        _id: r._id,
+        group: r.group,
+        submittedAt: r.submittedAt,
+        student: toPublicUser(resolved) || { _id: sid, firstName: '', lastName: '', email: '' },
+      };
+    })
+    .filter(Boolean);
 }
 
 /** Instructor dashboard payload: submitters + allocations with hydrated names. */

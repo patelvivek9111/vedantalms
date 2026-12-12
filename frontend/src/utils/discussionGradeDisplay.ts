@@ -66,21 +66,38 @@ export function resolveStudentDiscussionEarnedScore(
   studentId?: string
 ): number | null {
   if (item.gradeVisibility?.scoreVisible === false) return null;
+
+  const grades = Array.isArray(item.studentGrades) ? item.studentGrades : [];
+  const sid = studentId ? normalizeMongoIdRef(studentId) : null;
+
+  // When we know who is viewing, only their row counts. Never fall back to
+  // another student's grade (instructor-cached lists leak this into Student View).
+  if (sid) {
+    if (grades.length > 0) {
+      const row = findStudentDiscussionGradeRow(grades, sid);
+      if (!row) return null;
+      if (row.gradeVisibility?.scoreVisible === false) return null;
+      return typeof row.grade === 'number' && !Number.isNaN(row.grade) ? row.grade : null;
+    }
+    // Student-scoped API payloads often hoist the caller's score to `grade`
+    // after redacting `studentGrades`.
+    if (typeof item.grade === 'number' && !Number.isNaN(item.grade)) {
+      return item.grade;
+    }
+    return null;
+  }
+
   if (typeof item.grade === 'number' && !Number.isNaN(item.grade)) {
     return item.grade;
   }
 
-  const grades = item.studentGrades;
-  if (!Array.isArray(grades) || grades.length === 0) return null;
+  if (grades.length === 1) {
+    const row = grades[0];
+    if (row?.gradeVisibility?.scoreVisible === false) return null;
+    return typeof row?.grade === 'number' && !Number.isNaN(row.grade) ? row.grade : null;
+  }
 
-  const sid = studentId ? normalizeMongoIdRef(studentId) : null;
-  const row =
-    (sid ? findStudentDiscussionGradeRow(grades, sid) : null) ||
-    (grades.length === 1 ? grades[0] : null);
-
-  if (!row) return null;
-  if (row.gradeVisibility?.scoreVisible === false) return null;
-  return typeof row.grade === 'number' && !Number.isNaN(row.grade) ? row.grade : null;
+  return null;
 }
 
 /** Student-visible grades map: submissions + released discussion scores only. */
