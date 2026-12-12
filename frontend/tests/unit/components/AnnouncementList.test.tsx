@@ -163,6 +163,9 @@ describe('AnnouncementList', () => {
     );
     expect(screen.getByText('handout.pdf')).toBeInTheDocument();
     expect(screen.queryByText('6b1da3709893c504bce0dd34')).not.toBeInTheDocument();
+    // The chip must not be nested inside the row's button (invalid HTML).
+    const chip = screen.getByText('handout.pdf').closest('button');
+    expect(chip?.parentElement?.closest('button')).toBeNull();
   });
 });
 

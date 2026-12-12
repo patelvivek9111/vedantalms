@@ -52,6 +52,9 @@ const AnnouncementList: React.FC<AnnouncementListProps> = ({ announcements, onSe
         const preview =
           plain.length > 140 ? `${plain.slice(0, 140).trim()}…` : plain;
         const authorName = [a.author?.firstName, a.author?.lastName].filter(Boolean).join(' ');
+        const hasAttachments = Boolean(
+          a.attachmentFiles?.length || a.fileAssets?.length || a.attachments?.length
+        );
 
         return (
           <li key={a._id}>
@@ -85,12 +88,18 @@ const AnnouncementList: React.FC<AnnouncementListProps> = ({ announcements, onSe
                     {authorName}
                   </p>
                 ) : null}
-                <FileAttachmentChips
-                  attachmentSources={{ attachmentFiles: a.attachmentFiles, attachments: a.attachments, fileAssets: a.fileAssets }}
-                />
               </div>
               <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-slate-300 transition group-hover:text-indigo-500 dark:text-slate-600" />
             </button>
+            {/* Outside the row button: the chips are buttons themselves, and buttons cannot nest. */}
+            {hasAttachments ? (
+              <div className="-mt-3 px-4 pb-4 pl-[4.5rem] sm:-mt-4 sm:px-5 sm:pb-5 sm:pl-[4.75rem]">
+                <FileAttachmentChips
+                  className="mt-0"
+                  attachmentSources={{ attachmentFiles: a.attachmentFiles, attachments: a.attachments, fileAssets: a.fileAssets }}
+                />
+              </div>
+            ) : null}
           </li>
         );
       })}
