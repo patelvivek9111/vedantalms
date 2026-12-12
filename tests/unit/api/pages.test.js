@@ -284,8 +284,22 @@ describe('Pages API', () => {
       expect(response.body.data).toBeDefined();
     });
 
+    it('should hide unpublished page from student', async () => {
+      if (!pageId) return;
+
+      const response = await request(app)
+        .get(`/api/pages/view/${pageId}`)
+        .set('Authorization', `Bearer ${studentToken}`);
+
+      expect(response.status).toBe(404);
+    });
+
     it('should allow student to view page', async () => {
       if (!pageId) return;
+
+      // Students only see pages whose module and page are both published.
+      await Module.findByIdAndUpdate(moduleId, { published: true });
+      await Page.findByIdAndUpdate(pageId, { published: true });
 
       const response = await request(app)
         .get(`/api/pages/view/${pageId}`)
