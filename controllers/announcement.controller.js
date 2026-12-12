@@ -3,6 +3,7 @@ const Course = require('../models/course.model');
 const mongoose = require('mongoose');
 const fileAssetService = require('../services/fileAsset.service');
 const { assertCourseFilesMutable } = require('../services/fileLifecycle.service');
+const { sanitizeRichHtml } = require('../services/richHtmlSanitizer.service');
 const { enforceCourseAccess } = require('../services/courseAccess.service');
 
 const COURSE_ACCESS_FIELDS = 'instructor teachingAssistants students rootAccountId';
@@ -122,7 +123,7 @@ exports.createAnnouncement = async (req, res) => {
     }
     const announcement = await Announcement.create({
       title,
-      body,
+      body: sanitizeRichHtml(body),
       course: courseId,
       author: req.user._id,
       attachments,
@@ -343,7 +344,7 @@ exports.updateAnnouncement = async (req, res) => {
     }
     const { title, body, options, delayedUntil } = req.body;
     if (title) announcement.title = title;
-    if (body) announcement.body = body;
+    if (body) announcement.body = sanitizeRichHtml(body);
     if (options) announcement.options = JSON.parse(options);
     if (delayedUntil) announcement.delayedUntil = delayedUntil;
     if (req.files?.length) {
