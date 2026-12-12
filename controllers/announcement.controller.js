@@ -3,6 +3,17 @@ const Course = require('../models/course.model');
 const mongoose = require('mongoose');
 const fileAssetService = require('../services/fileAsset.service');
 const { assertCourseFilesMutable } = require('../services/fileLifecycle.service');
+const { enforceCourseAccess } = require('../services/courseAccess.service');
+
+const COURSE_ACCESS_FIELDS = 'instructor teachingAssistants students rootAccountId';
+
+/** Returns true when a response was sent (access denied in enforce mode). */
+async function denyAnnouncementCourseAccess(req, res, courseId, level, route) {
+  if (!courseId) return false;
+  const course = await Course.findById(courseId).select(COURSE_ACCESS_FIELDS).lean();
+  if (!course) return false;
+  return enforceCourseAccess(req, res, course, level, route);
+}
 
 // Get all announcements for a course
 exports.getAnnouncementsByCourse = async (req, res) => {
@@ -26,6 +37,8 @@ exports.getAnnouncementsByCourse = async (req, res) => {
         message: 'Invalid course ID format'
       });
     }
+
+    if (await denyAnnouncementCourseAccess(req, res, courseId, 'member', 'announcement.getAnnouncementsByCourse')) return;
 
     let query = { course: courseId };
     const groupsetId = req.query.groupset;
@@ -94,6 +107,7 @@ exports.createAnnouncement = async (req, res) => {
 
     const course = await Course.findById(courseId);
     if (!course) return res.status(404).json({ success: false, message: 'Course not found' });
+    if (enforceCourseAccess(req, res, course, 'staff', 'announcement.createAnnouncement')) return;
     await assertCourseFilesMutable(course, req.user, { action: 'announcement_attachment_upload' });
     const { fileAssetIds, attachments } = await fileAssetService.resolveAttachmentsFromRequest(req, {
       user: req.user,
@@ -175,6 +189,7 @@ exports.getAnnouncementComments = async (req, res) => {
       })
       .lean();
     if (!announcement) return res.status(404).json({ success: false, message: 'Announcement not found' });
+    if (await denyAnnouncementCourseAccess(req, res, announcement.course, 'member', 'announcement.getAnnouncementComments')) return;
     // Recursively populate authors in nested replies
     function populateReplies(comments) {
       return comments.map(comment => ({
@@ -197,6 +212,7 @@ exports.addAnnouncementComment = async (req, res) => {
     if (!text) return res.status(400).json({ success: false, message: 'Text is required' });
     const announcement = await Announcement.findById(req.params.id);
     if (!announcement) return res.status(404).json({ success: false, message: 'Announcement not found' });
+    if (await denyAnnouncementCourseAccess(req, res, announcement.course, 'member', 'announcement.addAnnouncementComment')) return;
     const comment = {
       author: req.user._id,
       text,
@@ -218,6 +234,7 @@ exports.replyToAnnouncementComment = async (req, res) => {
     if (!text) return res.status(400).json({ success: false, message: 'Text is required' });
     const announcement = await Announcement.findById(req.params.id);
     if (!announcement) return res.status(404).json({ success: false, message: 'Announcement not found' });
+    if (await denyAnnouncementCourseAccess(req, res, announcement.course, 'member', 'announcement.replyToAnnouncementComment')) return;
     // Recursive function to find and add reply as a Mongoose subdocument
     function addReply(comments, commentId, replyData) {
       for (let comment of comments) {
@@ -253,6 +270,7 @@ exports.likeAnnouncementComment = async (req, res) => {
   try {
     const announcement = await Announcement.findById(req.params.id);
     if (!announcement) return res.status(404).json({ success: false, message: 'Announcement not found' });
+    if (await denyAnnouncementCourseAccess(req, res, announcement.course, 'member', 'announcement.likeAnnouncementComment')) return;
     const userId = req.user._id.toString();
     // Recursive function to find and like comment
     function likeComment(comments, commentId) {
@@ -284,6 +302,7 @@ exports.unlikeAnnouncementComment = async (req, res) => {
   try {
     const announcement = await Announcement.findById(req.params.id);
     if (!announcement) return res.status(404).json({ success: false, message: 'Announcement not found' });
+    if (await denyAnnouncementCourseAccess(req, res, announcement.course, 'member', 'announcement.unlikeAnnouncementComment')) return;
     const userId = req.user._id.toString();
     // Recursive function to find and unlike comment
     function unlikeComment(comments, commentId) {
@@ -313,6 +332,7 @@ exports.updateAnnouncement = async (req, res) => {
   try {
     const announcement = await Announcement.findById(req.params.id);
     if (!announcement) return res.status(404).json({ success: false, message: 'Announcement not found' });
+    if (await denyAnnouncementCourseAccess(req, res, announcement.course, 'staff', 'announcement.updateAnnouncement')) return;
     // Only allow author, teacher, or admin
     if (
       req.user.role !== 'admin' &&
@@ -358,6 +378,7 @@ exports.deleteAnnouncement = async (req, res) => {
   try {
     const announcement = await Announcement.findById(req.params.id);
     if (!announcement) return res.status(404).json({ success: false, message: 'Announcement not found' });
+    if (await denyAnnouncementCourseAccess(req, res, announcement.course, 'staff', 'announcement.deleteAnnouncement')) return;
     // Only allow author, teacher, or admin
     if (
       req.user.role !== 'admin' &&
