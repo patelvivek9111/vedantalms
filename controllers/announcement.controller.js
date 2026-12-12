@@ -17,6 +17,37 @@ async function denyAnnouncementCourseAccess(req, res, courseId, level, route) {
 }
 
 // Get all announcements for a course
+/**
+ * Add attachmentFiles (name, size, type, secure download path) to each announcement,
+ * the same shape assignments use, so the UI can show "handout.pdf" instead of a raw id.
+ */
+async function withAttachmentFiles(announcements, userId) {
+  const FileAsset = require('../models/fileAsset.model');
+  const plain = announcements.map((a) => (typeof a.toObject === 'function' ? a.toObject() : a));
+  const idsFor = (a) => {
+    const fromAssets = (a.fileAssets || []).map((id) => String(id && id._id ? id._id : id));
+    const fromUrls = (a.attachments || [])
+      .filter((url) => typeof url === 'string')
+      .map((url) => {
+        const match = url.match(/\/api\/files\/([a-f0-9]{24})\//i);
+        return match ? match[1] : null;
+      })
+      .filter(Boolean);
+    return [...new Set([...fromAssets, ...fromUrls])];
+  };
+  const allIds = [...new Set(plain.flatMap(idsFor))];
+  if (!allIds.length) return plain.map((a) => ({ ...a, attachmentFiles: [] }));
+  const assets = await FileAsset.find({ _id: { $in: allIds }, isDeleted: { $ne: true } }).lean();
+  const byId = new Map(assets.map((asset) => [String(asset._id), asset]));
+  return plain.map((a) => ({
+    ...a,
+    attachmentFiles: idsFor(a)
+      .map((id) => byId.get(id))
+      .filter(Boolean)
+      .map((asset) => fileAssetService.serializeFileAsset(asset, userId)),
+  }));
+}
+
 exports.getAnnouncementsByCourse = async (req, res) => {
   try {
     const courseId = req.params.courseId;
@@ -65,7 +96,7 @@ exports.getAnnouncementsByCourse = async (req, res) => {
         .sort({ createdAt: -1 })
         .limit(100);
 
-      return res.json({ success: true, data: announcements });
+      return res.json({ success: true, data: await withAttachmentFiles(announcements, req.user._id) });
     }
     // For teachers/admins, show all announcements for the course
     if (groupsetId) {
@@ -76,7 +107,7 @@ exports.getAnnouncementsByCourse = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(100);
     
-    res.json({ success: true, data: announcements });
+    res.json({ success: true, data: await withAttachmentFiles(announcements, req.user._id) });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Server error', error: err.message });
   }

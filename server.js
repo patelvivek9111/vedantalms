@@ -50,6 +50,7 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.use(cookieParser());
 app.use(requestCorrelation);
+app.use(require('./middleware/hideServerErrors').hideServerErrors);
 app.use(helmet({
   crossOriginResourcePolicy: false,
   contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
@@ -290,7 +291,9 @@ const generalLimiter = rateLimit({
 
 const authLimiter = rateLimit({
   windowMs: parseInt(process.env.AUTH_RATE_LIMIT_WINDOW_MS || `${15 * 60 * 1000}`, 10),
-  max: parseInt(process.env.AUTH_RATE_LIMIT_MAX || '30', 10),
+  // Per IP. Schools often share one public IP, so keep this high enough for a class
+  // logging in at once; per-account lockout in the login controller stops password guessing.
+  max: parseInt(process.env.AUTH_RATE_LIMIT_MAX || '200', 10),
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many authentication requests, try again later.' },
@@ -334,7 +337,18 @@ const writeLimiterUnlessRead = (req, res, next) => {
 };
 
 app.use('/api', generalLimiter);
-app.use('/api/auth', authLimiter);
+// Only the credential endpoints share the strict auth limit. /api/auth/me runs on every
+// page load and must not count against it (the general /api limiter still applies).
+app.use(
+  [
+    '/api/auth/login',
+    '/api/auth/register',
+    '/api/auth/forgot-password',
+    '/api/auth/reset-password',
+    '/api/auth/accept-invite',
+  ],
+  authLimiter
+);
 app.use(['/api/submissions', '/api/inbox', '/api/grades', '/api/upload'], writeLimiterUnlessRead);
 
 
@@ -624,6 +638,7 @@ const { protect } = require('./middleware/auth');
 const fileAssetService = require('./services/fileAsset.service');
 
 const chunkedUploadService = require('./services/chunkedUpload.service');
+const { checkUploadMetadata } = require('./services/uploadAccess.service');
 const expressRaw = express.raw({ type: 'application/octet-stream', limit: '10mb' });
 
 app.post('/api/upload/chunk/init', protect, async (req, res) => {
@@ -632,6 +647,7 @@ app.post('/api/upload/chunk/init', protect, async (req, res) => {
     if (!fileName || !fileSize || !totalChunks) {
       return res.status(400).json({ message: 'fileName, fileSize, and totalChunks required' });
     }
+    if (await checkUploadMetadata(req, res, { category, courseId, assignmentId }, 'upload.chunkInit')) return;
     const session = await chunkedUploadService.initSession({
       userId: req.user._id,
       fileName,
@@ -703,6 +719,11 @@ app.post('/api/upload', protect, upload.array('files', 10), async (req, res) => 
     const category = req.body.category || 'temporary';
     const courseId = req.body.courseId || null;
     const assignmentId = req.body.assignmentId || null;
+    if (await checkUploadMetadata(req, res, { category, courseId, assignmentId }, 'upload.create')) {
+      // Disk storage has already written the files; remove them when the upload is refused.
+      await Promise.all(req.files.map((f) => (f.path ? fs.promises.unlink(f.path).catch(() => {}) : null)));
+      return;
+    }
 
     const fileQuotaService = require('./services/fileQuota.service');
     const totalBytes = req.files.reduce((sum, f) => sum + (f.size || 0), 0);

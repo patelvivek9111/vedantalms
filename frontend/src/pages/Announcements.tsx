@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { sanitizeRichHtml } from '../utils/richHtml';
 import AnnouncementList, { Announcement } from '../components/announcements/AnnouncementList';
 import AnnouncementForm from '../components/announcements/AnnouncementForm';
+import FileAttachmentChips from '../components/files/FileAttachmentChips';
 import { getAnnouncements, createAnnouncement, getAnnouncementComments, postAnnouncementComment, postAnnouncementReply, likeAnnouncementComment, unlikeAnnouncementComment, updateAnnouncement, deleteAnnouncement } from '../services/announcementService';
 import { useAuth } from '../contexts/AuthContext';
 import { useState as useReactState } from 'react';
@@ -430,6 +431,14 @@ const Announcements: React.FC<AnnouncementsProps> = ({ courseId }) => {
                     <div
                       className="prose prose-slate max-w-none dark:prose-invert prose-headings:text-slate-900 dark:prose-headings:text-slate-100 prose-p:text-slate-700 dark:prose-p:text-slate-300"
                       dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(selectedAnnouncement.body) }}
+                    />
+                    <FileAttachmentChips
+                      className="mt-4"
+                      attachmentSources={{
+                        attachmentFiles: selectedAnnouncement.attachmentFiles,
+                        attachments: selectedAnnouncement.attachments,
+                        fileAssets: selectedAnnouncement.fileAssets,
+                      }}
                     />
                   </div>
                 </article>

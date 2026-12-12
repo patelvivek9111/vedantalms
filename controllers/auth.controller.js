@@ -255,13 +255,32 @@ exports.login = async (req, res) => {
       });
     }
 
+    // Lock out repeated failures from the same IP for this account. Counting failures from
+    // every IP would let anyone lock a classmate or teacher out just by typing wrong passwords.
+    // A much higher account-wide threshold still stops guessing spread across many IPs.
     const lockoutWindow = new Date(Date.now() - 15 * 60 * 1000);
-    const recentFailures = await LoginActivity.countDocuments({
-      userId: user._id,
-      success: false,
-      timestamp: { $gte: lockoutWindow },
-    });
-    if (recentFailures >= policy.maxLoginAttempts) {
+    const clientIp = req.ip || req.connection.remoteAddress;
+    const accountWideMultiplier = Math.max(
+      1,
+      parseInt(process.env.LOGIN_LOCKOUT_ACCOUNT_MULTIPLIER || '10', 10) || 10
+    );
+    const [failuresFromIp, failuresTotal] = await Promise.all([
+      LoginActivity.countDocuments({
+        userId: user._id,
+        success: false,
+        ipAddress: clientIp,
+        timestamp: { $gte: lockoutWindow },
+      }),
+      LoginActivity.countDocuments({
+        userId: user._id,
+        success: false,
+        timestamp: { $gte: lockoutWindow },
+      }),
+    ]);
+    if (
+      failuresFromIp >= policy.maxLoginAttempts ||
+      failuresTotal >= policy.maxLoginAttempts * accountWideMultiplier
+    ) {
       return res.status(429).json({
         message: 'Too many failed login attempts. Please try again in 15 minutes.',
       });

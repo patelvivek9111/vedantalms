@@ -39,7 +39,9 @@ describe('middleware/auth', () => {
 
   test('protect returns 401 when token verification fails', async () => {
     jwt.verify.mockImplementation(() => {
-      throw new Error('bad token');
+      const err = new Error('invalid signature');
+      err.name = 'JsonWebTokenError';
+      throw err;
     });
 
     const req = { headers: { authorization: 'Bearer invalid' } };
@@ -65,6 +67,55 @@ describe('middleware/auth', () => {
 
     expect(req.user).toEqual(fakeUser);
     expect(next).toHaveBeenCalled();
+  });
+
+  test('protect returns 401 for an expired token', async () => {
+    jwt.verify.mockImplementation(() => {
+      const err = new Error('jwt expired');
+      err.name = 'TokenExpiredError';
+      throw err;
+    });
+
+    const req = { headers: { authorization: 'Bearer old' } };
+    const res = createRes();
+    const next = jest.fn();
+
+    await protect(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test('protect returns 503, not 401, when the user lookup fails', async () => {
+    jwt.verify.mockReturnValue({ id: 'u1' });
+    User.findById.mockRejectedValue(new Error('connection pool closed'));
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const req = { headers: { authorization: 'Bearer valid' } };
+    const res = createRes();
+    const next = jest.fn();
+
+    await protect(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(next).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  test('protect does not turn an error from a later handler into a 401', async () => {
+    jwt.verify.mockReturnValue({ id: 'u1' });
+    User.findById.mockResolvedValue({ _id: 'u1', role: 'student' });
+
+    const req = { headers: { authorization: 'Bearer valid' } };
+    const res = createRes();
+    const bug = new Error('handler bug');
+    const next = jest.fn().mockImplementationOnce(() => {
+      throw bug;
+    });
+
+    await expect(protect(req, res, next)).resolves.not.toThrow();
+    expect(res.status).not.toHaveBeenCalled();
+    expect(next).toHaveBeenLastCalledWith(bug);
   });
 
   test('authorize enforces role matrix on routes', async () => {

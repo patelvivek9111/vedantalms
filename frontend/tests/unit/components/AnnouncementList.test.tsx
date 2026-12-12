@@ -136,6 +136,37 @@ describe('AnnouncementList', () => {
     // Should strip HTML tags
     expect(screen.getByText('HTML content')).toBeInTheDocument();
   });
+
+  it('shows attachment file names from attachmentFiles instead of raw ids', () => {
+    render(
+      <AnnouncementList
+        announcements={[
+          {
+            _id: 'a3',
+            title: 'With file',
+            body: 'See attached',
+            createdAt: new Date().toISOString(),
+            author: { firstName: 'T', lastName: 'Q' },
+            fileAssets: ['6b1da3709893c504bce0dd34'],
+            attachments: ['/api/files/6b1da3709893c504bce0dd34/download'],
+            attachmentFiles: [
+              {
+                fileAssetId: '6b1da3709893c504bce0dd34',
+                originalName: 'handout.pdf',
+                mimeType: 'application/pdf',
+                url: '/api/files/6b1da3709893c504bce0dd34/download',
+              },
+            ],
+          } as any,
+        ]}
+      />
+    );
+    expect(screen.getByText('handout.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('6b1da3709893c504bce0dd34')).not.toBeInTheDocument();
+    // The chip must not be nested inside the row's button (invalid HTML).
+    const chip = screen.getByText('handout.pdf').closest('button');
+    expect(chip?.parentElement?.closest('button')).toBeNull();
+  });
 });
 
 
