@@ -60,8 +60,26 @@ jobs:
       - name: Pre-rollout feature integration tests
         run: npm run test:pre-rollout
 
+      # Split in two and raise the heap: in one process the whole suite exceeds Node's default ~2 GB.
+      - name: Backend API tests (full suite)
+        timeout-minutes: 25
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npx jest tests/unit/api --runInBand --forceExit
+
+      - name: Backend integration tests (full suite)
+        timeout-minutes: 15
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npx jest tests/integration --runInBand --forceExit
+
       - name: Grading policy tests (frontend)
         run: npm run test:grading
+        working-directory: frontend
+
+      - name: Frontend unit tests (full suite)
+        timeout-minutes: 15
+        run: npm run test:run
         working-directory: frontend
 
       - name: Run smoke check (optional — skips when secrets unavailable)
