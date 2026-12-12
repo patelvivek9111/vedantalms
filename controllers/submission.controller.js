@@ -26,6 +26,15 @@ const observability = require('../services/workflowObservability.service');
 const rubricService = require('../services/rubric.service');
 const workflowCache = require('../services/workflowCache.service');
 const { isPaperUploadQuiz } = require('../utils/quizSubmissionMode');
+const { enforceCourseAccess } = require('../services/courseAccess.service');
+
+/** Returns true when a response was sent (course access denied in enforce mode). */
+async function denySubmissionCourseAccess(req, res, assignmentId, route) {
+  if (!assignmentId) return false;
+  const course = await resolveCourseForAssignment(assignmentId);
+  if (!course) return false;
+  return enforceCourseAccess(req, res, course, 'staff', route);
+}
 
 function getIdempotencyKey(req, prefix) {
   const raw = req.headers?.['idempotency-key'] || req.headers?.['x-idempotency-key'];
@@ -796,6 +805,7 @@ exports.getAssignmentSubmissions = async (req, res) => {
     if (!assignment) {
       return res.status(404).json({ message: 'Assignment not found' });
     }
+    if (await denySubmissionCourseAccess(req, res, assignment._id, 'submission.getAssignmentSubmissions')) return;
 
     const limit = Math.min(parseInt(req.query.limit || '50', 10), 200);
     const cursor = req.query.cursor;
@@ -1565,6 +1575,7 @@ exports.getSubmissionVersions = async (req, res) => {
     if (!isOwner && !isStaff) {
       return res.status(403).json({ message: 'Not authorized to view submission versions' });
     }
+    if (!isOwner && (await denySubmissionCourseAccess(req, res, submission.assignment?._id || submission.assignment, 'submission.getSubmissionVersions'))) return;
 
     const versions = await submissionVersionService.listSubmissionVersions(submission._id, {
       limit: req.query.limit,
@@ -1596,6 +1607,7 @@ exports.getSubmissionTimeline = async (req, res) => {
     if (!isOwner && !isStaff) {
       return res.status(403).json({ message: 'Not authorized to view submission timeline' });
     }
+    if (!isOwner && (await denySubmissionCourseAccess(req, res, submission.assignment?._id || submission.assignment, 'submission.getSubmissionTimeline'))) return;
 
     const versions = await submissionVersionService.listSubmissionVersions(submission._id, {
       limit: req.query.limit || 25,
@@ -1774,6 +1786,7 @@ exports.deleteSubmission = async (req, res) => {
 
       return res.status(403).json({ message: 'Not authorized to delete this submission' });
     }
+    if (!isOwnSubmission && (await denySubmissionCourseAccess(req, res, submission.assignment, 'submission.deleteSubmission'))) return;
 
     // Delete any uploaded files
     if (submission.files && submission.files.length > 0) {
