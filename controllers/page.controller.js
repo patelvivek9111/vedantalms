@@ -8,6 +8,22 @@ const Course = require('../models/course.model');
 const fileAssetService = require('../services/fileAsset.service');
 const { assertCourseFilesMutable } = require('../services/fileLifecycle.service');
 const { paths, isPathInside } = require('../config/paths');
+const { enforceCourseAccess } = require('../services/courseAccess.service');
+
+/** Course that owns a page (via its module, or its group set). */
+async function resolveCourseForPage(page) {
+  const fields = 'instructor teachingAssistants students rootAccountId';
+  if (page.module) {
+    const mod = await Module.findById(page.module).select('course').lean();
+    if (mod?.course) return Course.findById(mod.course).select(fields).lean();
+  }
+  if (page.groupSet) {
+    const GroupSet = require('../models/GroupSet');
+    const gs = await GroupSet.findById(page.groupSet).select('course').lean();
+    if (gs?.course) return Course.findById(gs.course).select(fields).lean();
+  }
+  return null;
+}
 
 // @desc    Create a page under a module
 // @route   POST /api/pages
@@ -159,6 +175,8 @@ exports.getPageById = async (req, res) => {
     if (!page) {
       return res.status(404).json({ success: false, message: 'Page not found' });
     }
+    const pageCourse = await resolveCourseForPage(page);
+    if (pageCourse && enforceCourseAccess(req, res, pageCourse, 'member', 'page.getPageById')) return;
 
     const {
       treatAsStudent,
@@ -260,6 +278,7 @@ exports.updatePage = async (req, res) => {
         message: 'Not authorized to update this page'
       });
     }
+    if (enforceCourseAccess(req, res, course, 'staff', 'page.updatePage')) return;
 
     if (req.files?.length || fileAssetService.parseFileAssetIdsFromBody(req.body).length) {
       await assertCourseFilesMutable(course, req.user, { action: 'page_attachment_update' });
@@ -384,6 +403,7 @@ exports.deletePage = async (req, res) => {
         message: 'Not authorized to delete this page'
       });
     }
+    if (enforceCourseAccess(req, res, course, 'staff', 'page.deletePage')) return;
 
     // Delete attachments
     if (page.attachments && page.attachments.length > 0) {

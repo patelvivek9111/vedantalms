@@ -110,4 +110,36 @@ describe('Auth — legacy user claim gate', () => {
     }).lean();
     expect(audit).toBeNull();
   });
+
+  test('wrong password does not claim the unscoped user into the login tenant', async () => {
+    process.env.ALLOW_LEGACY_USER_CLAIM = 'true';
+
+    const legacy = await User.create({
+      firstName: 'Legacy',
+      lastName: 'WrongPw',
+      email: 'legacy-claim.wrongpw@example.com',
+      password: 'Password1!',
+      role: 'student',
+    });
+    await User.updateOne(
+      { _id: legacy._id },
+      { $unset: { rootAccountId: 1, accountId: 1 } }
+    );
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('Host', 'localhost')
+      .send({ email: 'legacy-claim.wrongpw@example.com', password: 'NotThePassword1!' });
+
+    expect(res.status).toBe(401);
+
+    const untouched = await User.findById(legacy._id).lean();
+    expect(untouched.rootAccountId == null).toBe(true);
+
+    const audit = await SystemAuditEvent.findOne({
+      action: 'auth.legacy_user_claimed',
+      entityId: String(legacy._id),
+    }).lean();
+    expect(audit).toBeNull();
+  });
 });

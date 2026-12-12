@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sanitizeRichHtml } from '../utils/richHtml';
 import AnnouncementList, { Announcement } from '../components/announcements/AnnouncementList';
 import AnnouncementForm from '../components/announcements/AnnouncementForm';
 import { getAnnouncements, createAnnouncement, getAnnouncementComments, postAnnouncementComment, postAnnouncementReply, likeAnnouncementComment, unlikeAnnouncementComment, updateAnnouncement, deleteAnnouncement } from '../services/announcementService';
@@ -428,7 +429,7 @@ const Announcements: React.FC<AnnouncementsProps> = ({ courseId }) => {
                   <div className="px-5 py-6 sm:px-6">
                     <div
                       className="prose prose-slate max-w-none dark:prose-invert prose-headings:text-slate-900 dark:prose-headings:text-slate-100 prose-p:text-slate-700 dark:prose-p:text-slate-300"
-                      dangerouslySetInnerHTML={{ __html: selectedAnnouncement.body ?? '' }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(selectedAnnouncement.body) }}
                     />
                   </div>
                 </article>
