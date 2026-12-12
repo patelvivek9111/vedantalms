@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   update-linux-baselines:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright in this repo does not support Ubuntu 26.04 runners
     timeout-minutes: 45
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/lms-visual-e2e

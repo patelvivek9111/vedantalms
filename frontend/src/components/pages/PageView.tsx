@@ -5,14 +5,11 @@ import { Pencil, Printer, MoreHorizontal } from 'lucide-react';
 import FileAttachmentChips from '../files/FileAttachmentChips';
 import { printCoursePageRegion } from '../../utils/printCoursePageRegion';
 import Breadcrumb from '../common/Breadcrumb';
+import { sanitizeRichHtml } from '../../utils/richHtml';
 
+/** Course page HTML goes through the shared rich-HTML sanitizer (DOMPurify). */
 export function sanitizePageHtml(html: string): string {
-  if (!html) return '';
-  let sanitized = html.replace(/<\/(script|style)>/gi, '</removed>');
-  sanitized = sanitized.replace(/<(script|style)[^>]*>[\s\S]*?<\/(script|style)>/gi, '');
-  sanitized = sanitized.replace(/ on\w+="[^"]*"/gi, '');
-  sanitized = sanitized.replace(/ on\w+='[^']*'/gi, '');
-  return sanitized;
+  return sanitizeRichHtml(html);
 }
 
 export interface PageViewProps {

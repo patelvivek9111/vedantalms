@@ -36,7 +36,7 @@ permissions:
 
 jobs:
   gate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright in this repo does not support Ubuntu 26.04 runners
     outputs:
       run_suite: ${{ steps.check.outputs.run_suite }}
     steps:
@@ -56,7 +56,7 @@ jobs:
   visual-snapshots:
     needs: gate
     if: needs.gate.outputs.run_suite == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright in this repo does not support Ubuntu 26.04 runners
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/lms-visual-e2e
       MONGO_DB_NAME: lms-visual-e2e

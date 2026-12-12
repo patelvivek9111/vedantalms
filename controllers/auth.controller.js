@@ -53,6 +53,41 @@ async function sendAuthResponse(res, statusCode, user) {
   });
 }
 
+async function claimLegacyUserForTenant(legacy, req, normalizedEmail) {
+  const before = {
+    rootAccountId: legacy.rootAccountId || null,
+    accountId: legacy.accountId || null,
+  };
+  await User.updateOne(
+    { _id: legacy._id },
+    { $set: { rootAccountId: req.rootAccountId, accountId: req.rootAccountId } }
+  );
+  legacy.rootAccountId = req.rootAccountId;
+  legacy.accountId = req.rootAccountId;
+
+  await academicAuditService
+    .recordAuditEvent({
+      actorId: legacy._id,
+      entityType: 'User',
+      entityId: legacy._id,
+      action: 'auth.legacy_user_claimed',
+      before,
+      after: {
+        rootAccountId: req.rootAccountId,
+        accountId: req.rootAccountId,
+      },
+      severity: 'warning',
+      ip: req.ip || req.connection?.remoteAddress,
+      requestId: req.id || req.requestId,
+      rootAccountId: req.rootAccountId,
+      metadata: {
+        email: normalizedEmail,
+        host: req.get?.('host') || req.tenantHost || null,
+      },
+    })
+    .catch(() => {});
+}
+
 // @desc    Register user
 // @route   POST /api/auth/register
 // @access  Public
@@ -168,46 +203,18 @@ exports.login = async (req, res) => {
         '+password'
       ));
 
-    // Migration window: claim legacy users missing rootAccountId (env-gated; disable after backfill).
+    // Migration window: legacy users missing rootAccountId (env-gated; disable after backfill).
+    // The claim into this school is applied only after the password is verified below,
+    // so a failed login attempt can never move someone else's account.
+    let legacyClaimPending = false;
     if (!user && req.rootAccountId && isLegacyUserClaimEnabled()) {
       const legacy = await User.findOne({
         email: normalizedEmail,
         $or: [{ rootAccountId: null }, { rootAccountId: { $exists: false } }],
       }).select('+password');
       if (legacy) {
-        const before = {
-          rootAccountId: legacy.rootAccountId || null,
-          accountId: legacy.accountId || null,
-        };
-        await User.updateOne(
-          { _id: legacy._id },
-          { $set: { rootAccountId: req.rootAccountId, accountId: req.rootAccountId } }
-        );
-        legacy.rootAccountId = req.rootAccountId;
-        legacy.accountId = req.rootAccountId;
         user = legacy;
-
-        await academicAuditService
-          .recordAuditEvent({
-            actorId: legacy._id,
-            entityType: 'User',
-            entityId: legacy._id,
-            action: 'auth.legacy_user_claimed',
-            before,
-            after: {
-              rootAccountId: req.rootAccountId,
-              accountId: req.rootAccountId,
-            },
-            severity: 'warning',
-            ip: req.ip || req.connection?.remoteAddress,
-            requestId: req.id || req.requestId,
-            rootAccountId: req.rootAccountId,
-            metadata: {
-              email: normalizedEmail,
-              host: req.get?.('host') || req.tenantHost || null,
-            },
-          })
-          .catch(() => {});
+        legacyClaimPending = true;
       }
     }
 
@@ -283,6 +290,10 @@ exports.login = async (req, res) => {
       return res.status(403).json({
         message: 'Your account has been suspended. Please contact an administrator.',
       });
+    }
+
+    if (legacyClaimPending) {
+      await claimLegacyUserForTenant(user, req, normalizedEmail);
     }
 
     await LoginActivity.create({
@@ -406,7 +417,14 @@ exports.forgotPassword = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email is required' });
     }
 
-    const user = await User.findOne({ email: String(email).toLowerCase().trim() });
+    const normalizedEmail = String(email).toLowerCase().trim();
+    // Emails are unique per school, not globally: prefer the account at the school this
+    // request resolved to, and only fall back to the previous global lookup when there is
+    // no account here (for example a reset started from the marketing site).
+    const user =
+      (req.rootAccountId
+        ? await User.findOne(withTenantFilter({ email: normalizedEmail }, req.rootAccountId))
+        : null) || (await User.findOne({ email: normalizedEmail }));
     const genericResponse = {
       success: true,
       message: 'If an account exists for that email, a reset link has been sent.',
