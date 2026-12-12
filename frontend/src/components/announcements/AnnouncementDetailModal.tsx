@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { sanitizeRichHtml } from '../../utils/richHtml';
 import { getAnnouncementComments, postAnnouncementComment, postAnnouncementReply, likeAnnouncementComment, unlikeAnnouncementComment } from '../../services/announcementService';
 import { useAuth } from '../../contexts/AuthContext';
 import { X, MessageSquare, ThumbsUp, Reply, Lightbulb } from 'lucide-react';
@@ -279,10 +280,10 @@ const AnnouncementDetailModal: React.FC<AnnouncementDetailModalProps> = ({
               {formatAnnouncementDate(announcement.createdAt)} · {announcement.author.firstName}{' '}
               {announcement.author.lastName}
             </p>
-            {/* Announcement HTML is sanitized server-side (MESSAGE_SANITIZER=dompurify). */}
+            {/* Announcement HTML is sanitized on write (server) and again here before render. */}
             <div
               className="prose prose-slate mt-4 max-w-none dark:prose-invert"
-              dangerouslySetInnerHTML={{ __html: announcement.body }} // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml
+              dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(announcement.body) }} // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml
             />
             <AnnouncementOptionBadges options={announcement.options} className="mt-4" />
           </article>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sanitizeRichHtml } from '../../utils/richHtml';
 import AnnouncementList, { Announcement } from '../announcements/AnnouncementList';
 import { getGroupSetAnnouncements, getAnnouncementComments, postAnnouncementComment, postAnnouncementReply, likeAnnouncementComment, unlikeAnnouncementComment } from '../../services/announcementService';
 import { useAuth } from '../../contexts/AuthContext';
@@ -308,7 +309,7 @@ const GroupAnnouncements: React.FC<GroupAnnouncementsProps> = ({ courseId, group
               <div className="px-4 py-5 sm:px-6">
                 <div
                   className="prose prose-slate max-w-none text-sm dark:prose-invert sm:text-base"
-                  dangerouslySetInnerHTML={{ __html: selectedAnnouncement.body }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(selectedAnnouncement.body) }}
                 />
               </div>
             </article>
