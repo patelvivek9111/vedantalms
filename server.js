@@ -50,6 +50,7 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.use(cookieParser());
 app.use(requestCorrelation);
+app.use(require('./middleware/hideServerErrors').hideServerErrors);
 app.use(helmet({
   crossOriginResourcePolicy: false,
   contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
