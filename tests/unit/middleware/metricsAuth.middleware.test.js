@@ -1,10 +1,14 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 
 jest.mock('../../../models/user.model', () => ({ findById: jest.fn() }));
 const User = require('../../../models/user.model');
 const { metricsAuth } = require('../../../middleware/metricsAuth');
 
-const SECRET = 'metrics-auth-test-secret';
+// Random per run (no hardcoded secrets in the repo).
+const SECRET = crypto.randomBytes(32).toString('hex');
+const OTHER_SECRET = crypto.randomBytes(32).toString('hex');
+const METRICS_TOKEN = crypto.randomBytes(16).toString('hex');
 
 const createRes = () => {
   const res = {};
@@ -26,7 +30,7 @@ describe('middleware/metricsAuth', () => {
     jest.clearAllMocks();
     process.env.NODE_ENV = 'production';
     process.env.JWT_SECRET = SECRET;
-    process.env.METRICS_TOKEN = 'ops-token';
+    process.env.METRICS_TOKEN = METRICS_TOKEN;
   });
 
   afterAll(() => {
@@ -48,7 +52,7 @@ describe('middleware/metricsAuth', () => {
   });
 
   test('accepts the METRICS_TOKEN bearer without a database lookup', async () => {
-    const { next } = await run({ authorization: 'Bearer ops-token' });
+    const { next } = await run({ authorization: `Bearer ${METRICS_TOKEN}` });
     expect(next).toHaveBeenCalled();
     expect(User.findById).not.toHaveBeenCalled();
   });
@@ -99,7 +103,7 @@ describe('middleware/metricsAuth', () => {
   });
 
   test('rejects a bad signature', async () => {
-    const { res } = await run({ authorization: `Bearer ${jwt.sign({ id: 'u1', role: 'admin' }, 'other')}` });
+    const { res } = await run({ authorization: `Bearer ${jwt.sign({ id: 'u1', role: 'admin' }, OTHER_SECRET)}` });
     expect(res.status).toHaveBeenCalledWith(401);
     expect(User.findById).not.toHaveBeenCalled();
   });
