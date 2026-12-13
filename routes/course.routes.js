@@ -76,12 +76,19 @@ const updateCourseValidation = [
 // Add route to get all available courses for browsing (including enrollment status)
 router.get('/available/browse', protect, async (req, res) => {
   try {
-    // Only get courses that have start and end dates
-    const courses = await Course.find({
-      'catalog.startDate': { $exists: true, $ne: null },
-      'catalog.endDate': { $exists: true, $ne: null }
-    })
-      .populate('instructor', 'firstName lastName email')
+    // Only get courses that have start and end dates, in the caller's own school
+    // (access-audit gap 8). The instructor's email is not needed to browse.
+    const { withTenantFilter, rootAccountIdFromRequest } = require('../utils/tenantContext');
+    const courses = await Course.find(
+      withTenantFilter(
+        {
+          'catalog.startDate': { $exists: true, $ne: null },
+          'catalog.endDate': { $exists: true, $ne: null },
+        },
+        rootAccountIdFromRequest(req) || req.user?.rootAccountId
+      )
+    )
+      .populate('instructor', 'firstName lastName')
       .select('title description instructor catalog published students enrollmentRequests waitlist operationalStatus')
       .lean();
 
