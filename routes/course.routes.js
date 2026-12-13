@@ -127,7 +127,7 @@ router.post('/enroll-by-qr', protect, async (req, res) => {
     }
     const Todo = require('../models/todo.model');
     const result = await courseSelfEnroll(
-      { userId: req.user.id, userRole: req.user.role, course, enrollmentSource: 'qr' },
+      { userId: req.user.id, userRole: req.user.role, userRootAccountId: req.user.rootAccountId, course, enrollmentSource: 'qr' },
       Todo,
       migrateExistingNotifications,
       removeEnrollmentSummaryTodos,
@@ -543,7 +543,7 @@ router.post('/:id/enroll', protect, async (req, res) => {
     }
 
     const result = await courseSelfEnroll(
-      { userId: req.user.id, userRole: req.user.role, course, enrollmentSource: 'catalog' },
+      { userId: req.user.id, userRole: req.user.role, userRootAccountId: req.user.rootAccountId, course, enrollmentSource: 'catalog' },
       Todo,
       migrateExistingNotifications,
       removeEnrollmentSummaryTodos,
