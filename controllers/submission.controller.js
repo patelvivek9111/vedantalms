@@ -29,11 +29,11 @@ const { isPaperUploadQuiz } = require('../utils/quizSubmissionMode');
 const { enforceCourseAccess } = require('../services/courseAccess.service');
 
 /** Returns true when a response was sent (course access denied in enforce mode). */
-async function denySubmissionCourseAccess(req, res, assignmentId, route) {
+async function denySubmissionCourseAccess(req, res, assignmentId, route, opts) {
   if (!assignmentId) return false;
   const course = await resolveCourseForAssignment(assignmentId);
   if (!course) return false;
-  return enforceCourseAccess(req, res, course, 'staff', route);
+  return enforceCourseAccess(req, res, course, 'staff', route, opts);
 }
 
 function getIdempotencyKey(req, prefix) {
@@ -1799,7 +1799,7 @@ exports.deleteSubmission = async (req, res) => {
 
       return res.status(403).json({ message: 'Not authorized to delete this submission' });
     }
-    if (!isOwnSubmission && (await denySubmissionCourseAccess(req, res, submission.assignment, 'submission.deleteSubmission'))) return;
+    if (!isOwnSubmission && (await denySubmissionCourseAccess(req, res, submission.assignment, 'submission.deleteSubmission', { write: true }))) return;
 
     // A student may withdraw their own ungraded work, but never a submission that
     // has been graded, excused, approved or released: that would erase the grade record.
