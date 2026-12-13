@@ -20,11 +20,13 @@ exports.createModule = async (req, res) => {
     }
     const { title, course, description } = req.body;
     // Only allow teachers/admins to create modules for their courses
-    if (req.user.role !== 'admin') {
-      const foundCourse = await Course.findById(course);
-      if (!foundCourse || foundCourse.instructor.toString() !== req.user.id) {
-        return res.status(403).json({ success: false, message: 'Not authorized to add module to this course' });
-      }
+    // The course lookup is scoped to the caller's school, so another school's course is not found.
+    const foundCourse = mongoose.isValidObjectId(course) ? await Course.findById(course) : null;
+    if (!foundCourse) {
+      return res.status(404).json({ success: false, message: 'Course not found' });
+    }
+    if (req.user.role !== 'admin' && String(foundCourse.instructor) !== String(req.user.id)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to add module to this course' });
     }
     const module = await Module.create({ title, course, description });
     res.status(201).json({ success: true, data: module });

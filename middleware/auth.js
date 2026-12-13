@@ -162,6 +162,9 @@ exports.protect = async (req, res, next) => {
       rootAccountId: req.rootAccountId || user.rootAccountId || ctx.rootAccountId,
       accountId: req.accountId || req.rootAccountId || user.rootAccountId,
       isPlatformAdmin: req.isPlatformAdmin,
+      // Marks a signed-in request so models scope queries to this school
+      // (see models/plugins/tenantScope.plugin.js).
+      authenticated: true,
     };
     setRequestTenant(req, nextCtx);
     tenantCtx = nextCtx;
