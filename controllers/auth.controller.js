@@ -167,12 +167,21 @@ exports.register = async (req, res) => {
       accountId: req.rootAccountId,
     });
 
-    await ensureAccountMembership({
-      user,
-      rootAccountId: req.rootAccountId,
-      accountId: req.rootAccountId,
-      role: assignedRole,
-    });
+    try {
+      await ensureAccountMembership({
+        user,
+        rootAccountId: req.rootAccountId,
+        accountId: req.rootAccountId,
+        role: assignedRole,
+      });
+    } catch (membershipErr) {
+      // Don't leave a half-created user behind (it could never log in).
+      await User.deleteOne({ _id: user._id });
+      if (membershipErr.code === 'LOGIN_ID_CONFLICT') {
+        return res.status(409).json({ success: false, message: 'An account with this email already exists' });
+      }
+      throw membershipErr;
+    }
 
     return await sendAuthResponse(res, 201, user);
   } catch (err) {
@@ -337,6 +346,12 @@ exports.login = async (req, res) => {
 
     return await sendAuthResponse(res, 200, user);
   } catch (err) {
+    if (err?.code === 'LOGIN_ID_CONFLICT') {
+      console.warn('Login refused: login id belongs to another user', { rootAccountId: String(req.rootAccountId || '') });
+      return res.status(409).json({
+        message: 'This sign-in is linked to a different account. Please contact your school administrator.',
+      });
+    }
     console.error('Login error:', err.message);
     res.status(500).json({ message: 'Server error' });
   }

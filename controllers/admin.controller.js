@@ -826,12 +826,21 @@ exports.createInstitutionUser = async (req, res) => {
       privacyConsentAt: new Date(),
     });
 
-    await ensureAccountMembership({
-      user,
-      rootAccountId: tenantId,
-      accountId: tenantId,
-      role: assignedRole,
-    });
+    try {
+      await ensureAccountMembership({
+        user,
+        rootAccountId: tenantId,
+        accountId: tenantId,
+        role: assignedRole,
+      });
+    } catch (membershipErr) {
+      // Don't leave a half-created user behind (it could never log in).
+      await User.deleteOne({ _id: user._id });
+      if (membershipErr.code === 'LOGIN_ID_CONFLICT') {
+        return res.status(409).json({ success: false, message: 'User with this email already exists' });
+      }
+      throw membershipErr;
+    }
 
     const safe = user.toObject();
     delete safe.password;
