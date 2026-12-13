@@ -267,6 +267,39 @@ exports.getGradebookCellHistory = async (req, res) => {
   try {
     const courseId = req.params.courseId;
     const { studentId, assignmentId, limit } = req.query;
+    // Grade history shows every past score and who changed it (name and email),
+    // so it is limited to the course's grading staff: instructor, course TA, and
+    // admin / registrar / department admin of the course's own school.
+    // This check always applies; it does not depend on COURSE_ACCESS_MODE.
+    const badId = [courseId, studentId, assignmentId].some(
+      (id) => id != null && id !== '' && !mongoose.Types.ObjectId.isValid(String(id))
+    );
+    if (badId) return res.status(400).json({ success: false, message: 'Invalid id' });
+    const course = await Course.findById(courseId)
+      .select('instructor teachingAssistants students rootAccountId')
+      .lean();
+    if (!course) return res.status(404).json({ success: false, message: 'Course not found' });
+    if (req.user?.role !== 'platform_admin') {
+      const { evaluateCourseAccess } = require('../services/courseAccess.service');
+      const { isCourseGradingStaff } = require('../middleware/academicPermissions');
+      const userSchool = req.user?.rootAccountId ? String(req.user.rootAccountId) : null;
+      const courseSchool = course.rootAccountId ? String(course.rootAccountId) : null;
+      const crossSchool =
+        evaluateCourseAccess(req, course, 'staff').reason === 'cross_tenant' ||
+        (userSchool && courseSchool && userSchool !== courseSchool);
+      if (crossSchool) return res.status(404).json({ success: false, message: 'Course not found' });
+      if (!isCourseGradingStaff(req.user, course)) {
+        const ferpaAudit = require('../services/ferpaAudit.service');
+        await ferpaAudit
+          .recordAccessDenied(req, {
+            reason: 'gradebook_history_access_denied',
+            entityType: 'course',
+            entityId: courseId,
+          })
+          .catch(() => {});
+        return res.status(403).json({ success: false, message: 'Not authorized' });
+      }
+    }
     const history = await gradebookHistoryService.listCellHistory({
       courseId,
       studentId,
