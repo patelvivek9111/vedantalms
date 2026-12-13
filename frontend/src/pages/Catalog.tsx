@@ -359,8 +359,8 @@ const CourseListItem: React.FC<CourseListItemProps> = ({ course, onEnroll, onUne
   // Check if user can enroll
   const canEnroll = () => {
     if (user?.role === 'teacher') {
-      // Teachers can always enroll (can override capacity)
-      return course.catalog?.allowTeacherEnrollment || true;
+      // Teachers can enroll only when the course allows it (they may then override capacity)
+      return Boolean(course.catalog?.allowTeacherEnrollment) && !isEnrolled();
     }
     // Students can enroll if they're not already enrolled and not on waitlist
     return !isEnrolled() && !isOnWaitlist();

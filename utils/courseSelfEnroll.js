@@ -8,13 +8,56 @@
  * @param {(course: object, Todo: object) => Promise<void>} removeEnrollmentSummaryTodos
  * @param {(course: object, Todo: object) => Promise<void>} syncEnrollmentAttentionTodo
  */
+/**
+ * Who may self-enroll at all (access-audit gap 4). Returns a refusal or null.
+ * - Only users of the course's own school (another school's course looks missing).
+ * - Teachers joining from the catalog need the course's "Allow teacher enrollment"
+ *   setting. A join code or QR from the instructor is an explicit invite and is
+ *   not affected.
+ * - No self-enrollment after the course's enrollment deadline (the whole
+ *   deadline day still counts).
+ */
+function selfEnrollRefusal({ userRole, userRootAccountId, course, enrollmentSource, now = new Date() }) {
+  if (userRole === 'platform_admin') return null;
+  const courseSchool = course.rootAccountId ? String(course.rootAccountId._id || course.rootAccountId) : null;
+  const userSchool = userRootAccountId ? String(userRootAccountId._id || userRootAccountId) : null;
+  if (courseSchool && userSchool && courseSchool !== userSchool) {
+    return { statusCode: 404, body: { success: false, joinState: 'not_found', message: 'Course not found' } };
+  }
+  if (userRole === 'teacher' && enrollmentSource === 'catalog' && !course.catalog?.allowTeacherEnrollment) {
+    return {
+      statusCode: 403,
+      body: {
+        success: false,
+        joinState: 'teacher_enrollment_not_allowed',
+        message: 'This course does not allow teachers to enroll',
+      },
+    };
+  }
+  const deadline = course.catalog?.enrollmentDeadline ? new Date(course.catalog.enrollmentDeadline) : null;
+  if (deadline && !Number.isNaN(deadline.getTime()) && now.getTime() >= deadline.getTime() + 24 * 60 * 60 * 1000) {
+    return {
+      statusCode: 403,
+      body: {
+        success: false,
+        joinState: 'enrollment_deadline_passed',
+        message: 'The enrollment deadline for this course has passed',
+      },
+    };
+  }
+  return null;
+}
+
 async function courseSelfEnroll(
-  { userId, userRole, course, enrollmentSource = 'catalog' },
+  { userId, userRole, userRootAccountId, course, enrollmentSource = 'catalog' },
   Todo,
   migrateExistingNotifications,
   removeEnrollmentSummaryTodos,
   syncEnrollmentAttentionTodo
 ) {
+  const refusal = selfEnrollRefusal({ userRole, userRootAccountId, course, enrollmentSource });
+  if (refusal) return refusal;
+
   await migrateExistingNotifications();
 
   // Phase 3: institution term enrollment window
@@ -294,4 +337,4 @@ async function ensureEnrollmentJoinCode(Course, courseDoc) {
   throw new Error('Failed to allocate enrollment join code');
 }
 
-module.exports = { courseSelfEnroll, ensureEnrollmentQrToken, ensureEnrollmentJoinCode };
+module.exports = { courseSelfEnroll, selfEnrollRefusal, ensureEnrollmentQrToken, ensureEnrollmentJoinCode };
