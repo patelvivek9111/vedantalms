@@ -13,6 +13,15 @@ async function authenticateSocket(socket, next) {
 
     const decoded = jwt.verify(token, resolveJwtSecret());
 
+    // A signed-out token can't open a socket; a failed check lands in the catch and is refused too.
+    const { isTokenRevoked, hashToken } = require('../services/tokenRevocation.service');
+    if (await isTokenRevoked(token)) {
+      return next(new Error('Authentication error: Session expired'));
+    }
+    socket.data = socket.data || {};
+    socket.data.tokenHash = hashToken(token);
+    socket.data.userId = String(decoded.id);
+
     const user = await User.findById(decoded.id).select('accountStatus tokenVersion role');
     if (!user) {
       return next(new Error('Authentication error: User not found'));

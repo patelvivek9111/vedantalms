@@ -27,7 +27,8 @@ async function metricsAuth(req, res, next) {
   let allowed = false;
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    if (decoded && decoded.id && !decoded.studentView && !decoded.impersonatorId) {
+    const { isTokenRevoked } = require('../services/tokenRevocation.service');
+    if (decoded && decoded.id && !decoded.studentView && !decoded.impersonatorId && !(await isTokenRevoked(token))) {
       const User = require('../models/user.model');
       const user = await User.findById(decoded.id).select('role accountStatus tokenVersion').lean();
       allowed =

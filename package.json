@@ -81,6 +81,8 @@
     "verify:file-orphans": "node scripts/verifyFileOrphans.js",
     "cleanup:file-orphans": "node scripts/cleanupFileOrphans.js",
     "cleanup:file-orphans:apply": "node scripts/cleanupFileOrphans.js --apply",
+    "cleanup:orphan-login-ids": "node scripts/cleanupOrphanLoginIds.js",
+    "cleanup:orphan-login-ids:apply": "node scripts/cleanupOrphanLoginIds.js --apply",
     "verify:file-integrity": "node scripts/verifyFileIntegrity.js",
     "verify:blob-reconciliation": "node scripts/verifyBlobReconciliation.js",
     "test:files": "jest tests/file-access tests/file-versioning tests/ferpa-files --runInBand",
