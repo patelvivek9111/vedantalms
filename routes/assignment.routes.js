@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const assignmentController = require('../controllers/assignment.controller');
 const { protect, authorize } = require('../middleware/auth');
+const { requireCourseStaff, assignmentParam } = require('../middleware/courseStaff');
 const upload = require('../middleware/upload');
 const { toggleAssignmentPublish, getUngradedAssignmentsTodo, getStudentAssignmentsDueThisWeek, getAllItemsDueThisWeek } = require('../controllers/assignment.controller');
 const rateLimit = require('express-rate-limit');
@@ -46,11 +47,11 @@ router.put('/:id', protect, authorize(['teacher', 'admin']), upload.array('attac
 router.delete('/:id', protect, authorize(['teacher', 'admin']), assignmentController.deleteAssignment);
 
 // Toggle assignment publish status (teacher/admin only)
-router.patch('/:id/publish', protect, authorize(['teacher', 'admin']), toggleAssignmentPublish);
+router.patch('/:id/publish', protect, authorize(['teacher', 'admin']), requireCourseStaff(assignmentParam('id')), toggleAssignmentPublish);
 
 // Manual Canvas-style lock / unlock (teacher/admin only)
-router.post('/:id/lock', protect, authorize(['teacher', 'admin']), assignmentController.lockAssignment);
-router.post('/:id/unlock', protect, authorize(['teacher', 'admin']), assignmentController.unlockAssignment);
+router.post('/:id/lock', protect, authorize(['teacher', 'admin']), requireCourseStaff(assignmentParam('id')), assignmentController.lockAssignment);
+router.post('/:id/unlock', protect, authorize(['teacher', 'admin']), requireCourseStaff(assignmentParam('id')), assignmentController.unlockAssignment);
 
 // Get all group assignments for a group set
 router.get('/groupset/:groupSetId', protect, assignmentController.getGroupSetAssignments);

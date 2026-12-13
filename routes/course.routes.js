@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireCourseStaff, fromParam } = require('../middleware/courseStaff');
 const { check } = require('express-validator');
 const { protect, authorize } = require('../middleware/auth');
 const {
@@ -406,9 +407,9 @@ router
   .route('/:id/publish')
   .patch(protect, authorize('teacher', 'admin'), publishCourse);
 
-router.post('/:id/copy', protect, authorize('teacher', 'admin'), copyCourse);
-router.patch('/:id/archive', protect, authorize('teacher', 'admin'), archiveCourse);
-router.patch('/:id/restore', protect, authorize('teacher', 'admin'), restoreCourse);
+router.post('/:id/copy', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('id')), copyCourse);
+router.patch('/:id/archive', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('id')), archiveCourse);
+router.patch('/:id/restore', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('id')), restoreCourse);
 router.post('/bulk', protect, authorize('teacher', 'admin'), bulkCourseOperation);
 
 router
@@ -692,7 +693,7 @@ router.put('/:id/overview-config', protect, authorize('teacher', 'admin'), updat
 router.put('/:id/sidebar-config', protect, authorize('teacher', 'admin'), updateSidebarConfig);
 
 // Enrollment approval/denial routes
-router.post('/:courseId/enrollment/:studentId/approve', protect, authorize('teacher', 'admin'), async (req, res) => {
+router.post('/:courseId/enrollment/:studentId/approve', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('courseId')), async (req, res) => {
   try {
     const { courseId, studentId } = req.params;
     const Todo = require('../models/todo.model');
@@ -826,7 +827,7 @@ router.post('/:courseId/enrollment/:studentId/approve', protect, authorize('teac
   }
 });
 
-router.post('/:courseId/enrollment/:studentId/deny', protect, authorize('teacher', 'admin'), async (req, res) => {
+router.post('/:courseId/enrollment/:studentId/deny', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('courseId')), async (req, res) => {
   try {
     const { courseId, studentId } = req.params;
     const Todo = require('../models/todo.model');
