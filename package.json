@@ -258,7 +258,8 @@
     "socket.io-parser": "4.2.7",
     "ip-address": "10.7.7",
     "undici": "7.30.5",
-    "mongodb": "6.22.0"
+    "mongodb": "6.22.0",
+    "unzipper": "0.12.5"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.3",
