@@ -35,18 +35,39 @@ interface User {
   bio?: string;
 }
 
-/** Exclude accounts that have never logged in (no valid lastLogin). */
-function hasRecordedLogin(user: User): boolean {
-  const raw = user.lastLogin;
-  if (raw == null || String(raw).trim() === '') return false;
-  const t = new Date(raw).getTime();
-  return !Number.isNaN(t);
+/** Platform operators are not school-directory users. Everyone else is listed, including people who never signed in. */
+export function schoolDirectoryUsers(data: User[]): User[] {
+  return Array.isArray(data) ? data.filter((u) => u.role !== 'platform_admin') : [];
 }
 
-function filterUsersWithLogin(data: User[]): User[] {
-  return Array.isArray(data)
-    ? data.filter((u) => u.role !== 'platform_admin' && hasRecordedLogin(u))
-    : [];
+/** Suspend is offered to anyone not already suspended ("inactive" only means no recent sign-in). */
+export function canSuspend(user: Pick<User, 'status'>): boolean {
+  return user.status !== 'suspended';
+}
+
+const USERS_PAGE_LIMIT = 200;
+const USERS_MAX_PAGES = 50;
+
+/** Loads every page of the school's user list, not just the first one. */
+export async function fetchAllSchoolUsers(
+  query: { role: string; status: string; search: string },
+  headers: Record<string, string>
+): Promise<User[]> {
+  const all: User[] = [];
+  for (let page = 1; page <= USERS_MAX_PAGES; page += 1) {
+    const params = new URLSearchParams();
+    if (query.role !== 'all') params.append('role', query.role);
+    if (query.status !== 'all') params.append('status', query.status);
+    if (query.search) params.append('search', query.search);
+    params.append('page', String(page));
+    params.append('limit', String(USERS_PAGE_LIMIT));
+    const response = await axios.get(`${API_URL}/api/admin/users?${params.toString()}`, { headers });
+    if (!response.data?.success) break;
+    all.push(...schoolDirectoryUsers(response.data.data));
+    const totalPages = Number(response.data.pagination?.totalPages) || 1;
+    if (page >= totalPages) break;
+  }
+  return all;
 }
 
 export function AdminUserManagement() {
@@ -87,16 +108,9 @@ export function AdminUserManagement() {
         const token = getMemoryAuthToken();
         const headers = { Authorization: `Bearer ${token}` };
         
-        const params = new URLSearchParams();
-        if (roleFilter !== 'all') params.append('role', roleFilter);
-        if (statusFilter !== 'all') params.append('status', statusFilter);
-        if (searchTerm) params.append('search', searchTerm);
-        
-        const response = await axios.get(`${API_URL}/api/admin/users?${params.toString()}`, { headers });
-        
-        if (response.data.success) {
-          setUsers(filterUsersWithLogin(response.data.data));
-        }
+        setUsers(
+          await fetchAllSchoolUsers({ role: roleFilter, status: statusFilter, search: searchTerm }, headers)
+        );
       } catch (error) {
         } finally {
         setLoading(false);
@@ -308,15 +322,9 @@ export function AdminUserManagement() {
         setShowAddUserModal(false);
         
         // Refresh users list
-        const params = new URLSearchParams();
-        if (roleFilter !== 'all') params.append('role', roleFilter);
-        if (statusFilter !== 'all') params.append('status', statusFilter);
-        if (searchTerm) params.append('search', searchTerm);
-        
-        const usersResponse = await axios.get(`${API_URL}/api/admin/users?${params.toString()}`, { headers });
-        if (usersResponse.data.success) {
-          setUsers(filterUsersWithLogin(usersResponse.data.data));
-        }
+        setUsers(
+          await fetchAllSchoolUsers({ role: roleFilter, status: statusFilter, search: searchTerm }, headers)
+        );
       }
     } catch (error: any) {
       setCreateUserError(
@@ -495,7 +503,7 @@ export function AdminUserManagement() {
               >
                 <Edit className="w-5 h-5" />
               </button>
-              {user.status === 'active' ? (
+              {canSuspend(user) ? (
                 <button
                   type="button"
                   onClick={() => handleUserAction('suspend', user)}
@@ -624,7 +632,7 @@ export function AdminUserManagement() {
                       >
                         <Edit className="w-4 h-4" />
                       </button>
-                      {user.status === 'active' ? (
+                      {canSuspend(user) ? (
                         <button
                           onClick={() => handleUserAction('suspend', user)}
                           aria-label={`Suspend ${user.firstName} ${user.lastName}`}

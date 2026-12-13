@@ -4,6 +4,7 @@ const {
   register,
   login,
   logout,
+  logoutAll,
   getMe,
   getLoginActivity,
   forgotPassword,
@@ -46,6 +47,7 @@ router.post(
 
 router.post('/login', login);
 router.post('/logout', logout);
+router.post('/logout-all', protect, logoutAll);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', [passwordValidator], resetPassword);
 router.get('/me', protect, getMe);

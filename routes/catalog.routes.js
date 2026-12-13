@@ -17,8 +17,16 @@ router.get('/', async (req, res) => {
       try {
         const jwt = require('jsonwebtoken');
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        const User = require('../models/user.model');
-        user = await User.findById(decoded.id);
+        const { isTokenRevoked } = require('../services/tokenRevocation.service');
+        // Signed-out token (or a failed check, via the catch) = browse as a visitor.
+        if (!(await isTokenRevoked(token))) {
+          const User = require('../models/user.model');
+          const found = await User.findById(decoded.id);
+          // Same session rules as protect: suspended accounts and "signed out everywhere" sessions don't count.
+          if (found && found.accountStatus !== 'suspended' && (decoded.tv ?? 0) === (found.tokenVersion || 0)) {
+            user = found;
+          }
+        }
       } catch (err) {
         // Token is invalid, treat as unauthenticated
       }

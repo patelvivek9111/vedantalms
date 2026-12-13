@@ -480,23 +480,18 @@ exports.getAllUsers = async (req, res) => {
       User.countDocuments(query),
     ]);
     
-    // Get last login dates from LoginActivity for users without lastLogin field
-    const userIds = users.map(u => u._id);
-    const loginActivities = await LoginActivity.find({
-      userId: { $in: userIds },
-      success: true
-    })
-      .sort({ timestamp: -1 })
-      .lean();
-    
-    // Create a map of userId -> last successful login
+    // Older accounts may lack User.lastLogin: take their latest successful sign-in from LoginActivity,
+    // one row per user (not their whole history).
+    const idsWithoutLastLogin = users.filter((u) => !u.lastLogin).map((u) => u._id);
     const lastLoginMap = new Map();
-    loginActivities.forEach(activity => {
-      if (!lastLoginMap.has(activity.userId.toString())) {
-        lastLoginMap.set(activity.userId.toString(), activity.timestamp);
-      }
-    });
-    
+    if (idsWithoutLastLogin.length > 0) {
+      const latest = await LoginActivity.aggregate([
+        { $match: { userId: { $in: idsWithoutLastLogin }, success: true } },
+        { $group: { _id: '$userId', last: { $max: '$timestamp' } } },
+      ]);
+      latest.forEach((row) => lastLoginMap.set(String(row._id), row.last));
+    }
+
     // Map users to include status and lastLogin (from LoginActivity if not in User model)
     const usersWithStatus = users.map((user) => {
       let lastLoginDate = user.lastLogin ? new Date(user.lastLogin) : null;
@@ -826,12 +821,21 @@ exports.createInstitutionUser = async (req, res) => {
       privacyConsentAt: new Date(),
     });
 
-    await ensureAccountMembership({
-      user,
-      rootAccountId: tenantId,
-      accountId: tenantId,
-      role: assignedRole,
-    });
+    try {
+      await ensureAccountMembership({
+        user,
+        rootAccountId: tenantId,
+        accountId: tenantId,
+        role: assignedRole,
+      });
+    } catch (membershipErr) {
+      // Don't leave a half-created user behind (it could never log in).
+      await User.deleteOne({ _id: user._id });
+      if (membershipErr.code === 'LOGIN_ID_CONFLICT') {
+        return res.status(409).json({ success: false, message: 'User with this email already exists' });
+      }
+      throw membershipErr;
+    }
 
     const safe = user.toObject();
     delete safe.password;
