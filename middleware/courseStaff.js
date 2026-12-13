@@ -11,8 +11,10 @@
  * legitimate. Allowed: the course instructor, its teaching assistants, the same
  * school's admin / registrar / department_admin roles, and platform admins.
  * Another school's course answers 404; same school but not staff answers 403.
- * When the course (or the record) cannot be found the request continues, so the
- * handler's own 404 / 400 stays as it was.
+ * A well-formed course id that cannot be found (it is missing, or belongs to
+ * another school) answers 404. When the record (module, assignment) cannot be
+ * found, or an id is malformed, the request continues, so the handler's own
+ * 404 / 400 stays as it was.
  */
 const mongoose = require('mongoose');
 const { evaluateCourseAccess } = require('../services/courseAccess.service');
@@ -87,6 +89,10 @@ function requireCourseStaff(resolveCourseId, route) {
     try {
       const courseId = await resolveCourseId(req);
       const course = await loadCourse(courseId);
+      if (!course && courseId && mongoose.isValidObjectId(idOf(courseId))) {
+        // A well-formed course id that this school cannot see (or that does not exist).
+        return res.status(404).json({ success: false, message: 'Course not found' });
+      }
       const denial = courseStaffDenial(req, course);
       if (!denial) return next();
       logDenial(req, route || `${req.method} ${req.baseUrl}${req.route?.path || ''}`, course, denial);
