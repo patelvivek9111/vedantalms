@@ -49,7 +49,7 @@ groupSchema.index({ members: 1, course: 1 });
 // Generate a unique group ID before saving
 // Temporarily disabled to fix query issues
 /*
-groupSchema.pre('save', async function(next) {
+groupSchema.pre('save', async function() {
     try {
         if (!this.groupId) {
             const groupSet = await mongoose.model('GroupSet').findById(this.groupSet).populate('course');
@@ -68,11 +68,11 @@ groupSchema.pre('save', async function(next) {
                 this.groupId = `GROUP-${timestamp}-${random}`;
             }
         }
-        next();
+        return;
     } catch (error) {
         console.error('Error in Group pre-save hook:', error);
         // Continue with save even if groupId generation fails
-        next();
+        return;
     }
 });
 */

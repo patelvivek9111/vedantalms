@@ -29,11 +29,11 @@ const moduleSchema = new mongoose.Schema({
 moduleSchema.index({ course: 1, published: 1 });
 
 // Pre-remove hook to clean up assignment references if assignments are deleted
-moduleSchema.pre('remove', async function(next) {
+moduleSchema.pre('remove', async function() {
   // Remove all assignments that reference this module
   const Assignment = require('./Assignment');
   await Assignment.deleteMany({ module: this._id });
-  next();
+  return;
 });
 
 // Static method to clean orphaned assignment references from all modules

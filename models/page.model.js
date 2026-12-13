@@ -35,12 +35,12 @@ const pageSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 // Custom validation: at least one of module or groupSet must be present
-pageSchema.pre('validate', function(next) {
+pageSchema.pre('validate', function() {
   if (!this.module && !this.groupSet) {
     this.invalidate('module', 'Either module or groupSet is required');
     this.invalidate('groupSet', 'Either module or groupSet is required');
   }
-  next();
+  return;
 });
 
 pageSchema.plugin(courseChildTenantPlugin, { modulePath: 'module' });
