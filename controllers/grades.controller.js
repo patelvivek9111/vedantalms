@@ -279,10 +279,60 @@ exports.getGradebookCellHistory = async (req, res) => {
   }
 };
 
+/**
+ * Final-grade overrides replace a student's computed course grade, so only the
+ * people who may post grades for this course may read or change them: the
+ * course's instructor, or school staff (admin, registrar, department admin) of
+ * the course's own school. Platform admins are allowed. This check always
+ * applies; it does not depend on COURSE_ACCESS_MODE.
+ *
+ * Sends the response and returns null when the caller is not allowed.
+ */
+async function loadCourseForGradeOverride(req, res) {
+  const { courseId } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(courseId) || !mongoose.Types.ObjectId.isValid(req.params.studentId)) {
+    res.status(400).json({ success: false, message: 'Invalid course or student id' });
+    return null;
+  }
+  const course = await Course.findById(courseId)
+    .select('instructor teachingAssistants students rootAccountId')
+    .lean();
+  if (!course) {
+    res.status(404).json({ success: false, message: 'Course not found' });
+    return null;
+  }
+  if (req.user?.role === 'platform_admin') return course;
+
+  const { evaluateCourseAccess } = require('../services/courseAccess.service');
+  const { canPostGrades } = require('../middleware/academicPermissions');
+  const tenant = evaluateCourseAccess(req, course, 'staff');
+  const userSchool = req.user?.rootAccountId ? String(req.user.rootAccountId) : null;
+  const courseSchool = course.rootAccountId ? String(course.rootAccountId) : null;
+  if (tenant.reason === 'cross_tenant' || (userSchool && courseSchool && userSchool !== courseSchool)) {
+    // Same answer as a missing course, so other schools' ids are not confirmed.
+    res.status(404).json({ success: false, message: 'Course not found' });
+    return null;
+  }
+  if (!canPostGrades(req.user, course)) {
+    const ferpaAudit = require('../services/ferpaAudit.service');
+    await ferpaAudit
+      .recordAccessDenied(req, {
+        reason: 'grade_override_access_denied',
+        entityType: 'course',
+        entityId: courseId,
+      })
+      .catch(() => {});
+    res.status(403).json({ success: false, message: 'Not authorized' });
+    return null;
+  }
+  return course;
+}
+
 // GET /api/grades/course/:courseId/students/:studentId/grade-override
 exports.getStudentGradeOverride = async (req, res) => {
   try {
     const { courseId, studentId } = req.params;
+    if (!(await loadCourseForGradeOverride(req, res))) return;
     const override = await courseStudentGradeOverrideService.getActiveOverride(courseId, studentId);
     res.json({ success: true, data: override });
   } catch (error) {
@@ -294,6 +344,12 @@ exports.getStudentGradeOverride = async (req, res) => {
 exports.setStudentGradeOverride = async (req, res) => {
   try {
     const { courseId, studentId } = req.params;
+    const course = await loadCourseForGradeOverride(req, res);
+    if (!course) return;
+    const { isActivelyEnrolled } = require('../services/registrar/rosterRead.service');
+    if (!(await isActivelyEnrolled(studentId, courseId, { rootAccountId: course.rootAccountId }))) {
+      return res.status(404).json({ success: false, message: 'Student is not enrolled in this course' });
+    }
     const { finalPercent, letterGrade, reason } = req.body || {};
     if (finalPercent == null || !Number.isFinite(Number(finalPercent))) {
       return res.status(400).json({ success: false, message: 'finalPercent is required' });
@@ -315,6 +371,7 @@ exports.setStudentGradeOverride = async (req, res) => {
 exports.clearStudentGradeOverride = async (req, res) => {
   try {
     const { courseId, studentId } = req.params;
+    if (!(await loadCourseForGradeOverride(req, res))) return;
     await courseStudentGradeOverrideService.clearFinalGradeOverride(courseId, studentId);
     await require('../services/workflowCache.service').invalidateStudentCourseGrade(studentId, courseId);
     res.json({ success: true });
