@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
 const { protect, authorize } = require('../middleware/auth');
+const { checkCourseAccess, fromParam } = require('../middleware/courseStaff');
 const { requireCapability, CAPABILITIES } = require('../middleware/academicPermissions');
 const gradingPolicyController = require('../controllers/gradingPolicy.controller');
 
@@ -38,6 +39,7 @@ router.get(
 router.get(
   '/course/:courseId',
   protect,
+  checkCourseAccess(fromParam('courseId')),
   gradingPolicyController.getCourseGradingPolicy
 );
 router.put(
@@ -59,6 +61,7 @@ router.post(
 router.get(
   '/course/:courseId/effective',
   protect,
+  checkCourseAccess(fromParam('courseId')),
   gradingPolicyController.getCourseEffectiveGradingPolicy
 );
 router.get(
