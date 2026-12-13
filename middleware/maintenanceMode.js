@@ -6,6 +6,7 @@ const { getSecurityPolicy } = require('../services/securityPolicy.service');
 const ALLOWED_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/logout',
+  '/api/auth/logout-all',
   '/api/admin/security/config',
   '/api/admin/security/posture',
 ]);
@@ -23,6 +24,9 @@ async function resolveRequestUser(req) {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    // A signed-out token, or a failed check, means no admin bypass (the catch returns null).
+    const { isTokenRevoked } = require('../services/tokenRevocation.service');
+    if (await isTokenRevoked(token)) return null;
     const user = await User.findById(decoded.id).select('role accountStatus tokenVersion');
     if (!user || user.accountStatus === 'suspended') return null;
     const tokenVersion = decoded.tv ?? 0;

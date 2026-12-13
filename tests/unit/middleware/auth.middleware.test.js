@@ -9,7 +9,12 @@ jest.mock('../../../models/user.model', () => ({
   findById: jest.fn()
 }));
 
+jest.mock('../../../services/tokenRevocation.service', () => ({
+  isTokenRevoked: jest.fn().mockResolvedValue(false)
+}));
+
 const jwt = require('jsonwebtoken');
+const { isTokenRevoked } = require('../../../services/tokenRevocation.service');
 const User = require('../../../models/user.model');
 const { protect, authorize } = require('../../../middleware/auth');
 
@@ -23,6 +28,7 @@ const createRes = () => {
 describe('middleware/auth', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    isTokenRevoked.mockResolvedValue(false);
     process.env.JWT_SECRET = 'test-secret-key-for-jwt';
   });
 
@@ -116,6 +122,39 @@ describe('middleware/auth', () => {
     await expect(protect(req, res, next)).resolves.not.toThrow();
     expect(res.status).not.toHaveBeenCalled();
     expect(next).toHaveBeenLastCalledWith(bug);
+  });
+
+  test('protect returns 401 for a token that was signed out', async () => {
+    jwt.verify.mockReturnValue({ id: 'u1' });
+    isTokenRevoked.mockResolvedValue(true);
+    User.findById.mockResolvedValue({ _id: 'u1', role: 'student' });
+
+    const req = { headers: { authorization: 'Bearer revoked' } };
+    const res = createRes();
+    const next = jest.fn();
+
+    await protect(req, res, next);
+
+    expect(isTokenRevoked).toHaveBeenCalledWith('revoked');
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test('protect fails closed with 503 when the revocation lookup is unavailable', async () => {
+    jwt.verify.mockReturnValue({ id: 'u1' });
+    isTokenRevoked.mockRejectedValue(new Error('db down'));
+    User.findById.mockResolvedValue({ _id: 'u1', role: 'student' });
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const req = { headers: { authorization: 'Bearer valid' } };
+    const res = createRes();
+    const next = jest.fn();
+
+    await protect(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(next).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   test('authorize enforces role matrix on routes', async () => {

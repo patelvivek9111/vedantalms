@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
 const { extractTokenFromRequest } = require('../utils/authCookie');
+const { isTokenRevoked } = require('../services/tokenRevocation.service');
 const { withTenantFilter, setRequestTenant, runWithTenant, getTenantContext } = require('../utils/tenantContext');
 
 function isPlatformAdmin(user) {
@@ -21,6 +22,14 @@ exports.protect = async (req, res, next) => {
   let tenantCtx;
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    // Signed-out tokens stop working. If the check can't be made, the catch below answers 503 (fail closed).
+    if (await isTokenRevoked(token)) {
+      return res.status(401).json({
+        success: false,
+        error: 'Session expired. Please sign in again.',
+      });
+    }
 
     const user = await User.findById(decoded.id);
 

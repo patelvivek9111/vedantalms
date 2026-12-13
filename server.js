@@ -1013,6 +1013,7 @@ if (process.env.NODE_ENV !== 'test') {
   });
 
   configureSocketRedisAdapter(io);
+  require('./services/tokenRevocation.service').registerSocketServer(io);
   initializeQuizWaveSocket(io);
   initializeMessagingSocket(io.of('/messaging'));
   initializeNotificationSocket(io.of('/notifications'));
