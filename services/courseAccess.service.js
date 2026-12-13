@@ -74,9 +74,14 @@ function evaluateCourseAccess(req, course, level = 'member') {
 /**
  * Check access and, depending on COURSE_ACCESS_MODE, log and/or block.
  * Returns true when the response has been sent (caller must stop).
+ *
+ * Pass `{ write: true }` from routes that change data: those are always
+ * enforced, whatever COURSE_ACCESS_MODE says. The modes exist to stage the
+ * read checks; a write by someone who may not touch the course is never
+ * legitimate (access-audit gaps 9 and 10).
  */
-function enforceCourseAccess(req, res, course, level, route) {
-  const mode = getMode();
+function enforceCourseAccess(req, res, course, level, route, { write = false } = {}) {
+  const mode = write ? 'enforce' : getMode();
   if (mode === 'off') return false;
 
   stats.checked += 1;
@@ -89,6 +94,7 @@ function enforceCourseAccess(req, res, course, level, route) {
   const entry = {
     event: 'course_access.denied',
     mode,
+    write,
     route,
     level,
     reason: decision.reason,
