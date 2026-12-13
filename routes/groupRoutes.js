@@ -5,6 +5,7 @@ const GroupSet = require('../models/GroupSet.js');
 const Group = require('../models/Group.js');
 const Thread = require('../models/thread.model.js');
 const Course = require('../models/course.model.js');
+const mongoose = require('mongoose');
 const Submission = require('../models/Submission.js');
 const groupController = require('../controllers/group.controller');
 const groupMeetingController = require('../controllers/groupMeeting.controller');
@@ -31,6 +32,10 @@ router.patch('/course/:courseId/meetings/:meetingId', protect, authorize('teache
 router.post('/sets', protect, authorize('teacher', 'admin'), async (req, res) => {
     try {
         const { name, courseId, allowSelfSignup, groupStructure, groupCount, studentsPerGroup } = req.body;
+        // Scoped to the caller's school: another school's course is not found.
+        if (!mongoose.isValidObjectId(courseId) || !(await Course.exists({ _id: courseId }))) {
+            return res.status(404).json({ error: 'Course not found' });
+        }
         const groupSet = new GroupSet({
             name,
             course: courseId,

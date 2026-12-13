@@ -131,6 +131,24 @@ describe('School-scoped queries for signed-in requests', () => {
       expect(page.title).toBe('Page A');
     });
 
+    it("School B's admin cannot add a module to School A's course", async () => {
+      const res = await asB(request(app).post('/api/modules'), 'adminB').send({ title: 'From B', course: String(courseA._id) });
+      expect(res.status).toBe(404);
+      expect(await Module.collection.countDocuments({ course: courseA._id, title: 'From B' })).toBe(0);
+    });
+
+    it("School B's teacher cannot add a group set to School A's course", async () => {
+      const GroupSet = require('../../../models/GroupSet');
+      const res = await asB(request(app).post('/api/groups/sets'), 'teacherB').send({ name: 'From B', courseId: String(courseA._id) });
+      expect(res.status).toBe(404);
+      expect(await GroupSet.collection.countDocuments({ course: courseA._id })).toBe(0);
+    });
+
+    it("School B's admin can still add a module to School B's course", async () => {
+      const res = await asB(request(app).post('/api/modules'), 'adminB').send({ title: 'B own', course: String(courseB._id) });
+      expect(res.status).toBe(201);
+    });
+
     it("School B's admin still manages School B's own course", async () => {
       expect((await asB(request(app).get(`/api/courses/${courseB._id}`), 'adminB')).status).toBe(200);
     });
@@ -172,6 +190,16 @@ describe('School-scoped queries for signed-in requests', () => {
       });
       expect((await Course.collection.findOne({ _id: courseA._id })).title).toBe('Tenant Scope A');
       expect(await Module.collection.countDocuments({ _id: moduleA._id })).toBe(1);
+    });
+
+    it("a record cannot be attached to another school's course", async () => {
+      await signedIn(rootB._id)(async () => {
+        await expect(Module.create({ title: 'Sneaky', course: courseA._id })).rejects.toMatchObject({ code: 'CROSS_TENANT_PARENT', status: 404 });
+        // a course id that exists nowhere keeps the old behaviour
+        const ghost = await Module.create({ title: 'Ghost', course: new mongoose.Types.ObjectId() });
+        expect(ghost._id).toBeDefined();
+      });
+      expect(await Module.collection.countDocuments({ title: 'Sneaky' })).toBe(0);
     });
 
     it('populate does not pull in another school\'s documents', async () => {
