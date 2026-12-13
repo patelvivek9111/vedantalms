@@ -147,6 +147,38 @@ async function recordPolicyDenied(req, sender, code, metadata = {}) {
 /**
  * Validate new conversation participants (createConversation).
  */
+/**
+ * Inbox messages never cross schools (access-audit gap 7). This runs whether
+ * or not MESSAGING_POLICY_ENFORCED is on: that flag controls who may message
+ * whom inside a school, not whether schools are separate.
+ * Platform admins are not limited.
+ */
+async function assertSameSchoolParticipants({ sender, participantIds, courseId, req }) {
+  if (sender?.role === 'platform_admin') return;
+  const senderSchool = normalizeId(sender?.rootAccountId);
+  if (!senderSchool) return;
+  const uniqueIds = [...new Set((participantIds || []).map((id) => String(id)))];
+  const recipients = await User.find({ _id: { $in: uniqueIds } })
+    .select('_id rootAccountId')
+    .setOptions({ skipTenantScope: true })
+    .lean();
+  const elsewhere = recipients.filter((r) => normalizeId(r.rootAccountId) && normalizeId(r.rootAccountId) !== senderSchool);
+  if (elsewhere.length) {
+    await recordPolicyDenied(req, sender, 'RECIPIENT_OTHER_SCHOOL', { recipientCount: elsewhere.length });
+    throw policyError('One or more participants are invalid', 403, 'RECIPIENT_OTHER_SCHOOL');
+  }
+  if (recipients.length !== uniqueIds.length) {
+    throw policyError('One or more participants are invalid', 400, 'INVALID_PARTICIPANT');
+  }
+  if (courseId) {
+    const course = await Course.findById(courseId).select('rootAccountId').setOptions({ skipTenantScope: true }).lean();
+    if (course && normalizeId(course.rootAccountId) && normalizeId(course.rootAccountId) !== senderSchool) {
+      await recordPolicyDenied(req, sender, 'COURSE_OTHER_SCHOOL', { courseId: normalizeId(course) });
+      throw policyError('Course not found', 404, 'COURSE_NOT_FOUND');
+    }
+  }
+}
+
 async function assertCanAddParticipants({
   sender,
   participantIds,
@@ -154,6 +186,8 @@ async function assertCanAddParticipants({
   sendIndividually = false,
   req,
 }) {
+  await assertSameSchoolParticipants({ sender, participantIds, courseId, req });
+
   if (!isPolicyEnforced()) {
     return { policy: { enforced: false }, course: null };
   }
@@ -266,6 +300,7 @@ module.exports = {
   getMessagingPolicy,
   canMessageWithinCourse,
   assertCanAddParticipants,
+  assertSameSchoolParticipants,
   assertSenderMayParticipateInConversation,
   loadCourse,
   isInstitutionalStaff,
