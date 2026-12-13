@@ -4,6 +4,25 @@ const Assignment = require('../models/Assignment');
 const Submission = require('../models/Submission');
 const { withTenantFilter, rootAccountIdFromRequest } = require('../utils/tenantContext');
 
+/**
+ * A course rubric can only be created, changed or deleted by that course's staff
+ * (instructor, TA, or the school's admin/registrar roles). Account-bank rubrics
+ * (no courseId) keep their existing rules.
+ */
+async function assertCourseRubricStaff(courseId, { user, req }) {
+  if (!courseId) return;
+  // Lazy require: courseStaff pulls in models that require this service.
+  const { loadCourse, courseStaffDenial } = require('../middleware/courseStaff');
+  const course = await loadCourse(courseId);
+  if (!course) return;
+  const denial = courseStaffDenial(req && req.user ? req : { user, rootAccountId: user?.rootAccountId }, course);
+  if (!denial) return;
+  const err = new Error(denial.status === 404 ? 'Rubric not found' : 'Not authorized for this course');
+  err.status = denial.status;
+  err.code = 'RUBRIC_COURSE_STAFF_REQUIRED';
+  throw err;
+}
+
 function newId(prefix = 'c') {
   return `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 }
@@ -89,6 +108,7 @@ async function createRubric({ title, criteria, courseId, freeFormCriterionCommen
     err.status = 400;
     throw err;
   }
+  await assertCourseRubricStaff(courseId, { user, req });
   const rootAccountId = rootAccountIdFromRequest(req) || user?.rootAccountId;
   const doc = await Rubric.create({
     title: String(title || 'Rubric').trim() || 'Rubric',
@@ -114,6 +134,7 @@ async function updateRubric(rubricId, patch, { user, req, allowSharedEdit = fals
     err.status = 404;
     throw err;
   }
+  await assertCourseRubricStaff(doc.courseId, { user, req });
 
   const changingDefinition =
     patch.title != null || patch.criteria != null || patch.freeFormCriterionComments != null;
@@ -248,6 +269,7 @@ async function deleteRubric(rubricId, { user, req }) {
     err.status = 404;
     throw err;
   }
+  await assertCourseRubricStaff(doc.courseId, { user, req });
 
   if (!doc.courseId && !isInstitutionAdmin(user)) {
     const err = new Error(
