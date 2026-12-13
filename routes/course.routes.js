@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireCourseStaff, fromParam } = require('../middleware/courseStaff');
 const { check } = require('express-validator');
 const { protect, authorize } = require('../middleware/auth');
 const {
@@ -76,12 +77,19 @@ const updateCourseValidation = [
 // Add route to get all available courses for browsing (including enrollment status)
 router.get('/available/browse', protect, async (req, res) => {
   try {
-    // Only get courses that have start and end dates
-    const courses = await Course.find({
-      'catalog.startDate': { $exists: true, $ne: null },
-      'catalog.endDate': { $exists: true, $ne: null }
-    })
-      .populate('instructor', 'firstName lastName email')
+    // Only get courses that have start and end dates, in the caller's own school
+    // (access-audit gap 8). The instructor's email is not needed to browse.
+    const { withTenantFilter, rootAccountIdFromRequest } = require('../utils/tenantContext');
+    const courses = await Course.find(
+      withTenantFilter(
+        {
+          'catalog.startDate': { $exists: true, $ne: null },
+          'catalog.endDate': { $exists: true, $ne: null },
+        },
+        rootAccountIdFromRequest(req) || req.user?.rootAccountId
+      )
+    )
+      .populate('instructor', 'firstName lastName')
       .select('title description instructor catalog published students enrollmentRequests waitlist operationalStatus')
       .lean();
 
@@ -126,7 +134,7 @@ router.post('/enroll-by-qr', protect, async (req, res) => {
     }
     const Todo = require('../models/todo.model');
     const result = await courseSelfEnroll(
-      { userId: req.user.id, userRole: req.user.role, course, enrollmentSource: 'qr' },
+      { userId: req.user.id, userRole: req.user.role, userRootAccountId: req.user.rootAccountId, course, enrollmentSource: 'qr' },
       Todo,
       migrateExistingNotifications,
       removeEnrollmentSummaryTodos,
@@ -406,9 +414,9 @@ router
   .route('/:id/publish')
   .patch(protect, authorize('teacher', 'admin'), publishCourse);
 
-router.post('/:id/copy', protect, authorize('teacher', 'admin'), copyCourse);
-router.patch('/:id/archive', protect, authorize('teacher', 'admin'), archiveCourse);
-router.patch('/:id/restore', protect, authorize('teacher', 'admin'), restoreCourse);
+router.post('/:id/copy', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('id')), copyCourse);
+router.patch('/:id/archive', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('id')), archiveCourse);
+router.patch('/:id/restore', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('id')), restoreCourse);
 router.post('/bulk', protect, authorize('teacher', 'admin'), bulkCourseOperation);
 
 router
@@ -542,7 +550,7 @@ router.post('/:id/enroll', protect, async (req, res) => {
     }
 
     const result = await courseSelfEnroll(
-      { userId: req.user.id, userRole: req.user.role, course, enrollmentSource: 'catalog' },
+      { userId: req.user.id, userRole: req.user.role, userRootAccountId: req.user.rootAccountId, course, enrollmentSource: 'catalog' },
       Todo,
       migrateExistingNotifications,
       removeEnrollmentSummaryTodos,
@@ -692,7 +700,7 @@ router.put('/:id/overview-config', protect, authorize('teacher', 'admin'), updat
 router.put('/:id/sidebar-config', protect, authorize('teacher', 'admin'), updateSidebarConfig);
 
 // Enrollment approval/denial routes
-router.post('/:courseId/enrollment/:studentId/approve', protect, authorize('teacher', 'admin'), async (req, res) => {
+router.post('/:courseId/enrollment/:studentId/approve', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('courseId')), async (req, res) => {
   try {
     const { courseId, studentId } = req.params;
     const Todo = require('../models/todo.model');
@@ -826,7 +834,7 @@ router.post('/:courseId/enrollment/:studentId/approve', protect, authorize('teac
   }
 });
 
-router.post('/:courseId/enrollment/:studentId/deny', protect, authorize('teacher', 'admin'), async (req, res) => {
+router.post('/:courseId/enrollment/:studentId/deny', protect, authorize('teacher', 'admin'), requireCourseStaff(fromParam('courseId')), async (req, res) => {
   try {
     const { courseId, studentId } = req.params;
     const Todo = require('../models/todo.model');

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/auth');
+const { requireCourseStaff, fromBody } = require('../middleware/courseStaff');
 const GroupSet = require('../models/GroupSet.js');
 const Group = require('../models/Group.js');
 const Thread = require('../models/thread.model.js');
@@ -29,7 +30,7 @@ router.post('/course/:courseId/meetings', protect, authorize('teacher', 'admin')
 router.patch('/course/:courseId/meetings/:meetingId', protect, authorize('teacher', 'admin'), groupMeetingController.updateCourseMeeting);
 
 // Group Set Routes
-router.post('/sets', protect, authorize('teacher', 'admin'), async (req, res) => {
+router.post('/sets', protect, authorize('teacher', 'admin'), requireCourseStaff(fromBody('courseId')), async (req, res) => {
     try {
         const { name, courseId, allowSelfSignup, groupStructure, groupCount, studentsPerGroup } = req.body;
         // Scoped to the caller's school: another school's course is not found.

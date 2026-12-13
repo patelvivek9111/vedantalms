@@ -1,5 +1,6 @@
 const express = require('express');
 const { protect, authorize } = require('../middleware/auth');
+const { requireCourseStaff, fromParam } = require('../middleware/courseStaff');
 const ctrl = require('../controllers/academicStructure.controller');
 
 const router = express.Router();
@@ -23,6 +24,7 @@ router.post(
   '/courses/:courseId/link-structure',
   protect,
   authorize(...offeringRoles),
+  requireCourseStaff(fromParam('courseId')),
   ctrl.linkCourseToStructure
 );
 

@@ -278,7 +278,7 @@ exports.updatePage = async (req, res) => {
         message: 'Not authorized to update this page'
       });
     }
-    if (enforceCourseAccess(req, res, course, 'staff', 'page.updatePage')) return;
+    if (enforceCourseAccess(req, res, course, 'staff', 'page.updatePage', { write: true })) return;
 
     if (req.files?.length || fileAssetService.parseFileAssetIdsFromBody(req.body).length) {
       await assertCourseFilesMutable(course, req.user, { action: 'page_attachment_update' });
@@ -403,7 +403,7 @@ exports.deletePage = async (req, res) => {
         message: 'Not authorized to delete this page'
       });
     }
-    if (enforceCourseAccess(req, res, course, 'staff', 'page.deletePage')) return;
+    if (enforceCourseAccess(req, res, course, 'staff', 'page.deletePage', { write: true })) return;
 
     // Delete attachments
     if (page.attachments && page.attachments.length > 0) {
