@@ -93,14 +93,17 @@ describe('Course access checks (COURSE_ACCESS_MODE)', () => {
   const asA = (req, token) => req.set('Host', 'localhost').query({ account: rootA.code }).set('Authorization', `Bearer ${token}`);
   const asB = (req, token) => req.set('Host', 'course-access-b.test').set('Authorization', `Bearer ${token}`);
 
-  describe('log mode (default): behavior unchanged', () => {
+  describe('log mode (default): reads unchanged, writes always checked', () => {
     beforeEach(() => {
       delete process.env.COURSE_ACCESS_MODE;
     });
 
-    it('another teacher can still edit an announcement (logged only)', async () => {
+    // Was "another teacher can still edit an announcement (logged only)". Writes are
+    // now checked in every mode (access-audit gaps 9 and 10), so this asserts the fix.
+    it('another teacher cannot edit an announcement, even in log mode', async () => {
       const res = await asA(request(app).put(`/api/announcements/${announcementA._id}`), tokens.otherTeacherA).send({ title: 'Edited' });
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(403);
+      expect((await Announcement.collection.findOne({ _id: announcementA._id })).title).toBe('Hello');
     });
 
     it('a student not on the roster can still read a page (logged only)', async () => {
