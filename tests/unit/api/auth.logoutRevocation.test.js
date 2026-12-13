@@ -1,4 +1,5 @@
 const request = require('supertest');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { waitForMongoConnection } = require('../../helpers');
 const { clearTenantCache } = require('../../../middleware/tenant');
@@ -126,7 +127,9 @@ describe('Auth — logout revokes the token on the server', () => {
   });
 
   test('a forged or expired token is not recorded, and logout still answers 200', async () => {
-    const forged = jwt.sign({ id: String(user._id), tv: 0 }, 'not-the-real-secret', { expiresIn: '1h' });
+    // Signed with a random key the server has never seen, so the signature check must fail.
+    const wrongKey = crypto.randomBytes(32).toString('hex');
+    const forged = jwt.sign({ id: String(user._id), tv: 0 }, wrongKey, { expiresIn: '1h' });
     const expired = jwt.sign({ id: String(user._id), tv: 0, exp: Math.floor(Date.now() / 1000) - 60 }, resolveJwtSecret());
     expect((await logout(forged)).status).toBe(200);
     expect((await logout(expired)).status).toBe(200);
