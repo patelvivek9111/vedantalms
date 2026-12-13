@@ -53,7 +53,8 @@ router.get('/', async (req, res) => {
     }
 
     const courses = await Course.find(filter)
-      .populate('instructor', 'firstName lastName email')
+      // Public listing: never expose instructor emails to visitors (access-audit gap 8).
+      .populate('instructor', 'firstName lastName')
       .populate('academicTermId', 'name code status enrollmentOpenDate enrollmentCloseDate')
       .select(
         'title description instructor catalog published students enrollmentRequests waitlist operationalStatus academicTermId sectionNumber accountId'
