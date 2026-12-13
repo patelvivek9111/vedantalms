@@ -2,7 +2,11 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 
 jest.mock('../../../models/user.model', () => ({ findById: jest.fn() }));
+jest.mock('../../../services/tokenRevocation.service', () => ({
+  isTokenRevoked: jest.fn().mockResolvedValue(false)
+}));
 const User = require('../../../models/user.model');
+const { isTokenRevoked } = require('../../../services/tokenRevocation.service');
 const { metricsAuth } = require('../../../middleware/metricsAuth');
 
 // Random per run (no hardcoded secrets in the repo).
@@ -28,6 +32,7 @@ describe('middleware/metricsAuth', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    isTokenRevoked.mockResolvedValue(false);
     process.env.NODE_ENV = 'production';
     process.env.JWT_SECRET = SECRET;
     process.env.METRICS_TOKEN = METRICS_TOKEN;
@@ -100,6 +105,22 @@ describe('middleware/metricsAuth', () => {
     });
     const { res } = await run({ authorization: `Bearer ${sign({ id: 'u1', role: 'admin', tv: 0 })}` });
     expect(res.status).toHaveBeenCalledWith(401);
+  });
+
+  test('rejects an admin token that was signed out', async () => {
+    mockUser({ role: 'admin', accountStatus: 'active', tokenVersion: 0 });
+    isTokenRevoked.mockResolvedValue(true);
+    const { res, next } = await run({ authorization: `Bearer ${sign({ id: 'u1', role: 'admin', tv: 0 })}` });
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test('rejects when the revocation lookup fails', async () => {
+    mockUser({ role: 'admin', accountStatus: 'active', tokenVersion: 0 });
+    isTokenRevoked.mockRejectedValue(new Error('db down'));
+    const { res, next } = await run({ authorization: `Bearer ${sign({ id: 'u1', role: 'admin', tv: 0 })}` });
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
   });
 
   test('rejects a bad signature', async () => {

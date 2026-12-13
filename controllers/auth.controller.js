@@ -4,7 +4,8 @@ const PasswordResetToken = require('../models/passwordResetToken.model');
 const { validationResult } = require('express-validator');
 const { validatePassword } = require('../utils/passwordPolicy');
 const { isPublicRegistrationDisabled, getSecurityPolicy } = require('../services/securityPolicy.service');
-const { setAuthCookie, clearAuthCookie } = require('../utils/authCookie');
+const { setAuthCookie, clearAuthCookie, AUTH_COOKIE_NAME } = require('../utils/authCookie');
+const { revokeToken, disconnectSockets } = require('../services/tokenRevocation.service');
 const { sendEmail } = require('../utils/emailService');
 const { resolveProfilePictureUrl } = require('../utils/profilePictureUrl');
 const { withTenantFilter } = require('../utils/tenantContext');
@@ -356,12 +357,55 @@ exports.login = async (req, res) => {
   }
 };
 
-// @desc    Logout user (clear auth cookie)
+/** Every distinct login token this request carries (Bearer header and auth cookie). */
+function tokensOnRequest(req) {
+  const tokens = new Set();
+  const header = req.headers.authorization || '';
+  if (header.startsWith('Bearer ')) {
+    const t = header.slice(7).trim();
+    if (t) tokens.add(t);
+  }
+  if (req.cookies && req.cookies[AUTH_COOKIE_NAME]) tokens.add(req.cookies[AUTH_COOKIE_NAME]);
+  return [...tokens];
+}
+
+// @desc    Logout: sign this session's token out on the server and clear the auth cookie
 // @route   POST /api/auth/logout
-// @access  Public
+// @access  Public (the token being signed out is the credential)
 exports.logout = async (req, res) => {
   clearAuthCookie(res);
-  res.json({ success: true, message: 'Logged out' });
+  try {
+    for (const token of tokensOnRequest(req)) {
+      await revokeToken(token, { reason: 'logout' });
+    }
+    return res.json({ success: true, message: 'Logged out' });
+  } catch (err) {
+    console.error('[auth.logout] Could not record sign-out:', err && err.message);
+    return res.status(503).json({
+      success: false,
+      message: 'You were signed out on this device, but the server could not confirm it. Please try again.',
+    });
+  }
+};
+
+// @desc    Sign out of every device: ends all of this user's sessions
+// @route   POST /api/auth/logout-all
+// @access  Private
+exports.logoutAll = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(401).json({ success: false, message: 'Not authorized' });
+    await user.invalidateSessions();
+    for (const token of tokensOnRequest(req)) {
+      await revokeToken(token, { reason: 'logout_all' });
+    }
+    await disconnectSockets({ userId: user._id });
+    clearAuthCookie(res);
+    return res.json({ success: true, message: 'Signed out of all devices' });
+  } catch (err) {
+    console.error('[auth.logoutAll] failed:', err && err.message);
+    return res.status(503).json({ success: false, message: 'Could not sign out everywhere right now. Please try again.' });
+  }
 };
 
 // @desc    Get current logged in user
