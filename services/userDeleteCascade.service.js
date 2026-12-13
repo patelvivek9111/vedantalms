@@ -21,6 +21,7 @@ const PasswordResetToken = require('../models/passwordResetToken.model');
 const Group = require('../models/Group');
 const { QuizResponse } = require('../models/quizwave.model');
 const AccountUser = require('../models/accountUser.model');
+const Pseudonym = require('../models/pseudonym.model');
 const AccountInvite = require('../models/accountInvite.model');
 const PendingStudentRoster = require('../models/pendingStudentRoster.model');
 const { recordAuditEvent } = require('./academicAudit.service');
@@ -154,6 +155,10 @@ async function deleteUserAndRelatedData(userId, { actorId = null } = {}) {
 
   summary.deleted.accountMemberships = deletedCount(
     await AccountUser.deleteMany({ userId: userObjectId })
+  );
+  // Login ids (Pseudonyms) must go too, or re-creating a user with the same email cannot log in.
+  summary.deleted.loginIds = deletedCount(
+    await Pseudonym.deleteMany({ userId: userObjectId })
   );
   summary.deleted.accountInvites = deletedCount(
     await AccountInvite.deleteMany({ email: String(user.email || '').toLowerCase() })

@@ -6,6 +6,66 @@ const AuthenticationProvider = require('../../models/authenticationProvider.mode
 /**
  * Ensure Canvas-style membership + login identity for a user in a root account.
  */
+function loginIdConflict() {
+  const err = new Error('Login id already belongs to another user in this institution');
+  err.code = 'LOGIN_ID_CONFLICT';
+  err.statusCode = 409;
+  return err;
+}
+
+/**
+ * Hand a login id (Pseudonym) whose user no longer exists to the user who now owns that email.
+ *
+ * Safe by construction:
+ * - only within the same school (root account) the login id belongs to;
+ * - only to a user whose own email is that login id, and who belongs to that school (or no school yet);
+ * - only when the current owner's user record is truly gone; an existing user's login id is never moved;
+ * - the move is a single conditional update on the old owner, so concurrent requests cannot both win.
+ * Returns the login id document now owned by `user`, or throws LOGIN_ID_CONFLICT (409).
+ */
+async function reassignOrphanedLoginId({ pseudonym, user, rootAccountId, provider = null }) {
+  const User = require('../../models/user.model');
+  const rid = String(rootAccountId);
+  const uniqueId = String(user?.email || '').toLowerCase().trim();
+
+  if (!pseudonym || !user?._id) throw loginIdConflict();
+  if (String(pseudonym.userId) === String(user._id)) return pseudonym;
+  if (String(pseudonym.rootAccountId) !== rid) throw loginIdConflict();
+  if (!uniqueId || pseudonym.uniqueId !== uniqueId) throw loginIdConflict();
+  if (user.rootAccountId && String(user.rootAccountId) !== rid) throw loginIdConflict();
+
+  // The new owner must really exist and still hold this email.
+  const claimant = await User.findById(user._id).select('email rootAccountId').lean();
+  if (!claimant || String(claimant.email || '').toLowerCase().trim() !== uniqueId) throw loginIdConflict();
+  if (claimant.rootAccountId && String(claimant.rootAccountId) !== rid) throw loginIdConflict();
+
+  const previousOwnerId = pseudonym.userId;
+  const previousOwner = await User.exists({ _id: previousOwnerId });
+  if (previousOwner) throw loginIdConflict();
+
+  const update = { userId: user._id, workflowState: 'active' };
+  if (provider?._id) update.authenticationProviderId = provider._id;
+  const moved = await Pseudonym.findOneAndUpdate(
+    { _id: pseudonym._id, userId: previousOwnerId, rootAccountId: pseudonym.rootAccountId, uniqueId },
+    { $set: update },
+    { new: true }
+  );
+  if (moved) {
+    console.warn('[auth] reassigned orphaned login id', {
+      pseudonymId: String(moved._id),
+      rootAccountId: rid,
+      fromUserId: String(previousOwnerId),
+      toUserId: String(user._id),
+    });
+    return moved;
+  }
+
+  // Lost a race: someone else changed it first. Fine only if it is now ours.
+  const current = await Pseudonym.findById(pseudonym._id);
+  if (current && String(current.userId) === String(user._id)) return current;
+  throw loginIdConflict();
+}
+
 async function ensureAccountMembership({
   user,
   rootAccountId,
@@ -24,13 +84,19 @@ async function ensureAccountMembership({
 
   let membership = await AccountUser.findOne({ userId: user._id, accountId: aid });
   if (!membership) {
-    membership = await AccountUser.create({
-      userId: user._id,
-      accountId: aid,
-      rootAccountId: rid,
-      roles: [primaryRole],
-      workflowState: 'active',
-    });
+    try {
+      membership = await AccountUser.create({
+        userId: user._id,
+        accountId: aid,
+        rootAccountId: rid,
+        roles: [primaryRole],
+        workflowState: 'active',
+      });
+    } catch (err) {
+      // Concurrent first logins: the unique (userId, accountId) index lets only one create win.
+      if (err?.code !== 11000) throw err;
+      membership = await AccountUser.findOne({ userId: user._id, accountId: aid });
+    }
   } else if (membership.workflowState !== 'active') {
     membership.workflowState = 'active';
     if (!membership.roles.includes(primaryRole)) {
@@ -46,16 +112,24 @@ async function ensureAccountMembership({
   if (uniqueId) {
     let pseudo = await Pseudonym.findOne({ rootAccountId: rid, uniqueId });
     if (!pseudo) {
-      await Pseudonym.create({
-        userId: user._id,
-        rootAccountId: rid,
-        uniqueId,
-        workflowState: 'active',
-        authenticationProviderId: provider._id,
-      });
-    } else if (String(pseudo.userId) !== String(user._id)) {
-      throw new Error('Login id already belongs to another user in this institution');
-    } else if (pseudo.workflowState !== 'active') {
+      try {
+        await Pseudonym.create({
+          userId: user._id,
+          rootAccountId: rid,
+          uniqueId,
+          workflowState: 'active',
+          authenticationProviderId: provider._id,
+        });
+      } catch (err) {
+        // Another request created it first (unique rootAccountId + uniqueId). Re-read and fall through.
+        if (err?.code !== 11000) throw err;
+        pseudo = await Pseudonym.findOne({ rootAccountId: rid, uniqueId });
+      }
+    }
+    if (pseudo && String(pseudo.userId) !== String(user._id)) {
+      pseudo = await reassignOrphanedLoginId({ pseudonym: pseudo, user, rootAccountId: rid, provider });
+    }
+    if (pseudo && pseudo.workflowState !== 'active') {
       pseudo.workflowState = 'active';
       await pseudo.save();
     }
@@ -117,6 +191,7 @@ async function findUserByLoginId(rootAccountId, uniqueId) {
 
 module.exports = {
   ensureAccountMembership,
+  reassignOrphanedLoginId,
   listAncestorAccountIds,
   userHasRoleInAccountTree,
   findUserByLoginId,

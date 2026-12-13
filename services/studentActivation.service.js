@@ -313,6 +313,11 @@ async function claimStudentActivation({
     if (user?._id) {
       try {
         await User.deleteOne({ _id: user._id });
+        // Also drop any login id / membership created before the failure, so a retry can log in.
+        const Pseudonym = require('../models/pseudonym.model');
+        const AccountUser = require('../models/accountUser.model');
+        await Pseudonym.deleteMany({ userId: user._id });
+        await AccountUser.deleteMany({ userId: user._id });
       } catch (delErr) {
         console.warn('Failed to delete partial activation user:', delErr.message);
       }
