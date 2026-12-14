@@ -107,3 +107,16 @@ describe('Office attendance', () => {
     expect(csv[1]).toBe('"2","A-2","Bilal","P","A","2","50"');
   });
 });
+
+describe('Period-wise register', () => {
+  it('loads and saves the chosen period', async () => {
+    put.mockResolvedValue({ data: { data: { saved: 1, notMarked: 2, counts: { present: 1, absent: 0 }, parentsAlerted: 0 } } });
+    render(<TakeAttendance />);
+    await screen.findByText('Asha');
+    fireEvent.change(screen.getByLabelText('Register'), { target: { value: '2' } });
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/api/sis/attendance/classes/c1', expect.objectContaining({ period: 2 })));
+    fireEvent.click(within(await screen.findByRole('group', { name: 'Status for Asha' })).getByRole('button', { name: 'Present' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save register' }));
+    await waitFor(() => expect(put.mock.calls[0][1].period).toBe(2));
+  });
+});

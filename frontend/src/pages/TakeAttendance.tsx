@@ -27,6 +27,7 @@ export function TakeAttendance() {
   const [classes, setClasses] = useState<MyClass[] | null>(null);
   const [classId, setClassId] = useState('');
   const [date, setDate] = useState(todayIso());
+  const [period, setPeriod] = useState(-1);
   const [register, setRegister] = useState<Register | null>(null);
   const [marks, setMarks] = useState<Record<string, AttendanceStatus>>({});
   const [leave, setLeave] = useState<LeaveRequest[]>([]);
@@ -53,7 +54,7 @@ export function TakeAttendance() {
     setError('');
     setNotice('');
     attendanceApi
-      .register(classId, date)
+      .register(classId, date, period)
       .then((r) => {
         setRegister(r.data);
         const m: Record<string, AttendanceStatus> = {};
@@ -64,7 +65,7 @@ export function TakeAttendance() {
         setRegister(null);
         setError(errorMessage(err, 'Could not load the register'));
       });
-  }, [classId, date]);
+  }, [classId, date, period]);
 
   useEffect(load, [load]);
 
@@ -88,14 +89,14 @@ export function TakeAttendance() {
     setError('');
     try {
       const entries = Object.entries(marks).map(([studentId, status]) => ({ studentId, status }));
-      const r = await attendanceApi.save(register.class._id, { date, entries });
+      const r = await attendanceApi.save(register.class._id, { date, period, entries });
       const d = r.data;
       setNotice(
         `Saved ${d.saved} students: ${d.counts.present} present, ${d.counts.absent} absent.` +
           (d.parentsAlerted ? ` ${d.parentsAlerted} parent${d.parentsAlerted === 1 ? '' : 's'} told about the absence.` : '') +
           (d.notMarked ? ` ${d.notMarked} still not marked.` : '')
       );
-      setClasses((cs) => cs?.map((c) => (c._id === register.class._id && date === todayIso() ? { ...c, markedToday: true } : c)) || cs);
+      setClasses((cs) => cs?.map((c) => (c._id === register.class._id && date === todayIso() && period === -1 ? { ...c, markedToday: true } : c)) || cs);
     } catch (err) {
       setError(errorMessage(err, 'Could not save the register'));
     } finally {
@@ -143,6 +144,17 @@ export function TakeAttendance() {
             Date
             <input aria-label="Date" type="date" className={ru.input} value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
           </label>
+          <label className={ru.label}>
+            Register
+            <select aria-label="Register" className={ru.select} value={period} onChange={(e) => setPeriod(Number(e.target.value))}>
+              <option value={-1}>Whole day</option>
+              {Array.from({ length: 10 }, (_, i) => (
+                <option key={i} value={i}>
+                  Period {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       )}
 
@@ -176,6 +188,7 @@ export function TakeAttendance() {
             <div>
               <div className={ru.cardTitle}>
                 {register.class.label}, {date}
+                {period >= 0 ? `, period ${period + 1}` : ''}
               </div>
               <div className={ru.muted}>
                 {register.marked ? 'Already taken. Saving again records a correction.' : 'Not taken yet.'} {counts.present} present, {counts.absent} absent
