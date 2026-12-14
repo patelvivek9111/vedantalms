@@ -21,6 +21,8 @@ const ClassSubject = require('../models/sis/classSubject.model');
 const BellSchedule = require('../models/sis/bellSchedule.model');
 const TimetableSlot = require('../models/sis/timetableSlot.model');
 const Substitution = require('../models/sis/substitution.model');
+const DailyAttendance = require('../models/sis/dailyAttendance.model');
+const LeaveRequest = require('../models/sis/leaveRequest.model');
 
 const criticalModels = [
   Message,
@@ -46,6 +48,8 @@ const criticalModels = [
   BellSchedule,
   TimetableSlot,
   Substitution,
+  DailyAttendance,
+  LeaveRequest,
 ];
 
 const ensureCriticalIndexes = async (logger = console) => {
