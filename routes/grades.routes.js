@@ -2,7 +2,6 @@ const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
 const { protect } = require('../middleware/auth');
-const { requireCourseStaff, fromParam } = require('../middleware/courseStaff');
 const {
   requireCapability,
   loadCourse,
@@ -127,7 +126,6 @@ router.get(
   protect,
   loadCourse,
   requireCapability(CAPABILITIES.VIEW_LIFECYCLE),
-  requireCourseStaff(fromParam('courseId')),
   gradeLifecycleController.getCourseGradeLifecycle
 );
 
@@ -136,7 +134,6 @@ router.get(
   protect,
   loadCourse,
   requireCapability(CAPABILITIES.VIEW_LIFECYCLE),
-  requireCourseStaff(fromParam('courseId')),
   gradeLifecycleController.getCourseAmendmentHistory
 );
 
@@ -145,7 +142,6 @@ router.get(
   protect,
   loadCourse,
   requireCapability(CAPABILITIES.VIEW_LIFECYCLE),
-  requireCourseStaff(fromParam('courseId')),
   gradeLifecycleController.getCourseAuditHistory
 );
 
@@ -154,7 +150,6 @@ router.get(
   protect,
   loadCourse,
   requireCapability(CAPABILITIES.VIEW_LIFECYCLE),
-  requireCourseStaff(fromParam('courseId')),
   gradeLifecycleController.getCourseGradeProvenance
 );
 
@@ -163,7 +158,6 @@ router.get(
   protect,
   loadCourse,
   requireCapability(CAPABILITIES.VIEW_LIFECYCLE),
-  requireCourseStaff(fromParam('courseId')),
   gradeLifecycleController.getCourseAuditTimeline
 );
 

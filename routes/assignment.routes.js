@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const assignmentController = require('../controllers/assignment.controller');
 const { protect, authorize } = require('../middleware/auth');
-const { requireCourseStaff, checkCourseAccess, assignmentParam, moduleParam, fromParam } = require('../middleware/courseStaff');
+const { requireCourseStaff, assignmentParam } = require('../middleware/courseStaff');
 const upload = require('../middleware/upload');
 const { toggleAssignmentPublish, getUngradedAssignmentsTodo, getStudentAssignmentsDueThisWeek, getAllItemsDueThisWeek } = require('../controllers/assignment.controller');
 const rateLimit = require('express-rate-limit');
@@ -19,10 +19,10 @@ const quizAttemptLimiter = rateLimit({
 router.post('/', protect, authorize(['teacher', 'admin']), upload.array('attachments', 5), assignmentController.createAssignment);
 
 // Get all assignments for a module
-router.get('/module/:moduleId', protect, checkCourseAccess(moduleParam('moduleId')), assignmentController.getModuleAssignments);
+router.get('/module/:moduleId', protect, assignmentController.getModuleAssignments);
 
 // All module assignments for a course in one round-trip (must stay above /:id)
-router.get('/course/:courseId/module-assignments', protect, checkCourseAccess(fromParam('courseId')), assignmentController.getCourseModuleAssignmentsBulk);
+router.get('/course/:courseId/module-assignments', protect, assignmentController.getCourseModuleAssignmentsBulk);
 
 // Timed quiz attempt lifecycle (must stay above /:id)
 router.post('/:id/quiz/start', protect, authorize(['student']), quizAttemptLimiter, assignmentController.startTimedQuizAttempt);
@@ -57,7 +57,7 @@ router.post('/:id/unlock', protect, authorize(['teacher', 'admin']), requireCour
 router.get('/groupset/:groupSetId', protect, assignmentController.getGroupSetAssignments);
 
 // Get all group assignments for a course
-router.get('/course/:courseId/group-assignments', protect, checkCourseAccess(fromParam('courseId')), assignmentController.getCourseGroupAssignments);
+router.get('/course/:courseId/group-assignments', protect, assignmentController.getCourseGroupAssignments);
 
 // Get assignment statistics (teacher/admin only)
 router.get('/:id/stats', protect, authorize(['teacher', 'admin']), assignmentController.getAssignmentStats);

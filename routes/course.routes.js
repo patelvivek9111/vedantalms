@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { requireCourseStaff, checkCourseAccess, fromParam } = require('../middleware/courseStaff');
+const { requireCourseStaff, fromParam } = require('../middleware/courseStaff');
 const { check } = require('express-validator');
 const { protect, authorize } = require('../middleware/auth');
 const {
@@ -402,7 +402,7 @@ router
 
 router
   .route('/:id')
-  .get(protect, checkCourseAccess(fromParam('id')), getCourse)
+  .get(protect, getCourse)
   .put(protect, authorize('teacher', 'admin'), updateCourseValidation, updateCourse)
   .delete(protect, authorize('teacher', 'admin'), deleteCourse);
 
@@ -691,7 +691,7 @@ router.get('/:courseId/announcements', protect, announcementController.getAnnoun
 router.post('/:courseId/announcements', protect, authorize('teacher', 'admin'), upload.array('attachments'), announcementController.createAnnouncement);
 
 // Add route to get all modules for a course
-router.get('/:courseId/modules', protect, checkCourseAccess(fromParam('courseId')), getCourseModules);
+router.get('/:courseId/modules', protect, getCourseModules);
 
 // Add route to update overview configuration
 router.put('/:id/overview-config', protect, authorize('teacher', 'admin'), updateOverviewConfig);

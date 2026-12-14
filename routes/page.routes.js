@@ -2,7 +2,6 @@ const express = require('express');
 const router = express.Router();
 const { check } = require('express-validator');
 const { protect, authorize } = require('../middleware/auth');
-const { checkCourseAccess, moduleParam, fromParam } = require('../middleware/courseStaff');
 const upload = require('../middleware/upload');
 const { createPage, getPagesByModule, getPageById, updatePage, getPagesByGroupSet, deletePage } = require('../controllers/page.controller');
 const Page = require('../models/page.model');
@@ -22,12 +21,12 @@ const pageValidation = [
 
 router.post('/', protect, authorize('teacher', 'admin'), upload.array('attachments'), pageValidation, createPage);
 router.get('/view/:id', protect, getPageById);
-router.get('/:moduleId', protect, checkCourseAccess(moduleParam('moduleId')), getPagesByModule);
+router.get('/:moduleId', protect, getPagesByModule);
 router.put('/:id', protect, authorize('teacher', 'admin'), upload.array('attachments'), updatePage);
 router.delete('/:id', protect, authorize('teacher', 'admin'), deletePage);
 
 // Get all pages for a course
-router.get('/course/:courseId', protect, checkCourseAccess(fromParam('courseId')), async (req, res) => {
+router.get('/course/:courseId', protect, async (req, res) => {
   try {
     const mongoose = require('mongoose');
     const courseId = req.params.courseId;

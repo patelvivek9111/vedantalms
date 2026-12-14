@@ -8,6 +8,20 @@ const { applyJestExportPaths } = require('./exportPaths');
 // Redirect export artifacts away from repo uploads/ before any service modules load.
 applyJestExportPaths();
 
+// MongoDB driver 7 loads the `os` module with a dynamic import() to build the
+// handshake metadata. Jest's CommonJS sandbox cannot run dynamic import() without
+// --experimental-vm-modules, so the driver silently sends empty metadata and the
+// server refuses the connection ("Missing required sub-document 'driver'").
+// Tests only: hand the driver Node's os module directly. Outside Jest (the app,
+// workers, scripts) the dynamic import works and nothing here runs.
+{
+  const runtimeAdapters = require('mongodb/lib/runtime_adapters');
+  const os = require('os');
+  runtimeAdapters.resolveRuntimeAdapters = async (options) => ({
+    os: options?.runtimeAdapters?.os ?? os,
+  });
+}
+
 // Set test environment variables
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-secret-key-for-jwt';
