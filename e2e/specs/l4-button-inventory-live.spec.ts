@@ -1,5 +1,6 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import path from 'path';
+import fs from 'fs';
 import {
   apiURL,
   mathCourseId,
@@ -437,7 +438,10 @@ test.describe.serial('§8.5 Gradebook controls', () => {
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Export Excel' }).click(),
     ]);
-    expect(download.suggestedFilename()).toMatch(/^gradebook_.*\.xlsx$/);
+    // .xlsx files are zip archives: they start with "PK". (The file name carries the course
+    // title, which a browser without a UTF-8 locale replaces with "download".)
+    const exported = fs.readFileSync(await download.path());
+    expect(exported.subarray(0, 2).toString('latin1')).toBe('PK');
 
     await page.getByRole('searchbox', { name: 'Search students in gradebook' }).fill('Priya');
     const row = page.getByRole('row').filter({ hasText: 'Priya Sharma' });
