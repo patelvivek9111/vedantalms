@@ -69,6 +69,16 @@ async function teacherNames(ids) {
   return Object.fromEntries(users.map((u) => [String(u._id), [u.firstName, u.lastName].filter(Boolean).join(' ')]));
 }
 
+/** Teachers in this school, for pickers. Names only. */
+async function listTeachers(ctx) {
+  const tenantId = tenantOf(ctx);
+  const users = await User.find({ rootAccountId: tenantId, role: { $in: ['teacher', 'teaching_assistant'] }, accountStatus: { $ne: 'suspended' } })
+    .select('firstName lastName')
+    .sort({ firstName: 1, lastName: 1 })
+    .lean();
+  return users.map((u) => ({ _id: u._id, name: [u.firstName, u.lastName].filter(Boolean).join(' ') }));
+}
+
 // ——— Classes ———
 
 const CLASS_FIELDS = ['academicYear', 'classLevel', 'section', 'room', 'capacity', 'active'];
@@ -612,6 +622,7 @@ async function myTimetable(ctx, { date } = {}) {
 
 module.exports = {
   DAY_NAMES,
+  listTeachers,
   listClasses,
   createClass,
   createClassesBulk,

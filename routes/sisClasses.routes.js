@@ -12,6 +12,7 @@ router.get('/timetable/me', protect, authorize('teacher', 'teaching_assistant', 
 // Everything else: School admin and full Office staff.
 const office = [protect, authorize('admin', 'registrar')];
 
+router.get('/teachers', office, c.listTeachers);
 router.get('/classes', office, c.listClasses);
 router.post('/classes', office, c.createClass);
 router.post('/classes/bulk', office, c.createClassesBulk);

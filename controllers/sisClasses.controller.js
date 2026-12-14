@@ -42,3 +42,4 @@ exports.freeTeachers = handle((req, ctx) => classes.freeTeachers(ctx, req.query)
 exports.assignSubstitute = handle((req, ctx) => classes.assignSubstitute(ctx, req.body), { created: true });
 exports.removeSubstitute = handle((req, ctx) => classes.removeSubstitute(ctx, req.params.id));
 exports.myTimetable = handle((req, ctx) => classes.myTimetable(ctx, req.query));
+exports.listTeachers = handle((req, ctx) => classes.listTeachers(ctx));

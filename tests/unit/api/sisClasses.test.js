@@ -195,6 +195,8 @@ describe('substitutions and teacher view', () => {
   it('keeps teachers out of office screens and other schools out entirely', async () => {
     const { a } = await setup();
     expect((await as(teachers.maths.token).get(`/api/sis/classes?academicYear=${YEAR}`)).status).toBe(403);
+    const names = (await as(office).get('/api/sis/teachers')).body.data.map((t) => t.name);
+    expect(names).toEqual(['english T', 'maths T', 'science T', 'spare T']);
     expect((await as(teachers.maths.token).post('/api/sis/timetable/generate').send({ academicYear: YEAR })).status).toBe(403);
     const otherRoot = new mongoose.Types.ObjectId();
     const foreign = await models.ClassGroup.create({ academicYear: YEAR, classLevel: '9', rootAccountId: otherRoot });

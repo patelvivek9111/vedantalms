@@ -13,7 +13,8 @@ import {
   Shield,
   Database,
   Search,
-  FileText
+  FileText,
+  Clock
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCourse } from '../../contexts/CourseContext';
@@ -64,6 +65,7 @@ const getNavItems = (userRole: string) => {
   if (userRole === 'teacher') {
     return [
       ...baseItems,
+      { label: 'Timetable', icon: Clock, to: '/my-timetable' },
       { label: 'Groups', icon: Users, to: '/groups' },
       { label: 'Catalog', icon: Search, to: '/catalog' },
     ];

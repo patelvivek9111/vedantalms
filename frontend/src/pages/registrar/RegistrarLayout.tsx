@@ -15,6 +15,7 @@ const NAV: {
   { id: 'dashboard', to: '/registrar/dashboard', label: 'Dashboard', roles: ['admin', 'registrar', 'department_admin'] },
   { id: 'records', to: '/registrar/records', label: 'Student records', roles: ['admin', 'registrar'] },
   { id: 'admissions', to: '/registrar/admissions', label: 'Admissions', roles: ['admin', 'registrar'] },
+  { id: 'timetable', to: '/registrar/timetable', label: 'Timetable', roles: ['admin', 'registrar'] },
   { id: 'terms', to: '/registrar/terms', label: 'Terms', roles: ['admin', 'registrar', 'department_admin'] },
   { id: 'students', to: '/registrar/students', label: 'Students', roles: ['admin', 'registrar', 'department_admin'] },
   { id: 'programs', to: '/registrar/programs', label: 'Programs', roles: ['admin', 'registrar', 'department_admin'] },
