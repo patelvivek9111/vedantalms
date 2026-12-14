@@ -101,6 +101,8 @@ const RegistrarOffice = lazyWithRetry(() => import('./pages/registrar/RegistrarL
 const RegistrarDashboard = lazyWithRetry(() => import('./pages/registrar/RegistrarDashboard').then(m => ({ default: m.RegistrarDashboard })));
 const RegistrarRecords = lazyWithRetry(() => import('./pages/registrar/RegistrarRecords').then(m => ({ default: m.RegistrarRecords })));
 const RegistrarRecordDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarRecordDetail').then(m => ({ default: m.RegistrarRecordDetail })));
+const RegistrarAdmissions = lazyWithRetry(() => import('./pages/registrar/RegistrarAdmissions').then(m => ({ default: m.RegistrarAdmissions })));
+const RegistrarAdmissionDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarAdmissionDetail').then(m => ({ default: m.RegistrarAdmissionDetail })));
 const RegistrarTerms = lazyWithRetry(() => import('./pages/registrar/RegistrarTerms').then(m => ({ default: m.RegistrarTerms })));
 const RegistrarStudents = lazyWithRetry(() => import('./pages/registrar/RegistrarStudents').then(m => ({ default: m.RegistrarStudents })));
 const RegistrarStudentStub = lazyWithRetry(() => import('./pages/registrar/RegistrarStudentStub').then(m => ({ default: m.RegistrarStudent360 })));
@@ -665,6 +667,8 @@ function AppContent() {
             <Route path="dashboard" element={withRouteLoader(<RegistrarDashboard />)} />
             <Route path="records" element={withRouteLoader(<RegistrarRecords />)} />
             <Route path="records/:recordId" element={withRouteLoader(<RegistrarRecordDetail />)} />
+            <Route path="admissions" element={withRouteLoader(<RegistrarAdmissions />)} />
+            <Route path="admissions/:applicationId" element={withRouteLoader(<RegistrarAdmissionDetail />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />
             <Route path="students" element={withRouteLoader(<RegistrarStudents />)} />
             <Route path="students/:studentId" element={withRouteLoader(<RegistrarStudentStub />)} />

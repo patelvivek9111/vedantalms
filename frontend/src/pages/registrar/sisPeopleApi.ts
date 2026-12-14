@@ -97,8 +97,8 @@ export const CONSENT_METHODS: Record<string, string> = {
 };
 
 export function errorMessage(err: unknown, fallback: string) {
-  if (axios.isAxiosError(err) && err.response?.data?.message) return String(err.response.data.message);
-  return fallback;
+  const message = (err as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
+  return message ? String(message) : fallback;
 }
 
 export const sisPeople = {
