@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 const Submission = require('../../models/Submission');
 const fileAssetService = require('../fileAsset.service');
 const { resolveCourseForAssignment, assertCourseFilesMutable } = require('../fileLifecycle.service');
@@ -13,12 +14,12 @@ function deny(message, statusCode = 403) {
 
 function isStaffUser(user) {
   return (
-    user?.role === 'platform_admin' ||
-    ADMIN_ROLES.has(user?.role) ||
-    user?.role === 'teacher' ||
-    user?.role === 'teaching_assistant' ||
-    user?.role === 'registrar' ||
-    user?.role === 'department_admin'
+    permissionRole(user) === 'platform_admin' ||
+    ADMIN_ROLES.has(permissionRole(user)) ||
+    permissionRole(user) === 'teacher' ||
+    permissionRole(user) === 'teaching_assistant' ||
+    permissionRole(user) === 'registrar' ||
+    permissionRole(user) === 'department_admin'
   );
 }
 
@@ -42,7 +43,7 @@ async function attachAnnotatedPdfToFeedback(user, sessionId, opts = {}) {
 
   const course = await resolveCourseForAssignment(submission.assignment);
   if (course) {
-    if (!isCourseGradingStaff(user, course) && user.role !== 'platform_admin' && !ADMIN_ROLES.has(user.role)) {
+    if (!isCourseGradingStaff(user, course) && permissionRole(user) !== 'platform_admin' && !ADMIN_ROLES.has(permissionRole(user))) {
       deny('Not allowed to attach feedback for this course');
     }
     await assertCourseFilesMutable(course, user, { action: 'feedback_file_update' });

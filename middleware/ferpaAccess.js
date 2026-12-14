@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Course = require('../models/course.model');
 const {
   canViewCourseGrades,
@@ -30,7 +31,7 @@ function requireCourseGradeAccess(options = {}) {
       req.course = course;
 
       if (!canViewCourseGrades(req.user, course)) {
-        if (req.user?.role === 'student' && options.allowSelfOnly) {
+        if (permissionRole(req.user) === 'student' && options.allowSelfOnly) {
           return next();
         }
         await ferpaAudit.recordFerpaEvent({
@@ -74,7 +75,7 @@ function requireSelfStudentAccess(req, res, next) {
       entityId: targetId,
     });
   }
-  if (req.user.role === 'student' && targetId && String(req.user._id) !== String(targetId)) {
+  if (permissionRole(req.user) === 'student' && targetId && String(req.user._id) !== String(targetId)) {
     return deny(req, res, 'Students may only access their own records');
   }
   return next();

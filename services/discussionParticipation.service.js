@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const DiscussionParticipation = require('../models/discussionParticipation.model');
 const DiscussionReply = require('../models/discussionReply.model');
 
@@ -7,7 +8,7 @@ function normalizeId(value) {
 }
 
 function isInstructorLike(user) {
-  return ['teacher', 'teaching_assistant', 'admin'].includes(user?.role);
+  return ['teacher', 'teaching_assistant', 'admin'].includes(permissionRole(user));
 }
 
 async function recordReplyCreated({ thread, reply, user, isRoot = true }) {

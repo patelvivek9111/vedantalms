@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const crypto = require('crypto');
 const FileAsset = require('../models/fileAsset.model');
 const Course = require('../models/course.model');
@@ -75,7 +76,7 @@ async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, root
     tenantId &&
     asset.rootAccountId &&
     String(asset.rootAccountId) !== String(tenantId) &&
-    user?.role !== 'platform_admin'
+    permissionRole(user) !== 'platform_admin'
   ) {
     throw accessDenied('File belongs to a different institution');
   }
@@ -97,7 +98,7 @@ async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, root
     throw accessDenied('Authentication required');
   }
 
-  if (ADMIN_ROLES.has(user.role)) {
+  if (ADMIN_ROLES.has(permissionRole(user))) {
     return { asset, course: await resolveCourseContext(asset) };
   }
 
@@ -115,14 +116,14 @@ async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, root
   }
 
   if (asset.category === 'grade-export' || asset.category === 'transcript') {
-    if (REGISTRAR_ROLES.has(user.role) || (course && canViewCourseGrades(user, course))) {
+    if (REGISTRAR_ROLES.has(permissionRole(user)) || (course && canViewCourseGrades(user, course))) {
       return { asset, course };
     }
     throw accessDenied();
   }
 
   if (!course) {
-    if (asset.category === 'system' && REGISTRAR_ROLES.has(user.role)) {
+    if (asset.category === 'system' && REGISTRAR_ROLES.has(permissionRole(user))) {
       return { asset, course: null };
     }
     throw accessDenied('No course context for file');
@@ -137,7 +138,7 @@ async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, root
     const sub = asset.submissionId
       ? await Submission.findById(asset.submissionId).lean()
       : null;
-    if (user.role === 'student') {
+    if (permissionRole(user) === 'student') {
       if (!isEnrolledStudent(user, course)) throw accessDenied();
       if (sub && String(sub.student) !== String(user._id)) {
         // Peer reviewers need read access to the submission they were assigned to review.
@@ -175,7 +176,7 @@ async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, root
     const sub = asset.submissionId
       ? await Submission.findById(asset.submissionId).lean()
       : null;
-    if (user.role === 'student') {
+    if (permissionRole(user) === 'student') {
       if (!isEnrolledStudent(user, course)) throw accessDenied();
       if (sub && String(sub.student) !== String(user._id)) {
         throw accessDenied('Cannot access another student feedback file');
@@ -200,17 +201,17 @@ async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, root
   }
 
   if (asset.category === 'assignment' || asset.category === 'syllabus' || asset.category === 'page' || asset.category === 'announcement') {
-    if (user.role === 'student') {
+    if (permissionRole(user) === 'student') {
       if (!isEnrolledStudent(user, course)) throw accessDenied();
       return { asset, course };
     }
-    if (isCourseGradingStaff(user, course) || REGISTRAR_ROLES.has(user.role)) {
+    if (isCourseGradingStaff(user, course) || REGISTRAR_ROLES.has(permissionRole(user))) {
       return { asset, course };
     }
     throw accessDenied();
   }
 
-  if (asset.accessScope?.enrolledOnly && user.role === 'student') {
+  if (asset.accessScope?.enrolledOnly && permissionRole(user) === 'student') {
     if (!isEnrolledStudent(user, course)) throw accessDenied();
     return { asset, course };
   }

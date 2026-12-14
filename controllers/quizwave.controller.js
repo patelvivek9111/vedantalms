@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const { QuizWave, QuizSession, QuizResponse } = require('../models/quizwave.model');
 const Course = require('../models/course.model');
 
@@ -26,7 +27,7 @@ const createQuiz = async (req, res) => {
     }
 
     // Check if user is the instructor or admin
-    if (course.instructor.toString() !== req.user.id && req.user.role !== 'admin') {
+    if (course.instructor.toString() !== req.user.id && permissionRole(req.user) !== 'admin') {
       return res.status(403).json({
         success: false,
         message: 'Only course instructors can create quizzes'
@@ -199,7 +200,7 @@ const getQuizzesByCourse = async (req, res) => {
 
     // Check access
     const isInstructor = course.instructor.toString() === user.id;
-    const isAdmin = user.role === 'admin';
+    const isAdmin = permissionRole(user) === 'admin';
     const isStudent = course.students.some(s => s.toString() === user.id);
 
     if (!isInstructor && !isAdmin && !isStudent) {
@@ -253,7 +254,7 @@ const getQuiz = async (req, res) => {
     // Check access
     const course = quiz.course;
     const isInstructor = course.instructor.toString() === user.id;
-    const isAdmin = user.role === 'admin';
+    const isAdmin = permissionRole(user) === 'admin';
     const isStudent = course.students.some(s => s.toString() === user.id);
 
     if (!isInstructor && !isAdmin && !isStudent) {
@@ -293,7 +294,7 @@ const updateQuiz = async (req, res) => {
 
     // Check if user is the instructor or admin
     const course = quiz.course;
-    if (course.instructor.toString() !== req.user.id && req.user.role !== 'admin') {
+    if (course.instructor.toString() !== req.user.id && permissionRole(req.user) !== 'admin') {
       return res.status(403).json({
         success: false,
         message: 'Only course instructors can update quizzes'
@@ -369,7 +370,7 @@ const deleteQuiz = async (req, res) => {
 
     // Check if user is the instructor or admin
     const course = quiz.course;
-    if (course.instructor.toString() !== req.user.id && req.user.role !== 'admin') {
+    if (course.instructor.toString() !== req.user.id && permissionRole(req.user) !== 'admin') {
       return res.status(403).json({
         success: false,
         message: 'Only course instructors can delete quizzes'
@@ -467,7 +468,7 @@ const createSession = async (req, res) => {
     }
     
     const userId = String(user.id);
-    if (instructorId !== userId && user.role !== 'admin') {
+    if (instructorId !== userId && permissionRole(user) !== 'admin') {
       return res.status(403).json({
         success: false,
         message: 'Only course instructors can create sessions'
@@ -788,7 +789,7 @@ const getSessionByPin = async (req, res) => {
 
     // Don't send full quiz data to students (only send basic info)
     const sessionData = session.toObject();
-    if (req.user.role === 'student') {
+    if (permissionRole(req.user) === 'student') {
       // Hide correct answers
       if (sessionData.quiz && sessionData.quiz.questions) {
         sessionData.quiz.questions = sessionData.quiz.questions.map(q => ({
@@ -836,7 +837,7 @@ const getSession = async (req, res) => {
     // Check access
     const course = session.course;
     const isInstructor = course.instructor.toString() === req.user.id;
-    const isAdmin = req.user.role === 'admin';
+    const isAdmin = permissionRole(req.user) === 'admin';
 
     if (!isInstructor && !isAdmin && session.createdBy.toString() !== req.user.id) {
       return res.status(403).json({
@@ -875,7 +876,7 @@ const getSessionsByQuiz = async (req, res) => {
     // Check access
     const course = quiz.course;
     const isInstructor = course.instructor.toString() === req.user.id;
-    const isAdmin = req.user.role === 'admin';
+    const isAdmin = permissionRole(req.user) === 'admin';
 
     if (!isInstructor && !isAdmin) {
       return res.status(403).json({

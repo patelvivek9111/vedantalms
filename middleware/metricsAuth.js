@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const { extractTokenFromRequest } = require('../utils/authCookie');
 const jwt = require('jsonwebtoken');
 
@@ -35,7 +36,7 @@ async function metricsAuth(req, res, next) {
         Boolean(user) &&
         user.accountStatus !== 'suspended' &&
         (decoded.tv ?? 0) === (user.tokenVersion || 0) &&
-        METRICS_ROLES.has(user.role);
+        METRICS_ROLES.has(permissionRole(user));
     }
   } catch {
     allowed = false;

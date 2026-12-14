@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth');
@@ -59,7 +60,7 @@ router.get('/:replyId/children', protect, async (req, res) => {
     await discussionAccess.assertStudentCanViewDiscussion(req.user, thread, { allowArchivedRead: true });
 
     if (
-      req.user.role === 'student' &&
+      permissionRole(req.user) === 'student' &&
       thread.settings?.requirePostBeforeSee &&
       !(await discussionReplyService.hasReplyByUser(thread, req.user._id))
     ) {

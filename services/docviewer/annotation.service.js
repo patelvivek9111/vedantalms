@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 const crypto = require('crypto');
 const DocumentAnnotation = require('../../models/documentAnnotation.model');
 const sessionService = require('./session.service');
@@ -195,7 +196,7 @@ async function addComment(user, sessionId, aid, body = {}, opts = {}) {
 
 function canEditComment(user, comment) {
   if (!user || !comment) return false;
-  if (user.role === 'platform_admin' || ADMIN_ROLES.has(user.role)) return true;
+  if (permissionRole(user) === 'platform_admin' || ADMIN_ROLES.has(permissionRole(user))) return true;
   if (String(comment.author) === String(user._id)) return true;
   // Grading staff may edit any comment on marks they can annotate — checked by caller context
   return false;

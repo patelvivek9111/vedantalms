@@ -3,6 +3,8 @@
  * Detailed per-thread fields only in non-production or when DISCUSSION_LIST_DIAGNOSTICS=1.
  * Summary metrics (denialCode + routeType only) always emitted for ops aggregation.
  */
+
+const { permissionRole } = require('../utils/roles');
 const observability = require('./workflowObservability.service');
 const discussionAccess = require('./discussionAccess.service');
 
@@ -12,7 +14,7 @@ function verboseFilteredLogsEnabled() {
 
 function canAttachVisibilityDebug(user, course) {
   if (!user || !course) return false;
-  if (user.role === 'admin') return true;
+  if (permissionRole(user) === 'admin') return true;
   return discussionAccess.isCourseStaff(user, course);
 }
 

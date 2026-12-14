@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 const { withTenantFilter, rootAccountIdFromRequest } = require('../../utils/tenantContext');
 const { accountSubtreeFilter } = require('../tenancy/academicStructure.service');
 
@@ -11,7 +12,7 @@ async function buildStudentScopeFilter(req, extra = {}) {
   let filter = withTenantFilter({ role: 'student', ...extra }, tenantId);
 
   if (
-    user?.role === 'department_admin' &&
+    permissionRole(user) === 'department_admin' &&
     user.accountId &&
     tenantId &&
     String(user.accountId) !== String(tenantId)
@@ -37,7 +38,7 @@ async function buildAccountScopeFilter(req, extra = {}) {
   }
 
   if (
-    user?.role === 'department_admin' &&
+    permissionRole(user) === 'department_admin' &&
     user.accountId &&
     tenantId &&
     String(user.accountId) !== String(tenantId)
@@ -50,7 +51,7 @@ async function buildAccountScopeFilter(req, extra = {}) {
 }
 
 function assertCanAccessStudentApi(req, res) {
-  if (req.user?.role === 'student') {
+  if (permissionRole(req.user) === 'student') {
     res.status(403).json({ success: false, message: 'Not authorized' });
     return false;
   }

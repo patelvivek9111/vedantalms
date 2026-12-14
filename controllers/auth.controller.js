@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const User = require('../models/user.model');
 const LoginActivity = require('../models/loginActivity.model');
 const PasswordResetToken = require('../models/passwordResetToken.model');
@@ -259,7 +260,7 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: 'Incorrect login details or school selected.' });
     }
 
-    if (policy.maintenanceMode && user.role !== 'admin') {
+    if (policy.maintenanceMode && permissionRole(user) !== 'admin') {
       return res.status(503).json({
         message: 'The system is under maintenance. Please try again later.',
       });

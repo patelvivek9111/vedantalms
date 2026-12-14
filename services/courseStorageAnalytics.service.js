@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const mongoose = require('mongoose');
 const FileAsset = require('../models/fileAsset.model');
 const Course = require('../models/course.model');
@@ -29,7 +30,7 @@ async function assertCourseStorageAccess(user, courseId) {
     err.statusCode = 404;
     throw err;
   }
-  if (!ADMIN_ROLES.has(user.role) && !isCourseGradingStaff(user, course)) {
+  if (!ADMIN_ROLES.has(permissionRole(user)) && !isCourseGradingStaff(user, course)) {
     const err = new Error('Not authorized to view course storage');
     err.statusCode = 403;
     throw err;

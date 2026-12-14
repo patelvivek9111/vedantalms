@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 const crypto = require('crypto');
 const fileAccessService = require('../fileAccess.service');
 const { canAnnotateAsset } = require('./permissions.service');
@@ -101,7 +102,7 @@ async function getSessionForUser(sessionId, user) {
     err.statusCode = 404;
     throw err;
   }
-  if (String(session.userId) !== String(user._id) && user.role !== 'platform_admin') {
+  if (String(session.userId) !== String(user._id) && permissionRole(user) !== 'platform_admin') {
     const err = new Error('DocViewer session does not belong to this user');
     err.statusCode = 403;
     throw err;

@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const mongoose = require('mongoose');
 const Event = require('../models/event.model');
 const Course = require('../models/course.model');
@@ -16,10 +17,10 @@ async function resolveAuthorizedCalendarIds(user, calendarIds) {
   const userId = String(user._id);
   const allowed = new Set([userId]);
 
-  if (user.role === 'student') {
+  if (permissionRole(user) === 'student') {
     const courses = await Course.find({ students: user._id, published: true }).select('_id').lean();
     courses.forEach((course) => allowed.add(String(course._id)));
-  } else if (user.role !== 'admin') {
+  } else if (permissionRole(user) !== 'admin') {
     const courses = await Course.find({
       $or: [{ instructor: user._id }, { teachingAssistants: user._id }, { admins: user._id }],
     })

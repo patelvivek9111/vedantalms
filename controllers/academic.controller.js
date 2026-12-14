@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const academicCalendarService = require('../services/academicCalendar.service');
 
 exports.getAcademicSettings = async (req, res) => {
@@ -18,7 +19,7 @@ exports.getAcademicSettings = async (req, res) => {
 
 exports.updateAcademicSettings = async (req, res) => {
   try {
-    if (!['admin', 'registrar'].includes(req.user.role)) {
+    if (!['admin', 'registrar'].includes(permissionRole(req.user))) {
       return res.status(403).json({ success: false, message: 'Admin or registrar only' });
     }
     const data = await academicCalendarService.updateAcademicSettings(req.body || {});
@@ -30,7 +31,7 @@ exports.updateAcademicSettings = async (req, res) => {
 
 exports.applyInstitutionCalendar = async (req, res) => {
   try {
-    if (!['admin', 'registrar'].includes(req.user.role)) {
+    if (!['admin', 'registrar'].includes(permissionRole(req.user))) {
       return res.status(403).json({ success: false, message: 'Admin or registrar only' });
     }
     const result = await academicCalendarService.applyInstitutionCalendarToAllFullYearCourses(

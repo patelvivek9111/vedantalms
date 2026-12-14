@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const mongoose = require('mongoose');
 const Course = require('../models/course.model');
 const Module = require('../models/module.model');
@@ -279,7 +280,7 @@ exports.getGradebookCellHistory = async (req, res) => {
       .select('instructor teachingAssistants students rootAccountId')
       .lean();
     if (!course) return res.status(404).json({ success: false, message: 'Course not found' });
-    if (req.user?.role !== 'platform_admin') {
+    if (permissionRole(req.user) !== 'platform_admin') {
       const { evaluateCourseAccess } = require('../services/courseAccess.service');
       const { isCourseGradingStaff } = require('../middleware/academicPermissions');
       const userSchool = req.user?.rootAccountId ? String(req.user.rootAccountId) : null;
@@ -334,7 +335,7 @@ async function loadCourseForGradeOverride(req, res) {
     res.status(404).json({ success: false, message: 'Course not found' });
     return null;
   }
-  if (req.user?.role === 'platform_admin') return course;
+  if (permissionRole(req.user) === 'platform_admin') return course;
 
   const { evaluateCourseAccess } = require('../services/courseAccess.service');
   const { canPostGrades } = require('../middleware/academicPermissions');
@@ -427,7 +428,7 @@ exports.getCourseClassAverage = async (req, res) => {
         ? String(course.instructor._id)
         : String(course.instructor || '');
     const isInstructor = instructorId === userId.toString();
-    const isAdmin = req.user.role === 'admin';
+    const isAdmin = permissionRole(req.user) === 'admin';
     if (!isInstructor && !isAdmin) {
       return res.status(403).json({ message: 'Not authorized to view class average' });
     }
@@ -463,7 +464,7 @@ exports.getCourseClassAveragesBatch = async (req, res) => {
     }
 
     const userId = String(req.user._id);
-    const isAdmin = req.user.role === 'admin';
+    const isAdmin = permissionRole(req.user) === 'admin';
 
     if (!isAdmin) {
       const courses = await Course.find({ _id: { $in: courseIds } }).select('instructor').lean();
@@ -518,7 +519,7 @@ exports.getCourseGradebook = async (req, res) => {
           ? String(req.query.gradingPeriodId)
           : null,
     });
-    if (req.user.role === 'student') {
+    if (permissionRole(req.user) === 'student') {
       const sid = String(req.user._id);
       data.students = (data.students || []).filter((student) => String(student._id) === sid);
       data.grades = data.grades?.[sid] ? { [sid]: data.grades[sid] } : {};

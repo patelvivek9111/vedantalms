@@ -50,6 +50,22 @@ const PRE_RELEASE_ROLES = Object.freeze(['accountant', 'parent']);
 /** API path prefixes a pre-release role may call. */
 const PRE_RELEASE_ALLOWED_PREFIXES = Object.freeze(['/api/auth', '/api/notifications']);
 
+/**
+ * Extra duties a school admin can switch on for a person. They never create a new role.
+ * `assistant` and `course_designer` carry the old teaching_assistant / designer limits.
+ */
+const DUTIES = Object.freeze([
+  'assistant', // Teacher with assistant limits (was teaching_assistant)
+  'course_designer', // Teacher who builds course content (was designer)
+  'class_teacher',
+  'exam_coordinator',
+  'transport',
+  'librarian',
+  'hostel_warden',
+  'counsellor',
+  'hr',
+]);
+
 /** MySl8te's own support role. Never a school role and never assignable by a school. */
 const PLATFORM_ROLE = 'platform_admin';
 
@@ -76,6 +92,52 @@ function roleLabel(role) {
   return role ? String(role) : '';
 }
 
+function hasDuty(user, duty) {
+  return Array.isArray(user?.duties) && user.duties.includes(duty);
+}
+
+/** A teacher with assistant limits: the old teaching_assistant role, or a Teacher with the assistant duty. */
+function isAssistant(user) {
+  if (!user) return false;
+  return user.role === 'teaching_assistant' || (user.role === 'teacher' && hasDuty(user, 'assistant'));
+}
+
+/**
+ * Office staff limited to one branch or department: the old department_admin role, or
+ * Office staff (registrar) with a branchAccountId.
+ */
+function isBranchLimited(user) {
+  if (!user) return false;
+  return user.role === 'department_admin' || (user.role === 'registrar' && Boolean(user.branchAccountId));
+}
+
+/** The account subtree a branch-limited person is held to (null when not limited). */
+function branchScopeAccountId(user) {
+  if (!isBranchLimited(user)) return null;
+  return user.branchAccountId || user.accountId || null;
+}
+
+/** A Teacher with full teacher rights (not an assistant). */
+function isFullTeacher(user) {
+  return Boolean(user) && user.role === 'teacher' && !isAssistant(user);
+}
+
+/** Office staff for the whole school (not branch-limited). */
+function isFullOffice(user) {
+  return Boolean(user) && user.role === 'registrar' && !isBranchLimited(user);
+}
+
+/**
+ * The role whose permission set applies to this person. Accounts moved off a retired role
+ * keep exactly the permissions they had, through their duty or branch limit.
+ */
+function permissionRole(user) {
+  if (!user) return null;
+  if (isAssistant(user)) return 'teaching_assistant';
+  if (isBranchLimited(user)) return 'department_admin';
+  return user.role || null;
+}
+
 function isPathAllowedForPreReleaseRole(path) {
   const p = String(path || '').split('?')[0];
   return PRE_RELEASE_ALLOWED_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
@@ -95,4 +157,12 @@ module.exports = {
   legacyRoleTarget,
   roleLabel,
   isPathAllowedForPreReleaseRole,
+  DUTIES,
+  hasDuty,
+  isAssistant,
+  isBranchLimited,
+  branchScopeAccountId,
+  isFullTeacher,
+  isFullOffice,
+  permissionRole,
 };

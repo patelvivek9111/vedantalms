@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Course = require('../models/course.model');
 const Module = require('../models/module.model');
 const Group = require('../models/Group');
@@ -28,11 +29,11 @@ function accessError(message, statusCode, code, details = {}) {
 }
 
 function isAdmin(user) {
-  return user?.role === 'admin';
+  return permissionRole(user) === 'admin';
 }
 
 function isStudent(user) {
-  return user?.role === 'student';
+  return permissionRole(user) === 'student';
 }
 
 function isCourseStaff(user, course) {
@@ -259,7 +260,7 @@ function paginateReplies(replies, options = {}) {
 
 function filterDiscussionForStudent(user, thread, options = {}) {
   const obj = thread?.toObject ? thread.toObject({ virtuals: true }) : { ...thread };
-  const isStudentUser = user?.role === 'student';
+  const isStudentUser = permissionRole(user) === 'student';
 
   obj.replyCount = obj.counters?.replyCount ?? (obj.replies || []).filter((reply) => !reply.deletedAt).length;
   obj.workflowState = options.workflowState || obj.workflowState || null;

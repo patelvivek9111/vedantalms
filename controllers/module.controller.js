@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Module = require('../models/module.model');
 const Course = require('../models/course.model');
 const { validationResult } = require('express-validator');
@@ -25,7 +26,7 @@ exports.createModule = async (req, res) => {
     if (!foundCourse) {
       return res.status(404).json({ success: false, message: 'Course not found' });
     }
-    if (req.user.role !== 'admin' && String(foundCourse.instructor) !== String(req.user.id)) {
+    if (permissionRole(req.user) !== 'admin' && String(foundCourse.instructor) !== String(req.user.id)) {
       return res.status(403).json({ success: false, message: 'Not authorized to add module to this course' });
     }
     const module = await Module.create({ title, course, description });
@@ -189,7 +190,7 @@ exports.updateModule = async (req, res) => {
 
     // Check if user is authorized to update
     const course = await Course.findById(module.course);
-    if (req.user.role !== 'admin' && course.instructor.toString() !== req.user.id) {
+    if (permissionRole(req.user) !== 'admin' && course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to update this module'

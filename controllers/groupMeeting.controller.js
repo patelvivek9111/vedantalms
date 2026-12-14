@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const mongoose = require('mongoose');
 const Group = require('../models/Group');
 const Course = require('../models/course.model');
@@ -8,7 +9,7 @@ const isValidObjectId = (value) => mongoose.Types.ObjectId.isValid(value);
 
 const canManageGroup = async (group, user) => {
   if (!group || !user) return false;
-  if (user.role === 'admin') return true;
+  if (permissionRole(user) === 'admin') return true;
   const course = await Course.findById(group.course).select('instructor admins');
   if (!course) return false;
   if (course.instructor && course.instructor.toString() === user._id.toString()) return true;
@@ -20,7 +21,7 @@ const isGroupMember = (group, userId) =>
 
 const canAccessCourse = (course, user) => {
   if (!course || !user) return false;
-  if (user.role === 'admin') return true;
+  if (permissionRole(user) === 'admin') return true;
   if (course.instructor && course.instructor.toString() === user._id.toString()) return true;
   if (Array.isArray(course.admins) && course.admins.some((id) => id.toString() === user._id.toString())) return true;
   return Array.isArray(course.students) && course.students.some((id) => id.toString() === user._id.toString());
@@ -47,7 +48,7 @@ exports.listCourseMeetings = async (req, res) => {
     res.json({
       success: true,
       data: meetings,
-      canManage: req.user.role === 'teacher' || req.user.role === 'admin',
+      canManage: permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'admin',
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -62,7 +63,7 @@ exports.createCourseMeeting = async (req, res) => {
     }
     const course = await Course.findById(courseId).select('instructor admins');
     if (!course) return res.status(404).json({ success: false, message: 'Course not found' });
-    if (!(req.user.role === 'teacher' || req.user.role === 'admin') || !canAccessCourse(course, req.user)) {
+    if (!(permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'admin') || !canAccessCourse(course, req.user)) {
       return res.status(403).json({ success: false, message: 'Only teachers/admins can create meetings' });
     }
 
@@ -147,7 +148,7 @@ exports.updateCourseMeeting = async (req, res) => {
     if (!canAccessCourse(course, req.user)) {
       return res.status(403).json({ success: false, message: 'Not authorized' });
     }
-    if (!(req.user.role === 'teacher' || req.user.role === 'admin')) {
+    if (!(permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'admin')) {
       return res.status(403).json({ success: false, message: 'Only teachers/admins can update meetings' });
     }
 

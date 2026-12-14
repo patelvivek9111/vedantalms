@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const peerReviewService = require('../services/peerReview/peerReview.service');
 const Assignment = require('../models/Assignment');
 const Module = require('../models/module.model');
@@ -17,8 +18,8 @@ async function resolveCourseIdForAssignment(assignment) {
 }
 
 async function assertCanManagePeerReviews(req, assignment) {
-  if (req.user.role === 'admin') return true;
-  if (req.user.role !== 'teacher') {
+  if (permissionRole(req.user) === 'admin') return true;
+  if (permissionRole(req.user) !== 'teacher') {
     const err = new Error('Not authorized');
     err.statusCode = 403;
     throw err;
@@ -143,7 +144,7 @@ exports.listMyPeerReviews = async (req, res) => {
       .select('_id')
       .lean();
 
-    if (!own && req.user.role === 'student') {
+    if (!own && permissionRole(req.user) === 'student') {
       return res.json({
         data: {
           allocations: [],
@@ -157,7 +158,7 @@ exports.listMyPeerReviews = async (req, res) => {
     }
 
     let rows = await peerReviewService.listForAssessor(assignment._id, req.user._id);
-    if (assignment.anonymousPeerReviews && req.user.role === 'student') {
+    if (assignment.anonymousPeerReviews && permissionRole(req.user) === 'student') {
       rows = rows.map((r) =>
         peerReviewService.maskAllocationForViewer(r, {
           viewerRole: 'student',
@@ -253,7 +254,7 @@ exports.getPeerReviewForAssessor = async (req, res) => {
     }
 
     const isAssessor = String(allocation.assessor?._id || allocation.assessor) === String(req.user._id);
-    const isTeacher = req.user.role === 'teacher' || req.user.role === 'admin';
+    const isTeacher = permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'admin';
     if (!isAssessor && !isTeacher) {
       return res.status(403).json({ message: 'Not authorized to view this peer review' });
     }

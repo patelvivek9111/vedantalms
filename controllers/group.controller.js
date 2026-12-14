@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Group = require('../models/Group');
 const User = require('../models/user.model');
 const GroupSet = require('../models/GroupSet');
@@ -151,7 +152,7 @@ exports.getMyGroups = async (req, res) => {
     }
     
     const userId = req.user._id;
-    const isStudent = req.user.role === 'student';
+    const isStudent = permissionRole(req.user) === 'student';
     
     // Find all courses where the user is enrolled as a student or is the instructor
     // For students, only get published courses; for teachers/admins, filter out unpublished courses

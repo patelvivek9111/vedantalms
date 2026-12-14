@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const express = require('express');
 const router = express.Router();
 const Thread = require('../models/thread.model');
@@ -118,7 +119,7 @@ async function serializeThreadForUser(req, thread, context = {}, options = {}) {
       ? (thread?.toObject ? thread.toObject({ virtuals: true }) : { ...thread, replies: thread.replies || [] })
       : await discussionReplyService.populateThreadReplyPage(thread, pageOptions);
   const hasSubmitted =
-    req.user?.role === 'student'
+    permissionRole(req.user) === 'student'
       ? options.hasSubmittedPrefetched !== undefined
         ? options.hasSubmittedPrefetched
         : await discussionReplyService.hasReplyByUser(thread, req.user._id)
@@ -128,7 +129,7 @@ async function serializeThreadForUser(req, thread, context = {}, options = {}) {
     hasSubmitted,
     replies: pageOptions,
   });
-  if (req.user?.role !== 'student') {
+  if (permissionRole(req.user) !== 'student') {
     payload.replyCount = payload.counters?.replyCount ?? payload.replyCount ?? 0;
     if (req.query.includeGrades !== 'true' && options.includeGrades !== true) {
       payload.studentGradeCount = Array.isArray(payload.studentGrades) ? payload.studentGrades.length : 0;
@@ -195,7 +196,7 @@ async function buildFilteredThreadListResponse(req, threads, routeType, { extraG
   let participationByThread = new Map();
   let firstReplyAtByThread = new Map();
   if (userId) {
-    if (req.user.role === 'student') {
+    if (permissionRole(req.user) === 'student') {
       [repliedThreadIds, firstReplyAtByThread] = await Promise.all([
         discussionReplyService.batchThreadIdsRepliedByUser(threadIds, userId),
         discussionReplyService.batchFirstReplyCreatedAtByUser(threadIds, userId),
@@ -223,7 +224,7 @@ async function buildFilteredThreadListResponse(req, threads, routeType, { extraG
           replies: { limit: 0 },
           replyCountAggregate,
           batchParticipationLoaded: !!userId,
-          hasSubmittedPrefetched: req.user?.role === 'student' ? repliedThreadIds.has(tid) : undefined,
+          hasSubmittedPrefetched: permissionRole(req.user) === 'student' ? repliedThreadIds.has(tid) : undefined,
           participationPrefetched: participationByThread.get(tid) || null,
           studentReplyCreatedAt: firstReplyAtByThread.get(tid) ?? null,
         })
@@ -430,7 +431,7 @@ router.get('/:threadId', protect, async (req, res) => {
     });
 
     const payload = await serializeThreadForUser(req, thread, context);
-    if (req.query.includeGrades === 'true' && req.user?.role === 'student') {
+    if (req.query.includeGrades === 'true' && permissionRole(req.user) === 'student') {
       const gradeRow = discussionGradeVisibility.findStudentGrade(thread, req.user._id);
       const visibility = discussionGradeVisibility.resolveDiscussionGradeVisibility(thread, gradeRow);
       if (gradeRow && visibility.mode === 'hidden') {
@@ -550,7 +551,7 @@ router.get('/:threadId/replies', protect, async (req, res) => {
     await discussionAccess.assertStudentCanViewDiscussion(req.user, thread, { allowArchivedRead: true });
 
     if (
-      req.user.role === 'student' &&
+      permissionRole(req.user) === 'student' &&
       thread.settings?.requirePostBeforeSee &&
       !(await discussionReplyService.hasReplyByUser(thread, req.user._id))
     ) {
@@ -636,7 +637,7 @@ router.post('/:threadId/replies', protect, async (req, res) => {
     });
 
     // If this is a graded discussion and the user is a student
-    if (!duplicateSuppressed && thread.isGraded && req.user.role === 'student') {
+    if (!duplicateSuppressed && thread.isGraded && permissionRole(req.user) === 'student') {
       // Check if student already has a grade entry
       const existingGradeIndex = thread.studentGrades.findIndex(
         g => g.student.toString() === req.user._id.toString()
@@ -718,7 +719,7 @@ router.put('/:threadId/replies/:replyId', protect, async (req, res) => {
     } else {
       await discussionAccess.assertStudentCanModerateDiscussion(req.user, thread);
     }
-    if (!isReplyAuthor && req.user.role !== 'admin' && !discussionAccess.isCourseStaff(req.user, (await discussionAccess.loadDiscussionContext(thread)).course)) {
+    if (!isReplyAuthor && permissionRole(req.user) !== 'admin' && !discussionAccess.isCourseStaff(req.user, (await discussionAccess.loadDiscussionContext(thread)).course)) {
       return res.status(403).json({ success: false, message: 'Not authorized to edit this reply' });
     }
     const { content, fileAssetIds } = req.body;
@@ -812,7 +813,7 @@ router.delete('/:threadId/replies/:replyId', protect, async (req, res) => {
     } else {
       await discussionAccess.assertStudentCanModerateDiscussion(req.user, thread);
     }
-    if (!isReplyAuthor && req.user.role !== 'admin' && !discussionAccess.isCourseStaff(req.user, (await discussionAccess.loadDiscussionContext(thread)).course)) {
+    if (!isReplyAuthor && permissionRole(req.user) !== 'admin' && !discussionAccess.isCourseStaff(req.user, (await discussionAccess.loadDiscussionContext(thread)).course)) {
       return res.status(403).json({ success: false, message: 'Not authorized to delete this reply' });
     }
     const isRootReply =
@@ -1174,7 +1175,7 @@ router.get('/:threadId/grade/:studentId', protect, async (req, res) => {
     }
 
     const isOwnStudentGrade =
-      req.user.role === 'student' && req.user._id.toString() === req.params.studentId.toString();
+      permissionRole(req.user) === 'student' && req.user._id.toString() === req.params.studentId.toString();
     if (isOwnStudentGrade) {
       await discussionAccess.assertStudentCanViewDiscussion(req.user, thread, { allowArchivedRead: true });
     } else {

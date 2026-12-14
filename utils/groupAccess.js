@@ -1,10 +1,11 @@
+const { permissionRole } = require('./roles');
 const GroupSet = require('../models/GroupSet');
 const Course = require('../models/course.model');
 const { isCourseGradingStaff, isEnrolledStudent } = require('../middleware/academicPermissions');
 
 function canAccessCourseGroupData(user, course) {
   if (!user || !course) return false;
-  if (user.role === 'admin') return true;
+  if (permissionRole(user) === 'admin') return true;
   if (isCourseGradingStaff(user, course)) return true;
   return isEnrolledStudent(user, course);
 }

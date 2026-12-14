@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -37,7 +38,7 @@ async function resolveScopeFileIds(scope, user) {
   const Course = require('../models/course.model');
   const allowed = [];
   for (const asset of assets) {
-    if (ADMIN_ROLES.has(user.role)) {
+    if (ADMIN_ROLES.has(permissionRole(user))) {
       allowed.push(asset._id);
       continue;
     }

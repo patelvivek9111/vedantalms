@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const { assertApiRateLimit } = require('../services/tenancy/accountQuota.service');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 
@@ -8,7 +9,7 @@ const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 function tenantRateLimit(req, res, next) {
   const rootId = rootAccountIdFromRequest(req);
   if (!rootId) return next();
-  if (req.user?.role === 'platform_admin') return next();
+  if (permissionRole(req.user) === 'platform_admin') return next();
 
   assertApiRateLimit(rootId)
     .then(() => next())

@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const gradingPeriodService = require('../services/gradingPeriod.service');
 const gradingPeriodAssignmentService = require('../services/gradingPeriodAssignment.service');
 const Course = require('../models/course.model');
@@ -11,8 +12,8 @@ async function assertCourseAccess(req, courseId) {
   }
   const uid = String(req.user._id);
   const isStaff =
-    req.user.role === 'admin' ||
-    req.user.role === 'registrar' ||
+    permissionRole(req.user) === 'admin' ||
+    permissionRole(req.user) === 'registrar' ||
     String(course.instructor) === uid ||
     (course.teachingAssistants || []).some((ta) => String(ta) === uid);
   if (!isStaff) {
@@ -34,8 +35,8 @@ async function assertCourseMember(req, courseId) {
   }
   const uid = String(req.user._id);
   const isStaff =
-    req.user.role === 'admin' ||
-    req.user.role === 'registrar' ||
+    permissionRole(req.user) === 'admin' ||
+    permissionRole(req.user) === 'registrar' ||
     String(course.instructor) === uid ||
     (course.teachingAssistants || []).some((ta) => String(ta) === uid);
   const isStudent = (course.students || []).some((s) => String(s) === uid);

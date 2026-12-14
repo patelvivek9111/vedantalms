@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
 const { extractTokenFromSocketHandshake } = require('../utils/authCookie');
 const { resolveJwtSecret } = require('../utils/jwtSecret');
-const { isPreReleaseRole } = require('../utils/roles');
+const { isPreReleaseRole, permissionRole } = require('../utils/roles');
 
 async function authenticateSocket(socket, next) {
   try {
@@ -41,7 +41,7 @@ async function authenticateSocket(socket, next) {
     }
 
     socket.userId = decoded.id;
-    socket.userRole = user.role || decoded.role;
+    socket.userRole = permissionRole(user) || decoded.role;
     return next();
   } catch {
     return next(new Error('Authentication error: Invalid token'));

@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Event = require('../models/event.model');
 const { studentCanAccessEvent } = require('../utils/eventAccess');
 
@@ -37,7 +38,7 @@ exports.getEvents = async (req, res) => {
     }
     
     // For students, allow events from their own calendar and enrolled courses
-    if (req.user.role === 'student') {
+    if (permissionRole(req.user) === 'student') {
       const Course = require('../models/course.model');
       const courses = await Course.find({ students: req.user._id, published: true }).select('_id');
       const courseIds = courses.map(c => c._id.toString());
@@ -161,7 +162,7 @@ exports.getEventById = async (req, res) => {
     }
     
     // Check if user has access to this event
-    if (req.user.role === 'student' && !(await studentCanAccessEvent(req.user, event))) {
+    if (permissionRole(req.user) === 'student' && !(await studentCanAccessEvent(req.user, event))) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to access this event'
@@ -206,7 +207,7 @@ exports.updateEvent = async (req, res) => {
     }
     
     // Check authorization (admin or creator)
-    if (req.user.role !== 'admin' && existingEvent.createdBy.toString() !== req.user._id.toString()) {
+    if (permissionRole(req.user) !== 'admin' && existingEvent.createdBy.toString() !== req.user._id.toString()) {
       return res.status(403).json({ 
         success: false,
         error: 'Not authorized to update this event' 
@@ -286,7 +287,7 @@ exports.deleteEvent = async (req, res) => {
     
     // Check if user is authorized to delete this event
     // Allow if user is admin OR if user created the event
-    if (req.user.role !== 'admin' && event.createdBy.toString() !== req.user._id.toString()) {
+    if (permissionRole(req.user) !== 'admin' && event.createdBy.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to delete this event'

@@ -16,6 +16,8 @@
  *   - "member" level: everyone allowed at "staff", plus students on the course
  *     roster (this includes the course's Test Student used by Student View).
  */
+
+const { permissionRole } = require('../utils/roles');
 const { REGISTRAR_ROLES } = require('../middleware/academicPermissions');
 
 const SCHOOL_STAFF_ROLES = new Set(['admin', ...REGISTRAR_ROLES]);
@@ -49,7 +51,7 @@ function evaluateCourseAccess(req, course, level = 'member') {
   const user = req?.user;
   if (!user) return { allowed: false, reason: 'unauthenticated' };
   if (!course) return { allowed: true, reason: 'no_course_context' };
-  if (user.role === 'platform_admin') return { allowed: true, reason: 'platform_admin' };
+  if (permissionRole(user) === 'platform_admin') return { allowed: true, reason: 'platform_admin' };
 
   const requestTenant = idOf(req.rootAccountId) || idOf(user.rootAccountId);
   const courseTenant = idOf(course.rootAccountId);
@@ -57,7 +59,7 @@ function evaluateCourseAccess(req, course, level = 'member') {
     return { allowed: false, reason: 'cross_tenant' };
   }
 
-  if (SCHOOL_STAFF_ROLES.has(user.role)) return { allowed: true, reason: 'school_staff' };
+  if (SCHOOL_STAFF_ROLES.has(permissionRole(user))) return { allowed: true, reason: 'school_staff' };
   const uid = idOf(user);
   if (uid && idOf(course.instructor) === uid) return { allowed: true, reason: 'instructor' };
   if (uid && (course.teachingAssistants || []).some((t) => idOf(t) === uid)) {

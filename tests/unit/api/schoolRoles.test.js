@@ -30,6 +30,16 @@ describe('utils/roles', () => {
     expect(roles.isSchoolRole('platform_admin')).toBe(false);
   });
 
+  it('keeps the old limits for accounts moved off a retired role', () => {
+    expect(roles.permissionRole({ role: 'teacher', duties: ['assistant'] })).toBe('teaching_assistant');
+    expect(roles.permissionRole({ role: 'teacher', duties: ['class_teacher'] })).toBe('teacher');
+    expect(roles.permissionRole({ role: 'registrar', branchAccountId: 'b1' })).toBe('department_admin');
+    expect(roles.permissionRole({ role: 'registrar' })).toBe('registrar');
+    expect(roles.permissionRole({ role: 'admin', duties: ['assistant'] })).toBe('admin');
+    expect(roles.isFullTeacher({ role: 'teacher', duties: ['assistant'] })).toBe(false);
+    expect(roles.isFullOffice({ role: 'registrar', branchAccountId: 'b1' })).toBe(false);
+  });
+
   it('only lets pre-release roles reach sign-in and notification routes', () => {
     expect(roles.isPathAllowedForPreReleaseRole('/api/auth/me')).toBe(true);
     expect(roles.isPathAllowedForPreReleaseRole('/api/notifications?limit=5')).toBe(true);
@@ -116,6 +126,63 @@ describe('school roles through the API', () => {
     expect(move.status).toBe(400);
     expect(move.body.code).toBe('ROLE_RETIRED');
     expect((await User.findById(teacher._id)).role).toBe('teacher');
+  });
+
+  it('moves old roles over and keeps exactly their old access', async () => {
+    const { planLegacyRoleMigration, applyLegacyRoleMigration } = require('../../../scripts/migrateLegacyRoles');
+    const mk = (email, role) =>
+      User.create({ firstName: 'Old', lastName: role, email, password: PW, role, rootAccountId: rootA._id, accountId: rootA._id });
+    await mk('legacy-ta@schoolroles.example.com', 'teaching_assistant');
+    await mk('legacy-dept@schoolroles.example.com', 'department_admin');
+    const teacherId = (await createUser('full-teacher@schoolroles.example.com', 'teacher')).body.data._id;
+    const officeId = (await createUser('full-office@schoolroles.example.com', 'registrar')).body.data._id;
+    expect(teacherId && officeId).toBeTruthy();
+
+    // Before: what each old role may and may not do.
+    const tokenOf = async (email) => (await login(email)).body.token;
+    const pageStatus = async (email) => (await as(await tokenOf(email)).post('/api/pages').send({})).status;
+    const holdsStatus = async (email) => (await as(await tokenOf(email)).get('/api/registrar/holds')).status;
+    const before = {
+      taPage: await pageStatus('legacy-ta@schoolroles.example.com'),
+      deptHolds: await holdsStatus('legacy-dept@schoolroles.example.com'),
+      deptDash: (await as(await tokenOf('legacy-dept@schoolroles.example.com')).get('/api/registrar/dashboard')).status,
+    };
+    expect(before.taPage).toBe(403);
+    expect(before.deptHolds).toBe(403);
+    expect(await pageStatus('full-teacher@schoolroles.example.com')).not.toBe(403);
+    expect(await holdsStatus('full-office@schoolroles.example.com')).toBe(200);
+
+    const db = mongoose.connection.db;
+    const plan = (await planLegacyRoleMigration(db)).filter((c) => /@schoolroles\.example\.com$/.test(c.email));
+    expect(plan.map((c) => `${c.from}>${c.to}`).sort()).toEqual(['department_admin>registrar', 'teaching_assistant>teacher']);
+    await applyLegacyRoleMigration(db, plan);
+
+    const ta = await User.findOne({ email: 'legacy-ta@schoolroles.example.com' }).lean();
+    const dept = await User.findOne({ email: 'legacy-dept@schoolroles.example.com' }).lean();
+    expect(ta.role).toBe('teacher');
+    expect(ta.duties).toEqual(['assistant']);
+    expect(dept.role).toBe('registrar');
+    expect(String(dept.branchAccountId)).toBe(String(rootA._id));
+
+    // After: the same answers as before.
+    expect(await pageStatus('legacy-ta@schoolroles.example.com')).toBe(before.taPage);
+    expect(await holdsStatus('legacy-dept@schoolroles.example.com')).toBe(before.deptHolds);
+    expect((await as(await tokenOf('legacy-dept@schoolroles.example.com')).get('/api/registrar/dashboard')).status).toBe(before.deptDash);
+
+    // A second run changes nothing.
+    const again = (await planLegacyRoleMigration(db)).filter((c) => /@schoolroles\.example\.com$/.test(c.email));
+    expect(again).toEqual([]);
+  });
+
+  it('lets an admin switch duties and a branch limit on, and rejects unknown duties', async () => {
+    const id = (await createUser('duty@schoolroles.example.com', 'teacher')).body.data._id;
+    const ok = await as(adminToken).put(`/api/admin/users/${id}`).send({ duties: ['class_teacher', 'librarian'] });
+    expect(ok.status).toBe(200);
+    expect((await User.findById(id)).duties).toEqual(['class_teacher', 'librarian']);
+    const bad = await as(adminToken).put(`/api/admin/users/${id}`).send({ duties: ['superuser'] });
+    expect(bad.status).toBe(400);
+    const branch = await as(adminToken).put(`/api/admin/users/${id}`).send({ branchAccountId: String(new mongoose.Types.ObjectId()) });
+    expect(branch.status).toBe(400);
   });
 
   it('limits Accountant and Parent accounts to sign-in and notifications', async () => {

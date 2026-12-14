@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const fs = require('fs');
 const path = require('path');
 const FileAsset = require('../models/fileAsset.model');
@@ -8,7 +9,7 @@ const { paths } = require('../config/paths');
 const { createReadStreamForAsset } = require('./fileStorage.service');
 
 function assertBulkAdmin(user) {
-  if (!user || !ADMIN_ROLES.has(user.role)) {
+  if (!user || !ADMIN_ROLES.has(permissionRole(user))) {
     const err = new Error('Admin required for bulk file operations');
     err.statusCode = 403;
     throw err;
