@@ -13,6 +13,7 @@ const NAV: {
   roles: readonly string[];
 }[] = [
   { id: 'dashboard', to: '/registrar/dashboard', label: 'Dashboard', roles: ['admin', 'registrar', 'department_admin'] },
+  { id: 'records', to: '/registrar/records', label: 'Student records', roles: ['admin', 'registrar'] },
   { id: 'terms', to: '/registrar/terms', label: 'Terms', roles: ['admin', 'registrar', 'department_admin'] },
   { id: 'students', to: '/registrar/students', label: 'Students', roles: ['admin', 'registrar', 'department_admin'] },
   { id: 'programs', to: '/registrar/programs', label: 'Programs', roles: ['admin', 'registrar', 'department_admin'] },
@@ -30,8 +31,12 @@ export function RegistrarLayout() {
   const { flags, mode, loading } = useRegistrarMode();
   const location = useLocation();
   const role = user?.role || '';
+  // Office staff limited to one branch keep their old menu until branch-scoped records exist.
+  const branchLimited = role === 'registrar' && Boolean((user as { branchAccountId?: string | null } | null)?.branchAccountId);
   const links = NAV.filter(
-    (n) => (n.roles as readonly string[]).includes(role) && flags.nav.includes(n.id)
+    (n) =>
+      (n.roles as readonly string[]).includes(branchLimited ? 'department_admin' : role) &&
+      flags.nav.includes(n.id)
   );
   const homeTo = role === 'admin' ? '/dashboard' : '/account';
   const homeLabel = role === 'admin' ? 'Admin home' : 'Account';
@@ -46,7 +51,8 @@ export function RegistrarLayout() {
     location.pathname !== '/registrar' &&
     location.pathname !== '/registrar/' &&
     !pathAllowed &&
-    !location.pathname.startsWith('/registrar/students/')
+    !location.pathname.startsWith('/registrar/students/') &&
+    !location.pathname.startsWith('/registrar/records/')
   ) {
     return <Navigate to="/registrar/dashboard" replace />;
   }

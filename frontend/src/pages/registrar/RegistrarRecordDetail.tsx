@@ -1,0 +1,568 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ru } from './registrarUi';
+import {
+  CONSENT_METHODS,
+  CONSENT_PURPOSES,
+  Guardian,
+  GuardianLink,
+  RELATIONSHIPS,
+  STATUS_LABELS,
+  StudentDetail,
+  StudentRecord,
+  StudentStatus,
+  errorMessage,
+  fullName,
+  sisPeople,
+} from './sisPeopleApi';
+
+const dateInput = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+type Draft = {
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  nameRegional: string;
+  dateOfBirth: string;
+  gender: string;
+  socialCategory: string;
+  bloodGroup: string;
+  status: StudentStatus;
+  admissionDate: string;
+  classLevel: string;
+  section: string;
+  rollNumber: string;
+  house: string;
+  previousSchool: string;
+  apaarId: string;
+  pen: string;
+  aadhaar: string;
+  boardRegistrationNumber: string;
+  phone: string;
+  email: string;
+  line1: string;
+  city: string;
+  district: string;
+  state: string;
+  pincode: string;
+  allergies: string;
+  conditions: string;
+  emergencyNotes: string;
+};
+
+function toDraft(s: StudentRecord): Draft {
+  return {
+    firstName: s.firstName || '',
+    middleName: s.middleName || '',
+    lastName: s.lastName || '',
+    nameRegional: s.nameRegional || '',
+    dateOfBirth: dateInput(s.dateOfBirth),
+    gender: s.gender || 'undisclosed',
+    socialCategory: s.socialCategory || 'undisclosed',
+    bloodGroup: s.bloodGroup || '',
+    status: s.status,
+    admissionDate: dateInput(s.admissionDate),
+    classLevel: s.classLevel || '',
+    section: s.section || '',
+    rollNumber: s.rollNumber || '',
+    house: s.house || '',
+    previousSchool: s.previousSchool || '',
+    apaarId: s.ids?.apaarId || '',
+    pen: s.ids?.pen || '',
+    aadhaar: '',
+    boardRegistrationNumber: s.ids?.boardRegistrationNumber || '',
+    phone: s.contact?.phone || '',
+    email: s.contact?.email || '',
+    line1: s.address?.line1 || '',
+    city: s.address?.city || '',
+    district: s.address?.district || '',
+    state: s.address?.state || '',
+    pincode: s.address?.pincode || '',
+    allergies: s.medical?.allergies || '',
+    conditions: s.medical?.conditions || '',
+    emergencyNotes: s.medical?.emergencyNotes || '',
+  };
+}
+
+function fromDraft(d: Draft) {
+  const ids: Record<string, string> = { apaarId: d.apaarId, pen: d.pen, boardRegistrationNumber: d.boardRegistrationNumber };
+  if (d.aadhaar.trim()) ids.aadhaar = d.aadhaar;
+  return {
+    firstName: d.firstName,
+    middleName: d.middleName,
+    lastName: d.lastName,
+    nameRegional: d.nameRegional,
+    dateOfBirth: d.dateOfBirth || null,
+    gender: d.gender,
+    socialCategory: d.socialCategory,
+    bloodGroup: d.bloodGroup,
+    status: d.status,
+    admissionDate: d.admissionDate || null,
+    classLevel: d.classLevel,
+    section: d.section,
+    rollNumber: d.rollNumber,
+    house: d.house,
+    previousSchool: d.previousSchool,
+    ids,
+    contact: { phone: d.phone, email: d.email },
+    address: { line1: d.line1, city: d.city, district: d.district, state: d.state, pincode: d.pincode },
+    medical: { allergies: d.allergies, conditions: d.conditions, emergencyNotes: d.emergencyNotes },
+  };
+}
+
+const NEW_GUARDIAN = { firstName: '', lastName: '', phone: '', email: '', relationship: 'mother', isPrimary: false };
+const NEW_CONSENT = { purpose: 'data_processing', decision: 'granted', method: 'paper_form', guardianId: '', note: '' };
+
+export function RegistrarRecordDetail() {
+  const { recordId = '' } = useParams();
+  const [detail, setDetail] = useState<StudentDetail | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [guardianForm, setGuardianForm] = useState<typeof NEW_GUARDIAN | null>(null);
+  const [consentForm, setConsentForm] = useState<typeof NEW_CONSENT | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await sisPeople.get(recordId);
+      setDetail(res.data);
+      setDraft(toDraft(res.data.student));
+    } catch (err) {
+      setError(errorMessage(err, 'Could not load this student'));
+    }
+  }, [recordId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    setError('');
+    setNotice('');
+    setSaving(true);
+    try {
+      await fn();
+      setNotice(ok);
+      await load();
+      return true;
+    } catch (err) {
+      setError(errorMessage(err, 'Could not save'));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!detail || !draft) {
+    return (
+      <div className={ru.page}>
+        {error ? <div className={ru.alertError}>{error}</div> : <p className={ru.muted}>Loading…</p>}
+        <Link to="/registrar/records" className={ru.link}>
+          ← All student records
+        </Link>
+      </div>
+    );
+  }
+
+  const s = detail.student;
+  const set = (key: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setDraft((d) => (d ? { ...d, [key]: e.target.value } : d));
+  const input = (key: keyof Draft, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className={ru.label}>
+      {label}
+      <input className={ru.input} value={draft[key]} onChange={set(key)} {...props} />
+    </label>
+  );
+  const select = (key: keyof Draft, label: string, options: Record<string, string>) => (
+    <label className={ru.label}>
+      {label}
+      <select className={ru.select} value={draft[key]} onChange={set(key)}>
+        {Object.entries(options).map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  const guardianName = (id?: string | null) => {
+    const g = detail.guardians.find((x) => x.guardian?._id === id);
+    return g ? fullName(g.guardian) : 'Student (adult)';
+  };
+
+  return (
+    <div className={ru.page}>
+      <Link to="/registrar/records" className={ru.link}>
+        ← All student records
+      </Link>
+      <div className={ru.cardHead}>
+        <div>
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-50">{fullName(s)}</h2>
+          <p className={ru.muted}>
+            Adm {s.admissionNumber}
+            {s.classLevel ? ` · Class ${s.classLevel}${s.section ? `-${s.section}` : ''}` : ''}
+          </p>
+        </div>
+        <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
+      </div>
+
+      {error && <div className={ru.alertError}>{error}</div>}
+      {notice && <div className={ru.alertOk}>{notice}</div>}
+
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => sisPeople.update(recordId, fromDraft(draft)), 'Student record saved');
+        }}
+      >
+        <section className={ru.card}>
+          <h3 className={ru.sectionTitle}>Student</h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {input('firstName', 'First name', { required: true })}
+            {input('middleName', 'Middle name')}
+            {input('lastName', 'Last name')}
+            {input('nameRegional', 'Name in regional script')}
+            {input('dateOfBirth', 'Date of birth', { type: 'date' })}
+            {select('gender', 'Gender', { undisclosed: 'Not stated', female: 'Female', male: 'Male', other: 'Other' })}
+            {select('socialCategory', 'Category', {
+              undisclosed: 'Not stated',
+              general: 'General',
+              obc: 'OBC',
+              sc: 'SC',
+              st: 'ST',
+              ews: 'EWS',
+              other: 'Other',
+            })}
+            {input('bloodGroup', 'Blood group')}
+            {select('status', 'Status', STATUS_LABELS)}
+            {input('admissionDate', 'Admission date', { type: 'date' })}
+            {input('classLevel', 'Class or year')}
+            {input('section', 'Section')}
+            {input('rollNumber', 'Roll number')}
+            {input('house', 'House')}
+            {input('previousSchool', 'Previous school')}
+          </div>
+        </section>
+
+        <section className={ru.card}>
+          <h3 className={ru.sectionTitle}>Government IDs</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {input('apaarId', 'APAAR ID (12 digits)', { inputMode: 'numeric', pattern: '\\d{12}' })}
+            <div className={ru.label}>
+              APAAR status
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                {cap((s.ids?.apaarStatus || 'not_started').replace('_', ' '))}
+              </p>
+            </div>
+            {input('pen', 'PEN (UDISE+)', { inputMode: 'numeric' })}
+            {input('boardRegistrationNumber', 'Board registration number')}
+            {input('aadhaar', `Aadhaar${s.ids?.aadhaarLast4 ? ` (on file: XXXX XXXX ${s.ids.aadhaarLast4})` : ''}`, {
+              inputMode: 'numeric',
+              placeholder: 'Only the last 4 digits are kept',
+              autoComplete: 'off',
+            })}
+          </div>
+        </section>
+
+        <section className={ru.card}>
+          <h3 className={ru.sectionTitle}>Contact and address</h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {input('phone', 'Phone', { type: 'tel' })}
+            {input('email', 'Email', { type: 'email' })}
+            {input('line1', 'Address')}
+            {input('city', 'City or village')}
+            {input('district', 'District')}
+            {input('state', 'State')}
+            {input('pincode', 'PIN code', { inputMode: 'numeric' })}
+          </div>
+        </section>
+
+        <section className={ru.card}>
+          <h3 className={ru.sectionTitle}>Medical (Office staff and School admin only)</h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(['allergies', 'conditions', 'emergencyNotes'] as const).map((k) => (
+              <label key={k} className={ru.label}>
+                {k === 'allergies' ? 'Allergies' : k === 'conditions' ? 'Conditions' : 'Emergency notes'}
+                <textarea className={`${ru.input} min-h-[80px]`} value={draft[k]} onChange={set(k)} />
+              </label>
+            ))}
+          </div>
+        </section>
+
+        <div className="flex justify-end">
+          <button type="submit" className={ru.btnPrimary} disabled={saving}>
+            {saving ? 'Saving…' : 'Save student record'}
+          </button>
+        </div>
+      </form>
+
+      <section className={ru.card}>
+        <div className={ru.cardHead}>
+          <h3 className={ru.cardTitle}>Parents and guardians</h3>
+          <button type="button" className={ru.cardAction} onClick={() => setGuardianForm(guardianForm ? null : { ...NEW_GUARDIAN })}>
+            {guardianForm ? 'Cancel' : 'Add guardian'}
+          </button>
+        </div>
+        {guardianForm && (
+          <form
+            className="mb-4 grid gap-3 sm:grid-cols-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const { relationship, isPrimary, ...guardian } = guardianForm;
+              const ok = await run(
+                () => sisPeople.addGuardian(recordId, { guardian, link: { relationship, isPrimary } }),
+                'Guardian added'
+              );
+              if (ok) setGuardianForm(null);
+            }}
+          >
+            {(['firstName', 'lastName', 'phone', 'email'] as const).map((k) => (
+              <label key={k} className={ru.label}>
+                {{ firstName: 'First name', lastName: 'Last name', phone: 'Phone', email: 'Email' }[k]}
+                <input
+                  className={ru.input}
+                  required={k === 'firstName'}
+                  value={guardianForm[k]}
+                  onChange={(e) => setGuardianForm((g) => (g ? { ...g, [k]: e.target.value } : g))}
+                />
+              </label>
+            ))}
+            <label className={ru.label}>
+              Relationship
+              <select
+                className={ru.select}
+                value={guardianForm.relationship}
+                onChange={(e) => setGuardianForm((g) => (g ? { ...g, relationship: e.target.value } : g))}
+              >
+                {RELATIONSHIPS.map((r) => (
+                  <option key={r} value={r}>
+                    {cap(r)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={guardianForm.isPrimary}
+                onChange={(e) => setGuardianForm((g) => (g ? { ...g, isPrimary: e.target.checked } : g))}
+              />
+              Primary contact
+            </label>
+            <div className="sm:col-span-3 flex justify-end">
+              <button type="submit" className={ru.btnPrimary} disabled={saving}>
+                Add guardian
+              </button>
+            </div>
+          </form>
+        )}
+        <ul className="space-y-3">
+          {detail.guardians.map(({ link, guardian }) => (
+            <GuardianCard
+              key={link._id}
+              link={link}
+              guardian={guardian}
+              busy={saving}
+              onLink={(body) => run(() => sisPeople.updateLink(link._id, body), 'Guardian updated')}
+              onRemove={() => run(() => sisPeople.removeLink(link._id), 'Guardian removed from this student')}
+            />
+          ))}
+          {!detail.guardians.length && <li className={ru.muted}>No guardians yet.</li>}
+        </ul>
+      </section>
+
+      <section className={ru.card}>
+        <div className={ru.cardHead}>
+          <h3 className={ru.cardTitle}>Consent</h3>
+          <button type="button" className={ru.cardAction} onClick={() => setConsentForm(consentForm ? null : { ...NEW_CONSENT })}>
+            {consentForm ? 'Cancel' : 'Record a decision'}
+          </button>
+        </div>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {Object.entries(CONSENT_PURPOSES).map(([p, label]) => {
+            const d = detail.currentConsent[p];
+            if (!d) return null;
+            return (
+              <span key={p} className={d === 'granted' ? ru.pillOk : ru.pillWarn}>
+                {label}: {d}
+              </span>
+            );
+          })}
+        </div>
+        {consentForm && (
+          <form
+            className="mb-4 grid gap-3 sm:grid-cols-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const ok = await run(
+                () =>
+                  sisPeople.recordConsent(recordId, {
+                    ...consentForm,
+                    guardianId: consentForm.guardianId || undefined,
+                  }),
+                'Consent decision recorded'
+              );
+              if (ok) setConsentForm(null);
+            }}
+          >
+            <label className={ru.label}>
+              For
+              <select
+                className={ru.select}
+                value={consentForm.purpose}
+                onChange={(e) => setConsentForm((c) => (c ? { ...c, purpose: e.target.value } : c))}
+              >
+                {Object.entries(CONSENT_PURPOSES).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={ru.label}>
+              Decision
+              <select
+                className={ru.select}
+                value={consentForm.decision}
+                onChange={(e) => setConsentForm((c) => (c ? { ...c, decision: e.target.value } : c))}
+              >
+                <option value="granted">Granted</option>
+                <option value="refused">Refused</option>
+                <option value="withdrawn">Withdrawn</option>
+              </select>
+            </label>
+            <label className={ru.label}>
+              Given by
+              <select
+                className={ru.select}
+                value={consentForm.guardianId}
+                onChange={(e) => setConsentForm((c) => (c ? { ...c, guardianId: e.target.value } : c))}
+              >
+                <option value="">Student (adult)</option>
+                {detail.guardians.map(({ guardian }) => (
+                  <option key={guardian._id} value={guardian._id}>
+                    {fullName(guardian)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={ru.label}>
+              How
+              <select
+                className={ru.select}
+                value={consentForm.method}
+                onChange={(e) => setConsentForm((c) => (c ? { ...c, method: e.target.value } : c))}
+              >
+                {Object.entries(CONSENT_METHODS).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={`${ru.label} sm:col-span-2`}>
+              Note
+              <input
+                className={ru.input}
+                value={consentForm.note}
+                onChange={(e) => setConsentForm((c) => (c ? { ...c, note: e.target.value } : c))}
+              />
+            </label>
+            <div className="sm:col-span-3 flex justify-end">
+              <button type="submit" className={ru.btnPrimary} disabled={saving}>
+                Record decision
+              </button>
+            </div>
+          </form>
+        )}
+        <ul className={ru.list}>
+          {detail.consents.map((c) => (
+            <li key={c._id} className={`${ru.listItem} flex flex-wrap justify-between gap-2`}>
+              <span>
+                <strong>{CONSENT_PURPOSES[c.purpose] || c.purpose}</strong>: {c.decision} by {guardianName(c.guardianId)}
+                {c.note ? ` · ${c.note}` : ''}
+              </span>
+              <span className={ru.muted}>
+                {new Date(c.decidedAt).toLocaleDateString()} · {CONSENT_METHODS[c.method] || c.method}
+              </span>
+            </li>
+          ))}
+          {!detail.consents.length && <li className={ru.empty}>No consent decisions recorded.</li>}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function GuardianCard({
+  link,
+  guardian,
+  busy,
+  onLink,
+  onRemove,
+}: {
+  link: GuardianLink;
+  guardian: Guardian;
+  busy: boolean;
+  onLink: (body: Partial<GuardianLink>) => Promise<unknown>;
+  onRemove: () => Promise<unknown>;
+}) {
+  const [custody, setCustody] = useState(link.custodyNote || '');
+  const toggle = (key: keyof GuardianLink, label: string) => (
+    <label className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300">
+      <input type="checkbox" disabled={busy} checked={Boolean(link[key])} onChange={(e) => void onLink({ [key]: e.target.checked })} />
+      {label}
+    </label>
+  );
+  return (
+    <li className={ru.cardMuted}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="font-medium text-slate-900 dark:text-slate-100">
+            {fullName(guardian)} <span className={ru.muted}>· {cap(link.relationship)}</span>
+            {link.isPrimary && <span className={`${ru.pillOk} ml-2`}>Primary</span>}
+          </div>
+          <div className={ru.muted}>{[guardian.phone, guardian.email].filter(Boolean).join(' · ') || 'No contact details'}</div>
+        </div>
+        <button
+          type="button"
+          className={ru.btnDanger}
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm(`Remove ${fullName(guardian)} from this student?`)) void onRemove();
+          }}
+        >
+          Remove
+        </button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+        {toggle('isPrimary', 'Primary contact')}
+        {toggle('canPickUp', 'Can pick up')}
+        {toggle('livesWithStudent', 'Lives with student')}
+        {toggle('receivesCommunication', 'Gets messages')}
+        {toggle('canViewRecords', 'Sees records in app')}
+        {toggle('isFeePayer', 'Pays fees')}
+      </div>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <label className={`${ru.label} flex-1`}>
+          Custody note
+          <input className={ru.input} value={custody} onChange={(e) => setCustody(e.target.value)} placeholder="Court order or pick-up restriction" />
+        </label>
+        <button
+          type="button"
+          className={ru.btnSecondary}
+          disabled={busy || custody === (link.custodyNote || '')}
+          onClick={() => void onLink({ custodyNote: custody })}
+        >
+          Save note
+        </button>
+      </div>
+    </li>
+  );
+}
+
+export default RegistrarRecordDetail;

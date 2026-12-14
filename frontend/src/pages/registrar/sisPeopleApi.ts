@@ -1,0 +1,133 @@
+import axios from 'axios';
+import { registrarAuthHeaders, registrarGet, registrarPatch, registrarPost, registrarUrl } from './registrarApi';
+
+export type StudentStatus = 'applicant' | 'enrolled' | 'alumni' | 'withdrawn' | 'transferred';
+
+export type StudentRecord = {
+  _id: string;
+  admissionNumber: string;
+  firstName: string;
+  middleName?: string;
+  lastName?: string;
+  nameRegional?: string;
+  dateOfBirth?: string | null;
+  gender?: string;
+  socialCategory?: string;
+  bloodGroup?: string;
+  status: StudentStatus;
+  admissionDate?: string | null;
+  classLevel?: string;
+  section?: string;
+  rollNumber?: string;
+  house?: string;
+  ids?: { apaarId?: string; apaarStatus?: string; pen?: string; aadhaarLast4?: string; boardRegistrationNumber?: string };
+  contact?: { phone?: string; email?: string };
+  address?: { line1?: string; line2?: string; city?: string; district?: string; state?: string; pincode?: string };
+  medical?: { allergies?: string; conditions?: string; emergencyNotes?: string };
+  previousSchool?: string;
+};
+
+export type Guardian = {
+  _id: string;
+  firstName: string;
+  lastName?: string;
+  phone?: string;
+  alternatePhone?: string;
+  email?: string;
+  occupation?: string;
+  preferredLanguage?: string;
+};
+
+export type GuardianLink = {
+  _id: string;
+  guardianId: string;
+  relationship: string;
+  isPrimary: boolean;
+  livesWithStudent: boolean;
+  canPickUp: boolean;
+  receivesCommunication: boolean;
+  canViewRecords: boolean;
+  isFeePayer: boolean;
+  custodyNote?: string;
+};
+
+export type ConsentRecord = {
+  _id: string;
+  guardianId?: string | null;
+  purpose: string;
+  decision: 'granted' | 'refused' | 'withdrawn';
+  method: string;
+  note?: string;
+  decidedAt: string;
+};
+
+export type StudentDetail = {
+  student: StudentRecord;
+  guardians: { link: GuardianLink; guardian: Guardian }[];
+  consents: ConsentRecord[];
+  currentConsent: Record<string, string>;
+};
+
+export const STATUS_LABELS: Record<StudentStatus, string> = {
+  applicant: 'Applicant',
+  enrolled: 'Enrolled',
+  alumni: 'Alumni',
+  withdrawn: 'Withdrawn',
+  transferred: 'Transferred out',
+};
+
+export const RELATIONSHIPS = ['mother', 'father', 'guardian', 'grandparent', 'sibling', 'relative', 'other'];
+
+export const CONSENT_PURPOSES: Record<string, string> = {
+  data_processing: 'Keeping student data',
+  apaar_id: 'APAAR ID',
+  photo_publication: 'Photos in publications',
+  communication_sms: 'SMS messages',
+  communication_whatsapp: 'WhatsApp messages',
+  health_information: 'Health information',
+  trips_and_events: 'Trips and events',
+  other: 'Other',
+};
+
+export const CONSENT_METHODS: Record<string, string> = {
+  paper_form: 'Paper form',
+  digital: 'Digital',
+  verbal_recorded: 'Verbal (noted)',
+  other: 'Other',
+};
+
+export function errorMessage(err: unknown, fallback: string) {
+  if (axios.isAxiosError(err) && err.response?.data?.message) return String(err.response.data.message);
+  return fallback;
+}
+
+export const sisPeople = {
+  list: (params: Record<string, string | number | undefined>) =>
+    registrarGet<{ data: StudentRecord[]; pagination: { page: number; total: number; totalPages: number } }>(
+      '/api/sis/students',
+      params
+    ),
+  create: (body: Partial<StudentRecord> & { ids?: Record<string, string> }) =>
+    registrarPost<{ data: StudentRecord }>('/api/sis/students', body),
+  get: (id: string) => registrarGet<{ data: StudentDetail }>(`/api/sis/students/${id}`),
+  update: (id: string, body: Record<string, unknown>) =>
+    registrarPatch<{ data: StudentRecord }>(`/api/sis/students/${id}`, body),
+  addGuardian: (id: string, body: Record<string, unknown>) =>
+    registrarPost<{ data: { guardian: Guardian; link: GuardianLink } }>(`/api/sis/students/${id}/guardians`, body),
+  updateGuardian: (id: string, body: Record<string, unknown>) =>
+    registrarPatch<{ data: Guardian }>(`/api/sis/guardians/${id}`, body),
+  updateLink: (linkId: string, body: Record<string, unknown>) =>
+    registrarPatch<{ data: GuardianLink }>(`/api/sis/guardian-links/${linkId}`, body),
+  removeLink: async (linkId: string) => {
+    const res = await axios.delete(registrarUrl(`/api/sis/guardian-links/${linkId}`), {
+      headers: registrarAuthHeaders(),
+    });
+    return res.data;
+  },
+  recordConsent: (id: string, body: Record<string, unknown>) =>
+    registrarPost<{ data: ConsentRecord }>(`/api/sis/students/${id}/consents`, body),
+};
+
+export function fullName(p: { firstName?: string; middleName?: string; lastName?: string }) {
+  return [p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ');
+}
