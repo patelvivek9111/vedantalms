@@ -16,6 +16,11 @@ const ConsentRecord = require('../models/sis/consentRecord.model');
 const AdmissionCycle = require('../models/sis/admissionCycle.model');
 const AdmissionApplication = require('../models/sis/admissionApplication.model');
 const SisCounter = require('../models/sis/sisCounter.model');
+const ClassGroup = require('../models/sis/classGroup.model');
+const ClassSubject = require('../models/sis/classSubject.model');
+const BellSchedule = require('../models/sis/bellSchedule.model');
+const TimetableSlot = require('../models/sis/timetableSlot.model');
+const Substitution = require('../models/sis/substitution.model');
 
 const criticalModels = [
   Message,
@@ -36,6 +41,11 @@ const criticalModels = [
   AdmissionCycle,
   AdmissionApplication,
   SisCounter,
+  ClassGroup,
+  ClassSubject,
+  BellSchedule,
+  TimetableSlot,
+  Substitution,
 ];
 
 const ensureCriticalIndexes = async (logger = console) => {

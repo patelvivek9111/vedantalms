@@ -624,6 +624,7 @@ app.use('/api/registrar', require('./routes/registrar.routes'));
 app.use('/api/ops', require('./routes/ops.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 app.use('/api/sis/admissions', require('./routes/sisAdmissions.routes'));
+app.use('/api/sis', require('./routes/sisClasses.routes'));
 app.use('/api/sis', require('./routes/sisPeople.routes'));
 app.use('/api/academic', require('./routes/academic.routes'));
 app.use('/api/academic-structure', require('./routes/academicStructure.routes'));
