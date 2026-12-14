@@ -24,6 +24,9 @@ const Substitution = require('../models/sis/substitution.model');
 const DailyAttendance = require('../models/sis/dailyAttendance.model');
 const LeaveRequest = require('../models/sis/leaveRequest.model');
 const ParentMessage = require('../models/sis/parentMessage.model');
+const Circular = require('../models/sis/circular.model');
+const CircularDelivery = require('../models/sis/circularDelivery.model');
+const MessageTemplate = require('../models/sis/messageTemplate.model');
 
 const criticalModels = [
   Message,
@@ -52,6 +55,9 @@ const criticalModels = [
   DailyAttendance,
   LeaveRequest,
   ParentMessage,
+  Circular,
+  CircularDelivery,
+  MessageTemplate,
 ];
 
 const ensureCriticalIndexes = async (logger = console) => {

@@ -1,4 +1,5 @@
 const parent = require('../services/sis/parentApp.service');
+const circulars = require('../services/sis/circulars.service');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 
 function ctxFrom(req) {
@@ -34,6 +35,9 @@ exports.threads = handle((req, ctx) => parent.parentThreads(ctx, req.params.stud
 exports.startThread = handle((req, ctx) => parent.parentStartThread(ctx, req.params.studentId, req.body), { created: true });
 exports.reply = handle((req, ctx) => parent.parentReply(ctx, req.params.studentId, req.params.threadId, req.body));
 exports.markRead = handle((req, ctx) => parent.markParentRead(ctx, req.params.studentId, req.params.threadId));
+
+exports.notices = handle((req, ctx) => circulars.inbox(ctx, req.query));
+exports.readNotice = handle((req, ctx) => circulars.markRead(ctx, req.params.id));
 
 // Staff
 exports.staffThreads = handle((req, ctx) => parent.staffThreads(ctx, req.query));

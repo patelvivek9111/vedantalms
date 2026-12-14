@@ -7,6 +7,8 @@ const router = express.Router();
 router.use(protect, authorize('parent'));
 
 router.get('/children', c.children);
+router.get('/notices', c.notices);
+router.post('/notices/:id/read', c.readNotice);
 router.get('/children/:studentId/attendance', c.attendance);
 router.get('/children/:studentId/timetable', c.timetable);
 router.get('/children/:studentId/homework', c.homework);
