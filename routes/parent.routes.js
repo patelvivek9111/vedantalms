@@ -1,0 +1,23 @@
+const express = require('express');
+const { protect, authorize } = require('../middleware/auth');
+const c = require('../controllers/sisParent.controller');
+
+/** The parent app API. Parents may call nothing else apart from sign-in and notifications. */
+const router = express.Router();
+router.use(protect, authorize('parent'));
+
+router.get('/children', c.children);
+router.get('/children/:studentId/attendance', c.attendance);
+router.get('/children/:studentId/timetable', c.timetable);
+router.get('/children/:studentId/homework', c.homework);
+router.get('/children/:studentId/leave', c.leave);
+router.post('/children/:studentId/leave', c.requestLeave);
+router.post('/children/:studentId/leave/:leaveId/cancel', c.cancelLeave);
+router.get('/children/:studentId/consents', c.consents);
+router.post('/children/:studentId/consents', c.decideConsent);
+router.get('/children/:studentId/messages', c.threads);
+router.post('/children/:studentId/messages', c.startThread);
+router.post('/children/:studentId/messages/:threadId', c.reply);
+router.post('/children/:studentId/messages/:threadId/read', c.markRead);
+
+module.exports = router;

@@ -190,7 +190,7 @@ exports.protect = async (req, res, next) => {
   // Accountant and Parent accounts can exist before their features ship. Until then they
   // may only use sign-in and notification routes, so they never reach handlers that
   // treat "anyone who is not a student" as staff.
-  if (req.user && isPreReleaseRole(req.user.role) && !isPathAllowedForPreReleaseRole(req.originalUrl)) {
+  if (req.user && isPreReleaseRole(req.user.role) && !isPathAllowedForPreReleaseRole(req.originalUrl, req.user.role)) {
     return res.status(403).json({
       success: false,
       code: 'ROLE_NOT_AVAILABLE_YET',

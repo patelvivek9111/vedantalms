@@ -45,6 +45,9 @@ describe('utils/roles', () => {
     expect(roles.isPathAllowedForPreReleaseRole('/api/notifications?limit=5')).toBe(true);
     expect(roles.isPathAllowedForPreReleaseRole('/api/authority')).toBe(false);
     expect(roles.isPathAllowedForPreReleaseRole('/api/courses')).toBe(false);
+    expect(roles.isPathAllowedForPreReleaseRole('/api/parent/children', 'parent')).toBe(true);
+    expect(roles.isPathAllowedForPreReleaseRole('/api/parent/children', 'accountant')).toBe(false);
+    expect(roles.isPathAllowedForPreReleaseRole('/api/parentx', 'parent')).toBe(false);
   });
 });
 

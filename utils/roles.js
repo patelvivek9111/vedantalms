@@ -50,6 +50,9 @@ const PRE_RELEASE_ROLES = Object.freeze(['accountant', 'parent']);
 /** API path prefixes a pre-release role may call. */
 const PRE_RELEASE_ALLOWED_PREFIXES = Object.freeze(['/api/auth', '/api/notifications']);
 
+/** Extra prefixes per role, as each role's own app ships. Parents get only the parent app API. */
+const PRE_RELEASE_ROLE_PREFIXES = Object.freeze({ parent: Object.freeze(['/api/parent']) });
+
 /**
  * Extra duties a school admin can switch on for a person. They never create a new role.
  * `assistant` and `course_designer` carry the old teaching_assistant / designer limits.
@@ -138,9 +141,10 @@ function permissionRole(user) {
   return user.role || null;
 }
 
-function isPathAllowedForPreReleaseRole(path) {
+function isPathAllowedForPreReleaseRole(path, role) {
   const p = String(path || '').split('?')[0];
-  return PRE_RELEASE_ALLOWED_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
+  const prefixes = [...PRE_RELEASE_ALLOWED_PREFIXES, ...(PRE_RELEASE_ROLE_PREFIXES[role] || [])];
+  return prefixes.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 }
 
 module.exports = {
@@ -150,6 +154,7 @@ module.exports = {
   LEGACY_ROLES,
   PRE_RELEASE_ROLES,
   PRE_RELEASE_ALLOWED_PREFIXES,
+  PRE_RELEASE_ROLE_PREFIXES,
   PLATFORM_ROLE,
   isSchoolRole,
   isLegacyRole,
