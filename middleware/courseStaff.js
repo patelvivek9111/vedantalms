@@ -17,18 +17,18 @@
  * 404 / 400 stays as it was.
  */
 const mongoose = require('mongoose');
-const { evaluateCourseAccess } = require('../services/courseAccess.service');
+const { evaluateCourseAccess, enforceCourseAccess } = require('../services/courseAccess.service');
 
 function idOf(value) {
   if (!value) return null;
   return String(value._id || value);
 }
 
-async function loadCourse(courseId) {
+async function loadCourse(courseId, { withRoster = false } = {}) {
   if (!courseId || !mongoose.isValidObjectId(idOf(courseId))) return null;
   const Course = mongoose.model('Course');
   return Course.findById(idOf(courseId))
-    .select('instructor teachingAssistants rootAccountId accountId')
+    .select(`instructor teachingAssistants rootAccountId accountId${withRoster ? ' students' : ''}`)
     .lean();
 }
 
@@ -103,6 +103,28 @@ function requireCourseStaff(resolveCourseId, route) {
   };
 }
 
+/**
+ * Read guard (access-audit gap 6). Unlike requireCourseStaff this follows
+ * COURSE_ACCESS_MODE: in "log" it only records who would be refused, in
+ * "enforce" it answers 404 (other school) or 403, and "off" skips it. Reads are
+ * rolled out through the modes so enforce mode can be tested on staging first.
+ * level: 'member' (staff plus enrolled students) or 'staff'.
+ */
+function checkCourseAccess(resolveCourseId, level = 'member', route) {
+  return async (req, res, next) => {
+    try {
+      const courseId = await resolveCourseId(req);
+      const course = await loadCourse(courseId, { withRoster: level === 'member' });
+      if (!course) return next();
+      const name = route || `${req.method} ${req.baseUrl}${req.route?.path || ''}`;
+      if (enforceCourseAccess(req, res, course, level, name)) return undefined;
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
 const fromParam = (name) => (req) => req.params[name];
 const fromBody = (name) => (req) => req.body?.[name];
 const moduleParam = (name) => (req) => courseOfModule(req.params[name]);
@@ -110,6 +132,7 @@ const assignmentParam = (name) => (req) => courseOfAssignment(req.params[name]);
 
 module.exports = {
   requireCourseStaff,
+  checkCourseAccess,
   courseStaffDenial,
   loadCourse,
   courseOfModule,
