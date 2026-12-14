@@ -99,3 +99,62 @@ describe('Office student records', () => {
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/api/sis/guardian-links/l1', { isFeePayer: true }));
   });
 });
+
+describe('Office student import', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('checks the file first, then imports, and lists rows with problems', async () => {
+    const { RegistrarRecordsImport } = await import('@/pages/registrar/RegistrarRecordsImport');
+    const onDone = vi.fn();
+    post
+      .mockResolvedValueOnce({
+        data: {
+          dryRun: true,
+          summary: { rows: 2, create: 1, update: 0, errors: 1, guardians: 1 },
+          rows: [
+            { line: 2, admissionNumber: 'A1', name: 'Asha Rao', action: 'create', guardians: 1, errors: [] },
+            { line: 3, admissionNumber: 'B1', name: 'Bad Row', action: 'error', guardians: 0, errors: ['Date "31/02/2015" does not exist'] },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          dryRun: false,
+          summary: { rows: 2, create: 1, update: 0, errors: 1, guardians: 1 },
+          results: { created: 1, updated: 0, guardiansLinked: 1, failed: 0 },
+          rows: [],
+        },
+      });
+    render(<RegistrarRecordsImport onDone={onDone} />);
+
+    expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(true);
+    const file = new File(['admission_number,first_name\nA1,Asha\n'], 'students.csv', { type: 'text/csv' });
+    fireEvent.change(screen.getByLabelText('Spreadsheet file'), { target: { files: [file] } });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Check file' }) as HTMLButtonElement).disabled).toBe(false));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check file' }));
+    expect(await screen.findByText(/1 new, 0 to update, 1 with problems/)).toBeTruthy();
+    expect(screen.getByText(/does not exist/)).toBeTruthy();
+    expect(post).toHaveBeenLastCalledWith('/api/sis/students/import', { csvText: 'admission_number,first_name\nA1,Asha\n', dryRun: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(await screen.findByText(/Imported: 1 new, 0 updated, 1 guardians linked/)).toBeTruthy();
+    expect(post).toHaveBeenLastCalledWith('/api/sis/students/import', expect.objectContaining({ dryRun: false }));
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('turns cells with commas or quotes into valid CSV when reading a sheet', async () => {
+    const { fileToCsvText } = await import('@/pages/registrar/RegistrarRecordsImport');
+    const plain = new File(['a,b\n1,2'], 'x.csv');
+    expect(await fileToCsvText(plain)).toBe('a,b\n1,2');
+
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Students');
+    ws.addRow(['admission_number', 'address', 'date_of_birth']);
+    ws.addRow(['A1', '12, "MG" Road', new Date(Date.UTC(2014, 7, 14))]);
+    const buf = await wb.xlsx.writeBuffer();
+    const sheet = new File([buf as ArrayBuffer], 'register.xlsx');
+    expect(await fileToCsvText(sheet)).toBe('admission_number,address,date_of_birth\nA1,"12, ""MG"" Road",2014-08-14');
+  });
+});

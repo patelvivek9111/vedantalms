@@ -9,6 +9,10 @@ const StudentCourseGradeSnapshot = require('../models/studentCourseGradeSnapshot
 const SystemAuditEvent = require('../models/systemAuditEvent.model');
 const Module = require('../models/module.model');
 const Group = require('../models/Group');
+const StudentRecord = require('../models/sis/studentRecord.model');
+const Guardian = require('../models/sis/guardian.model');
+const GuardianLink = require('../models/sis/guardianLink.model');
+const ConsentRecord = require('../models/sis/consentRecord.model');
 
 const criticalModels = [
   Message,
@@ -22,6 +26,10 @@ const criticalModels = [
   SystemAuditEvent,
   Module,
   Group,
+  StudentRecord,
+  Guardian,
+  GuardianLink,
+  ConsentRecord,
 ];
 
 const ensureCriticalIndexes = async (logger = console) => {

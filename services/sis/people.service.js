@@ -168,8 +168,19 @@ async function listStudents(ctx, query = {}) {
   return { data: rows, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }
 
+/** Checked in code as well as by the unique index, so a missing index can never let a duplicate in. */
+async function assertAdmissionNumberFree(tenantId, admissionNumber, exceptId = null) {
+  if (!admissionNumber) return;
+  const filter = { rootAccountId: tenantId, admissionNumber: String(admissionNumber).trim() };
+  if (exceptId) filter._id = { $ne: exceptId };
+  if (await StudentRecord.exists(filter)) {
+    throw httpError(409, 'A student with this admission number already exists', 'DUPLICATE');
+  }
+}
+
 async function createStudent(ctx, body = {}) {
   const tenantId = requireTenant(ctx.tenantId);
+  await assertAdmissionNumberFree(tenantId, body.admissionNumber);
   const fields = pickFields(body, STUDENT_FIELDS);
   normaliseIds(fields);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);
@@ -211,6 +222,7 @@ async function updateStudent(ctx, studentId, body = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   const student = await findStudentOr404(tenantId, studentId);
   const before = auditView(student);
+  if (body.admissionNumber !== undefined) await assertAdmissionNumberFree(tenantId, body.admissionNumber, student._id);
   const fields = pickFields(body, STUDENT_FIELDS, student);
   normaliseIds(fields);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);
@@ -261,6 +273,9 @@ async function addGuardian(ctx, studentId, body = {}) {
   }
   const linkFields = pickFields(body.link || body, LINK_FIELDS);
   if (!linkFields.relationship) throw httpError(400, 'Relationship is required');
+  if (await GuardianLink.exists({ rootAccountId: tenantId, studentId: student._id, guardianId: guardian._id })) {
+    throw httpError(409, 'This guardian is already linked to the student', 'DUPLICATE');
+  }
   let link;
   try {
     link = await GuardianLink.create({
