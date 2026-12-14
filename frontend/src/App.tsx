@@ -28,7 +28,7 @@ import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useMessagingSocketConnection } from './hooks/inbox/useMessagingSocketConnection';
 import { useNotificationSocketConnection } from './hooks/notifications/useNotificationSocketConnection';
 import { useNotificationCrossTabSync } from './hooks/notifications/useNotificationCrossTabSync';
-import { loginRedirectPath, homePathForRole, isPlatformAdminAllowedPath } from './utils/loginRedirect';
+import { loginRedirectPath, homePathForRole, isPlatformAdminAllowedPath, isParentAllowedPath } from './utils/loginRedirect';
 import { AdminPhoneGate } from './components/admin/AdminPhoneGate';
 
 // Auth side-pages and legal copy — not first-paint critical.
@@ -107,6 +107,8 @@ const RegistrarAdmissionDetail = lazyWithRetry(() => import('./pages/registrar/R
 const RegistrarTimetable = lazyWithRetry(() => import('./pages/registrar/RegistrarTimetable').then(m => ({ default: m.RegistrarTimetable })));
 const MyTimetable = lazyWithRetry(() => import('./pages/MyTimetable').then(m => ({ default: m.MyTimetable })));
 const TakeAttendance = lazyWithRetry(() => import('./pages/TakeAttendance').then(m => ({ default: m.TakeAttendance })));
+const ParentHome = lazyWithRetry(() => import('./pages/parent/ParentHome').then(m => ({ default: m.ParentHome })));
+const ParentMessages = lazyWithRetry(() => import('./pages/ParentMessages').then(m => ({ default: m.ParentMessages })));
 const RegistrarAttendance = lazyWithRetry(() => import('./pages/registrar/RegistrarAttendance').then(m => ({ default: m.RegistrarAttendance })));
 const RegistrarTerms = lazyWithRetry(() => import('./pages/registrar/RegistrarTerms').then(m => ({ default: m.RegistrarTerms })));
 const RegistrarStudents = lazyWithRetry(() => import('./pages/registrar/RegistrarStudents').then(m => ({ default: m.RegistrarStudents })));
@@ -216,6 +218,10 @@ function DashboardWrapper() {
     return <Navigate to="/admin/institutions" replace />;
   }
 
+  if (user?.role === 'parent') {
+    return <Navigate to="/parent" replace />;
+  }
+
   // Render admin dashboard for institution admins
   if (user?.role === 'admin') {
     return (
@@ -278,8 +284,11 @@ function AppContent() {
   // Only the dashboard pins the desktop dock, so only it needs standing clearance.
   const dockPinned = location.pathname === '/dashboard' || location.pathname === '/';
 
-  useMessagingSocketConnection(user?._id, token);
-  useNotificationSocketConnection(user?._id, token);
+  // Parent and Accountant logins are not allowed on live sockets yet.
+  const socketUserId = user && !['parent', 'accountant'].includes(String(user.role)) ? user._id : undefined;
+  const isParent = user?.role === 'parent';
+  useMessagingSocketConnection(socketUserId, token);
+  useNotificationSocketConnection(socketUserId, token);
   useNotificationCrossTabSync(user?._id);
 
   if (
@@ -287,6 +296,10 @@ function AppContent() {
     !isPlatformAdminAllowedPath(location.pathname)
   ) {
     return <Navigate to="/admin/institutions" replace />;
+  }
+
+  if (isParent && !isParentAllowedPath(location.pathname)) {
+    return <Navigate to="/parent" replace />;
   }
 
   return (
@@ -300,9 +313,9 @@ function AppContent() {
     >
       {isAuthenticated && <SkipToMain />}
       {isAuthenticated && offline && <NetworkOfflineBanner />}
-      {isAuthenticated && <StudentViewGlobalChrome />}
-      {isAuthenticated && <GlobalSidebar />}
-      {isAuthenticated && !hideMobileBottomNav && <BottomNav />}
+      {isAuthenticated && !isParent && <StudentViewGlobalChrome />}
+      {isAuthenticated && !isParent && <GlobalSidebar />}
+      {isAuthenticated && !isParent && !hideMobileBottomNav && <BottomNav />}
       <main
         id="main-content"
         tabIndex={-1}
@@ -556,6 +569,22 @@ function AppContent() {
             element={
               <PrivateRoute allowedRoles={['teacher', 'teaching_assistant', 'admin', 'registrar']}>
                 {withRouteLoader(<MyTimetable />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/parent"
+            element={
+              <PrivateRoute allowedRoles={['parent']}>
+                {withRouteLoader(<ParentHome />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/parent-messages"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'admin', 'registrar']}>
+                {withRouteLoader(<ParentMessages />)}
               </PrivateRoute>
             }
           />

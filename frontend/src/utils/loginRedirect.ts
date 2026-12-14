@@ -6,6 +6,7 @@ export function homePathForRole(role: string | undefined | null): string {
   if (r === 'registrar' || r === 'department_admin') return '/registrar';
   if (r === 'platform_admin') return '/admin/institutions';
   if (r === 'admin') return '/dashboard';
+  if (r === 'parent') return '/parent';
   return '/dashboard';
 }
 
@@ -22,10 +23,28 @@ export function isPlatformAdminAllowedPath(pathname: string): boolean {
   );
 }
 
+/** Paths a parent may use: the parent app, their own account, and sign-in pages. */
+export function isParentAllowedPath(pathname: string): boolean {
+  return (
+    pathname === '/parent' ||
+    pathname.startsWith('/parent/') ||
+    pathname.startsWith('/account') ||
+    pathname === '/login' ||
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname.startsWith('/accept-invite') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password')
+  );
+}
+
 function roleCanAccessPath(role: string | undefined | null, pathname: string): boolean {
   const r = String(role || '').toLowerCase();
   if (r === 'platform_admin') {
     return isPlatformAdminAllowedPath(pathname);
+  }
+  if (r === 'parent') {
+    return isParentAllowedPath(pathname);
   }
   if (pathname.startsWith('/admin/institutions')) {
     return false;

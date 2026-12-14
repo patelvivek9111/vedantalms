@@ -122,6 +122,11 @@ describe('Parent app', () => {
     // Staff cannot use parent routes.
     expect((await as(u.ct.token).get('/api/parent/children')).status).toBe(403);
 
+    // "Sees records in app" off (for example a custody order) hides that child.
+    await models.GuardianLink.updateOne({ studentId: kid1._id }, { $set: { canViewRecords: false } });
+    expect((await p.get('/api/parent/children')).body.data.children.map((k) => k.firstName)).toEqual(['Kabir']);
+    expect((await p.get(`/api/parent/children/${kid1._id}/attendance`)).status).toBe(404);
+
     // Removing access cuts the parent off.
     expect((await as(u.office.token).delete(`/api/sis/guardians/${mom._id}/app-access`)).status).toBe(200);
     expect((await p.get('/api/parent/children')).status).toBe(404);

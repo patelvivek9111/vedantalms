@@ -369,6 +369,7 @@ export function RegistrarRecordDetail() {
               busy={saving}
               onLink={(body) => run(() => sisPeople.updateLink(link._id, body), 'Guardian updated')}
               onRemove={() => run(() => sisPeople.removeLink(link._id), 'Guardian removed from this student')}
+              onChanged={load}
             />
           ))}
           {!detail.guardians.length && <li className={ru.muted}>No guardians yet.</li>}
@@ -504,14 +505,43 @@ function GuardianCard({
   busy,
   onLink,
   onRemove,
+  onChanged,
 }: {
   link: GuardianLink;
   guardian: Guardian;
   busy: boolean;
   onLink: (body: Partial<GuardianLink>) => Promise<unknown>;
   onRemove: () => Promise<unknown>;
+  onChanged?: () => unknown;
 }) {
   const [custody, setCustody] = useState(link.custodyNote || '');
+  const [access, setAccess] = useState<{ inviteUrl: string | null; message: string; error?: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const grant = async () => {
+    setCopied(false);
+    try {
+      const r = await sisPeople.grantAppAccess(guardian._id);
+      setAccess({
+        inviteUrl: r.data.inviteUrl,
+        message: r.data.inviteUrl
+          ? `Set-up link emailed to ${r.data.email}. You can also send it on WhatsApp. It works for 7 days.`
+          : `${r.data.email} already has a parent login. It now sees this child.`,
+      });
+      onChanged?.();
+    } catch (err) {
+      setAccess({ inviteUrl: null, message: errorMessage(err, 'Could not give app access'), error: true });
+    }
+  };
+  const revoke = async () => {
+    if (!window.confirm(`Stop ${fullName(guardian)} seeing their children in the parent app?`)) return;
+    try {
+      await sisPeople.revokeAppAccess(guardian._id);
+      setAccess({ inviteUrl: null, message: 'Parent app access removed.' });
+      onChanged?.();
+    } catch (err) {
+      setAccess({ inviteUrl: null, message: errorMessage(err, 'Could not remove access'), error: true });
+    }
+  };
   const toggle = (key: keyof GuardianLink, label: string) => (
     <label className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300">
       <input type="checkbox" disabled={busy} checked={Boolean(link[key])} onChange={(e) => void onLink({ [key]: e.target.checked })} />
@@ -547,6 +577,34 @@ function GuardianCard({
         {toggle('canViewRecords', 'Sees records in app')}
         {toggle('isFeePayer', 'Pays fees')}
       </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className={guardian.userId ? ru.pillOk : ru.pillOff}>{guardian.userId ? 'Has parent app' : 'No parent app login'}</span>
+        <button type="button" className={ru.btnSecondary} disabled={busy} onClick={() => void grant()}>
+          {guardian.userId ? 'Resend app link' : 'Give parent app access'}
+        </button>
+        {guardian.userId && (
+          <button type="button" className={ru.btnGhost} disabled={busy} onClick={() => void revoke()}>
+            Remove app access
+          </button>
+        )}
+      </div>
+      {access && (
+        <div className={`mt-2 ${access.error ? ru.alertError : ru.alertInfo}`}>
+          {access.message}
+          {access.inviteUrl && (
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <code className="break-all text-xs">{access.inviteUrl}</code>
+              <button
+                type="button"
+                className={ru.cardAction}
+                onClick={() => void navigator.clipboard?.writeText(access.inviteUrl || '').then(() => setCopied(true))}
+              >
+                {copied ? 'Copied' : 'Copy link'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className={`${ru.label} flex-1`}>
           Custody note

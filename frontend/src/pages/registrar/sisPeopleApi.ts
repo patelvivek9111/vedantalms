@@ -36,6 +36,7 @@ export type Guardian = {
   email?: string;
   occupation?: string;
   preferredLanguage?: string;
+  userId?: string | null;
 };
 
 export type GuardianLink = {
@@ -101,7 +102,12 @@ export function errorMessage(err: unknown, fallback: string) {
   return message ? String(message) : fallback;
 }
 
+export type AppAccessResult = { userId: string; email: string; created: boolean; inviteUrl: string | null; pendingSetup: boolean };
+
 export const sisPeople = {
+  grantAppAccess: (guardianId: string) => registrarPost<{ data: AppAccessResult }>(`/api/sis/guardians/${guardianId}/app-access`),
+  revokeAppAccess: async (guardianId: string) =>
+    (await axios.delete(registrarUrl(`/api/sis/guardians/${guardianId}/app-access`), { headers: registrarAuthHeaders() })).data,
   list: (params: Record<string, string | number | undefined>) =>
     registrarGet<{ data: StudentRecord[]; pagination: { page: number; total: number; totalPages: number } }>(
       '/api/sis/students',

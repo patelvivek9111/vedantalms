@@ -15,7 +15,8 @@ import {
   Search,
   FileText,
   Clock,
-  ClipboardCheck
+  ClipboardCheck,
+  MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCourse } from '../../contexts/CourseContext';
@@ -68,6 +69,7 @@ const getNavItems = (userRole: string) => {
       ...baseItems,
       { label: 'Timetable', icon: Clock, to: '/my-timetable' },
       { label: 'Register', icon: ClipboardCheck, to: '/class-register' },
+      { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
       { label: 'Groups', icon: Users, to: '/groups' },
       { label: 'Catalog', icon: Search, to: '/catalog' },
     ];

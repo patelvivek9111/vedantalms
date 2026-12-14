@@ -53,7 +53,7 @@ async function myGuardian(ctx) {
 async function myChild(ctx, studentId) {
   const { tenantId, guardian } = await myGuardian(ctx);
   const sid = oid(studentId, 'child');
-  const link = await GuardianLink.findOne({ rootAccountId: tenantId, guardianId: guardian._id, studentId: sid }).lean();
+  const link = await GuardianLink.findOne({ rootAccountId: tenantId, guardianId: guardian._id, studentId: sid, canViewRecords: { $ne: false } }).lean();
   if (!link) throw httpError(404, 'Child not found');
   const student = await StudentRecord.findOne({ rootAccountId: tenantId, _id: sid }).lean();
   if (!student) throw httpError(404, 'Child not found');
@@ -81,7 +81,7 @@ function childView(student, cls, link) {
 
 async function children(ctx) {
   const { tenantId, guardian } = await myGuardian(ctx);
-  const links = await GuardianLink.find({ rootAccountId: tenantId, guardianId: guardian._id }).lean();
+  const links = await GuardianLink.find({ rootAccountId: tenantId, guardianId: guardian._id, canViewRecords: { $ne: false } }).lean();
   const students = await StudentRecord.find({ rootAccountId: tenantId, _id: { $in: links.map((l) => l.studentId) } }).lean();
   const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
   const out = [];

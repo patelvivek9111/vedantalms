@@ -42,9 +42,14 @@ export function RegistrarAttendance() {
           <h1 className={ru.title}>Attendance</h1>
           <p className={ru.subtitle}>Class teachers take the register each morning. Parents with an app login hear about an absence straight away.</p>
         </div>
-        <Link to="/class-register" className={ru.btnPrimary}>
-          Take a register
-        </Link>
+        <div className="flex gap-2">
+          <Link to="/parent-messages" className={ru.btnSecondary}>
+            Parent messages
+          </Link>
+          <Link to="/class-register" className={ru.btnPrimary}>
+            Take a register
+          </Link>
+        </div>
       </div>
       <div className={ru.tabRow} role="tablist">
         {TABS.map((t) => (

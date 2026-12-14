@@ -9,7 +9,9 @@ type AppRole =
   | 'department_admin'
   | 'registrar'
   | 'admin'
-  | 'platform_admin';
+  | 'platform_admin'
+  | 'accountant'
+  | 'parent';
 
 interface PrivateRouteProps {
   children: React.ReactNode;
