@@ -52,7 +52,15 @@ async function saveOpenEditForm(page: Page, text: string) {
 }
 
 async function postReply(page: Page) {
+  // The thread shows a new reply before the server has saved it, so wait for the save to
+  // finish; a reload that races the POST loses the reply and fails the persistence check.
+  const saved = page.waitForResponse(
+    (r) =>
+      r.request().method() === 'POST' && /\/api\/threads\/[^/]+\/replies/.test(r.url()) && r.ok(),
+    { timeout: 30_000 }
+  );
   await page.getByRole('button', { name: /post reply/i }).click();
+  await saved;
 }
 
 test.describe.serial('§5.1 Discussion — live API journey', () => {

@@ -431,11 +431,13 @@ test.describe.serial('§8.5 Gradebook controls', () => {
     await expect(page.getByText(/Showing \d+ of \d+ students/i)).toBeVisible();
     await page.getByRole('button', { name: 'All', exact: true }).click();
 
-    const [exportRes] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/gradebook/export') && r.ok()),
+    // Export builds the .xlsx in the browser (CourseDetail.handleExportGradebookCSV) and only
+    // falls back to the server export job on error, so wait for the file download itself.
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
       page.getByRole('button', { name: 'Export Excel' }).click(),
     ]);
-    expect(exportRes.ok()).toBeTruthy();
+    expect(download.suggestedFilename()).toMatch(/^gradebook_.*\.xlsx$/);
 
     await page.getByRole('searchbox', { name: 'Search students in gradebook' }).fill('Priya');
     const row = page.getByRole('row').filter({ hasText: 'Priya Sharma' });

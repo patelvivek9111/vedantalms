@@ -112,7 +112,11 @@ test.describe.serial('§5.5 Files & uploads — live journeys', () => {
       timeout: 20_000,
     });
     await expect(page.getByRole('searchbox', { name: 'Search recoverable files' })).toBeVisible();
-    await expect(page.getByText('Maintenance tools')).toBeVisible();
+    // The recovery center has no "Maintenance tools" section; its filters are the deleted /
+    // quarantine / all buttons beside the search box.
+    for (const filter of ['deleted', 'quarantine', 'all']) {
+      await expect(page.getByRole('button', { name: filter, exact: true })).toBeVisible();
+    }
   });
 
   test.afterAll(async ({ request }) => {
