@@ -108,8 +108,9 @@ test.describe.serial('Regression gaps — live journeys', () => {
     const body = await (await createRes).json();
     const courseId = body.data?._id || body._id;
     trackCourse(courseId);
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 25_000 });
-    await expect(page.getByText(title)).toBeVisible({ timeout: 15_000 });
+    // After creating, the form opens the new course (CourseForm navigates to /courses/:id).
+    await expect(page).toHaveURL(new RegExp(`/courses/${courseId}`), { timeout: 25_000 });
+    await expect(page.getByText(title).first()).toBeVisible({ timeout: 15_000 });
   });
 
   test('group discussion — open group home discussions', async ({ page }) => {

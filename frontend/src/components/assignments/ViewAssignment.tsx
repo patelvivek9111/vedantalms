@@ -1326,7 +1326,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   ) : null;
   const canvasScoreLabel =
     assignmentGradeScore != null
-      ? `${assignmentGradeScore.earned} / ${assignmentGradeScore.maxPoints}`
+      ? `${formatPointsValue(assignmentGradeScore.earned)} / ${formatPointsValue(assignmentGradeScore.maxPoints)}`
       : null;
   const canvasPrimary =
     !showStudentExperience || isLockedUntil || isLockedAfter || isLockedManual || showMobileQuizLayout

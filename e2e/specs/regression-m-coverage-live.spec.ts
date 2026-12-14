@@ -47,9 +47,23 @@ test.describe.serial('§14 M-coverage — shell & account', () => {
     await sidebar.getByRole('link', { name: 'Calendar' }).click();
     await expect(page).toHaveURL(/\/calendar/, { timeout: 15_000 });
 
+    // Off the dashboard the dock slides down and only peeks; it comes back when the pointer
+    // nears the bottom of the window (GlobalSidebar DOCK_REVEAL_ZONE_PX), as a user would do.
+    const revealDock = async (linkName: string) => {
+      const size = page.viewportSize();
+      if (size) {
+        // Leave the zone first: the pointer may still be there from the last click.
+        await page.mouse.move(size.width / 2, size.height / 2);
+        await page.mouse.move(size.width / 2, size.height - 4, { steps: 5 });
+      }
+      await expect(sidebar.getByRole('link', { name: linkName })).toBeInViewport({ ratio: 1 });
+    };
+
+    await revealDock('Inbox');
     await sidebar.getByRole('link', { name: 'Inbox' }).click();
     await expect(page).toHaveURL(/\/inbox/, { timeout: 15_000 });
 
+    await revealDock('Dashboard');
     await sidebar.getByRole('link', { name: 'Dashboard' }).click();
     await expect(page).toHaveURL(/\/(dashboard)?$/, { timeout: 15_000 });
   });

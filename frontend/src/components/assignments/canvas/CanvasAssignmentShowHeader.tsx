@@ -160,7 +160,10 @@ export function CanvasAssignmentShowHeader({
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
               {scoreLabel ? (
-                <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 dark:border-slate-600 dark:bg-slate-800/80">
+                <div
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 dark:border-slate-600 dark:bg-slate-800/80"
+                  title={`Score: ${scoreLabel} pts`}
+                >
                   {late ? (
                     <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
                       Late

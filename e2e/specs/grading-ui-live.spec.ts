@@ -1,5 +1,6 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import path from 'path';
+import fs from 'fs';
 import { apiURL, mathCourseId, teacher, loginViaForm, clearSession } from '../helpers/live-auth';
 
 const samplePng = path.join(process.cwd(), 'e2e/fixtures/regression-sample.png');
@@ -180,34 +181,23 @@ test.describe.serial('§6.2 Manual grading UI — live journeys', () => {
     });
   });
 
-  test('G9 + grading policies modal: export Excel and policy tabs', async ({ page, request }) => {
+  test('G9 + grading policies modal: export Excel and policy tabs', async ({ page }) => {
     await loginViaForm(page, teacher.email, teacher.password);
-    const teacherToken = await getAuthToken(request, teacher);
     await page.goto(`/courses/${mathCourseId}/gradebook`);
 
-    const [exportRes] = await Promise.all([
-      page.waitForResponse(
-        (r) => r.url().includes('/gradebook/export') && r.request().method() === 'POST',
-        { timeout: 60_000 }
-      ),
+    // Export builds the .xlsx in the browser (CourseDetail.handleExportGradebookCSV) and only
+    // falls back to the server export job on error, so check the downloaded file itself.
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 60_000 }),
       page.getByRole('button', { name: 'Export Excel' }).click(),
     ]);
-    expect(exportRes.ok()).toBeTruthy();
-    const exportBody = await exportRes.json();
-    expect(exportBody.success).toBe(true);
-
-    if (exportBody.data?.downloadUrl) {
-      const fileRes = await request.get(`${apiURL}${exportBody.data.downloadUrl}`, {
-        headers: { Authorization: `Bearer ${teacherToken}` },
-      });
-      expect(fileRes.ok()).toBeTruthy();
-      const buffer = await fileRes.body();
-      expect(buffer.byteLength).toBeGreaterThan(1000);
-    } else {
-      await expect(page.getByText(/export|Gradebook exported/i).first()).toBeVisible({
-        timeout: 30_000,
-      });
-    }
+    // The name carries the course title; a browser without a UTF-8 locale drops non-ASCII
+    // names (the seeded title has an em dash), so check the file's contents instead.
+    const filePath = await download.path();
+    const buffer = fs.readFileSync(filePath);
+    expect(buffer.byteLength).toBeGreaterThan(1000);
+    // .xlsx files are zip archives: they start with "PK".
+    expect(buffer.subarray(0, 2).toString('latin1')).toBe('PK');
 
     await page.getByRole('button', { name: 'Grading Policies' }).click();
     const policyDialog = page.getByRole('dialog', { name: /grading policies/i });
