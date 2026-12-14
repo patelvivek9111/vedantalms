@@ -8,6 +8,11 @@ router.use(protect, authorize('parent'));
 
 router.get('/children', c.children);
 router.get('/notices', c.notices);
+const fees = require('../controllers/sisFees.controller');
+router.get('/children/:studentId/fees', fees.parentFees);
+router.get('/children/:studentId/fees/receipts/:receiptId', fees.parentReceipt);
+router.post('/children/:studentId/fees/orders', fees.parentStartOrder);
+router.post('/fees/verify', fees.parentVerify);
 router.post('/notices/:id/read', c.readNotice);
 router.get('/children/:studentId/attendance', c.attendance);
 router.get('/children/:studentId/timetable', c.timetable);

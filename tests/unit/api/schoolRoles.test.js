@@ -48,6 +48,8 @@ describe('utils/roles', () => {
     expect(roles.isPathAllowedForPreReleaseRole('/api/parent/children', 'parent')).toBe(true);
     expect(roles.isPathAllowedForPreReleaseRole('/api/parent/children', 'accountant')).toBe(false);
     expect(roles.isPathAllowedForPreReleaseRole('/api/parentx', 'parent')).toBe(false);
+    expect(roles.isPathAllowedForPreReleaseRole('/api/fees/dues', 'accountant')).toBe(true);
+    expect(roles.isPathAllowedForPreReleaseRole('/api/fees/dues', 'parent')).toBe(false);
   });
 });
 

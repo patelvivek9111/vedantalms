@@ -27,6 +27,14 @@ const ParentMessage = require('../models/sis/parentMessage.model');
 const Circular = require('../models/sis/circular.model');
 const CircularDelivery = require('../models/sis/circularDelivery.model');
 const MessageTemplate = require('../models/sis/messageTemplate.model');
+const FeeSettings = require('../models/sis/feeSettings.model');
+const FeeHead = require('../models/sis/feeHead.model');
+const FeeStructure = require('../models/sis/feeStructure.model');
+const FeeConcession = require('../models/sis/feeConcession.model');
+const FeeDemand = require('../models/sis/feeDemand.model');
+const FeePayment = require('../models/sis/feePayment.model');
+const FeeOrder = require('../models/sis/feeOrder.model');
+const FeeHold = require('../models/sis/feeHold.model');
 
 const criticalModels = [
   Message,
@@ -58,6 +66,14 @@ const criticalModels = [
   Circular,
   CircularDelivery,
   MessageTemplate,
+  FeeSettings,
+  FeeHead,
+  FeeStructure,
+  FeeConcession,
+  FeeDemand,
+  FeePayment,
+  FeeOrder,
+  FeeHold,
 ];
 
 const ensureCriticalIndexes = async (logger = console) => {

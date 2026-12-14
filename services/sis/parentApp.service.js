@@ -455,6 +455,7 @@ async function revokeAppAccess(ctx, guardianId) {
 
 module.exports = {
   PARENT_CONSENT_PURPOSES,
+  myChild,
   children,
   childAttendance,
   childTimetable,
