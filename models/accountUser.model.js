@@ -14,6 +14,8 @@ const ACCOUNT_USER_ROLES = [
   'registrar',
   'admin',
   'platform_admin',
+  'accountant',
+  'parent',
 ];
 
 const accountUserSchema = new mongoose.Schema(

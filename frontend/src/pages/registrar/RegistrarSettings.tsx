@@ -155,7 +155,7 @@ export function RegistrarSettings() {
   return (
     <div className={`${ru.page} max-w-4xl`}>
       <div>
-        <h2 className={ru.sectionTitle}>Registrar settings</h2>
+        <h2 className={ru.sectionTitle}>Office settings</h2>
         <p className={`${ru.muted} mt-1`}>
           Institution defaults for grading, calendar, transcripts, holds, and SIS. Deep-links keep Programs,
           Accounts, and Admin as the single source of truth where noted.
@@ -236,7 +236,7 @@ export function RegistrarSettings() {
             >
               <option value="open">Open</option>
               <option value="approval">Approval</option>
-              <option value="registrar_only">Registrar only</option>
+              <option value="registrar_only">Office staff only</option>
               <option value="sis_only">SIS only</option>
             </select>
           </label>

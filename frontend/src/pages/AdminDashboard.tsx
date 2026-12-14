@@ -332,8 +332,8 @@ export function AdminDashboard() {
               <FileText className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />
             </div>
             <div className="ml-4">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Registrar</h3>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Office, terms, grades, reports</p>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Office</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Students, terms, grades, reports</p>
             </div>
           </div>
         </Link>

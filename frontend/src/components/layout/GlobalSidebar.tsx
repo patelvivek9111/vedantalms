@@ -44,7 +44,7 @@ const getNavItems = (userRole: string) => {
   if (userRole === 'registrar' || userRole === 'department_admin') {
     return [
       { label: 'Account', icon: User, to: '/account' },
-      { label: 'Registrar', icon: FileText, to: '/registrar' },
+      { label: 'Office', icon: FileText, to: '/registrar' },
       { label: 'Inbox', icon: Inbox, to: '/inbox' },
     ];
   }
@@ -54,7 +54,7 @@ const getNavItems = (userRole: string) => {
     return [
       ...baseItems,
       { label: 'Users', icon: Users, to: '/admin/users' },
-      { label: 'Registrar', icon: FileText, to: '/registrar' },
+      { label: 'Office', icon: FileText, to: '/registrar' },
       { label: 'Settings', icon: Settings, to: '/admin/settings' },
       { label: 'Security', icon: Shield, to: '/admin/security' },
     ];
@@ -350,8 +350,8 @@ export default function GlobalSidebar() {
           // Highlight 'Courses' for any /courses* route (but not /teacher/courses or /admin/courses)
           const isActive =
             (label === 'Courses' && (location.pathname.startsWith('/courses') || location.pathname === '/teacher/courses') && !location.pathname.startsWith('/admin/courses')) ||
-            (label === 'Registrar' && location.pathname.startsWith('/registrar')) ||
-            (location.pathname === to && label !== 'Courses' && label !== 'Registrar');
+            (label === 'Office' && location.pathname.startsWith('/registrar')) ||
+            (location.pathname === to && label !== 'Courses' && label !== 'Office');
           
           // Dashboard home
           if (label === 'Dashboard') {
