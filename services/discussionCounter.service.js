@@ -77,7 +77,9 @@ async function incrementReplyDeleted(threadId, authorId, { parentReplyId = null 
         },
       },
     },
-  ]);
+  ],
+  // Mongoose 9 refuses array (pipeline) updates unless they are explicitly allowed.
+  { updatePipeline: true });
   if (parentReplyId) {
     await DiscussionReply.findByIdAndUpdate(parentReplyId, { $inc: { childCount: -1 } });
   }
