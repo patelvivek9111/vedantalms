@@ -288,18 +288,18 @@ function clampThreadCounters(doc) {
   }
 }
 
-threadSchema.pre('validate', function(next) {
+threadSchema.pre('validate', function() {
   clampThreadCounters(this);
-  next();
+  return;
 });
 
 // Update lastActivity when a reply is added.
-threadSchema.pre('save', function(next) {
+threadSchema.pre('save', function() {
   if (this.isModified('replies')) {
     this.lastActivity = new Date();
   }
   clampThreadCounters(this);
-  next();
+  return;
 });
 
 const Thread = mongoose.model('Thread', threadSchema);

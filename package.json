@@ -232,7 +232,7 @@
     "json2csv": "^6.0.0-alpha.2",
     "jsonwebtoken": "^9.0.2",
     "jszip": "^3.10.1",
-    "mongoose": "^8.2.1",
+    "mongoose": "^9.13.4",
     "multer": "^2.0.0",
     "nodemailer": "^10.6.6",
     "openid-client": "^5.7.1",
@@ -260,7 +260,7 @@
     "socket.io-parser": "4.2.7",
     "ip-address": "10.7.7",
     "undici": "7.30.5",
-    "mongodb": "6.22.0",
+    "mongodb": "7.9.1",
     "unzipper": "0.12.5"
   },
   "devDependencies": {

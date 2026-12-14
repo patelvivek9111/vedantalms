@@ -338,8 +338,8 @@ const courseSchema = new mongoose.Schema({
 
 const crypto = require('crypto');
 
-courseSchema.pre('save', async function assignEnrollmentQrToken(next) {
-  if (this.enrollmentQrToken) return next();
+courseSchema.pre('save', async function assignEnrollmentQrToken() {
+  if (this.enrollmentQrToken) return;
   try {
     const CourseModel = this.constructor;
     for (let i = 0; i < 8; i++) {
@@ -354,9 +354,9 @@ courseSchema.pre('save', async function assignEnrollmentQrToken(next) {
         break;
       }
     }
-    return next();
+    return;
   } catch (err) {
-    return next(err);
+    throw err;
   }
 });
 

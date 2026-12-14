@@ -147,17 +147,17 @@ const userSchema = new mongoose.Schema({
 });
 
 // Encrypt password before saving
-userSchema.pre('save', async function(next) {
+userSchema.pre('save', async function() {
   if (!this.isModified('password')) {
-    return next();
+    return;
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
-  return next();
+  return;
 });
 
 // Ensure bio is properly handled - allow empty strings and trim whitespace
-userSchema.pre('save', function(next) {
+userSchema.pre('save', function() {
   // If bio is undefined or null, set it to empty string
   if (this.bio === undefined || this.bio === null) {
     this.bio = '';
@@ -165,7 +165,7 @@ userSchema.pre('save', function(next) {
     // Trim whitespace (this will also handle empty strings correctly)
     this.bio = this.bio.trim();
   }
-  next();
+  return;
 });
 
 // Sign JWT and return

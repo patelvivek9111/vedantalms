@@ -12,7 +12,7 @@ const MessageSchema = new mongoose.Schema({
   fileAssetIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'FileAsset' }],
 }, { timestamps: { createdAt: true, updatedAt: false } });
 
-MessageSchema.pre('validate', function syncBodyFields(next) {
+MessageSchema.pre('validate', function syncBodyFields() {
   if (this.bodyHtml && !this.body) {
     this.body = this.bodyHtml;
   } else if (this.body && !this.bodyHtml) {
@@ -22,7 +22,7 @@ MessageSchema.pre('validate', function syncBodyFields(next) {
     const { htmlToPlainText } = require('../services/messageSanitizer.service');
     this.bodyText = htmlToPlainText(this.bodyHtml);
   }
-  next();
+  return;
 });
 
 MessageSchema.index({ conversationId: 1, createdAt: -1 });

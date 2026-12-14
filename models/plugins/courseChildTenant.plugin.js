@@ -48,9 +48,9 @@ function courseChildTenantPlugin(schema, options = {}) {
     }
   });
 
-  schema.pre('validate', async function (next) {
+  schema.pre('validate', async function () {
     try {
-      if (this.rootAccountId) return next();
+      if (this.rootAccountId) return;
 
       let courseId = coursePath && this[coursePath] ? this[coursePath] : null;
 
@@ -64,7 +64,7 @@ function courseChildTenantPlugin(schema, options = {}) {
             if (asg?.rootAccountId) {
               this.rootAccountId = asg.rootAccountId;
               this.accountId = this.accountId || asg.rootAccountId;
-              return next();
+              return;
             }
             if (asg?.module) {
               const Module = mongoose.model('Module');
@@ -72,7 +72,7 @@ function courseChildTenantPlugin(schema, options = {}) {
               if (mod?.rootAccountId) {
                 this.rootAccountId = mod.rootAccountId;
                 this.accountId = this.accountId || mod.rootAccountId;
-                return next();
+                return;
               }
               courseId = mod?.course;
             }
@@ -86,7 +86,7 @@ function courseChildTenantPlugin(schema, options = {}) {
             if (mod?.rootAccountId) {
               this.rootAccountId = mod.rootAccountId;
               this.accountId = this.accountId || mod.rootAccountId;
-              return next();
+              return;
             }
             courseId = mod?.course;
           } catch {
@@ -107,9 +107,9 @@ function courseChildTenantPlugin(schema, options = {}) {
           /* ignore */
         }
       }
-      return next();
+      return;
     } catch (err) {
-      return next(err);
+      throw err;
     }
   });
 }

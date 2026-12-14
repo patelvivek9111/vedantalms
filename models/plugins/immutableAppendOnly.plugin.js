@@ -33,23 +33,23 @@ function immutableAppendOnlyPlugin(schema, options = {}) {
   const mode = options.mode || 'snapshot';
 
   if (mode === 'snapshot') {
-    schema.pre('save', function enforceSnapshotImmutability(next) {
+    schema.pre('save', function enforceSnapshotImmutability() {
       if (!this.isNew && this.frozen) {
         const modified = Object.keys(this.modifiedPaths?.() || this.getChanges?.() || {});
         const onlyAllowed = modified.every((k) => IMMUTABLE_ALLOWED_UPDATES.has(k));
         if (!onlyAllowed) {
-          return next(new Error('Frozen grade snapshots cannot be modified in place'));
+          throw new Error('Frozen grade snapshots cannot be modified in place');
         }
       }
       if (this.isNew && this.frozen !== false) {
         this.recordChecksum = checksumDoc(this);
       }
-      next();
+      return;
     });
   }
 
-  const blockMutation = function blockMutation(next) {
-    return next(new Error(`Append-only record (${mode}) cannot be updated or deleted`));
+  const blockMutation = function blockMutation() {
+    throw new Error(`Append-only record (${mode}) cannot be updated or deleted`);
   };
 
   if (mode === 'amendment' || mode === 'transcript_issue') {

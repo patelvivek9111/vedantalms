@@ -102,7 +102,7 @@ accountSchema.index(
 );
 accountSchema.index({ rootAccountId: 1, parentAccountId: 1, name: 1 });
 
-accountSchema.pre('save', async function (next) {
+accountSchema.pre('save', async function () {
   if (this.parentAccountId) {
     if (!this.rootAccountId) {
       const parent = await this.constructor.findById(this.parentAccountId).select('rootAccountId').lean();
@@ -111,7 +111,7 @@ accountSchema.pre('save', async function (next) {
   } else if (!this.rootAccountId && this._id) {
     this.rootAccountId = this._id;
   }
-  next();
+  return;
 });
 
 accountSchema.post('save', async function (doc) {

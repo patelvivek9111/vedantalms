@@ -71,11 +71,11 @@ const domainEventSchema = new mongoose.Schema(
 domainEventSchema.index({ aggregateType: 1, aggregateId: 1, occurredAt: -1 });
 domainEventSchema.index({ eventType: 1, occurredAt: -1 });
 
-domainEventSchema.pre('save', function forbidMutationOnExisting(next) {
+domainEventSchema.pre('save', function forbidMutationOnExisting() {
   if (!this.isNew) {
-    return next(new Error('DomainEvent documents are immutable'));
+    throw new Error('DomainEvent documents are immutable');
   }
-  return next();
+  return;
 });
 
 ['updateOne', 'updateMany', 'findOneAndUpdate', 'deleteOne', 'deleteMany', 'findOneAndDelete'].forEach(

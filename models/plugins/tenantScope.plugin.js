@@ -72,7 +72,7 @@ function tenantScopePlugin(schema, options = {}) {
     });
   }
 
-  schema.pre('validate', function (next) {
+  schema.pre('validate', function () {
     const ctx = getTenantContext();
     const fromCtx = ctx?.rootAccountId || getTenantRootAccountId();
     if (!this.rootAccountId && fromCtx) {
@@ -82,9 +82,9 @@ function tenantScopePlugin(schema, options = {}) {
       this.accountId = ctx?.accountId || this.rootAccountId || fromCtx || undefined;
     }
     if (!optionalOnRead && !this.rootAccountId) {
-      return next(new Error('rootAccountId is required'));
+      throw new Error('rootAccountId is required');
     }
-    return next();
+    return;
   });
 
   schema.pre(SCOPED_QUERY_OPS, function () {
