@@ -27,6 +27,7 @@ const kids = [
 beforeEach(() => {
   vi.clearAllMocks();
   get.mockImplementation(async (path: string) => {
+    if (path === '/api/parent/notices') return { data: [{ _id: 'n1', title: 'Diwali holidays', body: 'Closed 1-5 Nov', category: 'holiday', sentAt: '2027-10-20T10:00:00Z', readAt: null }] };
     if (path === '/api/parent/children') return { data: { guardian: { firstName: 'Meera' }, children: kids } };
     if (path.endsWith('/attendance')) return { data: { month: '2027-07', days: [{ date: '2027-07-05', status: 'absent' }], monthSummary: { percent: 0, daysCounted: 1 }, overall: { percent: 92.5, daysCounted: 40 } } };
     if (path.endsWith('/leave')) return { data: [] };
@@ -44,6 +45,10 @@ describe('Parent app', () => {
     render(<ParentHome />);
     await screen.findByText('Hello, Meera');
     expect(screen.getByText('Today: Absent')).toBeInTheDocument();
+    fireEvent.click(await screen.findByText('Diwali holidays'));
+    expect(screen.getByText('Closed 1-5 Nov')).toBeInTheDocument();
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/parent/notices/n1/read'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Attendance' }));
     expect(await screen.findByText('92.5%')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Kabir' }));
     expect(await screen.findByText('Today: not marked yet')).toBeInTheDocument();

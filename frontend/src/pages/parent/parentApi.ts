@@ -28,9 +28,13 @@ export type Consent = { purpose: string; decision: 'granted' | 'refused' | 'with
 export type Message = { _id: string; from: 'parent' | 'staff'; body: string; at: string };
 export type Thread = { _id: string; studentId: string; subject: string; lastMessageAt: string; unread: boolean; closed: boolean; messages: Message[] };
 
+export type ParentNotice = { _id: string; title: string; body: string; category: string; sentAt: string; readAt: string | null; studentIds?: string[] };
+
 const c = (id: string) => `/api/parent/children/${id}`;
 
 export const parentApi = {
+  notices: () => registrarGet<{ data: ParentNotice[] }>('/api/parent/notices'),
+  readNotice: (id: string) => registrarPost(`/api/parent/notices/${id}/read`),
   children: () => registrarGet<{ data: { guardian: { firstName: string; lastName?: string }; children: Child[] } }>('/api/parent/children'),
   attendance: (id: string, month?: string) => registrarGet<{ data: ChildAttendance }>(`${c(id)}/attendance`, { month }),
   timetable: (id: string) => registrarGet<{ data: ChildTimetable }>(`${c(id)}/timetable`),

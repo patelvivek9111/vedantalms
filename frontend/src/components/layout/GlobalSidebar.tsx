@@ -16,7 +16,8 @@ import {
   FileText,
   Clock,
   ClipboardCheck,
-  MessageSquare
+  MessageSquare,
+  Megaphone
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCourse } from '../../contexts/CourseContext';
@@ -70,6 +71,7 @@ const getNavItems = (userRole: string) => {
       { label: 'Timetable', icon: Clock, to: '/my-timetable' },
       { label: 'Register', icon: ClipboardCheck, to: '/class-register' },
       { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
+      { label: 'Circulars', icon: Megaphone, to: '/circulars' },
       { label: 'Groups', icon: Users, to: '/groups' },
       { label: 'Catalog', icon: Search, to: '/catalog' },
     ];
@@ -77,7 +79,10 @@ const getNavItems = (userRole: string) => {
 
   // Add Groups, Catalog, and Reports for students
   const studentItems = userRole === 'student' 
-    ? [{ label: 'Report', icon: FileText, to: '/reports/transcript' }]
+    ? [
+        { label: 'Report', icon: FileText, to: '/reports/transcript' },
+        { label: 'Notices', icon: Megaphone, to: '/notices' },
+      ]
     : [];
   return [...baseItems, { label: 'Groups', icon: Users, to: '/groups' }, { label: 'Catalog', icon: Search, to: '/catalog' }, ...studentItems];
 };

@@ -4,10 +4,12 @@ import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { DAY_SHORT } from '../registrar/timetableApi';
 import { LeaveRequest, STATUS_LABEL, todayIso } from '../registrar/attendanceApi';
+import { NoticeList } from '../registrar/RegistrarCirculars';
 import { CONSENT_TEXT, Child, ChildAttendance, ChildTimetable, Consent, Homework, Thread, parentApi } from './parentApi';
 
-type Tab = 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
+type Tab = 'notices' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
 const TABS: { id: Tab; label: string }[] = [
+  { id: 'notices', label: 'Notices' },
   { id: 'attendance', label: 'Attendance' },
   { id: 'timetable', label: 'Timetable' },
   { id: 'homework', label: 'Homework' },
@@ -31,7 +33,7 @@ export function ParentHome() {
   const [kids, setKids] = useState<Child[] | null>(null);
   const [name, setName] = useState('');
   const [childId, setChildId] = useState('');
-  const [tab, setTab] = useState<Tab>('attendance');
+  const [tab, setTab] = useState<Tab>('notices');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -94,6 +96,7 @@ export function ParentHome() {
               </button>
             ))}
           </div>
+          {tab === 'notices' && <NoticeList load={parentApi.notices as never} markRead={parentApi.readNotice} />}
           {tab === 'attendance' && <AttendanceTab id={child._id} />}
           {tab === 'timetable' && <TimetableTab id={child._id} />}
           {tab === 'homework' && <HomeworkTab id={child._id} />}

@@ -109,6 +109,8 @@ const MyTimetable = lazyWithRetry(() => import('./pages/MyTimetable').then(m => 
 const TakeAttendance = lazyWithRetry(() => import('./pages/TakeAttendance').then(m => ({ default: m.TakeAttendance })));
 const ParentHome = lazyWithRetry(() => import('./pages/parent/ParentHome').then(m => ({ default: m.ParentHome })));
 const ParentMessages = lazyWithRetry(() => import('./pages/ParentMessages').then(m => ({ default: m.ParentMessages })));
+const RegistrarCirculars = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.RegistrarCirculars })));
+const MyNotices = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.MyNotices })));
 const RegistrarAttendance = lazyWithRetry(() => import('./pages/registrar/RegistrarAttendance').then(m => ({ default: m.RegistrarAttendance })));
 const RegistrarTerms = lazyWithRetry(() => import('./pages/registrar/RegistrarTerms').then(m => ({ default: m.RegistrarTerms })));
 const RegistrarStudents = lazyWithRetry(() => import('./pages/registrar/RegistrarStudents').then(m => ({ default: m.RegistrarStudents })));
@@ -581,6 +583,22 @@ function AppContent() {
             }
           />
           <Route
+            path="/circulars"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'admin', 'registrar']}>
+                {withRouteLoader(<RegistrarCirculars />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/notices"
+            element={
+              <PrivateRoute allowedRoles={['student', 'teacher', 'teaching_assistant', 'admin', 'registrar', 'department_admin']}>
+                {withRouteLoader(<MyNotices />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
             path="/parent-messages"
             element={
               <PrivateRoute allowedRoles={['teacher', 'admin', 'registrar']}>
@@ -722,6 +740,7 @@ function AppContent() {
             <Route path="admissions/:applicationId" element={withRouteLoader(<RegistrarAdmissionDetail />)} />
             <Route path="timetable" element={withRouteLoader(<RegistrarTimetable />)} />
             <Route path="attendance" element={withRouteLoader(<RegistrarAttendance />)} />
+            <Route path="circulars" element={withRouteLoader(<RegistrarCirculars />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />
             <Route path="students" element={withRouteLoader(<RegistrarStudents />)} />
             <Route path="students/:studentId" element={withRouteLoader(<RegistrarStudentStub />)} />
