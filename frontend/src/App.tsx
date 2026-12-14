@@ -106,6 +106,8 @@ const RegistrarAdmissions = lazyWithRetry(() => import('./pages/registrar/Regist
 const RegistrarAdmissionDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarAdmissionDetail').then(m => ({ default: m.RegistrarAdmissionDetail })));
 const RegistrarTimetable = lazyWithRetry(() => import('./pages/registrar/RegistrarTimetable').then(m => ({ default: m.RegistrarTimetable })));
 const MyTimetable = lazyWithRetry(() => import('./pages/MyTimetable').then(m => ({ default: m.MyTimetable })));
+const TakeAttendance = lazyWithRetry(() => import('./pages/TakeAttendance').then(m => ({ default: m.TakeAttendance })));
+const RegistrarAttendance = lazyWithRetry(() => import('./pages/registrar/RegistrarAttendance').then(m => ({ default: m.RegistrarAttendance })));
 const RegistrarTerms = lazyWithRetry(() => import('./pages/registrar/RegistrarTerms').then(m => ({ default: m.RegistrarTerms })));
 const RegistrarStudents = lazyWithRetry(() => import('./pages/registrar/RegistrarStudents').then(m => ({ default: m.RegistrarStudents })));
 const RegistrarStudentStub = lazyWithRetry(() => import('./pages/registrar/RegistrarStudentStub').then(m => ({ default: m.RegistrarStudent360 })));
@@ -558,6 +560,14 @@ function AppContent() {
             }
           />
           <Route
+            path="/class-register"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'teaching_assistant', 'admin', 'registrar']}>
+                {withRouteLoader(<TakeAttendance />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
             path="/todo"
             element={
               <PrivateRoute>
@@ -682,6 +692,7 @@ function AppContent() {
             <Route path="admissions" element={withRouteLoader(<RegistrarAdmissions />)} />
             <Route path="admissions/:applicationId" element={withRouteLoader(<RegistrarAdmissionDetail />)} />
             <Route path="timetable" element={withRouteLoader(<RegistrarTimetable />)} />
+            <Route path="attendance" element={withRouteLoader(<RegistrarAttendance />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />
             <Route path="students" element={withRouteLoader(<RegistrarStudents />)} />
             <Route path="students/:studentId" element={withRouteLoader(<RegistrarStudentStub />)} />
