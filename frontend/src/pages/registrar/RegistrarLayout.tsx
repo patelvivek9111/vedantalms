@@ -66,7 +66,7 @@ export function RegistrarLayout() {
                 </p>
                 <span className={ru.pill}>{modeBadge}</span>
               </div>
-              <h1 className={ru.title}>Registrar Office</h1>
+              <h1 className={ru.title}>Office</h1>
               <p className={ru.subtitle}>{flags.subtitle}</p>
             </div>
             <Link to={homeTo} className={ru.backLink}>

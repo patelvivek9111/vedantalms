@@ -137,7 +137,7 @@ export const ALL_NAV_OPTIONS: NavItem[] = [
   },
   {
     id: 'registrar',
-    label: 'Registrar',
+    label: 'Office',
     icon: FileText,
     to: '/registrar',
     activePaths: ['/registrar'],

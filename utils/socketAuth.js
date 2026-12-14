@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
 const { extractTokenFromSocketHandshake } = require('../utils/authCookie');
 const { resolveJwtSecret } = require('../utils/jwtSecret');
+const { isPreReleaseRole } = require('../utils/roles');
 
 async function authenticateSocket(socket, next) {
   try {
@@ -32,6 +33,11 @@ async function authenticateSocket(socket, next) {
     const tokenVersion = decoded.tv ?? 0;
     if (tokenVersion !== (user.tokenVersion || 0)) {
       return next(new Error('Authentication error: Session expired'));
+    }
+
+    // Accountant and Parent features have not shipped; keep them off live sockets until they do.
+    if (isPreReleaseRole(user.role)) {
+      return next(new Error('Authentication error: Role not available yet'));
     }
 
     socket.userId = decoded.id;

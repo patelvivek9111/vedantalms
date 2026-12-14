@@ -1,3 +1,4 @@
+const { isPreReleaseRole, isPathAllowedForPreReleaseRole } = require('../utils/roles');
 const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
 const { extractTokenFromRequest } = require('../utils/authCookie');
@@ -183,6 +184,17 @@ exports.protect = async (req, res, next) => {
     return res.status(401).json({
       success: false,
       error: 'Not authorized to access this route',
+    });
+  }
+
+  // Accountant and Parent accounts can exist before their features ship. Until then they
+  // may only use sign-in and notification routes, so they never reach handlers that
+  // treat "anyone who is not a student" as staff.
+  if (req.user && isPreReleaseRole(req.user.role) && !isPathAllowedForPreReleaseRole(req.originalUrl)) {
+    return res.status(403).json({
+      success: false,
+      code: 'ROLE_NOT_AVAILABLE_YET',
+      error: 'This part of MySl8te is not available for your role yet.',
     });
   }
 

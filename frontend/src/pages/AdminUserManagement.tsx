@@ -19,6 +19,7 @@ import {
 import { getImageUrl } from '../services/api';
 import axios from 'axios';
 import { API_URL } from '../config';
+import { ASSIGNABLE_ROLES, ROLE_LABELS, isLegacyRole, isSchoolRole, roleLabel } from '../utils/roles';
 import ConfirmationModal from '../components/common/ConfirmationModal';
 import { MobileAppShell } from '../components/common/MobileAppShell';
 
@@ -84,7 +85,7 @@ export function AdminUserManagement() {
     lastName: '',
     email: '',
     password: '',
-    role: 'student' as 'student' | 'teacher' | 'admin'
+    role: 'student' as string
   });
   const [createUserLoading, setCreateUserLoading] = useState(false);
   const [createUserError, setCreateUserError] = useState('');
@@ -97,7 +98,7 @@ export function AdminUserManagement() {
     firstName: '',
     lastName: '',
     email: '',
-    role: 'student' as 'student' | 'teacher' | 'admin',
+    role: 'student' as string,
   });
   const [editUserLoading, setEditUserLoading] = useState(false);
   const [editUserError, setEditUserError] = useState('');
@@ -125,6 +126,7 @@ export function AdminUserManagement() {
       case 'admin': return 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-300';
       case 'teacher': return 'bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300';
       case 'student': return 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-300';
+      case 'registrar': return 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-300';
       default: return 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300';
     }
   };
@@ -184,9 +186,8 @@ export function AdminUserManagement() {
           firstName: user.firstName,
           lastName: user.lastName,
           email: user.email,
-          role: (['student', 'teacher', 'admin'].includes(user.role)
-            ? user.role
-            : 'student') as 'student' | 'teacher' | 'admin',
+          // Keep the account's current role (including a retired one) unless the admin changes it.
+          role: isSchoolRole(user.role) || isLegacyRole(user.role) ? user.role : 'student',
         });
         setEditUserError('');
         setShowUserModal(true);
@@ -393,9 +394,9 @@ export function AdminUserManagement() {
               className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
               <option value="all">All Roles</option>
-              <option value="student">Student</option>
-              <option value="teacher">Teacher</option>
-              <option value="admin">Admin</option>
+              {ASSIGNABLE_ROLES.map((r) => (
+                <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+              ))}
             </select>
           </div>
 
@@ -477,7 +478,7 @@ export function AdminUserManagement() {
             </div>
             <div className="mb-3 flex flex-wrap gap-2">
               <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getRoleColor(user.role)}`}>
-                {user.role}
+                {roleLabel(user.role)}
               </span>
               <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(user.status)}`}>
                 {getStatusIcon(user.status)}
@@ -606,7 +607,7 @@ export function AdminUserManagement() {
                   </td>
                   <td className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm">
                     <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getRoleColor(user.role)}`}>
-                      {user.role}
+                      {roleLabel(user.role)}
                     </span>
                   </td>
                   <td className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm">
@@ -744,12 +745,12 @@ export function AdminUserManagement() {
                     name="role"
                     required
                     value={newUser.role}
-                    onChange={(e) => setNewUser({ ...newUser, role: e.target.value as 'student' | 'teacher' | 'admin' })}
+                    onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
-                    <option value="student">Student</option>
-                    <option value="teacher">Teacher</option>
-                    <option value="admin">Admin</option>
+                    {ASSIGNABLE_ROLES.map((r) => (
+                      <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -838,13 +839,19 @@ export function AdminUserManagement() {
                   aria-label="Role"
                   value={editForm.role}
                   onChange={(e) =>
-                    setEditForm((f) => ({ ...f, role: e.target.value as 'student' | 'teacher' | 'admin' }))
+                    setEditForm((f) => ({ ...f, role: e.target.value }))
                   }
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
-                  <option value="student">Student</option>
-                  <option value="teacher">Teacher</option>
-                  <option value="admin">Admin</option>
+                  {!(ASSIGNABLE_ROLES as readonly string[]).includes(editForm.role) && (
+                    <option value={editForm.role}>
+                      {roleLabel(editForm.role)}
+                      {isLegacyRole(editForm.role) ? ' (old role, unchanged)' : ''}
+                    </option>
+                  )}
+                  {ASSIGNABLE_ROLES.map((r) => (
+                    <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                  ))}
                 </select>
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400">

@@ -19,16 +19,27 @@ const { validatePassword } = require('../utils/passwordPolicy');
 const { sendEmail } = require('../utils/emailService');
 const { buildAccountInviteEmail } = require('../utils/inviteEmailTemplate');
 
+const { SCHOOL_ROLES, isSchoolRole, isLegacyRole, roleLabel, legacyRoleTarget } = require('../utils/roles');
+
+/** Roles a school admin can list. Legacy roles stay listable until every account is moved. */
 const SCHOOL_MANAGED_ROLES = [
-  'student',
+  ...SCHOOL_ROLES,
   'teaching_assistant',
-  'teacher',
   'designer',
   'observer',
   'department_admin',
-  'registrar',
-  'admin',
 ];
+
+/** 400 body for a role that can no longer be given to anyone, or null when the role is fine. */
+function retiredRoleError(role) {
+  if (!role || !isLegacyRole(role)) return null;
+  const target = legacyRoleTarget(role);
+  return {
+    success: false,
+    code: 'ROLE_RETIRED',
+    message: `The ${role} role is no longer available. Use ${roleLabel(target)} instead.`,
+  };
+}
 
 function assertSameTenantUser(user, req) {
   if (!user?.rootAccountId || !req.rootAccountId) return true;
@@ -655,8 +666,13 @@ exports.updateUser = async (req, res) => {
 
     const { firstName, lastName, email, role } = req.body;
 
-    if (role && !SCHOOL_MANAGED_ROLES.includes(role)) {
-      return res.status(400).json({ success: false, message: 'Invalid role' });
+    // Keeping an account's current legacy role is allowed; giving it a new one is not.
+    if (role && role !== user.role) {
+      const retired = retiredRoleError(role);
+      if (retired) return res.status(400).json(retired);
+      if (!isSchoolRole(role)) {
+        return res.status(400).json({ success: false, message: 'Invalid role' });
+      }
     }
     // Guard: don't demote the last remaining admin.
     if (role && role !== 'admin' && user.role === 'admin') {
@@ -783,7 +799,9 @@ exports.createInstitutionUser = async (req, res) => {
       });
     }
 
-    const assignedRole = SCHOOL_MANAGED_ROLES.includes(role) ? role : 'student';
+    const retiredCreate = retiredRoleError(role);
+    if (retiredCreate) return res.status(400).json(retiredCreate);
+    const assignedRole = isSchoolRole(role) ? role : 'student';
     if (assignedRole === 'platform_admin') {
       return res.status(403).json({ success: false, message: 'Cannot create platform admins here' });
     }
@@ -866,7 +884,9 @@ exports.createAccountInvite = async (req, res) => {
     if (!email) {
       return res.status(400).json({ success: false, message: 'email is required' });
     }
-    const inviteRole = ACCOUNT_INVITE_ROLES.includes(role) ? role : 'student';
+    const retiredInvite = retiredRoleError(role);
+    if (retiredInvite) return res.status(400).json(retiredInvite);
+    const inviteRole = isSchoolRole(role) && ACCOUNT_INVITE_ROLES.includes(role) ? role : 'student';
 
     try {
       const { assertSeatAvailable } = require('../services/tenancy/accountQuota.service');

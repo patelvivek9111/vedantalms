@@ -63,6 +63,9 @@ const userSchema = new mongoose.Schema({
       'registrar',
       'admin',
       'platform_admin',
+      // School roles whose features ship later (see utils/roles.js).
+      'accountant',
+      'parent',
     ],
     default: 'student',
   },

@@ -10,6 +10,8 @@ const ACCOUNT_INVITE_ROLES = [
   'department_admin',
   'registrar',
   'admin',
+  'accountant',
+  'parent',
 ];
 
 const accountInviteSchema = new mongoose.Schema(
