@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const mongoose = require('mongoose');
 const FileAsset = require('../models/fileAsset.model');
 const SystemSettings = require('../models/systemSettings.model');
@@ -96,7 +97,7 @@ async function assertUploadWithinQuota({ user, courseId, additionalBytes = 0, au
   const rootAccountId =
     resolveRootAccountId(user?.rootAccountId) || getTenantRootAccountId() || null;
   const quotas = await getQuotaSettings(rootAccountId);
-  const isAdmin = user?.role === 'admin' || user?.role === 'platform_admin';
+  const isAdmin = permissionRole(user) === 'admin' || permissionRole(user) === 'platform_admin';
   if (isAdmin && quotas.adminOverride) {
     // Still enforce hard tenant plan cap for platform safety
   } else {

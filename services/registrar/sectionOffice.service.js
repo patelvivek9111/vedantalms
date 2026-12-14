@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 const CourseSection = require('../../models/courseSection.model');
 const CourseOffering = require('../../models/courseOffering.model');
 const CrossListGroup = require('../../models/crossListGroup.model');
@@ -16,7 +17,7 @@ async function resolveDeptScopeFilter(tenantId, user, accountIdQuery) {
     return accountSubtreeFilter(tenantId, accountIdQuery);
   }
   if (
-    user?.role === 'department_admin' &&
+    permissionRole(user) === 'department_admin' &&
     user.accountId &&
     tenantId &&
     String(user.accountId) !== String(tenantId)

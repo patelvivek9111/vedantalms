@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Poll = require('../models/poll.model');
 const Course = require('../models/course.model');
 const mongoose = require('mongoose');
@@ -42,7 +43,7 @@ const createPoll = async (req, res) => {
     }
 
     // Check if user is the instructor or admin
-    if (course.instructor.toString() !== req.user.id && req.user.role !== 'admin') {
+    if (course.instructor.toString() !== req.user.id && permissionRole(req.user) !== 'admin') {
       return res.status(403).json({
         success: false,
         message: 'Only course instructors can create polls'
@@ -119,7 +120,7 @@ const getPollsByCourse = async (req, res) => {
     // Check if user has access to the course
     const isInstructor = course.instructor.toString() === user.id;
     const isStudent = course.students.some(student => student.toString() === user.id);
-    const isAdmin = user.role === 'admin';
+    const isAdmin = permissionRole(user) === 'admin';
 
     if (!isInstructor && !isStudent && !isAdmin) {
       return res.status(403).json({
@@ -139,7 +140,7 @@ const getPollsByCourse = async (req, res) => {
         pollObj.isActive = false;
       }
       
-      if (user.role === 'student') {
+      if (permissionRole(user) === 'student') {
         // Check if student has voted
         const studentVote = poll.studentVotes.find(vote => 
           vote.student.toString() === user.id
@@ -320,7 +321,7 @@ const getPollResults = async (req, res) => {
     // Check if user is instructor or admin
     const course = poll.course;
     const isInstructor = course.instructor.toString() === user.id;
-    const isAdmin = user.role === 'admin';
+    const isAdmin = permissionRole(user) === 'admin';
 
     if (!isInstructor && !isAdmin) {
       return res.status(403).json({
@@ -394,7 +395,7 @@ const updatePoll = async (req, res) => {
 
     // Check if user is the instructor
     const course = poll.course;
-    if (course.instructor.toString() !== user.id && user.role !== 'admin') {
+    if (course.instructor.toString() !== user.id && permissionRole(user) !== 'admin') {
       return res.status(403).json({
         success: false,
         message: 'Only course instructors can update polls'
@@ -448,7 +449,7 @@ const deletePoll = async (req, res) => {
 
     // Check if user is the instructor
     const course = poll.course;
-    if (course.instructor.toString() !== user.id && user.role !== 'admin') {
+    if (course.instructor.toString() !== user.id && permissionRole(user) !== 'admin') {
       return res.status(403).json({
         success: false,
         message: 'Only course instructors can delete polls'

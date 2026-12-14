@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
@@ -38,7 +39,7 @@ function idOf(ref) {
  */
 function canManageStudentView(user, course) {
   if (!user || !course) return false;
-  const role = String(user.role || '').toLowerCase();
+  const role = String(permissionRole(user) || '').toLowerCase();
   if (role === 'admin' || role === 'platform_admin') return true;
   // Instructor of record (handles populated instructor docs)
   if (idOf(course.instructor) && idOf(course.instructor) === idOf(user._id)) return true;

@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Course = require('../models/course.model');
 const User = require('../models/user.model');
 const SystemSettings = require('../models/systemSettings.model');
@@ -37,11 +38,11 @@ function policyError(message, statusCode, code, details = {}) {
 }
 
 function isAdmin(user) {
-  return ADMIN_ROLES.has(user?.role);
+  return ADMIN_ROLES.has(permissionRole(user));
 }
 
 function isInstitutionalStaff(user) {
-  return user?.role && INSTITUTIONAL_STAFF_ROLES.has(user.role);
+  return user?.role && INSTITUTIONAL_STAFF_ROLES.has(permissionRole(user));
 }
 
 async function getMessagingPolicy() {

@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 /**
  * Student View / student read-path visibility helpers (Phase 3).
  * Prefer these over ad-hoc `role === 'student'` checks so act-as Test Student
@@ -11,7 +12,7 @@
 function treatAsStudent(req) {
   if (!req) return false;
   if (req.isStudentView === true) return true;
-  const role = String(req.user?.role || '').toLowerCase();
+  const role = String(permissionRole(req.user) || '').toLowerCase();
   return role === 'student';
 }
 

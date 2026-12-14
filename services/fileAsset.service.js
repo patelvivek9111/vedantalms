@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const crypto = require('crypto');
 const path = require('path');
 const FileAsset = require('../models/fileAsset.model');
@@ -82,12 +83,12 @@ async function validateUpload(file, { user, category, courseId, metadata = {} })
     err.statusCode = 401;
     throw err;
   }
-  if (category === 'submission' && user.role !== 'student') {
+  if (category === 'submission' && permissionRole(user) !== 'student') {
     const err = new Error('Only students may upload submission files');
     err.statusCode = 403;
     throw err;
   }
-  if (category === 'feedback' && user.role === 'student') {
+  if (category === 'feedback' && permissionRole(user) === 'student') {
     const err = new Error('Only instructors may upload feedback files');
     err.statusCode = 403;
     throw err;
@@ -285,7 +286,7 @@ async function deleteFileAsset(fileAssetId, user, audit = {}) {
   const staffOk = course && isCourseGradingStaff(user, course);
   if (
     String(asset.uploadedBy) !== String(user._id) &&
-    !ADMIN_ROLES.has(user.role) &&
+    !ADMIN_ROLES.has(permissionRole(user)) &&
     !staffOk
   ) {
     const err = new Error('Not authorized to delete this file');
@@ -517,7 +518,7 @@ async function cloneFileAssetIdsForCourseCopy(sourceIds, options) {
 }
 
 async function assertStudentEnrolledInCourse(user, course) {
-  if (!course || user.role !== 'student') return;
+  if (!course || permissionRole(user) !== 'student') return;
   if (!isEnrolledStudent(user, course)) {
     const err = new Error('Student is not enrolled in this course');
     err.statusCode = 403;

@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Assignment = require('../models/Assignment');
 const Submission = require('../models/Submission');
 const Module = require('../models/module.model');
@@ -932,7 +933,7 @@ exports.getCourseGroupAssignments = async (req, res) => {
 // Get all assignments with ungraded submissions for the logged-in teacher/admin
 exports.getUngradedAssignmentsTodo = async (req, res) => {
   try {
-    const userRole = req.user.role;
+    const userRole = permissionRole(req.user);
     if (userRole !== 'teacher' && userRole !== 'admin') {
       return res.status(403).json({ message: 'Not authorized' });
     }

@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Course = require('../models/course.model');
 const gradingPolicyService = require('../services/gradingPolicy.service');
 const gradingPolicyAuditService = require('../services/gradingPolicyAudit.service');
@@ -94,7 +95,7 @@ exports.getCourseGradingPolicy = async (req, res) => {
 };
 
 async function assertCoursePolicyEditor(req, course) {
-  const isAdmin = req.user.role === 'admin';
+  const isAdmin = permissionRole(req.user) === 'admin';
   const isInstructor =
     course.instructor && course.instructor.toString() === req.user._id.toString();
   if (!isAdmin && !isInstructor) {

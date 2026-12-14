@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Account = require('../models/account.model');
 const AccountDomain = require('../models/accountDomain.model');
 const AccountBrand = require('../models/accountBrand.model');
@@ -26,7 +27,7 @@ const { isPublicRegistrationDisabled } = require('../services/securityPolicy.ser
 const { enqueueJob } = require('../services/jobQueue.service');
 
 function requirePlatformAdmin(req, res, next) {
-  if (req.user?.role !== 'platform_admin') {
+  if (permissionRole(req.user) !== 'platform_admin') {
     return res.status(403).json({
       success: false,
       message: 'Platform admin access required',

@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const crypto = require('crypto');
 const Rubric = require('../models/rubric.model');
 const Assignment = require('../models/Assignment');
@@ -202,7 +203,7 @@ function rubricBankScope(doc) {
 }
 
 function isInstitutionAdmin(user) {
-  const role = String(user?.role || '').toLowerCase();
+  const role = String(permissionRole(user) || '').toLowerCase();
   return role === 'admin' || role === 'platform_admin';
 }
 

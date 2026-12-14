@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const express = require('express');
 const router = express.Router();
 const { requireCourseStaff, checkCourseAccess, fromParam } = require('../middleware/courseStaff');
@@ -134,7 +135,7 @@ router.post('/enroll-by-qr', protect, async (req, res) => {
     }
     const Todo = require('../models/todo.model');
     const result = await courseSelfEnroll(
-      { userId: req.user.id, userRole: req.user.role, userRootAccountId: req.user.rootAccountId, course, enrollmentSource: 'qr' },
+      { userId: req.user.id, userRole: permissionRole(req.user), userRootAccountId: req.user.rootAccountId, course, enrollmentSource: 'qr' },
       Todo,
       migrateExistingNotifications,
       removeEnrollmentSummaryTodos,
@@ -181,7 +182,7 @@ router.get('/:courseId/enrollment-requests', protect, async (req, res) => {
     
 
     // Check if user has access to the course (instructor or admin)
-    if (req.user.role === 'student' && 
+    if (permissionRole(req.user) === 'student' && 
         !course.students.some(student => student._id.toString() === req.user.id) &&
         course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
@@ -229,7 +230,7 @@ router.get('/:courseId/waitlist', protect, async (req, res) => {
     }
     
     // Check if user has access to the course (instructor or admin)
-    if (req.user.role === 'student' && 
+    if (permissionRole(req.user) === 'student' && 
         !course.students.some(student => student._id.toString() === req.user.id) &&
         course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
@@ -368,7 +369,7 @@ router.get('/:courseId/enrollment-join-info', protect, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Course not found' });
     }
     const isInstructor = course.instructor.toString() === req.user.id;
-    const isAdmin = req.user.role === 'admin';
+    const isAdmin = permissionRole(req.user) === 'admin';
     if (!isInstructor && !isAdmin) {
       return res.status(403).json({ success: false, message: 'Not authorized' });
     }
@@ -550,7 +551,7 @@ router.post('/:id/enroll', protect, async (req, res) => {
     }
 
     const result = await courseSelfEnroll(
-      { userId: req.user.id, userRole: req.user.role, userRootAccountId: req.user.rootAccountId, course, enrollmentSource: 'catalog' },
+      { userId: req.user.id, userRole: permissionRole(req.user), userRootAccountId: req.user.rootAccountId, course, enrollmentSource: 'catalog' },
       Todo,
       migrateExistingNotifications,
       removeEnrollmentSummaryTodos,

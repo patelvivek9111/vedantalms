@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Assignment = require('../models/Assignment');
 const Module = require('../models/module.model');
 const GroupSet = require('../models/GroupSet');
@@ -211,7 +212,7 @@ async function assertStudentCanViewAssignment(user, assignmentOrId, options = {}
   const { assignment, module, course } = context;
   const preview = options.preview === true;
 
-  if (user?.role !== 'student') {
+  if (permissionRole(user) !== 'student') {
     if (!isStaffPreviewUser(user, course)) {
       throw accessError('Not authorized to view this assignment', 403, 'ASSIGNMENT_VIEW_NOT_AUTHORIZED');
     }

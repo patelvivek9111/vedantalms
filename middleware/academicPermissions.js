@@ -3,6 +3,11 @@
  * Roles: student, teaching_assistant, teacher, department_admin, registrar, admin
  */
 
+const { permissionRole } = require('../utils/roles');
+
+/** Role whose permissions apply (accounts moved off a retired role keep its limits). */
+const roleOf = (user) => permissionRole(user);
+
 const CAPABILITIES = {
   GRADE_DRAFT: 'grade_draft',
   POST_GRADES: 'post_grades',
@@ -85,7 +90,7 @@ function normalizeId(value) {
 }
 
 function isEnrolledStudent(user, course) {
-  if (!user || user.role !== 'student' || !course) return false;
+  if (!user || roleOf(user) !== 'student' || !course) return false;
   const sid = normalizeId(user);
   // Prefer Enrollment of record when available (async check is used by callers via rosterRead)
   if (course._enrollmentStudentIds instanceof Set) {
@@ -98,15 +103,15 @@ function isEnrolledStudent(user, course) {
 /** Student may only access own academic records. */
 function canAccessStudentRecord(user, targetStudentId) {
   if (!user) return false;
-  if (ADMIN_ROLES.has(user.role) || REGISTRAR_ROLES.has(user.role)) return true;
+  if (ADMIN_ROLES.has(roleOf(user)) || REGISTRAR_ROLES.has(roleOf(user))) return true;
   return normalizeId(user) === normalizeId(targetStudentId);
 }
 
 /** View grades for a course (instructor, TA on course, registrar staff). */
 function canViewCourseGrades(user, course) {
   if (!user || !course) return false;
-  if (REGISTRAR_ROLES.has(user.role)) return true;
-  if (user.role === 'student') return isEnrolledStudent(user, course);
+  if (REGISTRAR_ROLES.has(roleOf(user))) return true;
+  if (roleOf(user) === 'student') return isEnrolledStudent(user, course);
   return isCourseGradingStaff(user, course);
 }
 
@@ -115,21 +120,21 @@ function canViewCourseGrades(user, course) {
  */
 function canEditRawSubmission(user, course) {
   if (!user || !course) return false;
-  if (user.role === 'registrar') return false;
-  if (REGISTRAR_ROLES.has(user.role) && user.role !== 'registrar') {
+  if (roleOf(user) === 'registrar') return false;
+  if (REGISTRAR_ROLES.has(roleOf(user)) && roleOf(user) !== 'registrar') {
     return isCourseGradingStaff(user, course);
   }
-  if (user.role === 'admin') return true;
+  if (roleOf(user) === 'admin') return true;
   return canGradeDraft(user, course);
 }
 
 function requiresAdminOverrideLog(user) {
-  return user?.role === 'admin';
+  return roleOf(user) === 'admin';
 }
 
 function hasCapability(user, capability) {
-  if (!user?.role) return false;
-  const caps = ROLE_CAPABILITIES[user.role] || [];
+  if (!roleOf(user)) return false;
+  const caps = ROLE_CAPABILITIES[roleOf(user)] || [];
   return caps.includes(capability);
 }
 
@@ -139,7 +144,7 @@ function isCourseInstructor(user, course) {
 }
 
 function isCourseTeachingAssistant(user, course) {
-  if (!user || user.role !== 'teaching_assistant') return false;
+  if (!user || roleOf(user) !== 'teaching_assistant') return false;
   const tas = course.teachingAssistants || [];
   return tas.some((id) => String(id) === String(user._id));
 }
@@ -149,8 +154,8 @@ function isCourseTeachingAssistant(user, course) {
  */
 function isCourseGradingStaff(user, course) {
   if (!user || !course) return false;
-  if (REGISTRAR_ROLES.has(user.role)) return true;
-  if (user.role === 'teacher' && isCourseInstructor(user, course)) return true;
+  if (REGISTRAR_ROLES.has(roleOf(user))) return true;
+  if (roleOf(user) === 'teacher' && isCourseInstructor(user, course)) return true;
   if (isCourseTeachingAssistant(user, course)) return true;
   return false;
 }
@@ -161,7 +166,7 @@ function canGradeDraft(user, course) {
 
 function canPostGrades(user, course) {
   if (!hasCapability(user, CAPABILITIES.POST_GRADES)) return false;
-  if (REGISTRAR_ROLES.has(user.role)) return true;
+  if (REGISTRAR_ROLES.has(roleOf(user))) return true;
   return isCourseInstructor(user, course);
 }
 

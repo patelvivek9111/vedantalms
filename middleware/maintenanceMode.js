@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
 const { extractTokenFromRequest } = require('../utils/authCookie');
@@ -46,7 +47,7 @@ module.exports = async function maintenanceMode(req, res, next) {
   }
 
   const user = await resolveRequestUser(req);
-  if (user?.role === 'admin' || user?.role === 'platform_admin') {
+  if (permissionRole(user) === 'admin' || permissionRole(user) === 'platform_admin') {
     req.user = req.user || user;
     return next();
   }

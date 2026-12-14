@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const mongoose = require('mongoose');
 const User = require('../models/user.model');
 const Course = require('../models/course.model');
@@ -19,7 +20,7 @@ const { validatePassword } = require('../utils/passwordPolicy');
 const { sendEmail } = require('../utils/emailService');
 const { buildAccountInviteEmail } = require('../utils/inviteEmailTemplate');
 
-const { SCHOOL_ROLES, isSchoolRole, isLegacyRole, roleLabel, legacyRoleTarget } = require('../utils/roles');
+const { SCHOOL_ROLES, DUTIES, isSchoolRole, isLegacyRole, roleLabel, legacyRoleTarget } = require('../utils/roles');
 
 /** Roles a school admin can list. Legacy roles stay listable until every account is moved. */
 const SCHOOL_MANAGED_ROLES = [
@@ -43,12 +44,12 @@ function retiredRoleError(role) {
 
 function assertSameTenantUser(user, req) {
   if (!user?.rootAccountId || !req.rootAccountId) return true;
-  if (req.user?.role === 'platform_admin') return true;
+  if (permissionRole(req.user) === 'platform_admin') return true;
   return String(user.rootAccountId) === String(req.rootAccountId);
 }
 
 function rejectPlatformAdminTarget(user, res) {
-  if (user?.role === 'platform_admin') {
+  if (permissionRole(user) === 'platform_admin') {
     res.status(403).json({
       success: false,
       message: 'Platform administrators cannot be managed from school admin',
@@ -605,7 +606,7 @@ exports.deleteUser = async (req, res) => {
     }
     if (rejectPlatformAdminTarget(user, res)) return;
 
-    if (user.role === 'admin') {
+    if (permissionRole(user) === 'admin') {
       const adminCount = await User.countDocuments(
         withTenantFilter({ role: 'admin' }, rootAccountIdFromRequest(req))
       );
@@ -675,7 +676,7 @@ exports.updateUser = async (req, res) => {
       }
     }
     // Guard: don't demote the last remaining admin.
-    if (role && role !== 'admin' && user.role === 'admin') {
+    if (role && role !== 'admin' && permissionRole(user) === 'admin') {
       const adminCount = await User.countDocuments(
         withTenantFilter({ role: 'admin' }, rootAccountIdFromRequest(req))
       );
@@ -701,6 +702,34 @@ exports.updateUser = async (req, res) => {
     if (typeof firstName === 'string' && firstName.trim()) user.firstName = firstName.trim();
     if (typeof lastName === 'string' && lastName.trim()) user.lastName = lastName.trim();
     if (role) user.role = role;
+
+    // Extra duties are switches on a person, never new roles.
+    if (req.body.duties !== undefined) {
+      const duties = Array.isArray(req.body.duties) ? req.body.duties.map(String) : null;
+      if (!duties || duties.some((d) => !DUTIES.includes(d))) {
+        return res.status(400).json({ success: false, message: `Duties must be a list of: ${DUTIES.join(', ')}` });
+      }
+      user.duties = Array.from(new Set(duties));
+    }
+    // Office staff can be limited to one branch or department (an account in this school).
+    if (req.body.branchAccountId !== undefined) {
+      const branchId = req.body.branchAccountId;
+      if (branchId === null || branchId === '') {
+        user.branchAccountId = null;
+      } else {
+        if (!mongoose.Types.ObjectId.isValid(branchId)) {
+          return res.status(400).json({ success: false, message: 'Invalid branch account ID' });
+        }
+        const Account = require('../models/account.model');
+        const branch = await Account.findOne({ _id: branchId, rootAccountId: rootAccountIdFromRequest(req) })
+          .select('_id')
+          .lean();
+        if (!branch) {
+          return res.status(400).json({ success: false, message: 'Branch not found in this school' });
+        }
+        user.branchAccountId = branch._id;
+      }
+    }
 
     await user.save();
 

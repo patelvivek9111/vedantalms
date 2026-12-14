@@ -1,3 +1,4 @@
+const { permissionRole } = require('./roles');
 const Course = require('../models/course.model');
 
 async function getPublishedEnrolledCourseIds(studentId) {
@@ -10,7 +11,7 @@ async function getPublishedEnrolledCourseIds(studentId) {
  * Staff callers should be authorized before invoking this helper.
  */
 async function studentCanAccessEvent(user, event) {
-  if (!user || user.role !== 'student' || !event) return false;
+  if (!user || permissionRole(user) !== 'student' || !event) return false;
 
   if (event.createdBy && event.createdBy.toString() === user._id.toString()) {
     return true;

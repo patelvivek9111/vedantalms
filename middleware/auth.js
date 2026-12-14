@@ -1,4 +1,4 @@
-const { isPreReleaseRole, isPathAllowedForPreReleaseRole } = require('../utils/roles');
+const { isPreReleaseRole, isPathAllowedForPreReleaseRole, permissionRole } = require('../utils/roles');
 const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
 const { extractTokenFromRequest } = require('../utils/authCookie');
@@ -6,7 +6,7 @@ const { isTokenRevoked } = require('../services/tokenRevocation.service');
 const { withTenantFilter, setRequestTenant, runWithTenant, getTenantContext } = require('../utils/tenantContext');
 
 function isPlatformAdmin(user) {
-  return user?.role === 'platform_admin';
+  return permissionRole(user) === 'platform_admin';
 }
 
 // Protect routes
@@ -220,7 +220,7 @@ exports.authorize = (...roles) => {
       });
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    if (!allowedRoles.includes(permissionRole(req.user))) {
       return res.status(403).json({
         success: false,
         error: `User role ${req.user.role} is not authorized to access this route`,

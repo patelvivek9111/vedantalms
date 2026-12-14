@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 const Submission = require('../../models/Submission');
 const Assignment = require('../../models/Assignment');
 const fileAccessService = require('../fileAccess.service');
@@ -11,12 +12,12 @@ function deny(message = 'Access denied') {
 
 function isStaffRole(user) {
   return (
-    user?.role === 'platform_admin' ||
-    ADMIN_ROLES.has(user?.role) ||
-    user?.role === 'teacher' ||
-    user?.role === 'teaching_assistant' ||
-    user?.role === 'registrar' ||
-    user?.role === 'department_admin'
+    permissionRole(user) === 'platform_admin' ||
+    ADMIN_ROLES.has(permissionRole(user)) ||
+    permissionRole(user) === 'teacher' ||
+    permissionRole(user) === 'teaching_assistant' ||
+    permissionRole(user) === 'registrar' ||
+    permissionRole(user) === 'department_admin'
   );
 }
 
@@ -24,7 +25,7 @@ function isStaffRole(user) {
  * Student may annotate only the assignment's annotatable course file when they own the submission.
  */
 async function canStudentAnnotateCourseFile(user, asset, { submissionId } = {}) {
-  if (!user || user.role !== 'student') return false;
+  if (!user || permissionRole(user) !== 'student') return false;
   if (!submissionId) return false;
 
   const assignment = await Assignment.findOne({
@@ -47,7 +48,7 @@ async function canStudentAnnotateCourseFile(user, asset, { submissionId } = {}) 
  */
 async function canAnnotateAsset(user, asset, course, opts = {}) {
   if (!user) return false;
-  if (user.role === 'platform_admin' || ADMIN_ROLES.has(user.role)) return true;
+  if (permissionRole(user) === 'platform_admin' || ADMIN_ROLES.has(permissionRole(user))) return true;
   if (course && isCourseGradingStaff(user, course)) return true;
   // Harness / no course context: staff uploader only
   if (!course && isStaffRole(user) && String(asset.uploadedBy) === String(user._id)) {
@@ -93,7 +94,7 @@ async function assertCanReadAnnotations(
   });
   const resolvedCourse = course || (await fileAccessService.resolveCourseContext(asset));
 
-  if (submissionId && user.role === 'student') {
+  if (submissionId && permissionRole(user) === 'student') {
     const sub = await Submission.findById(submissionId).select('student').lean();
     if (!sub) deny('Submission not found');
     if (String(sub.student) !== String(user._id)) {

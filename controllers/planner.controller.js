@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const {
   isPlannerUxEnabled,
   dismissPlannerItem,
@@ -15,7 +16,7 @@ exports.getPlannerFeed = async (req, res) => {
   if (!isPlannerUxEnabled()) return plannerUxDisabled(req, res);
 
   try {
-    const feed = await buildPlannerFeedForUser(req.user._id, req.user.role);
+    const feed = await buildPlannerFeedForUser(req.user._id, permissionRole(req.user));
     res.json({
       success: true,
       data: feed.items,

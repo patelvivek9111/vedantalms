@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Account = require('../models/account.model');
 const Course = require('../models/course.model');
 const { rootAccountIdFromRequest, withTenantFilter } = require('../utils/tenantContext');
@@ -7,9 +8,9 @@ const {
 } = require('../services/tenancy/accountPermissions.service');
 
 async function assertManageSubAccounts(req) {
-  if (['admin', 'platform_admin'].includes(req.user?.role)) return;
+  if (['admin', 'platform_admin'].includes(permissionRole(req.user))) return;
   const perms = await resolvePermissions({
-    roles: [req.user.role],
+    roles: [permissionRole(req.user)],
     accountId: rootAccountIdFromRequest(req),
   });
   if (!perms.has(ACCOUNT_PERMISSIONS.MANAGE_SUB_ACCOUNTS)) {

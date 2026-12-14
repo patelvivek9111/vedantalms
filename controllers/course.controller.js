@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Course = require('../models/course.model');
 const { validationResult } = require('express-validator');
 const mongoose = require('mongoose');
@@ -18,7 +19,7 @@ const AcademicTerm = require('../models/academicTerm.model');
 
 function assertSameTenant(doc, req) {
   if (!doc?.rootAccountId || !req.rootAccountId) return true;
-  if (req.isPlatformAdmin || req.user?.role === 'platform_admin') return true;
+  if (req.isPlatformAdmin || permissionRole(req.user) === 'platform_admin') return true;
   return String(doc.rootAccountId) === String(req.rootAccountId);
 }
 
@@ -217,8 +218,8 @@ function toCourseListSummary(course, user) {
     o.groups = DEFAULT_COURSE_GROUPS;
   }
   const showEnrollmentQr =
-    user.role === 'admin' ||
-    (user.role === 'teacher' && String(o.instructor?._id || o.instructor) === String(user.id));
+    permissionRole(user) === 'admin' ||
+    (permissionRole(user) === 'teacher' && String(o.instructor?._id || o.instructor) === String(user.id));
   if (!showEnrollmentQr) {
     delete o.enrollmentQrToken;
   }
@@ -240,9 +241,9 @@ exports.getCourses = async (req, res) => {
     }
 
     let query;
-    if (req.user.role === 'admin' || req.user.role === 'platform_admin' || req.user.role === 'registrar') {
+    if (permissionRole(req.user) === 'admin' || permissionRole(req.user) === 'platform_admin' || permissionRole(req.user) === 'registrar') {
       query = Course.find(baseFilter);
-    } else if (req.user.role === 'teacher' || req.user.role === 'department_admin') {
+    } else if (permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'department_admin') {
       query = Course.find({ ...baseFilter, instructor: req.user.id });
     } else {
       query = Course.find({
@@ -255,7 +256,7 @@ exports.getCourses = async (req, res) => {
     const populate = [
       { path: 'instructor', select: 'firstName lastName email' },
     ];
-    if (req.user.role === 'admin' || req.user.role === 'teacher' || req.user.role === 'platform_admin') {
+    if (permissionRole(req.user) === 'admin' || permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'platform_admin') {
       populate.push({ path: 'enrollmentRequests.student', select: 'firstName lastName email' });
     }
 
@@ -346,7 +347,7 @@ exports.getCourse = async (req, res) => {
       data.groups = defaultGroups;
     }
     const isInstructorOrAdmin =
-      req.user.role === 'admin' || course.instructor.toString() === req.user.id;
+      permissionRole(req.user) === 'admin' || course.instructor.toString() === req.user.id;
     if (!isInstructorOrAdmin) {
       delete data.enrollmentQrToken;
     }
@@ -388,7 +389,7 @@ exports.updateCourse = async (req, res) => {
     }
 
     // Check if user is authorized to update
-    if (req.user.role !== 'admin' && course.instructor.toString() !== req.user.id) {
+    if (permissionRole(req.user) !== 'admin' && course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to update this course'
@@ -506,7 +507,7 @@ exports.assignInstructor = async (req, res) => {
     }
 
     // Assign current user as instructor if they are a teacher
-    if (req.user.role !== 'teacher' && req.user.role !== 'admin') {
+    if (permissionRole(req.user) !== 'teacher' && permissionRole(req.user) !== 'admin') {
       return res.status(403).json({ 
         success: false, 
         message: 'Only teachers can be assigned as instructors' 
@@ -550,7 +551,7 @@ exports.publishCourse = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Course not found' });
     }
 
-    if (course.instructor.toString() !== req.user.id && req.user.role !== 'admin') {
+    if (course.instructor.toString() !== req.user.id && permissionRole(req.user) !== 'admin') {
       return res.status(403).json({ success: false, message: 'Not authorized to publish this course' });
     }
 
@@ -758,7 +759,7 @@ exports.deleteCourse = async (req, res) => {
       });
     }
 
-    if (req.user.role !== 'admin' && course.instructor.toString() !== req.user.id) {
+    if (permissionRole(req.user) !== 'admin' && course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to delete this course',
@@ -852,7 +853,7 @@ exports.enrollStudent = async (req, res) => {
         course,
         studentId,
         actorId: req.user._id || req.user.id,
-        source: req.user.role === 'registrar' ? 'registrar' : 'teacher',
+        source: permissionRole(req.user) === 'registrar' ? 'registrar' : 'teacher',
         mirrorCourseStudents: true,
       });
     } catch (dwErr) {
@@ -1044,7 +1045,7 @@ exports.getCourseModules = async (req, res) => {
     }
 
     // Check if user has access to the course
-    if (req.user.role === 'student' && 
+    if (permissionRole(req.user) === 'student' && 
         !course.students.some(student => student.toString() === req.user.id) &&
         course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
@@ -1091,7 +1092,7 @@ exports.updateOverviewConfig = async (req, res) => {
     }
 
     // Check if user is authorized to update
-    if (req.user.role !== 'admin' && course.instructor.toString() !== req.user.id) {
+    if (permissionRole(req.user) !== 'admin' && course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to update this course'
@@ -1163,7 +1164,7 @@ exports.updateSidebarConfig = async (req, res) => {
     }
 
     // Check if user is authorized to update
-    if (req.user.role !== 'admin' && course.instructor.toString() !== req.user.id) {
+    if (permissionRole(req.user) !== 'admin' && course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to update this course'

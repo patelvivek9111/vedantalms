@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const { Queue, Worker } = require('bullmq');
 const AsyncJob = require('../models/asyncJob.model');
 const { isRedisConfigured, getBullmqConnection } = require('../utils/bullmqConnection');
@@ -270,7 +271,7 @@ async function getJobForUser(jobId, userId) {
   if (String(job.requestedBy) !== String(userId)) {
     const User = require('../models/user.model');
     const user = await User.findById(userId).select('role').lean();
-    if (!user || !['admin', 'registrar', 'department_admin'].includes(user.role)) {
+    if (!user || !['admin', 'registrar', 'department_admin'].includes(permissionRole(user))) {
       return null;
     }
   }

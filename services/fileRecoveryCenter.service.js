@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const FileAsset = require('../models/fileAsset.model');
 const SystemAuditEvent = require('../models/systemAuditEvent.model');
 const academicAuditService = require('./academicAudit.service');
@@ -8,7 +9,7 @@ const { ADMIN_ROLES } = require('../middleware/academicPermissions');
 const fileRecoveryService = require('./fileRecovery.service');
 
 function assertRecoveryAdmin(user) {
-  if (!user || !ADMIN_ROLES.has(user.role)) {
+  if (!user || !ADMIN_ROLES.has(permissionRole(user))) {
     const err = new Error('Admin access required for file recovery');
     err.statusCode = 403;
     throw err;

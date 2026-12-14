@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Submission = require('../models/Submission');
 const Assignment = require('../models/Assignment');
 const Group = require('../models/Group');
@@ -485,7 +486,7 @@ exports.createSubmission = async (req, res) => {
     const { assignment, answers, groupId } = req.body;
     
     // Check if user is a student
-    if (req.user.role !== 'student') {
+    if (permissionRole(req.user) !== 'student') {
 
       return res.status(403).json({ message: 'Only students can submit assignments' });
     }
@@ -1571,7 +1572,7 @@ exports.getSubmissionVersions = async (req, res) => {
     }
 
     const isOwner = String(submission.student) === String(req.user._id);
-    const isStaff = req.user.role === 'teacher' || req.user.role === 'admin';
+    const isStaff = permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'admin';
     if (!isOwner && !isStaff) {
       return res.status(403).json({ message: 'Not authorized to view submission versions' });
     }
@@ -1603,7 +1604,7 @@ exports.getSubmissionTimeline = async (req, res) => {
     }
 
     const isOwner = String(submission.student) === String(req.user._id);
-    const isStaff = req.user.role === 'teacher' || req.user.role === 'admin';
+    const isStaff = permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'admin';
     if (!isOwner && !isStaff) {
       return res.status(403).json({ message: 'Not authorized to view submission timeline' });
     }
@@ -1790,7 +1791,7 @@ exports.deleteSubmission = async (req, res) => {
     // Check if user is authorized to delete this submission
     // Teachers and admins can delete any submission
     // Students can only delete their own submissions
-    const isTeacher = req.user.role === 'teacher' || req.user.role === 'admin';
+    const isTeacher = permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'admin';
     const isOwnSubmission = submission.student.toString() === req.user._id.toString();
 
 

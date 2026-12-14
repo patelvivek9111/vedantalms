@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Announcement = require('../models/announcement.model');
 const Course = require('../models/course.model');
 const mongoose = require('mongoose');
@@ -369,8 +370,8 @@ exports.updateAnnouncement = async (req, res) => {
     if (await denyAnnouncementCourseAccess(req, res, announcement.course, 'staff', 'announcement.updateAnnouncement', WRITE)) return;
     // Only allow author, teacher, or admin
     if (
-      req.user.role !== 'admin' &&
-      req.user.role !== 'teacher' &&
+      permissionRole(req.user) !== 'admin' &&
+      permissionRole(req.user) !== 'teacher' &&
       announcement.author.toString() !== req.user._id.toString()
     ) {
       return res.status(403).json({ success: false, message: 'Not authorized' });
@@ -415,8 +416,8 @@ exports.deleteAnnouncement = async (req, res) => {
     if (await denyAnnouncementCourseAccess(req, res, announcement.course, 'staff', 'announcement.deleteAnnouncement', WRITE)) return;
     // Only allow author, teacher, or admin
     if (
-      req.user.role !== 'admin' &&
-      req.user.role !== 'teacher' &&
+      permissionRole(req.user) !== 'admin' &&
+      permissionRole(req.user) !== 'teacher' &&
       announcement.author.toString() !== req.user._id.toString()
     ) {
       return res.status(403).json({ success: false, message: 'Not authorized' });

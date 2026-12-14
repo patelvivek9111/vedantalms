@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Page = require('../models/page.model');
 const Module = require('../models/module.model');
 const { validationResult } = require('express-validator');
@@ -65,7 +66,7 @@ exports.createPage = async (req, res) => {
       const requestUserId = req.user?._id?.toString?.() || req.user?.id;
 
       // Treat missing instructor linkage as unauthorized instead of throwing.
-      if (req.user.role !== 'admin' && (!instructorId || instructorId !== requestUserId)) {
+      if (permissionRole(req.user) !== 'admin' && (!instructorId || instructorId !== requestUserId)) {
         return res.status(403).json({
           success: false,
           message: 'Not authorized to create pages in this module'
@@ -272,7 +273,7 @@ exports.updatePage = async (req, res) => {
     }
 
     // Check if user is authorized to update
-    if (req.user.role !== 'admin' && course.instructor.toString() !== req.user.id) {
+    if (permissionRole(req.user) !== 'admin' && course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to update this page'
@@ -397,7 +398,7 @@ exports.deletePage = async (req, res) => {
     }
 
     // Check if user is authorized to delete
-    if (req.user.role !== 'admin' && course.instructor.toString() !== req.user.id) {
+    if (permissionRole(req.user) !== 'admin' && course.instructor.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to delete this page'

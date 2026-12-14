@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 const Assignment = require('../../models/Assignment');
 const Submission = require('../../models/Submission');
 const FileAsset = require('../../models/fileAsset.model');
@@ -74,7 +75,7 @@ async function applyStudentAnnotationFields(body, assignmentData, { existing } =
  * Ensure a draft Submission exists so DocViewer marks can be attempt-scoped.
  */
 async function ensureDraftSubmission(user, assignmentId) {
-  if (!user || user.role !== 'student') {
+  if (!user || permissionRole(user) !== 'student') {
     const err = new Error('Only students can open a student annotation draft');
     err.statusCode = 403;
     throw err;

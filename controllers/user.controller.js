@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const User = require('../models/user.model');
 const bcrypt = require('bcryptjs');
 const { validatePassword } = require('../utils/passwordPolicy');
@@ -74,7 +75,7 @@ exports.searchUsers = async (req, res) => {
     const { getMode } = require('../services/courseAccess.service');
     const accessMode = getMode();
     const tenantId = req.rootAccountId || req.user?.rootAccountId;
-    const scopeToTenant = accessMode === 'enforce' && tenantId && req.user?.role !== 'platform_admin';
+    const scopeToTenant = accessMode === 'enforce' && tenantId && permissionRole(req.user) !== 'platform_admin';
     if (scopeToTenant) {
       searchQuery.rootAccountId = tenantId;
     }
@@ -83,7 +84,7 @@ exports.searchUsers = async (req, res) => {
       .select('firstName lastName email role profilePicture rootAccountId')
       .limit(50);
 
-    if (accessMode === 'log' && tenantId && req.user?.role !== 'platform_admin') {
+    if (accessMode === 'log' && tenantId && permissionRole(req.user) !== 'platform_admin') {
       const crossTenant = users.filter(
         (u) => u.rootAccountId && String(u.rootAccountId) !== String(tenantId)
       ).length;

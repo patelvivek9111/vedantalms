@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const AcademicTerm = require('../models/academicTerm.model');
 const CourseOffering = require('../models/courseOffering.model');
 const CourseSection = require('../models/courseSection.model');
@@ -13,11 +14,11 @@ const {
 const TERM_MANAGERS = new Set(['admin', 'registrar', 'department_admin', 'platform_admin']);
 
 function canManageTerms(user) {
-  return user && TERM_MANAGERS.has(user.role);
+  return user && TERM_MANAGERS.has(permissionRole(user));
 }
 
 function canManageOfferings(user) {
-  return user && ['admin', 'registrar', 'department_admin', 'teacher', 'platform_admin'].includes(user.role);
+  return user && ['admin', 'registrar', 'department_admin', 'teacher', 'platform_admin'].includes(permissionRole(user));
 }
 
 // ——— Academic Terms ———

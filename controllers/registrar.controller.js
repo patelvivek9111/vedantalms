@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const mongoose = require('mongoose');
 const Enrollment = require('../models/enrollment.model');
 const StudentHold = require('../models/studentHold.model');
@@ -87,7 +88,7 @@ exports.listTermEnrollments = async (req, res) => {
 
     let data = rows;
     if (
-      req.user?.role === 'department_admin' &&
+      permissionRole(req.user) === 'department_admin' &&
       req.user.accountId &&
       tenantId &&
       String(req.user.accountId) !== String(tenantId)
@@ -1378,7 +1379,7 @@ exports.listPrograms = async (req, res) => {
       filter.isActive = true;
     }
     if (
-      req.user.role === 'department_admin' &&
+      permissionRole(req.user) === 'department_admin' &&
       req.user.accountId &&
       String(req.user.accountId) !== String(tenantId)
     ) {

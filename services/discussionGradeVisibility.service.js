@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const observability = require('./workflowObservability.service');
 const discussionWorkflow = require('./discussionWorkflow.service');
 
@@ -63,7 +64,7 @@ function redactStudentGradeRow(thread, gradeRow) {
 }
 
 function filterStudentGradesForUser(thread, user) {
-  if (!thread || user?.role !== 'student') return thread?.studentGrades || [];
+  if (!thread || permissionRole(user) !== 'student') return thread?.studentGrades || [];
   const row = findStudentGrade(thread, user._id);
   const redacted = redactStudentGradeRow(thread, row);
   return redacted.gradeVisibility.mode === 'none' && !row ? [] : [redacted];

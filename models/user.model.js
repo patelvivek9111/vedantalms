@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { DUTIES } = require('../utils/roles');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { resolveJwtSecret } = require('../utils/jwtSecret');
@@ -68,6 +69,17 @@ const userSchema = new mongoose.Schema({
       'parent',
     ],
     default: 'student',
+  },
+  /** Extra duties switched on for this person (see utils/roles.js DUTIES). Never a new role. */
+  duties: {
+    type: [{ type: String, enum: DUTIES }],
+    default: undefined,
+  },
+  /** Office staff limited to one branch or department account subtree. */
+  branchAccountId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Account',
+    default: null,
   },
   accountStatus: {
     type: String,

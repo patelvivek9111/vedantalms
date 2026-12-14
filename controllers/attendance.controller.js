@@ -1,3 +1,4 @@
+const { permissionRole } = require('../utils/roles');
 const Attendance = require('../models/attendance.model');
 const Course = require('../models/course.model');
 const User = require('../models/user.model');
@@ -136,7 +137,7 @@ exports.saveAttendance = async (req, res) => {
       return res.status(404).json({ message: 'Course not found' });
     }
 
-    if (course.instructor.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+    if (course.instructor.toString() !== req.user._id.toString() && permissionRole(req.user) !== 'admin') {
       return res.status(403).json({ message: 'Only instructors can mark attendance' });
     }
 
@@ -216,7 +217,7 @@ exports.getAttendanceStats = async (req, res) => {
     }
 
     // Check authorization - only teachers and admins can access stats
-    if (req.user.role !== 'teacher' && req.user.role !== 'admin') {
+    if (permissionRole(req.user) !== 'teacher' && permissionRole(req.user) !== 'admin') {
       return res.status(403).json({ message: 'Only teachers and admins can access attendance statistics' });
     }
 
@@ -340,7 +341,7 @@ exports.getAttendancePercentages = async (req, res) => {
     }
 
     // Check authorization - only teachers and admins can access percentages
-    if (req.user.role !== 'teacher' && req.user.role !== 'admin') {
+    if (permissionRole(req.user) !== 'teacher' && permissionRole(req.user) !== 'admin') {
       return res.status(403).json({ message: 'Only teachers and admins can access attendance percentages' });
     }
 

@@ -1,3 +1,4 @@
+const { permissionRole } = require('../../utils/roles');
 const mongoose = require('mongoose');
 const User = require('../../models/user.model');
 const Enrollment = require('../../models/enrollment.model');
@@ -323,7 +324,7 @@ async function checkEnrollmentRules({
 
 function canOverrideRules(user, result) {
   if (!user || !result) return false;
-  if (!OVERRIDE_ROLES.includes(user.role)) return false;
+  if (!OVERRIDE_ROLES.includes(permissionRole(user))) return false;
   const blocking = (result.violations || []).filter((v) => !v.overrideable);
   return blocking.length === 0;
 }
