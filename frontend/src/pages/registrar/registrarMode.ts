@@ -10,6 +10,7 @@ import type { InstitutionMode } from '../../services/academicApi';
 export type RegistrarNavId =
   | 'dashboard'
   | 'terms'
+  | 'records'
   | 'students'
   | 'programs'
   | 'sections'
@@ -38,6 +39,7 @@ type ModeFlags = {
 const SCHOOL: ModeFlags = {
   nav: [
     'dashboard',
+    'records',
     'terms',
     'students',
     'programs',
@@ -67,6 +69,7 @@ const SCHOOL: ModeFlags = {
 const COLLEGE: ModeFlags = {
   nav: [
     'dashboard',
+    'records',
     'terms',
     'students',
     'programs',

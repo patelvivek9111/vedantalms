@@ -99,6 +99,8 @@ const AdminCourseOversight = lazyWithRetry(() => import('./pages/AdminCourseOver
 const AdminSecurity = lazyWithRetry(() => import('./pages/AdminSecurity').then(m => ({ default: m.AdminSecurity })));
 const RegistrarOffice = lazyWithRetry(() => import('./pages/registrar/RegistrarLayout').then(m => ({ default: m.RegistrarLayout })));
 const RegistrarDashboard = lazyWithRetry(() => import('./pages/registrar/RegistrarDashboard').then(m => ({ default: m.RegistrarDashboard })));
+const RegistrarRecords = lazyWithRetry(() => import('./pages/registrar/RegistrarRecords').then(m => ({ default: m.RegistrarRecords })));
+const RegistrarRecordDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarRecordDetail').then(m => ({ default: m.RegistrarRecordDetail })));
 const RegistrarTerms = lazyWithRetry(() => import('./pages/registrar/RegistrarTerms').then(m => ({ default: m.RegistrarTerms })));
 const RegistrarStudents = lazyWithRetry(() => import('./pages/registrar/RegistrarStudents').then(m => ({ default: m.RegistrarStudents })));
 const RegistrarStudentStub = lazyWithRetry(() => import('./pages/registrar/RegistrarStudentStub').then(m => ({ default: m.RegistrarStudent360 })));
@@ -661,6 +663,8 @@ function AppContent() {
           >
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={withRouteLoader(<RegistrarDashboard />)} />
+            <Route path="records" element={withRouteLoader(<RegistrarRecords />)} />
+            <Route path="records/:recordId" element={withRouteLoader(<RegistrarRecordDetail />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />
             <Route path="students" element={withRouteLoader(<RegistrarStudents />)} />
             <Route path="students/:studentId" element={withRouteLoader(<RegistrarStudentStub />)} />
