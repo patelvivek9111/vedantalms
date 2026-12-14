@@ -101,6 +101,7 @@ const RegistrarOffice = lazyWithRetry(() => import('./pages/registrar/RegistrarL
 const RegistrarDashboard = lazyWithRetry(() => import('./pages/registrar/RegistrarDashboard').then(m => ({ default: m.RegistrarDashboard })));
 const RegistrarRecords = lazyWithRetry(() => import('./pages/registrar/RegistrarRecords').then(m => ({ default: m.RegistrarRecords })));
 const RegistrarRecordDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarRecordDetail').then(m => ({ default: m.RegistrarRecordDetail })));
+const AdmissionApply = lazyWithRetry(() => import('./pages/public/AdmissionApply').then(m => ({ default: m.AdmissionApply })));
 const RegistrarAdmissions = lazyWithRetry(() => import('./pages/registrar/RegistrarAdmissions').then(m => ({ default: m.RegistrarAdmissions })));
 const RegistrarAdmissionDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarAdmissionDetail').then(m => ({ default: m.RegistrarAdmissionDetail })));
 const RegistrarTerms = lazyWithRetry(() => import('./pages/registrar/RegistrarTerms').then(m => ({ default: m.RegistrarTerms })));
@@ -323,6 +324,7 @@ function AppContent() {
             element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : withRouteLoader(<AcceptInvite />)}
           />
           <Route path="/privacy" element={withRouteLoader(<PrivacyPolicy />)} />
+          <Route path="/apply/:token" element={withRouteLoader(<AdmissionApply />)} />
           <Route path="/terms" element={withRouteLoader(<TermsOfService />)} />
           <Route path="/forgot-password" element={withRouteLoader(<ForgotPassword />)} />
           <Route path="/reset-password" element={withRouteLoader(<ResetPassword />)} />

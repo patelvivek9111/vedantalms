@@ -178,6 +178,7 @@ export function RegistrarAdmissionDetail() {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className={ru.card}>
           <h3 className={ru.sectionTitle}>Child and family</h3>
+          <FollowUp app={app} busy={busy} onSave={(followUpAt) => void run(() => admissionsApi.update(applicationId, { followUpAt }), 'Follow-up saved')} />
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <dt className={ru.muted}>Date of birth</dt>
             <dd>{app.applicant.dateOfBirth ? new Date(app.applicant.dateOfBirth).toLocaleDateString() : '—'}</dd>
@@ -253,6 +254,22 @@ export function RegistrarAdmissionDetail() {
           </ul>
         </section>
       </div>
+    </div>
+  );
+}
+
+function FollowUp({ app, busy, onSave }: { app: Application; busy: boolean; onSave: (v: string | null) => void }) {
+  const [date, setDate] = useState(app.followUpAt ? String(app.followUpAt).slice(0, 10) : '');
+  if (['enrolled', 'rejected', 'withdrawn'].includes(app.stage)) return null;
+  return (
+    <div className="mb-3 flex items-end gap-2">
+      <label className={`${ru.label} flex-1`}>
+        Follow up on
+        <input type="date" className={ru.input} value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
+      <button type="button" className={ru.btnSecondary} disabled={busy} onClick={() => onSave(date || null)}>
+        Save
+      </button>
     </div>
   );
 }

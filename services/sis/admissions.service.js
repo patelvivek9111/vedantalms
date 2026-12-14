@@ -3,6 +3,7 @@
  * enquiry to enrolled. Enrolling creates the student record and guardian through
  * the people service, so the student is on the roll the moment they are admitted.
  */
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const AdmissionCycle = require('../../models/sis/admissionCycle.model');
 const AdmissionApplication = require('../../models/sis/admissionApplication.model');
@@ -61,7 +62,23 @@ function audit(ctx, entityType, entityId, action, extra = {}) {
 
 // ——— Cycles ———
 
-const CYCLE_FIELDS = ['name', 'academicYear', 'opensAt', 'closesAt', 'isOpen', 'applicationPrefix', 'admissionNumberPrefix', 'seats', 'requiredDocuments'];
+const CYCLE_FIELDS = [
+  'name',
+  'academicYear',
+  'opensAt',
+  'closesAt',
+  'isOpen',
+  'applicationPrefix',
+  'admissionNumberPrefix',
+  'seats',
+  'requiredDocuments',
+  'publicFormEnabled',
+  'publicFormIntro',
+];
+
+function ensurePublicToken(doc) {
+  if (doc.publicFormEnabled && !doc.publicToken) doc.publicToken = crypto.randomBytes(18).toString('base64url');
+}
 
 function pick(body, fields) {
   const out = {};
@@ -87,12 +104,14 @@ async function createCycle(ctx, body = {}) {
   if (await AdmissionCycle.exists({ rootAccountId: tenantId, name: String(body.name || '').trim() })) {
     throw httpError(409, 'An admission cycle with this name already exists', 'DUPLICATE');
   }
-  const doc = await AdmissionCycle.create({
+  const doc = new AdmissionCycle({
     ...pick(body, CYCLE_FIELDS),
     rootAccountId: tenantId,
     accountId: tenantId,
     createdBy: ctx.actorId,
   });
+  ensurePublicToken(doc);
+  await doc.save();
   await audit(ctx, 'sis.admission_cycle', doc._id, 'sis.admission_cycle.created', { after: doc.toObject() });
   return doc.toObject();
 }
@@ -104,6 +123,8 @@ async function updateCycle(ctx, cycleId, body = {}) {
   if (!doc) throw httpError(404, 'Admission cycle not found');
   const before = doc.toObject();
   doc.set(pick(body, CYCLE_FIELDS));
+  if (body.regeneratePublicLink) doc.publicToken = null;
+  ensurePublicToken(doc);
   await doc.save();
   await audit(ctx, 'sis.admission_cycle', doc._id, 'sis.admission_cycle.updated', { before, after: doc.toObject() });
   return doc.toObject();
@@ -391,6 +412,80 @@ async function enroll(ctx, id, body = {}) {
   return { application: { ...claimed.toObject(), studentRecordId: student._id }, student };
 }
 
+// ——— Online application form (no sign-in) ———
+
+/** The open cycle behind a public link, or 404. The link, not the web address, decides the school. */
+async function publicCycleOr404(token) {
+  if (!token || typeof token !== 'string' || token.length < 16 || token.length > 64) throw httpError(404, 'This application form is not available');
+  const cycle = await AdmissionCycle.findOne({ publicToken: token, publicFormEnabled: true }).setOptions({ skipTenantScope: true });
+  const now = new Date();
+  if (!cycle || !cycle.isOpen || (cycle.opensAt && cycle.opensAt > now) || (cycle.closesAt && cycle.closesAt < now)) {
+    throw httpError(404, 'This application form is not available');
+  }
+  return cycle;
+}
+
+async function publicForm(token) {
+  const cycle = await publicCycleOr404(token);
+  const Account = require('../../models/account.model');
+  const school = await Account.findById(cycle.rootAccountId).select('name').lean();
+  const classes = [...new Set((cycle.seats || []).map((s) => s.classLevel))];
+  return {
+    schoolName: school?.name || '',
+    cycleName: cycle.name,
+    intro: cycle.publicFormIntro || '',
+    classes,
+    requiredDocuments: cycle.requiredDocuments || [],
+  };
+}
+
+const PHONE_RX = /^[+]?[0-9 -]{8,16}$/;
+
+async function submitPublicApplication(token, body = {}, { ip } = {}) {
+  // Honeypot: real families never see or fill this field.
+  if (body.website) throw httpError(400, 'Could not submit the form');
+  const cycle = await publicCycleOr404(token);
+  const tenantId = cycle.rootAccountId;
+  const applicant = body.applicant || {};
+  const guardian = body.guardian || {};
+  const problems = [];
+  if (!String(applicant.firstName || '').trim()) problems.push("Child's first name is required");
+  if (!String(body.classLevel || '').trim()) problems.push('Class is required');
+  const classes = (cycle.seats || []).map((s) => s.classLevel);
+  if (classes.length && !classes.includes(String(body.classLevel))) problems.push('Choose a class from the list');
+  if (!String(guardian.name || '').trim()) problems.push("Parent's name is required");
+  if (!PHONE_RX.test(String(guardian.phone || '').trim())) problems.push('A valid phone number is required');
+  if (problems.length) throw httpError(400, problems.join('. '), 'INVALID');
+
+  const phone = String(guardian.phone).trim();
+  const recent = await AdmissionApplication.countDocuments({
+    rootAccountId: tenantId,
+    cycleId: cycle._id,
+    'guardian.phone': phone,
+    'submittedOnline.at': { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+  });
+  if (recent >= 5) throw httpError(429, 'Too many applications from this phone number today. Please contact the school office.');
+
+  const seq = await SisCounter.next(tenantId, `application:${cycle._id}`);
+  const doc = await AdmissionApplication.create({
+    cycleId: cycle._id,
+    applicationNumber: `${cycle.applicationPrefix || 'APP-'}${String(seq).padStart(4, '0')}`,
+    stage: 'applied',
+    source: 'website',
+    quota: 'general',
+    classLevel: String(body.classLevel).trim(),
+    applicant: mergeSub(null, applicant, APPLICANT_FIELDS),
+    guardian: mergeSub(null, { ...guardian, phone }, GUARDIAN_FIELDS),
+    documents: (cycle.requiredDocuments || []).map((type) => ({ type, status: 'pending' })),
+    notes: body.message ? [{ text: `From the family: ${String(body.message).slice(0, 1500)}` }] : [],
+    stageHistory: [{ from: null, to: 'applied', note: 'Applied online' }],
+    submittedOnline: { at: new Date(), ip: ip || '' },
+    rootAccountId: tenantId,
+    accountId: tenantId,
+  });
+  return { applicationNumber: doc.applicationNumber, cycleName: cycle.name };
+}
+
 /** Funnel numbers for a cycle: how many reached each stage, by source. */
 async function funnel(ctx, cycleId) {
   const tenantId = tenantOf(ctx);
@@ -424,4 +519,6 @@ module.exports = {
   moveStage,
   enroll,
   funnel,
+  publicForm,
+  submitPublicApplication,
 };

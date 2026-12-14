@@ -67,10 +67,6 @@ describe('SIS admissions API', () => {
     office = await makeUser('office', 'registrar');
   });
 
-  afterAll(async () => {
-    clearTenantCache();
-    if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
-  });
 
   async function cycle(seats = [{ classLevel: '1', quota: 'general', capacity: 1 }, { classLevel: '1', quota: 'rte', capacity: 1 }]) {
     const res = await as(office).post('/api/sis/admissions/cycles').send({
@@ -167,6 +163,11 @@ describe('SIS admissions API', () => {
     expect(list.body.data[0].applicant.firstName).toBe('Kiran');
     expect(list.body.stageCounts).toEqual({ enquiry: 1 });
 
+    const kiran = list.body.data[0];
+    await as(office).patch(`/api/sis/admissions/applications/${kiran._id}`).send({ followUpAt: '2020-01-01' });
+    const due = await as(office).get(`/api/sis/admissions/applications?cycleId=${c._id}&followUpDue=true`);
+    expect(due.body.data.map((a) => a._id)).toEqual([kiran._id]);
+
     await as(office).patch(`/api/sis/admissions/cycles/${c._id}`).send({ isOpen: false });
     expect((await apply(c._id)).status).toBe(400);
   });
@@ -183,6 +184,15 @@ describe('SIS admissions API', () => {
     expect(after.stageHistory.map((h) => h.to)).toEqual(['applied', 'offered']);
   });
 
+  it('turns the online form on with a fresh link, and can replace the link', async () => {
+    const c = await cycle();
+    expect(c.publicToken).toBeNull();
+    const on = await as(office).patch(`/api/sis/admissions/cycles/${c._id}`).send({ publicFormEnabled: true });
+    expect(on.body.data.publicToken).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    const again = await as(office).patch(`/api/sis/admissions/cycles/${c._id}`).send({ regeneratePublicLink: true });
+    expect(again.body.data.publicToken).not.toBe(on.body.data.publicToken);
+  });
+
   it('refuses teachers and other schools', async () => {
     const teacher = await makeUser('teach', 'teacher');
     expect((await as(teacher).get('/api/sis/admissions/applications')).status).toBe(403);
@@ -197,4 +207,77 @@ describe('SIS admissions API', () => {
     expect((await as(office).post(`/api/sis/admissions/applications/${foreignApp._id}/stage`).send({ to: 'applied' })).status).toBe(404);
     expect((await as(office).get(`/api/sis/admissions/cycles/${foreignCycle._id}/seats`)).status).toBe(404);
   });
+});
+
+describe('SIS online admission form', () => {
+  let app;
+  let AdmissionCycle;
+  let AdmissionApplication;
+  let rootA;
+
+  beforeAll(async () => {
+    await waitForMongoConnection();
+    app = require('../../../server');
+    AdmissionCycle = require('../../../models/sis/admissionCycle.model');
+    AdmissionApplication = require('../../../models/sis/admissionApplication.model');
+    await AdmissionCycle.init();
+  });
+
+  beforeEach(async () => {
+    clearTenantCache();
+    await Promise.all([AdmissionCycle.deleteMany({}), AdmissionApplication.deleteMany({})]);
+    rootA = await ensureDefaultRootAccount();
+  });
+
+  const form = { classLevel: '1', applicant: { firstName: 'Asha', lastName: 'Rao' }, guardian: { name: 'Meera Rao', phone: '98765 43210' } };
+
+  it('stays off until enabled, then files applications in the cycle’s own school', async () => {
+    const otherRoot = new mongoose.Types.ObjectId();
+    const cycle = await AdmissionCycle.create({ name: 'Web', rootAccountId: otherRoot, accountId: otherRoot, seats: [{ classLevel: '1', capacity: 10 }] });
+    expect(cycle.publicToken).toBeNull();
+
+    cycle.publicFormEnabled = true;
+    cycle.publicToken = 'tok_abcdefghijklmnopqrstu';
+    await cycle.save();
+
+    const info = await request(app).get(`/api/public/admissions/${cycle.publicToken}`).set('Host', HOST);
+    expect(info.status).toBe(200);
+    expect(info.body.data).toMatchObject({ cycleName: 'Web', classes: ['1'] });
+
+    const sent = await request(app).post(`/api/public/admissions/${cycle.publicToken}`).set('Host', HOST).send({ ...form, quota: 'rte', stage: 'enrolled' });
+    expect(sent.status).toBe(201);
+    expect(sent.body.data.applicationNumber).toBe('APP-0001');
+    const saved = await AdmissionApplication.findOne({}).lean();
+    // Filed under the cycle's school even though the request came in on another host's default school.
+    expect(String(saved.rootAccountId)).toBe(String(otherRoot));
+    expect(String(saved.rootAccountId)).not.toBe(String(rootA._id));
+    expect(saved).toMatchObject({ stage: 'applied', source: 'website', quota: 'general' });
+    expect(saved.submittedOnline.at).toBeTruthy();
+  });
+
+  it('rejects unknown or closed links, bad input, honeypot hits and floods', async () => {
+    const cycle = await AdmissionCycle.create({
+      name: 'Web', rootAccountId: rootA._id, accountId: rootA._id, seats: [{ classLevel: '1', capacity: 10 }], publicFormEnabled: true, publicToken: 'tok_zyxwvutsrqponmlkjihg',
+    });
+    expect((await request(app).get('/api/public/admissions/tok_nope_nope_nope_nope').set('Host', HOST)).status).toBe(404);
+
+    const bad = await request(app).post(`/api/public/admissions/${cycle.publicToken}`).set('Host', HOST).send({ classLevel: '9', applicant: {}, guardian: { phone: '12' } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.message).toMatch(/first name.*class from the list.*Parent's name.*phone/i);
+
+    expect((await request(app).post(`/api/public/admissions/${cycle.publicToken}`).set('Host', HOST).send({ ...form, website: 'spam.example' })).status).toBe(400);
+
+    for (let i = 0; i < 5; i += 1) {
+      expect((await request(app).post(`/api/public/admissions/${cycle.publicToken}`).set('Host', HOST).send(form)).status).toBe(201);
+    }
+    expect((await request(app).post(`/api/public/admissions/${cycle.publicToken}`).set('Host', HOST).send(form)).status).toBe(429);
+
+    await AdmissionCycle.updateOne({ _id: cycle._id }, { isOpen: false });
+    expect((await request(app).post(`/api/public/admissions/${cycle.publicToken}`).set('Host', HOST).send({ ...form, guardian: { name: 'X', phone: '9000000000' } })).status).toBe(404);
+  });
+});
+
+afterAll(async () => {
+  clearTenantCache();
+  if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
 });

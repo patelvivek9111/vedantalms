@@ -1,5 +1,7 @@
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const transcriptIssuance = require('../services/transcriptIssuance.service');
+const admissions = require('../services/sis/admissions.service');
 
 const router = express.Router();
 
@@ -17,6 +19,48 @@ router.get('/transcript/verify/:hash', async (req, res) => {
       message: err.message,
       code: err.code,
     });
+  }
+});
+
+/**
+ * Online admission form (no auth). The token in the link picks the school and intake.
+ * GET  /api/public/admissions/:token  → what the form needs
+ * POST /api/public/admissions/:token  → submit an application
+ */
+const admissionFormLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.ADMISSION_FORM_MAX || '10', 10),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many submissions. Please try again later.' },
+  // Same switch as the API limits in server.js: on in production, off in dev/test unless asked for.
+  skip: () =>
+    process.env.NODE_ENV === 'production'
+      ? process.env.DISABLE_RATE_LIMIT === 'true'
+      : process.env.ENFORCE_RATE_LIMIT_IN_DEV !== 'true',
+});
+
+function publicError(res, err) {
+  if (err.status) return res.status(err.status).json({ success: false, message: err.message, code: err.code });
+  if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: 'Please check the details and try again.' });
+  console.error('Public admission form failed:', err.message);
+  return res.status(500).json({ success: false, message: 'Something went wrong' });
+}
+
+router.get('/admissions/:token', async (req, res) => {
+  try {
+    return res.json({ success: true, data: await admissions.publicForm(req.params.token) });
+  } catch (err) {
+    return publicError(res, err);
+  }
+});
+
+router.post('/admissions/:token', admissionFormLimiter, async (req, res) => {
+  try {
+    const data = await admissions.submitPublicApplication(req.params.token, req.body, { ip: req.ip });
+    return res.status(201).json({ success: true, data });
+  } catch (err) {
+    return publicError(res, err);
   }
 });
 

@@ -27,6 +27,10 @@ const admissionCycleSchema = new mongoose.Schema(
     applicationPrefix: { type: String, default: 'APP-', trim: true, maxlength: 24 },
     /** Prefix for admission numbers given at enrolment, e.g. "2027/". Blank means "ADM-". */
     admissionNumberPrefix: { type: String, default: '', trim: true, maxlength: 24 },
+    /** Online application form: off until the school turns it on; the link carries publicToken. */
+    publicFormEnabled: { type: Boolean, default: false },
+    publicToken: { type: String, default: null },
+    publicFormIntro: { type: String, default: '', trim: true, maxlength: 2000 },
     seats: { type: [seatSchema], default: [] },
     /** Documents every applicant must hand in before an offer. */
     requiredDocuments: { type: [String], default: ['birth_certificate', 'photo', 'address_proof'] },
@@ -37,6 +41,7 @@ const admissionCycleSchema = new mongoose.Schema(
 
 admissionCycleSchema.plugin(tenantScopePlugin, { optionalOnRead: false, skipDefaultIndexes: true });
 admissionCycleSchema.index({ rootAccountId: 1, name: 1 }, { unique: true });
+admissionCycleSchema.index({ publicToken: 1 }, { unique: true, partialFilterExpression: { publicToken: { $type: 'string' } } });
 
 admissionCycleSchema.statics.QUOTAS = QUOTAS;
 

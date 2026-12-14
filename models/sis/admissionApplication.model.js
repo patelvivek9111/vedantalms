@@ -104,6 +104,11 @@ const admissionApplicationSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    /** Set when the family applied through the online form. */
+    submittedOnline: {
+      at: { type: Date, default: null },
+      ip: { type: String, default: '' },
+    },
     studentRecordId: { type: mongoose.Schema.Types.ObjectId, ref: 'StudentRecord', default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },

@@ -71,6 +71,9 @@ export type Cycle = {
   admissionNumberPrefix?: string;
   seats: Seat[];
   requiredDocuments: string[];
+  publicFormEnabled?: boolean;
+  publicToken?: string | null;
+  publicFormIntro?: string;
 };
 
 export type SeatRow = Seat & { taken: number; pipeline: number; available: number };
@@ -98,7 +101,7 @@ export type Application = {
 export const admissionsApi = {
   cycles: () => registrarGet<{ data: Cycle[] }>('/api/sis/admissions/cycles'),
   createCycle: (body: Partial<Cycle>) => registrarPost<{ data: Cycle }>('/api/sis/admissions/cycles', body),
-  updateCycle: (id: string, body: Partial<Cycle>) => registrarPatch<{ data: Cycle }>(`/api/sis/admissions/cycles/${id}`, body),
+  updateCycle: (id: string, body: Partial<Cycle> & { regeneratePublicLink?: boolean }) => registrarPatch<{ data: Cycle }>(`/api/sis/admissions/cycles/${id}`, body),
   seats: (id: string) => registrarGet<{ data: { cycle: Cycle; seats: SeatRow[] } }>(`/api/sis/admissions/cycles/${id}/seats`),
   list: (params: Record<string, string | number | undefined>) =>
     registrarGet<{ data: Application[]; stageCounts: Record<string, number>; pagination: { total: number; totalPages: number } }>(

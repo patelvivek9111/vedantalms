@@ -26,6 +26,7 @@ export function RegistrarAdmissions() {
   const [rows, setRows] = useState<Application[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [stage, setStage] = useState<string>('');
+  const [dueOnly, setDueOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [panel, setPanel] = useState<'none' | 'enquiry' | 'cycle'>('none');
@@ -47,7 +48,13 @@ export function RegistrarAdmissions() {
     if (!cycleId) return;
     try {
       const [list, matrix] = await Promise.all([
-        admissionsApi.list({ cycleId, stage: stage || undefined, search: search.trim() || undefined, limit: 100 }),
+        admissionsApi.list({
+          cycleId,
+          stage: stage || undefined,
+          search: search.trim() || undefined,
+          followUpDue: dueOnly ? 'true' : undefined,
+          limit: 100,
+        }),
         admissionsApi.seats(cycleId),
       ]);
       setRows(list.data);
@@ -57,7 +64,7 @@ export function RegistrarAdmissions() {
       setError(errorMessage(err, 'Could not load applications'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cycleId, stage]);
+  }, [cycleId, stage, dueOnly]);
 
   useEffect(() => {
     void loadCycles();
@@ -229,6 +236,10 @@ export function RegistrarAdmissions() {
             <button type="submit" className={ru.btnSecondary}>
               Search
             </button>
+            <label className="flex shrink-0 items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300">
+              <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
+              Follow-ups due
+            </label>
           </form>
           <ul className={ru.list}>
             {rows.map((a) => (
@@ -238,6 +249,9 @@ export function RegistrarAdmissions() {
                   <div className={ru.muted}>
                     {a.applicationNumber} · Class {a.classLevel} · {QUOTA_LABELS[a.quota] || a.quota}
                     {a.guardian?.phone ? ` · ${a.guardian.phone}` : ''}
+                    {a.followUpAt && !['enrolled', 'rejected', 'withdrawn'].includes(a.stage)
+                      ? ` · follow up ${new Date(a.followUpAt).toLocaleDateString()}`
+                      : ''}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
@@ -264,7 +278,10 @@ function CycleEditor({ cycle, onSaved, onNew }: { cycle?: Cycle; onSaved: (c: Cy
   const [appPrefix, setAppPrefix] = useState(cycle?.applicationPrefix || 'APP-');
   const [admPrefix, setAdmPrefix] = useState(cycle?.admissionNumberPrefix || '');
   const [seats, setSeats] = useState<Seat[]>(cycle?.seats || []);
+  const [publicForm, setPublicForm] = useState(Boolean(cycle?.publicFormEnabled));
+  const [intro, setIntro] = useState(cycle?.publicFormIntro || '');
   const [error, setError] = useState('');
+  const publicLink = cycle?.publicToken ? `${window.location.origin}/apply/${cycle.publicToken}` : '';
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -274,6 +291,8 @@ function CycleEditor({ cycle, onSaved, onNew }: { cycle?: Cycle; onSaved: (c: Cy
       isOpen,
       applicationPrefix: appPrefix,
       admissionNumberPrefix: admPrefix,
+      publicFormEnabled: publicForm,
+      publicFormIntro: intro,
       seats: seats.filter((s) => s.classLevel.trim()).map((s) => ({ ...s, capacity: Number(s.capacity) || 0 })),
     };
     try {
@@ -314,6 +333,43 @@ function CycleEditor({ cycle, onSaved, onNew }: { cycle?: Cycle; onSaved: (c: Cy
           <input type="checkbox" checked={isOpen} onChange={(e) => setIsOpen(e.target.checked)} />
           Open for enquiries
         </label>
+      </div>
+      <div className={ru.cardMuted}>
+        <label className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-100">
+          <input type="checkbox" checked={publicForm} onChange={(e) => setPublicForm(e.target.checked)} />
+          Online application form
+        </label>
+        <p className={`${ru.muted} mt-1`}>Families apply from a link you share on your website or WhatsApp. Applications arrive here as Applied.</p>
+        {publicForm && (
+          <>
+            <label className={`${ru.label} mt-2`}>
+              Message at the top of the form
+              <textarea className={`${ru.input} min-h-[60px]`} value={intro} onChange={(e) => setIntro(e.target.value)} />
+            </label>
+            {publicLink ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                <code className="break-all rounded bg-white px-2 py-1 dark:bg-slate-900">{publicLink}</code>
+                <button type="button" className={ru.btnGhost} onClick={() => void navigator.clipboard?.writeText(publicLink)}>
+                  Copy link
+                </button>
+                {cycle && (
+                  <button
+                    type="button"
+                    className={ru.btnGhost}
+                    onClick={async () => {
+                      const res = await admissionsApi.updateCycle(cycle._id, { regeneratePublicLink: true });
+                      onSaved(res.data);
+                    }}
+                  >
+                    Replace link
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className={`${ru.muted} mt-2`}>Save to get the link.</p>
+            )}
+          </>
+        )}
       </div>
       <div>
         <div className={ru.sectionTitle}>Seats per class and quota</div>
