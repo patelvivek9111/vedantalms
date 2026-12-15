@@ -34,6 +34,7 @@ const STUDENT_FIELDS = [
   'contact',
   'address',
   'medical',
+  'govt',
   'previousSchool',
 ];
 const GUARDIAN_FIELDS = ['firstName', 'lastName', 'phone', 'alternatePhone', 'email', 'occupation', 'preferredLanguage'];
@@ -47,7 +48,7 @@ const LINK_FIELDS = [
   'isFeePayer',
   'custodyNote',
 ];
-const NESTED_FIELDS = new Set(['ids', 'contact', 'address', 'medical']);
+const NESTED_FIELDS = new Set(['ids', 'contact', 'address', 'medical', 'govt']);
 
 function httpError(status, message, code) {
   const err = new Error(message);

@@ -1,0 +1,36 @@
+const mongoose = require('mongoose');
+const { tenantScopePlugin } = require('../plugins/tenantScope.plugin');
+
+/**
+ * The school's own official details: codes for government returns and the letterhead
+ * for certificates. One per school.
+ */
+const schoolProfileSchema = new mongoose.Schema(
+  {
+    name: { type: String, default: '', trim: true, maxlength: 200 },
+    nameRegional: { type: String, default: '', trim: true, maxlength: 300 },
+    address: { type: String, default: '', trim: true, maxlength: 500 },
+    district: { type: String, default: '', trim: true, maxlength: 120 },
+    block: { type: String, default: '', trim: true, maxlength: 120 },
+    state: { type: String, default: '', trim: true, maxlength: 120 },
+    pincode: { type: String, default: '', trim: true, maxlength: 12 },
+    phone: { type: String, default: '', trim: true, maxlength: 40 },
+    email: { type: String, default: '', trim: true, lowercase: true, maxlength: 200 },
+    website: { type: String, default: '', trim: true, maxlength: 200 },
+    udiseCode: { type: String, default: '', trim: true, match: [/^(\d{11})?$/, 'The UDISE+ code is 11 digits'] },
+    board: { type: String, enum: ['cbse', 'icse', 'state', 'other'], default: 'cbse' },
+    affiliationNumber: { type: String, default: '', trim: true, maxlength: 20 },
+    schoolCode: { type: String, default: '', trim: true, maxlength: 20 },
+    management: { type: String, default: '', trim: true, maxlength: 80 },
+    recognitionNumber: { type: String, default: '', trim: true, maxlength: 80 },
+    principalName: { type: String, default: '', trim: true, maxlength: 120 },
+    /** Small image as a data: URL, used on certificates. */
+    logo: { type: String, default: '', maxlength: 300000 },
+  },
+  { timestamps: true }
+);
+
+schoolProfileSchema.plugin(tenantScopePlugin, { optionalOnRead: false, skipDefaultIndexes: true });
+schoolProfileSchema.index({ rootAccountId: 1 }, { unique: true });
+
+module.exports = mongoose.model('SchoolProfile', schoolProfileSchema);
