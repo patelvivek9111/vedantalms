@@ -37,6 +37,7 @@ beforeAll(async () => {
   models = {};
   for (const m of ['staffRecord', 'staffAttendance', 'staffLeave', 'appraisal', 'hrSettings']) models[m] = require(`../../../models/hr/${m}.model`);
   for (const m of ['payrollSettings', 'salaryStructure', 'payrollRun', 'payslip']) models[m] = require(`../../../models/payroll/${m}.model`);
+  for (const m of ['ledgerAccount', 'journalEntry', 'accountsSettings']) models[m] = require(`../../../models/accounts/${m}.model`);
   models.counter = require('../../../models/sis/sisCounter.model');
   await Promise.all(Object.values(models).map((m) => m.init()));
 });
@@ -133,6 +134,13 @@ describe('Payroll', () => {
     const admin = as(u.admin.token);
     expect((await admin.post(`/api/hr/payroll/runs/${runId}/lock`)).status).toBe(200);
     expect((await acc.patch(`/api/hr/payroll/payslips/${ts._id}`).send({ note: 'x' })).status).toBe(409);
+    // Locking posts the month to the books: salaries and employer share as expenses, net pay and deductions as dues.
+    const pj = await models.journalEntry.findOne({ rootAccountId: rootA._id, 'source.type': 'payroll' }).lean();
+    expect(pj.lines.reduce((s2, l) => s2 + l.debit, 0)).toBe(pj.lines.reduce((s2, l) => s2 + l.credit, 0));
+    expect(pj.date.toISOString().slice(0, 10)).toBe('2026-11-30');
+    const payable = await models.ledgerAccount.findOne({ rootAccountId: rootA._id, key: 'salary_payable' }).lean();
+    const lockedRun = (await acc.get(`/api/hr/payroll/runs/${runId}`)).body.data.run;
+    expect(pj.lines.find((l) => String(l.accountId) === String(payable._id)).credit).toBe(lockedRun.totals.net);
     expect((await acc.post('/api/hr/payroll/runs').send({ month: '2026-11' })).status).toBe(409);
     expect((await acc.post('/api/hr/payroll/structures').send({ staffId: t._id, effectiveFrom: '2026-11', components: sug.body.data })).status).toBe(409);
 
@@ -150,5 +158,7 @@ describe('Payroll', () => {
     expect(mine.body.data).toHaveLength(1);
     expect(mine.body.data[0].staff.bankAccount).toBe('••••9012');
     expect((await acc.post(`/api/hr/payroll/runs/${runId}/paid`).send({ paidOn: '2026-12-01', reference: 'UTR1' })).body.data.status).toBe('paid');
+    const sp = await models.journalEntry.findOne({ rootAccountId: rootA._id, 'source.type': 'salary_payment' }).lean();
+    expect(sp.total).toBe(lockedRun.totals.net);
   });
 });

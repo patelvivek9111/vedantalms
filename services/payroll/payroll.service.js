@@ -392,9 +392,7 @@ async function lockRun(ctx, id) {
   const run = await PayrollRun.findOneAndUpdate({ rootAccountId: tenantId, _id: oid(id, 'payroll'), status: 'draft' }, { $set: { status: 'locked', lockedBy: ctx.actorId, lockedAt: new Date() } }, { new: true }).lean();
   if (!run) throw httpError(409, 'This payroll is not a draft');
   await audit(ctx, tenantId, 'payroll.run', run._id, 'payroll.run.locked', run.totals, 'warning');
-  Promise.resolve()
-    .then(() => require('../accounts/posting.service').postPayroll(tenantId, run, ctx.actorId))
-    .catch((err) => console.error('Payroll posting failed:', err.message));
+  await require('../accounts/posting.service').postPayroll(tenantId, run);
   return run;
 }
 
@@ -408,9 +406,7 @@ async function markPaid(ctx, id, { paidOn, reference } = {}) {
   run.paymentRef = String(reference || '').slice(0, 120);
   await run.save();
   await audit(ctx, tenantId, 'payroll.run', run._id, 'payroll.run.paid', { reference: run.paymentRef }, 'warning');
-  Promise.resolve()
-    .then(() => require('../accounts/posting.service').postSalaryPayment(tenantId, run.toObject(), ctx.actorId))
-    .catch((err) => console.error('Salary payment posting failed:', err.message));
+  await require('../accounts/posting.service').postSalaryPayment(tenantId, run.toObject());
   return run.toObject();
 }
 

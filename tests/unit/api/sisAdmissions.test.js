@@ -277,6 +277,10 @@ describe('SIS online admission form', () => {
   });
 });
 
+afterEach(async () => {
+  if (mongoose.connection.readyState === 1) await require('../../../models/user.model').deleteMany({ email: /@sisadmissions\.example\.com$/i });
+});
+
 afterAll(async () => {
   clearTenantCache();
   if (mongoose.connection.readyState !== 0) await mongoose.disconnect();

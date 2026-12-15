@@ -69,7 +69,11 @@ describe('SIS people API', () => {
     tokens.office = (await makeUser('office', 'registrar')).token;
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
+  if (mongoose.connection.readyState === 1) await User.deleteMany({ email: /@sispeople\.example\.com$/i });
+});
+
+afterAll(async () => {
     clearTenantCache();
     if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
   });

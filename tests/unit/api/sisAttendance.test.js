@@ -63,6 +63,10 @@ beforeEach(async () => {
   u.student = await makeUser('studentuser', 'student');
 });
 
+afterEach(async () => {
+  if (mongoose.connection.readyState === 1) await User.deleteMany({ email: /@sisattend\.example\.com$/i });
+});
+
 afterAll(async () => {
   clearTenantCache();
   if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
