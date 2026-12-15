@@ -47,6 +47,11 @@ beforeEach(async () => {
   u.teacher = await makeUser('teacher', 'teacher');
 });
 
+// Leave no staff behind: other suites list every teacher in the school.
+afterEach(async () => {
+  if (mongoose.connection.readyState === 1) await User.deleteMany({ email: /@sisgovt\.example\.com$/i });
+});
+
 afterAll(async () => {
   clearTenantCache();
   if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
