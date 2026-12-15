@@ -168,7 +168,7 @@ describe('Counsellors and nurses', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Staff duties' }));
     fireEvent.click(await screen.findByLabelText('Counsellor: Priya T'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(axPut).toHaveBeenCalledWith('/api/sis/welfare/staff', { counsellorIds: ['u1'], nurseIds: [] }, { headers: {} }));
+    await waitFor(() => expect(axPut).toHaveBeenCalledWith('/api/sis/welfare/staff', { counsellorIds: ['u1'], nurseIds: [], librarianIds: [], wardenIds: [] }, { headers: {} }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
   });
 });
