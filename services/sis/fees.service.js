@@ -874,6 +874,7 @@ const tallyDate = (d) => new Date(d).toISOString().slice(0, 10).replace(/-/g, ''
 async function tallyExport(ctx, { from, to, format = 'xml' } = {}) {
   const tenantId = tenantOf(ctx);
   if (!from || !to) throw httpError(400, 'Choose the dates to export');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(to))) throw httpError(400, 'Dates must look like 2027-04-01');
   const payments = await FeePayment.find({ rootAccountId: tenantId, status: 'valid', paidOn: { $gte: day(from), $lte: day(to) } }).sort({ paidOn: 1, receiptNumber: 1 }).lean();
   const settings = (await FeeSettings.findOne({ rootAccountId: tenantId }).lean()) || {};
   const heads = await FeeHead.find({ rootAccountId: tenantId }).lean();

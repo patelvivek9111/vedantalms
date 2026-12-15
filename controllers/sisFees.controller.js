@@ -61,7 +61,10 @@ exports.tally = async (req, res) => {
     const out = await fees.tallyExport(ctxFrom(req), req.query);
     res.setHeader('Content-Type', `${out.contentType}; charset=utf-8`);
     res.setHeader('Content-Disposition', `attachment; filename="${out.filename}"`);
-    res.send(out.body);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // A file download (XML or CSV attachment, never rendered as HTML); values are escaped by the exporter.
+    // nosemgrep: javascript.express.security.audit.xss.direct-response-write.direct-response-write
+    res.send(Buffer.from(out.body, 'utf8'));
   } catch (err) {
     fail(res, req, err);
   }
