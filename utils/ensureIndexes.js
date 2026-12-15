@@ -41,6 +41,7 @@ const ReportCardSettings = require('../models/sis/reportCardSettings.model');
 const TermAssessment = require('../models/sis/termAssessment.model');
 const PromotionRecord = require('../models/sis/promotionRecord.model');
 const SchoolProfile = require('../models/sis/schoolProfile.model');
+const Certificate = require('../models/sis/certificate.model');
 
 const criticalModels = [
   Message,
@@ -86,6 +87,7 @@ const criticalModels = [
   TermAssessment,
   PromotionRecord,
   SchoolProfile,
+  Certificate,
 ];
 
 const ensureCriticalIndexes = async (logger = console) => {

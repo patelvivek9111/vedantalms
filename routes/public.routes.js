@@ -23,6 +23,31 @@ router.get('/transcript/verify/:hash', async (req, res) => {
 });
 
 /**
+ * Certificate check behind the QR code (no auth).
+ * GET /api/public/certificates/verify/:code
+ */
+const verifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.CERT_VERIFY_MAX || '60', 10),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many checks. Please try again later.' },
+  skip: () =>
+    process.env.NODE_ENV === 'production'
+      ? process.env.DISABLE_RATE_LIMIT === 'true'
+      : process.env.ENFORCE_RATE_LIMIT_IN_DEV !== 'true',
+});
+
+router.get('/certificates/verify/:code', verifyLimiter, async (req, res) => {
+  try {
+    const data = await require('../services/sis/certificates.service').verify(req.params.code);
+    return res.json({ success: true, data });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, message: err.status ? err.message : 'Something went wrong', code: err.code });
+  }
+});
+
+/**
  * Online admission form (no auth). The token in the link picks the school and intake.
  * GET  /api/public/admissions/:token  → what the form needs
  * POST /api/public/admissions/:token  → submit an application
