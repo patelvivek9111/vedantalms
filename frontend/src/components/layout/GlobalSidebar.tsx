@@ -54,10 +54,14 @@ const getNavItems = (userRole: string, institutionMode?: string) => {
     ];
   }
 
-  // Add admin-specific items
+  // Institution admins: admin tools only. Courses and Calendar stay reachable by URL
+  // (/courses, /calendar, /admin/courses) but are left off the dock to keep it short.
+  // Dashboard stays because /dashboard is the admin home (AdminDashboard).
   if (userRole === 'admin') {
     return [
-      ...baseItems,
+      { label: 'Account', icon: User, to: '/account' },
+      { label: 'Dashboard', icon: Gauge, to: '/dashboard' },
+      { label: 'Inbox', icon: Inbox, to: '/inbox' },
       { label: 'Users', icon: Users, to: '/admin/users' },
       { label: 'Office', icon: FileText, to: '/registrar' },
       { label: 'Settings', icon: Settings, to: '/admin/settings' },
