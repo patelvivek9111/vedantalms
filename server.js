@@ -640,6 +640,7 @@ app.use('/api/sis', require('./routes/sisTransport.routes'));
 app.use('/api/sis', require('./routes/sisCampus.routes'));
 app.use('/api/sis', require('./routes/sisInsights.routes'));
 app.use('/api/sis', require('./routes/sisWebhooks.routes'));
+app.use('/api/hr', require('./routes/hr.routes'));
 app.use('/api/parent', require('./routes/parent.routes'));
 app.use('/api/fees', require('./routes/fees.routes'));
 app.use('/api/sis', require('./routes/sisClasses.routes'));

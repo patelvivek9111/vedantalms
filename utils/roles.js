@@ -50,8 +50,8 @@ const PRE_RELEASE_ROLES = Object.freeze(['accountant', 'parent']);
 /** API path prefixes a pre-release role may call. */
 const PRE_RELEASE_ALLOWED_PREFIXES = Object.freeze(['/api/auth', '/api/notifications']);
 
-/** Extra prefixes per role, as each role's own app ships. Parents get only the parent app API; accountants the fees desk and the money side of school insights. */
-const PRE_RELEASE_ROLE_PREFIXES = Object.freeze({ parent: Object.freeze(['/api/parent']), accountant: Object.freeze(['/api/fees', '/api/sis/insights']) });
+/** Extra prefixes per role, as each role's own app ships. Parents get only the parent app API; accountants the fees desk, the money side of school insights, payroll and the books. */
+const PRE_RELEASE_ROLE_PREFIXES = Object.freeze({ parent: Object.freeze(['/api/parent']), accountant: Object.freeze(['/api/fees', '/api/sis/insights', '/api/hr', '/api/accounts']) });
 
 /**
  * Extra duties a school admin can switch on for a person. They never create a new role.

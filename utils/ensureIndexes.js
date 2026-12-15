@@ -64,6 +64,11 @@ const PurchaseRequest = require('../models/sis/purchaseRequest.model');
 const SavedReport = require('../models/sis/savedReport.model');
 const WebhookEndpoint = require('../models/sis/webhookEndpoint.model');
 const WebhookDelivery = require('../models/sis/webhookDelivery.model');
+const StaffRecord = require('../models/hr/staffRecord.model');
+const StaffAttendance = require('../models/hr/staffAttendance.model');
+const StaffLeave = require('../models/hr/staffLeave.model');
+const Appraisal = require('../models/hr/appraisal.model');
+const HrSettings = require('../models/hr/hrSettings.model');
 
 const criticalModels = [
   Message,
@@ -131,6 +136,11 @@ const criticalModels = [
   SavedReport,
   WebhookEndpoint,
   WebhookDelivery,
+  StaffRecord,
+  StaffAttendance,
+  StaffLeave,
+  Appraisal,
+  HrSettings,
   ExamForm,
 ];
 
