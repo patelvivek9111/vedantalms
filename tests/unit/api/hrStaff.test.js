@@ -84,8 +84,12 @@ describe('Staff records', () => {
     expect((await as(u.other.token).get(`/api/hr/staff/${id}`)).status).toBe(403);
     expect((await as(u.other.token).get('/api/hr/staff')).status).toBe(403);
     expect((await as(u.parent.token).get('/api/hr/staff')).status).toBe(403);
+    // Other suites may leave staff logins behind in the shared school, so count what is there.
+    const staffLogins = await User.countDocuments({ rootAccountId: rootA._id, role: { $in: ['admin', 'registrar', 'accountant', 'teacher'] } }).setOptions({ skipTenantScope: true });
+    const linked = await models.staffRecord.countDocuments({ rootAccountId: rootA._id, userId: { $ne: null } });
     const fill = await off.post('/api/hr/staff/from-logins');
-    expect(fill.body.data.added).toBe(4);
+    expect(fill.body.data.added).toBe(staffLogins - linked);
+    expect(fill.body.data.added).toBeGreaterThanOrEqual(4);
     expect((await off.post('/api/hr/staff/from-logins')).body.data.added).toBe(0);
     const doc = await off.post(`/api/hr/staff/${id}/documents`).send({ type: 'PAN card', status: 'verified' });
     expect(doc.body.data.documents).toEqual([expect.objectContaining({ type: 'PAN card', status: 'verified' })]);
