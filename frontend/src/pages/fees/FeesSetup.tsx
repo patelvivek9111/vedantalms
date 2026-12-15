@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { OpeningDues } from './OpeningDues';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { currentAcademicYear } from '../registrar/timetableApi';
@@ -22,6 +23,7 @@ export function FeesSetup({ canWrite }: { canWrite: boolean }) {
       <Structures heads={heads} canWrite={canWrite} />
       <Siblings canWrite={canWrite} />
       <SettingsForm canWrite={canWrite} />
+      {canWrite && <OpeningDues />}
     </div>
   );
 }

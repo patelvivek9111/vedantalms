@@ -14,6 +14,7 @@ type ImportRow = {
 };
 type ImportResult = {
   dryRun: boolean;
+  columns?: { understood: string[]; leftOut: string[] };
   summary: { rows: number; create: number; update: number; errors: number; guardians: number };
   results?: { created: number; updated: number; guardiansLinked: number; failed: number };
   rows: ImportRow[];
@@ -58,8 +59,36 @@ export async function fileToCsvText(file: File): Promise<string> {
   return lines.join('\n');
 }
 
+/** Fields a left-out column can be pointed at. */
+const MAP_FIELDS: [string, string][] = [
+  ['admission_number', 'Admission number'],
+  ['first_name', 'First name (or full name)'],
+  ['last_name', 'Last name'],
+  ['date_of_birth', 'Date of birth'],
+  ['class', 'Class'],
+  ['section', 'Section'],
+  ['roll_number', 'Roll number'],
+  ['house', 'House'],
+  ['category', 'Category'],
+  ['blood_group', 'Blood group'],
+  ['admission_date', 'Admission date'],
+  ['phone', 'Student phone'],
+  ['address', 'Address'],
+  ['guardian1_name', 'Mother or guardian name'],
+  ['guardian1_phone', 'Mother or guardian phone'],
+  ['guardian2_name', 'Father name'],
+  ['guardian2_phone', 'Father phone'],
+];
+const SOURCES: [string, string][] = [
+  ['mysl8te', 'Our template or any spreadsheet'],
+  ['fedena', 'Fedena student export'],
+  ['entab', 'Entab CampusCare student master'],
+];
+
 export function RegistrarRecordsImport({ onDone }: { onDone: () => void }) {
   const [csvText, setCsvText] = useState('');
+  const [source, setSource] = useState('mysl8te');
+  const [mapping, setMapping] = useState<Record<string, string>>({});
   const [fileName, setFileName] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +98,11 @@ export function RegistrarRecordsImport({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError('');
     try {
-      const res = await registrarPost<{ data: ImportResult }>('/api/sis/students/import', { csvText, dryRun });
+      const map = Object.fromEntries(Object.entries(mapping).filter(([, v]) => v));
+      const body: Record<string, unknown> = { csvText, dryRun };
+      if (source !== 'mysl8te') body.source = source;
+      if (Object.keys(map).length) body.mapping = map;
+      const res = await registrarPost<{ data: ImportResult }>('/api/sis/students/import', body);
       setResult(res.data);
       if (!dryRun) onDone();
     } catch (err) {
@@ -102,6 +135,23 @@ export function RegistrarRecordsImport({ onDone }: { onDone: () => void }) {
         student, filling only the cells that are not blank. Up to two guardians per row; a guardian with the same phone
         number is shared between siblings. Dates are DD/MM/YYYY.
       </p>
+      <label className={`${ru.label} mb-3 max-w-xs`}>
+        Coming from
+        <select
+          className={ru.select}
+          value={source}
+          onChange={(e) => {
+            setSource(e.target.value);
+            setResult(null);
+          }}
+        >
+          {SOURCES.map(([v, t]) => (
+            <option key={v} value={v}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="flex flex-wrap items-center gap-2">
         <label className={ru.btnSecondary}>
           Choose file
@@ -149,6 +199,40 @@ export function RegistrarRecordsImport({ onDone }: { onDone: () => void }) {
                 }.`
               : `${result.summary.rows} rows: ${result.summary.create} new, ${result.summary.update} to update, ${result.summary.errors} with problems, ${result.summary.guardians} guardians. Rows with problems are skipped.`}
           </div>
+          {result.dryRun && result.columns && result.columns.leftOut.length > 0 && (
+            <div className={ru.cardMuted}>
+              <p className="text-sm">
+                These columns were not used: <strong>{result.columns.leftOut.join(', ')}</strong>. If one of them holds something we need, pick it
+                below and check the file again.
+              </p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                {result.columns.leftOut.slice(0, 30).map((col) => {
+                  const current = Object.entries(mapping).find(([, v]) => v === col)?.[0] || '';
+                  return (
+                    <label key={col} className={ru.label}>
+                      {col}
+                      <select
+                        className={ru.select}
+                        value={current}
+                        onChange={(e) => {
+                          const next = Object.fromEntries(Object.entries(mapping).filter(([, v]) => v !== col));
+                          if (e.target.value) next[e.target.value] = col;
+                          setMapping(next);
+                        }}
+                      >
+                        <option value="">Leave out</option>
+                        {MAP_FIELDS.map(([k, t]) => (
+                          <option key={k} value={k}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {result.rows.some((r) => r.errors.length) && (
             <ul className={ru.list}>
               {result.rows
