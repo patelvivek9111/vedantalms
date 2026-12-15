@@ -69,6 +69,16 @@ const StaffAttendance = require('../models/hr/staffAttendance.model');
 const StaffLeave = require('../models/hr/staffLeave.model');
 const Appraisal = require('../models/hr/appraisal.model');
 const HrSettings = require('../models/hr/hrSettings.model');
+const PayrollSettings = require('../models/payroll/payrollSettings.model');
+const SalaryStructure = require('../models/payroll/salaryStructure.model');
+const PayrollRun = require('../models/payroll/payrollRun.model');
+const Payslip = require('../models/payroll/payslip.model');
+const LedgerAccount = require('../models/accounts/ledgerAccount.model');
+const JournalEntry = require('../models/accounts/journalEntry.model');
+const Expense = require('../models/accounts/expense.model');
+const Budget = require('../models/accounts/budget.model');
+const BankStatementLine = require('../models/accounts/bankStatementLine.model');
+const AccountsSettings = require('../models/accounts/accountsSettings.model');
 
 const criticalModels = [
   Message,
@@ -141,6 +151,16 @@ const criticalModels = [
   StaffLeave,
   Appraisal,
   HrSettings,
+  PayrollSettings,
+  SalaryStructure,
+  PayrollRun,
+  Payslip,
+  LedgerAccount,
+  JournalEntry,
+  Expense,
+  Budget,
+  BankStatementLine,
+  AccountsSettings,
   ExamForm,
 ];
 
