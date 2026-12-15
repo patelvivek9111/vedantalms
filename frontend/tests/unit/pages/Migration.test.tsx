@@ -89,3 +89,18 @@ describe('Webhooks', () => {
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/api/sis/webhooks/w1', { active: false }));
   });
 });
+
+describe('OneRoster download', () => {
+  it('asks for guardians and contact details only when ticked', async () => {
+    const axios = (await import('axios')).default as unknown as { get: ReturnType<typeof vi.fn> };
+    axios.get.mockResolvedValue({ data: new Blob(['zip']) });
+    const url = vi.fn(() => 'blob:x');
+    Object.assign(URL, { createObjectURL: url, revokeObjectURL: vi.fn() });
+    const { OneRosterExport } = await import('@/pages/registrar/Webhooks');
+    render(<OneRosterExport />);
+    fireEvent.click(screen.getByLabelText('Include parents and guardians'));
+    fireEvent.click(screen.getByRole('button', { name: 'Download OneRoster file' }));
+    await waitFor(() => expect(axios.get).toHaveBeenCalled());
+    expect(axios.get.mock.calls[0][0]).toBe('/api/sis/oneroster.zip?guardians=1&contact=0');
+  });
+});

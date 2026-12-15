@@ -191,4 +191,49 @@ export function Webhooks() {
   );
 }
 
+/** Download the school's classes and people as a OneRoster 1.2 file, for rostering other learning tools. */
+export function OneRosterExport() {
+  const [guardians, setGuardians] = useState(false);
+  const [contact, setContact] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const q = new URLSearchParams({ guardians: guardians ? '1' : '0', contact: contact ? '1' : '0' });
+      const res = await axios.get(registrarUrl(`/api/sis/oneroster.zip?${q}`), { headers: registrarAuthHeaders(), responseType: 'blob' });
+      const url = URL.createObjectURL(res.data as Blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'oneroster.zip';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not make the file'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className={`${ru.card} space-y-2`} aria-label="OneRoster export">
+      <h3 className={ru.cardTitle}>OneRoster file</h3>
+      <p className={`${ru.muted} text-sm`}>
+        Many learning apps can set up their classes from a OneRoster file. This one holds this year’s classes, subjects, teachers and students. Dates of birth, category, health and ID numbers are
+        never included. Every download is recorded.
+      </p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={guardians} onChange={(e) => setGuardians(e.target.checked)} /> Include parents and guardians
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} /> Include email addresses and phone numbers
+      </label>
+      {error && <p className={ru.alertError}>{error}</p>}
+      <button type="button" className={ru.btnSecondary} disabled={busy} onClick={download}>
+        {busy ? 'Making the file…' : 'Download OneRoster file'}
+      </button>
+    </section>
+  );
+}
+
 export default Webhooks;

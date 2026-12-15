@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { Webhooks } from './Webhooks';
+import { OneRosterExport, Webhooks } from './Webhooks';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import InstitutionGradingPolicyTab from '../../components/admin/InstitutionGradingPolicyTab';
@@ -36,7 +36,7 @@ const PANELS: { id: Panel; label: string }[] = [
   { id: 'sis', label: 'SIS schedule' },
   { id: 'holds', label: 'Hold defaults' },
   { id: 'integrations', label: 'Integrations' },
-  { id: 'webhooks', label: 'Webhooks' },
+  { id: 'webhooks', label: 'Connect other tools' },
   { id: 'links', label: 'Related tools' },
 ];
 
@@ -434,7 +434,12 @@ export function RegistrarSettings() {
         </div>
       )}
 
-      {panel === 'webhooks' && isAdmin && <Webhooks />}
+      {panel === 'webhooks' && isAdmin && (
+        <div className="space-y-4">
+          <Webhooks />
+          <OneRosterExport />
+        </div>
+      )}
       {panel === 'links' && (
         <ul className="list-disc pl-5 space-y-2 text-sm text-gray-700 dark:text-gray-300">
           <li>

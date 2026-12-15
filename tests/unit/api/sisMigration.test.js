@@ -177,3 +177,54 @@ describe('Webhooks', () => {
     expect((await ad.delete(`/api/sis/webhooks/${made.body.data._id}`)).status).toBe(200);
   });
 });
+
+describe('OneRoster export', () => {
+  it('exports classes, subjects, students and teachers as OneRoster 1.2 CSV, admin only, no contact details unless asked', async () => {
+    const JSZip = require('jszip');
+    const ClassGroup = require('../../../models/sis/classGroup.model');
+    const ClassSubject = require('../../../models/sis/classSubject.model');
+    await ClassGroup.deleteMany({}).setOptions({ skipTenantScope: true });
+    await ClassSubject.deleteMany({}).setOptions({ skipTenantScope: true });
+    const teacher = await makeUser('teacher', 'teacher');
+    const cls = await ClassGroup.create({ ...t(), academicYear: '2026-27', classLevel: '6', section: 'A', classTeacherId: teacher.user._id });
+    await ClassGroup.create({ ...t(), academicYear: '2026-27', classLevel: 'UKG', section: '' });
+    await ClassSubject.create({ ...t(), classGroupId: cls._id, subject: 'Maths', code: 'MAT', teacherId: teacher.user._id });
+    const s = await models.studentRecord.create({ ...t(), admissionNumber: 'S-1', firstName: 'Asha', lastName: 'Rao', classLevel: '6', section: 'A', contact: { email: 'asha@x.in' }, ids: { aadhaarLast4: '1234' } });
+    const g = await models.guardian.create({ ...t(), firstName: 'Meena', phone: '9811111111' });
+    await models.guardianLink.create({ ...t(), studentId: s._id, guardianId: g._id, relationship: 'mother' });
+
+    expect((await as(u.office.token).get('/api/sis/oneroster.zip')).status).toBe(403);
+    const res = await as(u.admin.token).get('/api/sis/oneroster.zip').buffer(true).parse((r, cb) => {
+      const chunks = [];
+      r.on('data', (c) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(res.status).toBe(200);
+    const zip = await JSZip.loadAsync(res.body);
+    const read = (n) => zip.file(n).async('string');
+    expect(Object.keys(zip.files).sort()).toEqual(['academicSessions.csv', 'classes.csv', 'courses.csv', 'enrollments.csv', 'manifest.csv', 'orgs.csv', 'roles.csv', 'users.csv']);
+    expect(await read('manifest.csv')).toContain('oneroster.version,1.2');
+    expect(await read('academicSessions.csv')).toContain('2026-27,schoolYear,2026-04-01,2027-03-31,,2027');
+    const classes = await read('classes.csv');
+    expect(classes).toContain('Class 6-A,06,');
+    expect(classes).toContain('Maths (6-A),06,');
+    expect(classes).toContain('Class UKG,KG,');
+    const users = await read('users.csv');
+    expect(users.split('\r\n')[0]).toMatch(/^sourcedId,status,dateLastModified,enabledUser,username,userIds,givenName,familyName/);
+    expect(users).toContain(',S-1,,Asha,Rao,');
+    expect(users).not.toContain('asha@x.in');
+    expect(users).not.toContain('Meena');
+    expect(users).not.toContain('1234');
+    const enr = (await read('enrollments.csv')).trim().split('\r\n');
+    expect(enr).toHaveLength(1 + 4); // student and teacher in homeroom and in Maths
+    const withAll = await as(u.admin.token).get('/api/sis/oneroster.zip?guardians=1&contact=1').buffer(true).parse((r, cb) => {
+      const chunks = [];
+      r.on('data', (c) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    const u2 = await (await JSZip.loadAsync(withAll.body)).file('users.csv').async('string');
+    expect(u2).toContain('asha@x.in');
+    expect(u2).toContain('Meena');
+    expect(await (await JSZip.loadAsync(withAll.body)).file('roles.csv').async('string')).toContain(',parent,');
+  });
+});
