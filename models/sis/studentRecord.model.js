@@ -70,6 +70,12 @@ const studentRecordSchema = new mongoose.Schema(
       /** Subjects with board codes, for CBSE registration and LOC (e.g. 041 Mathematics Standard). */
       boardSubjects: { type: [{ _id: false, code: { type: String, trim: true, maxlength: 10 }, name: { type: String, trim: true, maxlength: 120 } }], default: [] },
     },
+    /** College students: current semester, batch (year of joining) and university enrolment number. */
+    college: {
+      semester: { type: Number, default: 0, min: 0, max: 12 },
+      batch: { type: String, default: '', trim: true, maxlength: 20 },
+      universityEnrollmentNumber: { type: String, default: '', trim: true, maxlength: 40 },
+    },
     contact: {
       phone: { type: String, default: '', trim: true, maxlength: 20 },
       email: { type: String, default: '', trim: true, lowercase: true, maxlength: 200 },

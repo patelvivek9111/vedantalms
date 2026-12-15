@@ -24,6 +24,23 @@ const courseOfferingSchema = new mongoose.Schema(
       },
     ],
     isActive: { type: Boolean, default: true },
+    /** NEP 2020 / UGC CCFUP and CBCS course type. Empty for schools and older catalogs. */
+    category: {
+      type: String,
+      enum: ['', 'major', 'minor', 'mdc', 'aec', 'sec', 'vac', 'internship', 'research', 'core', 'dse', 'ge', 'aecc', 'other'],
+      default: '',
+    },
+    /** Lecture, tutorial and practical hours a week (L-T-P). */
+    ltp: {
+      lecture: { type: Number, default: 0, min: 0 },
+      tutorial: { type: Number, default: 0, min: 0 },
+      practical: { type: Number, default: 0, min: 0 },
+    },
+    /** Usual semester for this course (1–8); 0 when it can be taken any time. */
+    semester: { type: Number, default: 0, min: 0, max: 12 },
+    /** Marks split for university results. */
+    internalMax: { type: Number, default: 30, min: 0 },
+    externalMax: { type: Number, default: 70, min: 0 },
     defaultGradingPolicyId: { type: mongoose.Schema.Types.ObjectId, default: null },
     blueprintCourseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', default: null },
   },

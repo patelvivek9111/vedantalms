@@ -181,7 +181,7 @@ exports.createOffering = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not authorized' });
     }
     const tenantId = rootAccountIdFromRequest(req);
-    const { courseCode, title, description, credits, level, subjectCode, prerequisites, accountId } =
+    const { courseCode, title, description, credits, level, subjectCode, prerequisites, accountId, category, ltp, semester, internalMax, externalMax } =
       req.body || {};
     if (!courseCode || !title) {
       return res.status(400).json({ success: false, message: 'courseCode and title are required' });
@@ -194,6 +194,11 @@ exports.createOffering = async (req, res) => {
       level: level || 'other',
       subjectCode: subjectCode || '',
       prerequisites: prerequisites || [],
+      ...(category !== undefined ? { category } : {}),
+      ...(ltp !== undefined ? { ltp } : {}),
+      ...(semester !== undefined ? { semester } : {}),
+      ...(internalMax !== undefined ? { internalMax } : {}),
+      ...(externalMax !== undefined ? { externalMax } : {}),
       rootAccountId: tenantId,
       accountId: accountId || req.accountId || tenantId,
     });
@@ -202,6 +207,7 @@ exports.createOffering = async (req, res) => {
     if (err.code === 11000) {
       return res.status(409).json({ success: false, message: 'Course code already exists' });
     }
+    if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: err.message });
     return res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -224,6 +230,11 @@ exports.updateOffering = async (req, res) => {
       'isActive',
       'blueprintCourseId',
       'accountId',
+      'category',
+      'ltp',
+      'semester',
+      'internalMax',
+      'externalMax',
     ];
     for (const key of allowed) {
       if (req.body[key] !== undefined) offering[key] = req.body[key];
@@ -231,6 +242,7 @@ exports.updateOffering = async (req, res) => {
     await offering.save();
     return res.json({ success: true, data: offering });
   } catch (err) {
+    if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: err.message });
     return res.status(500).json({ success: false, message: err.message });
   }
 };

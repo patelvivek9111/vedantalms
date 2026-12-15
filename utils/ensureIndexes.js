@@ -42,6 +42,11 @@ const TermAssessment = require('../models/sis/termAssessment.model');
 const PromotionRecord = require('../models/sis/promotionRecord.model');
 const SchoolProfile = require('../models/sis/schoolProfile.model');
 const Certificate = require('../models/sis/certificate.model');
+const ProgramStructure = require('../models/sis/programStructure.model');
+const CourseRegistration = require('../models/sis/courseRegistration.model');
+const CourseResult = require('../models/sis/courseResult.model');
+const UniExam = require('../models/sis/uniExam.model');
+const ExamForm = require('../models/sis/examForm.model');
 
 const criticalModels = [
   Message,
@@ -88,6 +93,11 @@ const criticalModels = [
   PromotionRecord,
   SchoolProfile,
   Certificate,
+  ProgramStructure,
+  CourseRegistration,
+  CourseResult,
+  UniExam,
+  ExamForm,
 ];
 
 const ensureCriticalIndexes = async (logger = console) => {
