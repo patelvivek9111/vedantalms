@@ -26,6 +26,8 @@ const addressSchema = new mongoose.Schema(
 const studentRecordSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    /** Photo for the record, ID card and report card. Served only through the SIS photo route, which checks who is asking. */
+    photoFileId: { type: mongoose.Schema.Types.ObjectId, ref: 'FileAsset', default: null },
     admissionNumber: { type: String, required: true, trim: true, maxlength: 64 },
     firstName: { type: String, required: true, trim: true, maxlength: 120 },
     middleName: { type: String, default: '', trim: true, maxlength: 120 },

@@ -62,6 +62,7 @@ const InventoryItem = require('../models/sis/inventoryItem.model');
 const Asset = require('../models/sis/asset.model');
 const PurchaseRequest = require('../models/sis/purchaseRequest.model');
 const SavedReport = require('../models/sis/savedReport.model');
+const StudentDocument = require('../models/sis/studentDocument.model');
 const WebhookEndpoint = require('../models/sis/webhookEndpoint.model');
 const WebhookDelivery = require('../models/sis/webhookDelivery.model');
 const StaffRecord = require('../models/hr/staffRecord.model');
@@ -144,6 +145,7 @@ const criticalModels = [
   Asset,
   PurchaseRequest,
   SavedReport,
+  StudentDocument,
   WebhookEndpoint,
   WebhookDelivery,
   StaffRecord,

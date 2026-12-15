@@ -432,3 +432,6 @@ exports.downloadZipArchive = async (req, res) => {
     }
   }
 };
+
+/** For SIS routes that check access themselves and then stream a stored file. */
+exports.streamAssetToResponse = streamAssetToResponse;

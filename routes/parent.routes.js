@@ -11,6 +11,8 @@ router.use(protect, authorize('parent'));
 
 router.get('/children', c.children);
 router.get('/notices', c.notices);
+const studentFiles = require('../controllers/sisStudentFiles.controller');
+router.get('/children/:id/photo', studentFiles.photo);
 const fees = require('../controllers/sisFees.controller');
 router.get('/children/:studentId/fees', fees.parentFees);
 router.get('/children/:studentId/fees/receipts/:receiptId', fees.parentReceipt);
