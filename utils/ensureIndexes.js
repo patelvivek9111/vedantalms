@@ -50,6 +50,9 @@ const ExamForm = require('../models/sis/examForm.model');
 const Incident = require('../models/sis/incident.model');
 const CounsellingNote = require('../models/sis/counsellingNote.model');
 const HealthVisit = require('../models/sis/healthVisit.model');
+const TransportRoute = require('../models/sis/transportRoute.model');
+const TransportAllocation = require('../models/sis/transportAllocation.model');
+const BusTrip = require('../models/sis/busTrip.model');
 
 const criticalModels = [
   Message,
@@ -103,6 +106,9 @@ const criticalModels = [
   Incident,
   CounsellingNote,
   HealthVisit,
+  TransportRoute,
+  TransportAllocation,
+  BusTrip,
   ExamForm,
 ];
 

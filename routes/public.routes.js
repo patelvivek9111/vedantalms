@@ -89,4 +89,27 @@ router.post('/admissions/:token', admissionFormLimiter, async (req, res) => {
   }
 });
 
+/**
+ * Bus tracking link, used by the attendant's phone or a GPS box (no login; the token is the key).
+ * Positions come every few seconds, so the limit is per token and generous.
+ */
+const transport = require('../controllers/sisTransport.controller');
+const trackLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: parseInt(process.env.BUS_TRACK_MAX || '60', 10),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `bus:${String(req.params.token || '').slice(0, 64)}`,
+  message: { success: false, message: 'Too many updates. Please slow down.' },
+  skip: () =>
+    process.env.NODE_ENV === 'production'
+      ? process.env.DISABLE_RATE_LIMIT === 'true'
+      : process.env.ENFORCE_RATE_LIMIT_IN_DEV !== 'true',
+});
+router.get('/transport/track/:token', trackLimiter, transport.trackerView);
+router.post('/transport/track/:token/trip', trackLimiter, transport.startTrip);
+router.post('/transport/track/:token/trip/end', trackLimiter, transport.endTrip);
+router.post('/transport/track/:token/position', trackLimiter, transport.position);
+router.post('/transport/track/:token/mark', trackLimiter, transport.mark);
+
 module.exports = router;
