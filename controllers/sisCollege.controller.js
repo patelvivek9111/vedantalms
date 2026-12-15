@@ -64,3 +64,12 @@ exports.me = handle(async (req, ctx) => {
   const forms = await ExamForm.find({ rootAccountId: ctx.tenantId, studentId: s._id }).select('examId status hallTicketNumber').lean();
   return { studentId: s._id, name: [s.firstName, s.lastName].filter(Boolean).join(' '), semester: s.college?.semester || 0, terms, exams: ex, forms };
 });
+
+/** Courses a teacher teaches (from their sections), for picking a marks sheet. */
+exports.myCourses = handle(async (req, ctx) => {
+  const CourseSection = require('../models/courseSection.model');
+  const CourseOffering = require('../models/courseOffering.model');
+  const sections = await CourseSection.find({ rootAccountId: ctx.tenantId, instructorId: ctx.actorId }).select('offeringId academicTermId').lean();
+  const offs = await CourseOffering.find({ rootAccountId: ctx.tenantId, _id: { $in: sections.map((x) => x.offeringId) } }).select('courseCode title credits').lean();
+  return offs.map((o) => ({ ...o, termIds: sections.filter((x) => String(x.offeringId) === String(o._id)).map((x) => x.academicTermId) }));
+});

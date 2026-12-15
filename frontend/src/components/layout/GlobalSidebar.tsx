@@ -27,7 +27,8 @@ import { getImageUrl } from '../../services/api';
 import { NavCountBadge } from '../common/NavCountBadge';
 import { performLogout } from '../../utils/authLogout';
 
-const getNavItems = (userRole: string) => {
+const getNavItems = (userRole: string, institutionMode?: string) => {
+  const college = institutionMode !== 'school';
   // Platform boss — tenants only, not school LMS / registrar
   if (userRole === 'platform_admin') {
     return [
@@ -71,6 +72,7 @@ const getNavItems = (userRole: string) => {
       { label: 'Timetable', icon: Clock, to: '/my-timetable' },
       { label: 'Register', icon: ClipboardCheck, to: '/class-register' },
       { label: 'Marks', icon: FileText, to: '/exam-marks' },
+      ...(college ? [{ label: 'Uni marks', icon: FileText, to: '/college-marks' }] : []),
       { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
       { label: 'Circulars', icon: Megaphone, to: '/circulars' },
       { label: 'Groups', icon: Users, to: '/groups' },
@@ -83,6 +85,7 @@ const getNavItems = (userRole: string) => {
     ? [
         { label: 'Report', icon: FileText, to: '/reports/transcript' },
         { label: 'Notices', icon: Megaphone, to: '/notices' },
+        ...(college ? [{ label: 'My courses', icon: ClipboardCheck, to: '/my-college' }] : []),
       ]
     : [];
   return [...baseItems, { label: 'Groups', icon: Users, to: '/groups' }, { label: 'Catalog', icon: Search, to: '/catalog' }, ...studentItems];
@@ -358,7 +361,7 @@ export default function GlobalSidebar() {
       </div>
 
       <div className="relative z-[1] flex max-w-[min(80vw,60rem)] flex-row items-center gap-2 overflow-x-auto overflow-y-hidden px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {getNavItems(user?.role || '').map(({ label, icon: Icon, to }) => {
+        {getNavItems(user?.role || '', tenant?.institutionMode).map(({ label, icon: Icon, to }) => {
           // Highlight 'Courses' for any /courses* route (but not /teacher/courses or /admin/courses)
           const isActive =
             (label === 'Courses' && (location.pathname.startsWith('/courses') || location.pathname === '/teacher/courses') && !location.pathname.startsWith('/admin/courses')) ||

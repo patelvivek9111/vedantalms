@@ -18,6 +18,7 @@ export type RegistrarNavId =
   | 'exams'
   | 'govt'
   | 'certificates'
+  | 'college'
   | 'fees'
   | 'students'
   | 'programs'
@@ -90,6 +91,7 @@ const COLLEGE: ModeFlags = {
     'timetable',
     'attendance',
     'circulars',
+    'college',
     'exams',
     'certificates',
     'govt',

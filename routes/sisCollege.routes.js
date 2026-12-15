@@ -12,6 +12,7 @@ const staff = [protect, authorize('teacher', 'admin', 'registrar')];
 const selfOrOffice = [protect, authorize('student', 'admin', 'registrar')];
 
 router.get('/college/me', protect, authorize('student'), c.me);
+router.get('/college/my-courses', staff, c.myCourses);
 
 router.get('/college/catalog', [protect, authorize('student', 'teacher', 'admin', 'registrar')], c.catalog);
 router.post('/college/catalog', office, c.createCourse);
