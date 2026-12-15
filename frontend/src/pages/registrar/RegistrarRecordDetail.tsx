@@ -49,7 +49,19 @@ type Draft = {
   allergies: string;
   conditions: string;
   emergencyNotes: string;
+  motherTongue: string;
+  religion: string;
+  medium: string;
+  nationality: string;
+  minority: string;
+  bpl: string;
+  aay: string;
+  cwsn: string;
+  disabilityType: string;
+  boardSubjects: string;
 };
+
+const yesNo = (b?: boolean) => (b ? 'yes' : 'no');
 
 function toDraft(s: StudentRecord): Draft {
   return {
@@ -82,6 +94,16 @@ function toDraft(s: StudentRecord): Draft {
     allergies: s.medical?.allergies || '',
     conditions: s.medical?.conditions || '',
     emergencyNotes: s.medical?.emergencyNotes || '',
+    motherTongue: s.govt?.motherTongue || '',
+    religion: s.govt?.religion || '',
+    medium: s.govt?.medium || '',
+    nationality: s.govt?.nationality || 'Indian',
+    minority: yesNo(s.govt?.minority),
+    bpl: yesNo(s.govt?.bpl),
+    aay: yesNo(s.govt?.aay),
+    cwsn: yesNo(s.govt?.cwsn),
+    disabilityType: s.govt?.disabilityType || '',
+    boardSubjects: (s.govt?.boardSubjects || []).map((x) => `${x.code} ${x.name}`.trim()).join('\n'),
   };
 }
 
@@ -108,6 +130,25 @@ function fromDraft(d: Draft) {
     contact: { phone: d.phone, email: d.email },
     address: { line1: d.line1, city: d.city, district: d.district, state: d.state, pincode: d.pincode },
     medical: { allergies: d.allergies, conditions: d.conditions, emergencyNotes: d.emergencyNotes },
+    govt: {
+      motherTongue: d.motherTongue,
+      religion: d.religion,
+      medium: d.medium,
+      nationality: d.nationality,
+      minority: d.minority === 'yes',
+      bpl: d.bpl === 'yes',
+      aay: d.aay === 'yes',
+      cwsn: d.cwsn === 'yes',
+      disabilityType: d.cwsn === 'yes' ? d.disabilityType : '',
+      boardSubjects: d.boardSubjects
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => {
+          const [code, ...rest] = l.split(/\s+/);
+          return { code, name: rest.join(' ') };
+        }),
+    },
   };
 }
 
@@ -265,6 +306,25 @@ export function RegistrarRecordDetail() {
               placeholder: 'Only the last 4 digits are kept',
               autoComplete: 'off',
             })}
+          </div>
+        </section>
+
+        <section className={ru.card}>
+          <h3 className={ru.sectionTitle}>For UDISE+ and board registration</h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {input('motherTongue', 'Mother tongue')}
+            {input('religion', 'Religion')}
+            {input('medium', 'Medium of instruction')}
+            {input('nationality', 'Nationality')}
+            {select('minority', 'Minority', { no: 'No', yes: 'Yes' })}
+            {select('bpl', 'BPL card', { no: 'No', yes: 'Yes' })}
+            {select('aay', 'Antyodaya (AAY) card', { no: 'No', yes: 'Yes' })}
+            {select('cwsn', 'Child with special needs', { no: 'No', yes: 'Yes' })}
+            {draft.cwsn === 'yes' && input('disabilityType', 'Type of impairment')}
+            <label className={`${ru.label} sm:col-span-3`}>
+              Board subjects (code and name, one per line)
+              <textarea className={`${ru.input} min-h-[80px]`} value={draft.boardSubjects} onChange={set('boardSubjects')} placeholder={'184 English Language and Literature\n041 Mathematics Standard'} />
+            </label>
           </div>
         </section>
 

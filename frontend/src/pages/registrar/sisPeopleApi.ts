@@ -24,6 +24,18 @@ export type StudentRecord = {
   contact?: { phone?: string; email?: string };
   address?: { line1?: string; line2?: string; city?: string; district?: string; state?: string; pincode?: string };
   medical?: { allergies?: string; conditions?: string; emergencyNotes?: string };
+  govt?: {
+    motherTongue?: string;
+    religion?: string;
+    minority?: boolean;
+    bpl?: boolean;
+    aay?: boolean;
+    cwsn?: boolean;
+    disabilityType?: string;
+    nationality?: string;
+    medium?: string;
+    boardSubjects?: { code: string; name: string }[];
+  };
   previousSchool?: string;
 };
 
