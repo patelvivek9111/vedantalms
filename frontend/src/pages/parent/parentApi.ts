@@ -1,0 +1,75 @@
+import { registrarGet, registrarPost } from '../registrar/registrarApi';
+import type { ChildTransport } from '../registrar/transportApi';
+import type { ChildCampus } from '../registrar/campusApi';
+import type { AttendanceStatus, Counts, LeaveRequest } from '../registrar/attendanceApi';
+import type { BellSchedule } from '../registrar/timetableApi';
+
+export type Child = {
+  _id: string;
+  firstName: string;
+  middleName?: string;
+  lastName?: string;
+  admissionNumber?: string;
+  rollNumber?: string;
+  classLabel: string;
+  status: string;
+  relationship: string;
+  todayStatus: AttendanceStatus | null;
+};
+
+export type ChildAttendance = {
+  month: string;
+  days: { date: string; status: AttendanceStatus }[];
+  monthSummary: { counts: Counts; daysCounted: number; percent: number | null };
+  overall: { percent: number | null; daysCounted: number };
+};
+
+export type ChildTimetable = { schedule: BellSchedule | null; slots: { day: number; periodIndex: number; subject: string; teacherName: string }[] };
+export type Homework = { _id: string; title: string; dueDate: string; subject: string };
+export type Consent = { purpose: string; decision: 'granted' | 'refused' | 'withdrawn' | null; decidedAt: string | null; method: string | null };
+export type Message = { _id: string; from: 'parent' | 'staff'; body: string; at: string };
+export type Thread = { _id: string; studentId: string; subject: string; lastMessageAt: string; unread: boolean; closed: boolean; messages: Message[] };
+
+import type { DateSheet, ReportCard } from '../registrar/examsApi';
+
+export type ParentNotice = { _id: string; title: string; body: string; category: string; sentAt: string; readAt: string | null; studentIds?: string[] };
+
+const c = (id: string) => `/api/parent/children/${id}`;
+
+export const parentApi = {
+  notices: () => registrarGet<{ data: ParentNotice[] }>('/api/parent/notices'),
+  readNotice: (id: string) => registrarPost(`/api/parent/notices/${id}/read`),
+  children: () => registrarGet<{ data: { guardian: { firstName: string; lastName?: string }; children: Child[] } }>('/api/parent/children'),
+  attendance: (id: string, month?: string) => registrarGet<{ data: ChildAttendance }>(`${c(id)}/attendance`, { month }),
+  timetable: (id: string) => registrarGet<{ data: ChildTimetable }>(`${c(id)}/timetable`),
+  homework: (id: string) => registrarGet<{ data: Homework[] }>(`${c(id)}/homework`),
+  leave: (id: string) => registrarGet<{ data: LeaveRequest[] }>(`${c(id)}/leave`),
+  requestLeave: (id: string, body: { fromDate: string; toDate: string; reason: string; type: string }) => registrarPost<{ data: LeaveRequest }>(`${c(id)}/leave`, body),
+  cancelLeave: (id: string, leaveId: string) => registrarPost(`${c(id)}/leave/${leaveId}/cancel`),
+  consents: (id: string) => registrarGet<{ data: Consent[] }>(`${c(id)}/consents`),
+  decideConsent: (id: string, purpose: string, decision: string) => registrarPost(`${c(id)}/consents`, { purpose, decision }),
+  threads: (id: string) => registrarGet<{ data: Thread[] }>(`${c(id)}/messages`),
+  startThread: (id: string, subject: string, body: string) => registrarPost<{ data: Thread }>(`${c(id)}/messages`, { subject, body }),
+  reply: (id: string, threadId: string, body: string) => registrarPost<{ data: Thread }>(`${c(id)}/messages/${threadId}`, { body }),
+  markRead: (id: string, threadId: string) => registrarPost(`${c(id)}/messages/${threadId}/read`),
+  reportCard: (id: string) => registrarGet<{ data: ReportCard }>(`${c(id)}/report-card`),
+  dateSheet: (id: string) => registrarGet<{ data: DateSheet }>(`${c(id)}/date-sheet`),
+  conduct: (id: string) => registrarGet<{ data: ChildConduct }>(`${c(id)}/conduct`),
+  transport: (id: string) => registrarGet<{ data: ChildTransport }>(`${c(id)}/transport`),
+  campus: (id: string) => registrarGet<{ data: ChildCampus }>(`${c(id)}/campus`),
+  outPass: (id: string, body: { from: string; to: string; reason: string; goingWith?: string }) => registrarPost(`${c(id)}/out-pass`, body),
+};
+
+export type ChildConduct = {
+  incidents: { _id: string; kind: 'concern' | 'merit'; date: string; category: string; severity: string; description: string; action: string; actionNote?: string; suspensionDays: number; status: string }[];
+  visits: { _id: string; at: string; complaint: string; treatment?: string; medicineGiven?: string; outcome: string; temperatureC: number | null }[];
+};
+
+export const CONSENT_TEXT: Record<string, { title: string; text: string }> = {
+  data_processing: { title: 'Keeping school records', text: 'The school keeps my child’s personal details to run admissions, attendance, exams and fees.' },
+  apaar_id: { title: 'APAAR ID', text: 'The school may create my child’s APAAR (One Nation One Student) ID with the government.' },
+  photo_publication: { title: 'Photos', text: 'The school may use photos of my child in its newsletter, website and social media.' },
+  communication_sms: { title: 'SMS', text: 'The school may send me SMS messages about my child.' },
+  communication_whatsapp: { title: 'WhatsApp', text: 'The school may send me WhatsApp messages about my child.' },
+  trips_and_events: { title: 'Trips and events', text: 'My child may go on school trips and events. The school will still tell me about each one.' },
+};

@@ -26,6 +26,8 @@ const addressSchema = new mongoose.Schema(
 const studentRecordSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    /** Photo for the record, ID card and report card. Served only through the SIS photo route, which checks who is asking. */
+    photoFileId: { type: mongoose.Schema.Types.ObjectId, ref: 'FileAsset', default: null },
     admissionNumber: { type: String, required: true, trim: true, maxlength: 64 },
     firstName: { type: String, required: true, trim: true, maxlength: 120 },
     middleName: { type: String, default: '', trim: true, maxlength: 120 },
@@ -52,6 +54,29 @@ const studentRecordSchema = new mongoose.Schema(
       /** Only the last four digits of Aadhaar are ever stored. */
       aadhaarLast4: { type: String, default: '', trim: true, match: [/^(\d{4})?$/, 'Store only the last 4 Aadhaar digits'] },
       boardRegistrationNumber: { type: String, default: '', trim: true, maxlength: 64 },
+      /** Why APAAR is pending, refused or could not be generated (NOGEN reason from the portal). */
+      apaarNote: { type: String, default: '', trim: true, maxlength: 300 },
+      apaarUpdatedAt: { type: Date, default: null },
+    },
+    /** Extra details the government returns (UDISE+ SDMS, board registration) ask for. All optional. */
+    govt: {
+      motherTongue: { type: String, default: '', trim: true, maxlength: 60 },
+      religion: { type: String, default: '', trim: true, maxlength: 60 },
+      minority: { type: Boolean, default: false },
+      bpl: { type: Boolean, default: false },
+      aay: { type: Boolean, default: false },
+      cwsn: { type: Boolean, default: false },
+      disabilityType: { type: String, default: '', trim: true, maxlength: 120 },
+      nationality: { type: String, default: 'Indian', trim: true, maxlength: 60 },
+      medium: { type: String, default: '', trim: true, maxlength: 60 },
+      /** Subjects with board codes, for CBSE registration and LOC (e.g. 041 Mathematics Standard). */
+      boardSubjects: { type: [{ _id: false, code: { type: String, trim: true, maxlength: 10 }, name: { type: String, trim: true, maxlength: 120 } }], default: [] },
+    },
+    /** College students: current semester, batch (year of joining) and university enrolment number. */
+    college: {
+      semester: { type: Number, default: 0, min: 0, max: 12 },
+      batch: { type: String, default: '', trim: true, maxlength: 20 },
+      universityEnrollmentNumber: { type: String, default: '', trim: true, maxlength: 40 },
     },
     contact: {
       phone: { type: String, default: '', trim: true, maxlength: 20 },

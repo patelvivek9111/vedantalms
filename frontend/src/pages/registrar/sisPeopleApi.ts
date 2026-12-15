@@ -4,6 +4,7 @@ import { registrarAuthHeaders, registrarGet, registrarPatch, registrarPost, regi
 export type StudentStatus = 'applicant' | 'enrolled' | 'alumni' | 'withdrawn' | 'transferred';
 
 export type StudentRecord = {
+  photoFileId?: string | null;
   _id: string;
   admissionNumber: string;
   firstName: string;
@@ -24,6 +25,18 @@ export type StudentRecord = {
   contact?: { phone?: string; email?: string };
   address?: { line1?: string; line2?: string; city?: string; district?: string; state?: string; pincode?: string };
   medical?: { allergies?: string; conditions?: string; emergencyNotes?: string };
+  govt?: {
+    motherTongue?: string;
+    religion?: string;
+    minority?: boolean;
+    bpl?: boolean;
+    aay?: boolean;
+    cwsn?: boolean;
+    disabilityType?: string;
+    nationality?: string;
+    medium?: string;
+    boardSubjects?: { code: string; name: string }[];
+  };
   previousSchool?: string;
 };
 
@@ -36,6 +49,7 @@ export type Guardian = {
   email?: string;
   occupation?: string;
   preferredLanguage?: string;
+  userId?: string | null;
 };
 
 export type GuardianLink = {
@@ -97,11 +111,16 @@ export const CONSENT_METHODS: Record<string, string> = {
 };
 
 export function errorMessage(err: unknown, fallback: string) {
-  if (axios.isAxiosError(err) && err.response?.data?.message) return String(err.response.data.message);
-  return fallback;
+  const message = (err as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
+  return message ? String(message) : fallback;
 }
 
+export type AppAccessResult = { userId: string; email: string; created: boolean; inviteUrl: string | null; pendingSetup: boolean };
+
 export const sisPeople = {
+  grantAppAccess: (guardianId: string) => registrarPost<{ data: AppAccessResult }>(`/api/sis/guardians/${guardianId}/app-access`),
+  revokeAppAccess: async (guardianId: string) =>
+    (await axios.delete(registrarUrl(`/api/sis/guardians/${guardianId}/app-access`), { headers: registrarAuthHeaders() })).data,
   list: (params: Record<string, string | number | undefined>) =>
     registrarGet<{ data: StudentRecord[]; pagination: { page: number; total: number; totalPages: number } }>(
       '/api/sis/students',

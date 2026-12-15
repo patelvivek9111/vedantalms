@@ -1,4 +1,5 @@
 const people = require('../services/sis/people.service');
+const peopleImport = require('../services/sis/peopleImport.service');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 
 function ctxFrom(req) {
@@ -10,11 +11,11 @@ function ctxFrom(req) {
   };
 }
 
-function handle(fn) {
+function handle(fn, { created = true } = {}) {
   return async (req, res) => {
     try {
       const result = await fn(req, ctxFrom(req));
-      res.status(req.method === 'POST' ? 201 : 200).json({ success: true, data: result });
+      res.status(created && req.method === 'POST' ? 201 : 200).json({ success: true, data: result });
     } catch (err) {
       if (err.status) {
         return res.status(err.status).json({ success: false, message: err.message, code: err.code });
@@ -44,3 +45,18 @@ exports.updateGuardian = handle((req, ctx) => people.updateGuardian(ctx, req.par
 exports.updateGuardianLink = handle((req, ctx) => people.updateGuardianLink(ctx, req.params.linkId, req.body));
 exports.removeGuardianLink = handle((req, ctx) => people.removeGuardianLink(ctx, req.params.linkId));
 exports.recordConsent = handle((req, ctx) => people.recordConsent(ctx, req.params.id, req.body));
+exports.importStudents = handle((req, ctx) =>
+  peopleImport.importStudents(ctx, {
+    csvText: req.body?.csvText,
+    rows: req.body?.rows,
+    dryRun: req.body?.dryRun !== false,
+    source: req.body?.source || 'mysl8te',
+    mapping: req.body?.mapping,
+  }),
+  { created: false }
+);
+exports.importTemplate = (req, res) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="student-import-template.csv"');
+  res.send(peopleImport.templateCsv());
+};

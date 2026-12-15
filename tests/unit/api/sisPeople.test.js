@@ -52,6 +52,7 @@ describe('SIS people API', () => {
     GuardianLink = require('../../../models/sis/guardianLink.model');
     ConsentRecord = require('../../../models/sis/consentRecord.model');
     SystemAuditEvent = require('../../../models/systemAuditEvent.model');
+    await Promise.all([StudentRecord.init(), Guardian.init(), GuardianLink.init(), ConsentRecord.init()]);
   });
 
   beforeEach(async () => {
@@ -68,7 +69,11 @@ describe('SIS people API', () => {
     tokens.office = (await makeUser('office', 'registrar')).token;
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
+  if (mongoose.connection.readyState === 1) await User.deleteMany({ email: /@sispeople\.example\.com$/i });
+});
+
+afterAll(async () => {
     clearTenantCache();
     if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
   });
@@ -206,5 +211,91 @@ describe('SIS people API', () => {
     expect(unlinked.status).toBe(400);
     const badPurpose = await as(tokens.office).post(`/api/sis/students/${s._id}/consents`).send({ purpose: 'nope', decision: 'granted' });
     expect(badPurpose.status).toBe(400);
+  });
+  it('previews then imports a register, updating by admission number and sharing guardians by phone', async () => {
+    await as(tokens.office).post('/api/sis/students').send(newStudent({ admissionNumber: 'OLD-1', firstName: 'Existing', classLevel: '7' }));
+    const csv = [
+      'admission_number,first_name,last_name,date_of_birth,class,section,aadhaar,guardian1_name,guardian1_relationship,guardian1_phone,guardian2_name,guardian2_relationship,guardian2_phone',
+      'NEW-1,Asha,Rao,14/08/2014,6,A,1234 5678 9012,Meera Rao,mother,9876543210,Ravi Rao,father,9876500000',
+      'NEW-2,Kiran,Rao,02/01/2016,4,B,,Meera Rao,mother,9876543210,,,',
+      'OLD-1,,,,8,,,,,,,,',
+      'BAD-1,Bad,Row,31/02/2015,5,A,,,,,,,',
+      'NEW-1,Dup,Row,,5,A,,,,,,,',
+    ].join('\n');
+
+    const preview = await as(tokens.office).post('/api/sis/students/import').send({ csvText: csv });
+    expect(preview.status).toBe(200);
+    expect(preview.body.data.dryRun).toBe(true);
+    expect(preview.body.data.summary).toMatchObject({ rows: 5, create: 2, update: 1, errors: 2 });
+    expect(preview.body.data.rows[3].errors[0]).toMatch(/does not exist/);
+    expect(preview.body.data.rows[4].errors[0]).toMatch(/line 2/);
+    expect(await StudentRecord.countDocuments({})).toBe(1);
+
+    const applied = await as(tokens.office).post('/api/sis/students/import').send({ csvText: csv, dryRun: false });
+    expect(applied.status).toBe(200);
+    expect(applied.body.data.results).toEqual({ created: 2, updated: 1, guardiansLinked: 3, failed: 0 });
+
+    const asha = await StudentRecord.findOne({ admissionNumber: 'NEW-1' }).lean();
+    expect(asha.ids.aadhaarLast4).toBe('9012');
+    expect(asha.dateOfBirth.toISOString().slice(0, 10)).toBe('2014-08-14');
+    const old = await StudentRecord.findOne({ admissionNumber: 'OLD-1' }).lean();
+    expect(old).toMatchObject({ firstName: 'Existing', classLevel: '8', section: 'A' });
+
+    expect(await Guardian.countDocuments({ phone: '9876543210' })).toBe(1);
+    const kiran = await StudentRecord.findOne({ admissionNumber: 'NEW-2' }).lean();
+    expect(await GuardianLink.countDocuments({ studentId: kiran._id, isPrimary: true })).toBe(1);
+
+    const again = await as(tokens.office).post('/api/sis/students/import').send({ csvText: csv, dryRun: false });
+    expect(again.body.data.results).toEqual({ created: 0, updated: 3, guardiansLinked: 0, failed: 0 });
+    expect(await SystemAuditEvent.countDocuments({ action: 'sis.student.imported' })).toBeGreaterThanOrEqual(2);
+  });
+
+  it('serves the import template and refuses an empty file', async () => {
+    const t = await as(tokens.office).get('/api/sis/students/import-template');
+    expect(t.status).toBe(200);
+    expect(t.headers['content-type']).toMatch(/text\/csv/);
+    expect(t.text.split('\n')[0]).toMatch(/^admission_number,first_name/);
+    const empty = await as(tokens.office).post('/api/sis/students/import').send({ csvText: 'admission_number\n' });
+    expect(empty.status).toBe(400);
+  });
+});
+
+describe('SIS student import', () => {
+  let parseCsv;
+  let parseDate;
+  let buildRow;
+  let templateCsv;
+  let TEMPLATE_COLUMNS;
+  beforeAll(() => {
+    // Required lazily: loading models before the test database connects would skip their indexes.
+    ({ parseCsv, parseDate, buildRow, templateCsv, TEMPLATE_COLUMNS } = require('../../../services/sis/peopleImport.service'));
+  });
+
+  it('parses quoted CSV cells with commas, quotes and line breaks', () => {
+    const rows = parseCsv('﻿Adm No,Name,Address\r\n1,"Rao, Asha","12 ""A"" Road\nPune"\n\n2,Ravi,x\n');
+    expect(rows).toEqual([
+      { adm_no: '1', name: 'Rao, Asha', address: '12 "A" Road\nPune' },
+      { adm_no: '2', name: 'Ravi', address: 'x' },
+    ]);
+  });
+
+  it('reads Indian day-first dates and rejects impossible ones', () => {
+    expect(parseDate('14/08/2014').value.toISOString().slice(0, 10)).toBe('2014-08-14');
+    expect(parseDate('2014-08-14').value.toISOString().slice(0, 10)).toBe('2014-08-14');
+    expect(parseDate('31/02/2014').error).toMatch(/does not exist/);
+    expect(parseDate('Aug 14').error).toMatch(/DD\/MM\/YYYY/);
+  });
+
+  it('understands common register headings', () => {
+    const r = buildRow({ adm_no: 'A1', name: 'Asha Kumari Rao', std: '6', div: 'b', mother_name: 'Meera', mother_phone: '98', father_name: 'Ravi', gender: 'F' });
+    expect(r.errors).toEqual([]);
+    expect(r.student).toMatchObject({ admissionNumber: 'A1', firstName: 'Asha', lastName: 'Kumari Rao', classLevel: '6', section: 'B', gender: 'female' });
+    expect(r.guardians.map((g) => g.relationship)).toEqual(['mother', 'father']);
+  });
+
+  it('ships a template whose example row parses cleanly', () => {
+    const rows = parseCsv(templateCsv());
+    expect(Object.keys(rows[0])).toEqual(TEMPLATE_COLUMNS);
+    expect(buildRow(rows[0]).errors).toEqual([]);
   });
 });

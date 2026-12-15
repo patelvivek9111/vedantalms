@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
+import { OneRosterExport, Webhooks } from './Webhooks';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import InstitutionGradingPolicyTab from '../../components/admin/InstitutionGradingPolicyTab';
@@ -10,7 +12,7 @@ import {
 import { registrarGet, registrarPatch, registrarAuthHeaders, registrarUrl } from './registrarApi';
 import { ru } from './registrarUi';
 
-type Panel = 'grading' | 'calendar' | 'transcripts' | 'sis' | 'holds' | 'integrations' | 'links';
+type Panel = 'grading' | 'calendar' | 'transcripts' | 'sis' | 'holds' | 'integrations' | 'webhooks' | 'links';
 
 type TranscriptTemplate = {
   _id: string;
@@ -34,6 +36,7 @@ const PANELS: { id: Panel; label: string }[] = [
   { id: 'sis', label: 'SIS schedule' },
   { id: 'holds', label: 'Hold defaults' },
   { id: 'integrations', label: 'Integrations' },
+  { id: 'webhooks', label: 'Connect other tools' },
   { id: 'links', label: 'Related tools' },
 ];
 
@@ -45,6 +48,8 @@ async function putSisConfig(body: Partial<SisConfig>) {
 }
 
 export function RegistrarSettings() {
+  const { user } = useAuth();
+  const isAdmin = String(user?.role) === 'admin';
   const [panel, setPanel] = useState<Panel>('grading');
   const [academic, setAcademic] = useState<AcademicSettingsResponse | null>(null);
   const [templates, setTemplates] = useState<TranscriptTemplate[]>([]);
@@ -163,7 +168,7 @@ export function RegistrarSettings() {
       </div>
 
       <div className={ru.tabRow}>
-        {PANELS.map((p) => (
+        {PANELS.filter((p) => p.id !== 'webhooks' || isAdmin).map((p) => (
           <button
             key={p.id}
             type="button"
@@ -429,6 +434,12 @@ export function RegistrarSettings() {
         </div>
       )}
 
+      {panel === 'webhooks' && isAdmin && (
+        <div className="space-y-4">
+          <Webhooks />
+          <OneRosterExport />
+        </div>
+      )}
       {panel === 'links' && (
         <ul className="list-disc pl-5 space-y-2 text-sm text-gray-700 dark:text-gray-300">
           <li>

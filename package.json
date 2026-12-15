@@ -18,6 +18,7 @@
     "worker:nightly-ops": "node workers/nightlyOpsWorker.js",
     "worker:sis-sync": "node workers/sisSyncWorker.js",
     "worker:erp-hold-retry": "node workers/erpHoldRetryWorker.js",
+    "worker:sis-webhooks": "node workers/sisWebhookWorker.js",
     "worker:timed-quiz-sweep": "node workers/timedQuizSweepWorker.js",
     "obs:up": "docker compose -f monitoring/docker-compose.observability.yml up -d",
     "obs:down": "docker compose -f monitoring/docker-compose.observability.yml down",

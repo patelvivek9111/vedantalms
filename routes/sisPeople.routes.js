@@ -9,6 +9,8 @@ const router = express.Router();
 router.use(protect, authorize('admin', 'registrar'));
 
 router.get('/students', c.listStudents);
+router.get('/students/import-template', c.importTemplate);
+router.post('/students/import', c.importStudents);
 router.post('/students', c.createStudent);
 router.get('/students/:id', c.getStudent);
 router.patch('/students/:id', c.updateStudent);

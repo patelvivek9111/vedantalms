@@ -11,6 +11,24 @@ export type RegistrarNavId =
   | 'dashboard'
   | 'terms'
   | 'records'
+  | 'admissions'
+  | 'timetable'
+  | 'attendance'
+  | 'circulars'
+  | 'exams'
+  | 'govt'
+  | 'certificates'
+  | 'welfare'
+  | 'insights'
+  | 'transport'
+  | 'hostel'
+  | 'library'
+  | 'stores'
+  | 'staff'
+  | 'payroll'
+  | 'books'
+  | 'college'
+  | 'fees'
   | 'students'
   | 'programs'
   | 'sections'
@@ -40,6 +58,23 @@ const SCHOOL: ModeFlags = {
   nav: [
     'dashboard',
     'records',
+    'admissions',
+    'timetable',
+    'attendance',
+    'circulars',
+    'exams',
+    'certificates',
+    'insights',
+    'welfare',
+    'transport',
+    'hostel',
+    'library',
+    'stores',
+    'govt',
+    'fees',
+    'staff',
+    'payroll',
+    'books',
     'terms',
     'students',
     'programs',
@@ -70,6 +105,24 @@ const COLLEGE: ModeFlags = {
   nav: [
     'dashboard',
     'records',
+    'admissions',
+    'timetable',
+    'attendance',
+    'circulars',
+    'college',
+    'exams',
+    'certificates',
+    'insights',
+    'welfare',
+    'transport',
+    'hostel',
+    'library',
+    'stores',
+    'govt',
+    'fees',
+    'staff',
+    'payroll',
+    'books',
     'terms',
     'students',
     'programs',

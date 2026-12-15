@@ -28,7 +28,7 @@ import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useMessagingSocketConnection } from './hooks/inbox/useMessagingSocketConnection';
 import { useNotificationSocketConnection } from './hooks/notifications/useNotificationSocketConnection';
 import { useNotificationCrossTabSync } from './hooks/notifications/useNotificationCrossTabSync';
-import { loginRedirectPath, homePathForRole, isPlatformAdminAllowedPath } from './utils/loginRedirect';
+import { loginRedirectPath, homePathForRole, isPlatformAdminAllowedPath, isParentAllowedPath, isAccountantAllowedPath } from './utils/loginRedirect';
 import { AdminPhoneGate } from './components/admin/AdminPhoneGate';
 
 // Auth side-pages and legal copy — not first-paint critical.
@@ -101,6 +101,40 @@ const RegistrarOffice = lazyWithRetry(() => import('./pages/registrar/RegistrarL
 const RegistrarDashboard = lazyWithRetry(() => import('./pages/registrar/RegistrarDashboard').then(m => ({ default: m.RegistrarDashboard })));
 const RegistrarRecords = lazyWithRetry(() => import('./pages/registrar/RegistrarRecords').then(m => ({ default: m.RegistrarRecords })));
 const RegistrarRecordDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarRecordDetail').then(m => ({ default: m.RegistrarRecordDetail })));
+const AdmissionApply = lazyWithRetry(() => import('./pages/public/AdmissionApply').then(m => ({ default: m.AdmissionApply })));
+const RegistrarAdmissions = lazyWithRetry(() => import('./pages/registrar/RegistrarAdmissions').then(m => ({ default: m.RegistrarAdmissions })));
+const RegistrarAdmissionDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarAdmissionDetail').then(m => ({ default: m.RegistrarAdmissionDetail })));
+const RegistrarTimetable = lazyWithRetry(() => import('./pages/registrar/RegistrarTimetable').then(m => ({ default: m.RegistrarTimetable })));
+const MyTimetable = lazyWithRetry(() => import('./pages/MyTimetable').then(m => ({ default: m.MyTimetable })));
+const TakeAttendance = lazyWithRetry(() => import('./pages/TakeAttendance').then(m => ({ default: m.TakeAttendance })));
+const ParentHome = lazyWithRetry(() => import('./pages/parent/ParentHome').then(m => ({ default: m.ParentHome })));
+const ParentMessages = lazyWithRetry(() => import('./pages/ParentMessages').then(m => ({ default: m.ParentMessages })));
+const RegistrarCirculars = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.RegistrarCirculars })));
+const MyNotices = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.MyNotices })));
+const StaffDesk = lazyWithRetry(() => import('./pages/staff/StaffDesk').then(m => ({ default: m.StaffDesk })));
+const PayrollDesk = lazyWithRetry(() => import('./pages/staff/PayrollDesk').then(m => ({ default: m.PayrollDesk })));
+const BooksDesk = lazyWithRetry(() => import('./pages/staff/BooksDesk').then(m => ({ default: m.BooksDesk })));
+const MyStaff = lazyWithRetry(() => import('./pages/staff/MyStaff').then(m => ({ default: m.MyStaff })));
+const AccountantHome = lazyWithRetry(() => import('./pages/staff/AccountantHome').then(m => ({ default: m.AccountantHome })));
+const FeesDesk = lazyWithRetry(() => import('./pages/fees/FeesDesk').then(m => ({ default: m.FeesDesk })));
+const RegistrarCollege = lazyWithRetry(() => import('./pages/registrar/RegistrarCollege').then(m => ({ default: m.RegistrarCollege })));
+const MyCollege = lazyWithRetry(() => import('./pages/college/MyCollege').then(m => ({ default: m.MyCollege })));
+const TeacherCollegeMarks = lazyWithRetry(() => import('./pages/college/TeacherCollegeMarks').then(m => ({ default: m.TeacherCollegeMarks })));
+const RegistrarTransport = lazyWithRetry(() => import('./pages/registrar/RegistrarTransport').then(m => ({ default: m.RegistrarTransport })));
+const BusTracker = lazyWithRetry(() => import('./pages/public/BusTracker').then(m => ({ default: m.BusTracker })));
+const Insights = lazyWithRetry(() => import('./pages/insights/Insights').then(m => ({ default: m.Insights })));
+const Campus = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.Campus })));
+const RegistrarHostel = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.RegistrarHostel })));
+const RegistrarLibrary = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.RegistrarLibrary })));
+const RegistrarStores = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.RegistrarStores })));
+const MyLibrary = lazyWithRetry(() => import('./pages/campus/LibraryDesk').then(m => ({ default: m.MyLibrary })));
+const Welfare = lazyWithRetry(() => import('./pages/welfare/Welfare').then(m => ({ default: m.Welfare })));
+const RegistrarCertificates = lazyWithRetry(() => import('./pages/registrar/RegistrarCertificates').then(m => ({ default: m.RegistrarCertificates })));
+const VerifyCertificate = lazyWithRetry(() => import('./pages/public/VerifyCertificate').then(m => ({ default: m.VerifyCertificate })));
+const RegistrarGovt = lazyWithRetry(() => import('./pages/registrar/RegistrarGovt').then(m => ({ default: m.RegistrarGovt })));
+const RegistrarExams = lazyWithRetry(() => import('./pages/registrar/RegistrarExams').then(m => ({ default: m.RegistrarExams })));
+const TeacherExams = lazyWithRetry(() => import('./pages/exams/TeacherExams').then(m => ({ default: m.TeacherExams })));
+const RegistrarAttendance = lazyWithRetry(() => import('./pages/registrar/RegistrarAttendance').then(m => ({ default: m.RegistrarAttendance })));
 const RegistrarTerms = lazyWithRetry(() => import('./pages/registrar/RegistrarTerms').then(m => ({ default: m.RegistrarTerms })));
 const RegistrarStudents = lazyWithRetry(() => import('./pages/registrar/RegistrarStudents').then(m => ({ default: m.RegistrarStudents })));
 const RegistrarStudentStub = lazyWithRetry(() => import('./pages/registrar/RegistrarStudentStub').then(m => ({ default: m.RegistrarStudent360 })));
@@ -209,6 +243,14 @@ function DashboardWrapper() {
     return <Navigate to="/admin/institutions" replace />;
   }
 
+  if (user?.role === 'parent') {
+    return <Navigate to="/parent" replace />;
+  }
+
+  if (user?.role === 'accountant') {
+    return <Navigate to="/fees" replace />;
+  }
+
   // Render admin dashboard for institution admins
   if (user?.role === 'admin') {
     return (
@@ -271,8 +313,14 @@ function AppContent() {
   // Only the dashboard pins the desktop dock, so only it needs standing clearance.
   const dockPinned = location.pathname === '/dashboard' || location.pathname === '/';
 
-  useMessagingSocketConnection(user?._id, token);
-  useNotificationSocketConnection(user?._id, token);
+  // Parent and Accountant logins are not allowed on live sockets yet.
+  const socketUserId = user && !['parent', 'accountant'].includes(String(user.role)) ? user._id : undefined;
+  const isParent = user?.role === 'parent';
+  const isAccountant = user?.role === 'accountant';
+  // Parents and accountants have their own one-screen apps, without the LMS sidebar.
+  const ownApp = isParent || isAccountant;
+  useMessagingSocketConnection(socketUserId, token);
+  useNotificationSocketConnection(socketUserId, token);
   useNotificationCrossTabSync(user?._id);
 
   if (
@@ -280,6 +328,14 @@ function AppContent() {
     !isPlatformAdminAllowedPath(location.pathname)
   ) {
     return <Navigate to="/admin/institutions" replace />;
+  }
+
+  if (isParent && !isParentAllowedPath(location.pathname)) {
+    return <Navigate to="/parent" replace />;
+  }
+
+  if (isAccountant && !isAccountantAllowedPath(location.pathname)) {
+    return <Navigate to="/fees" replace />;
   }
 
   return (
@@ -293,9 +349,9 @@ function AppContent() {
     >
       {isAuthenticated && <SkipToMain />}
       {isAuthenticated && offline && <NetworkOfflineBanner />}
-      {isAuthenticated && <StudentViewGlobalChrome />}
-      {isAuthenticated && <GlobalSidebar />}
-      {isAuthenticated && !hideMobileBottomNav && <BottomNav />}
+      {isAuthenticated && !ownApp && <StudentViewGlobalChrome />}
+      {isAuthenticated && !ownApp && <GlobalSidebar />}
+      {isAuthenticated && !ownApp && !hideMobileBottomNav && <BottomNav />}
       <main
         id="main-content"
         tabIndex={-1}
@@ -321,6 +377,9 @@ function AppContent() {
             element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : withRouteLoader(<AcceptInvite />)}
           />
           <Route path="/privacy" element={withRouteLoader(<PrivacyPolicy />)} />
+          <Route path="/apply/:token" element={withRouteLoader(<AdmissionApply />)} />
+          <Route path="/verify/:code" element={withRouteLoader(<VerifyCertificate />)} />
+          <Route path="/bus/:token" element={withRouteLoader(<BusTracker />)} />
           <Route path="/terms" element={withRouteLoader(<TermsOfService />)} />
           <Route path="/forgot-password" element={withRouteLoader(<ForgotPassword />)} />
           <Route path="/reset-password" element={withRouteLoader(<ResetPassword />)} />
@@ -544,6 +603,118 @@ function AppContent() {
           />
           <Route path="/inbox" element={<PrivateRoute>{withRouteLoader(<Inbox />)}</PrivateRoute>} />
           <Route
+            path="/my-timetable"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'teaching_assistant', 'admin', 'registrar']}>
+                {withRouteLoader(<MyTimetable />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/parent"
+            element={
+              <PrivateRoute allowedRoles={['parent']}>
+                {withRouteLoader(<ParentHome />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/fees"
+            element={
+              <PrivateRoute allowedRoles={['accountant']}>
+                {withRouteLoader(<AccountantHome />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/circulars"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'admin', 'registrar']}>
+                {withRouteLoader(<RegistrarCirculars />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/notices"
+            element={
+              <PrivateRoute allowedRoles={['student', 'teacher', 'teaching_assistant', 'admin', 'registrar', 'department_admin']}>
+                {withRouteLoader(<MyNotices />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/parent-messages"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'admin', 'registrar']}>
+                {withRouteLoader(<ParentMessages />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/my-college"
+            element={
+              <PrivateRoute allowedRoles={['student']}>
+                {withRouteLoader(<MyCollege />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/college-marks"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'admin', 'registrar']}>
+                {withRouteLoader(<TeacherCollegeMarks />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/campus"
+            element={
+              <PrivateRoute allowedRoles={['teacher']}>
+                {withRouteLoader(<Campus />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/my-staff"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'registrar', 'admin']}>
+                {withRouteLoader(<MyStaff />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/my-library"
+            element={
+              <PrivateRoute allowedRoles={['student']}>
+                {withRouteLoader(<MyLibrary />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/welfare"
+            element={
+              <PrivateRoute allowedRoles={['teacher']}>
+                {withRouteLoader(<Welfare standalone />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/exam-marks"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'admin', 'registrar']}>
+                {withRouteLoader(<TeacherExams />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/class-register"
+            element={
+              <PrivateRoute allowedRoles={['teacher', 'teaching_assistant', 'admin', 'registrar']}>
+                {withRouteLoader(<TakeAttendance />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
             path="/todo"
             element={
               <PrivateRoute>
@@ -665,6 +836,25 @@ function AppContent() {
             <Route path="dashboard" element={withRouteLoader(<RegistrarDashboard />)} />
             <Route path="records" element={withRouteLoader(<RegistrarRecords />)} />
             <Route path="records/:recordId" element={withRouteLoader(<RegistrarRecordDetail />)} />
+            <Route path="admissions" element={withRouteLoader(<RegistrarAdmissions />)} />
+            <Route path="admissions/:applicationId" element={withRouteLoader(<RegistrarAdmissionDetail />)} />
+            <Route path="timetable" element={withRouteLoader(<RegistrarTimetable />)} />
+            <Route path="attendance" element={withRouteLoader(<RegistrarAttendance />)} />
+            <Route path="circulars" element={withRouteLoader(<RegistrarCirculars />)} />
+            <Route path="exams" element={withRouteLoader(<RegistrarExams />)} />
+            <Route path="govt" element={withRouteLoader(<RegistrarGovt />)} />
+            <Route path="certificates" element={withRouteLoader(<RegistrarCertificates />)} />
+            <Route path="welfare" element={withRouteLoader(<Welfare />)} />
+            <Route path="transport" element={withRouteLoader(<RegistrarTransport />)} />
+            <Route path="insights" element={withRouteLoader(<Insights />)} />
+            <Route path="hostel" element={withRouteLoader(<RegistrarHostel />)} />
+            <Route path="library" element={withRouteLoader(<RegistrarLibrary />)} />
+            <Route path="stores" element={withRouteLoader(<RegistrarStores />)} />
+            <Route path="college" element={withRouteLoader(<RegistrarCollege />)} />
+            <Route path="fees" element={withRouteLoader(<FeesDesk />)} />
+            <Route path="staff" element={withRouteLoader(<StaffDesk />)} />
+            <Route path="payroll" element={withRouteLoader(<PayrollDesk />)} />
+            <Route path="books" element={withRouteLoader(<BooksDesk />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />
             <Route path="students" element={withRouteLoader(<RegistrarStudents />)} />
             <Route path="students/:studentId" element={withRouteLoader(<RegistrarStudentStub />)} />

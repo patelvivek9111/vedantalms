@@ -34,6 +34,8 @@ const STUDENT_FIELDS = [
   'contact',
   'address',
   'medical',
+  'govt',
+  'college',
   'previousSchool',
 ];
 const GUARDIAN_FIELDS = ['firstName', 'lastName', 'phone', 'alternatePhone', 'email', 'occupation', 'preferredLanguage'];
@@ -47,7 +49,7 @@ const LINK_FIELDS = [
   'isFeePayer',
   'custodyNote',
 ];
-const NESTED_FIELDS = new Set(['ids', 'contact', 'address', 'medical']);
+const NESTED_FIELDS = new Set(['ids', 'contact', 'address', 'medical', 'govt', 'college']);
 
 function httpError(status, message, code) {
   const err = new Error(message);
@@ -168,8 +170,21 @@ async function listStudents(ctx, query = {}) {
   return { data: rows, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }
 
+/** Checked in code as well as by the unique index, so a missing index can never let a duplicate in. */
+async function assertAdmissionNumberFree(tenantId, admissionNumber, exceptId = null) {
+  if (!admissionNumber) return;
+  const filter = { rootAccountId: tenantId, admissionNumber: String(admissionNumber).trim() };
+  if (exceptId) filter._id = { $ne: exceptId };
+  if (await StudentRecord.exists(filter)) {
+    throw httpError(409, 'A student with this admission number already exists', 'DUPLICATE');
+  }
+}
+
+const hook = (tenantId, event, s) => require('./webhooks.service').emit(tenantId, event, { studentId: String(s._id), admissionNumber: s.admissionNumber, classLevel: s.classLevel, section: s.section, status: s.status });
+
 async function createStudent(ctx, body = {}) {
   const tenantId = requireTenant(ctx.tenantId);
+  await assertAdmissionNumberFree(tenantId, body.admissionNumber);
   const fields = pickFields(body, STUDENT_FIELDS);
   normaliseIds(fields);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);
@@ -187,6 +202,7 @@ async function createStudent(ctx, body = {}) {
     duplicateToHttp(err, 'A student with this admission number or login already exists');
   }
   await audit(ctx, 'sis.student', doc._id, 'sis.student.created', { after: auditView(doc) });
+  hook(tenantId, 'student.created', doc);
   return doc.toObject();
 }
 
@@ -211,6 +227,7 @@ async function updateStudent(ctx, studentId, body = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   const student = await findStudentOr404(tenantId, studentId);
   const before = auditView(student);
+  if (body.admissionNumber !== undefined) await assertAdmissionNumberFree(tenantId, body.admissionNumber, student._id);
   const fields = pickFields(body, STUDENT_FIELDS, student);
   normaliseIds(fields);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);
@@ -226,6 +243,7 @@ async function updateStudent(ctx, studentId, body = {}) {
     after: auditView(student),
     severity: body.status && body.status !== before.status ? 'warning' : 'info',
   });
+  if (['classLevel', 'section', 'status', 'rollNumber'].some((k) => String(before[k] ?? '') !== String(student[k] ?? ''))) hook(tenantId, 'student.updated', student);
   return student.toObject();
 }
 
@@ -261,6 +279,9 @@ async function addGuardian(ctx, studentId, body = {}) {
   }
   const linkFields = pickFields(body.link || body, LINK_FIELDS);
   if (!linkFields.relationship) throw httpError(400, 'Relationship is required');
+  if (await GuardianLink.exists({ rootAccountId: tenantId, studentId: student._id, guardianId: guardian._id })) {
+    throw httpError(409, 'This guardian is already linked to the student', 'DUPLICATE');
+  }
   let link;
   try {
     link = await GuardianLink.create({

@@ -55,6 +55,10 @@ app.use(helmet({
   crossOriginResourcePolicy: false,
   contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
 }));
+// Razorpay signs the raw body, so its webhook is read before JSON parsing.
+app.post('/api/public/payments/razorpay/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res) =>
+  require('./controllers/sisFees.controller').webhook(req, res)
+);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Strip $-operator / dotted keys before any controller sees the request.
@@ -623,6 +627,25 @@ app.use('/api/registrar/reports', require('./routes/registrarReports.routes'));
 app.use('/api/registrar', require('./routes/registrar.routes'));
 app.use('/api/ops', require('./routes/ops.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
+app.use('/api/sis/admissions', require('./routes/sisAdmissions.routes'));
+app.use('/api/sis/attendance', require('./routes/sisAttendance.routes'));
+app.use('/api/sis', require('./routes/sisParentStaff.routes'));
+app.use('/api/sis', require('./routes/sisCirculars.routes'));
+app.use('/api/sis', require('./routes/sisExams.routes'));
+app.use('/api/sis', require('./routes/sisGovt.routes'));
+app.use('/api/sis', require('./routes/sisCertificates.routes'));
+app.use('/api/sis', require('./routes/sisCollege.routes'));
+app.use('/api/sis', require('./routes/sisWelfare.routes'));
+app.use('/api/sis', require('./routes/sisTransport.routes'));
+app.use('/api/sis', require('./routes/sisCampus.routes'));
+app.use('/api/sis', require('./routes/sisInsights.routes'));
+app.use('/api/sis', require('./routes/sisWebhooks.routes'));
+app.use('/api/sis', require('./routes/sisStudentFiles.routes'));
+app.use('/api/hr', require('./routes/hr.routes'));
+app.use('/api/accounts', require('./routes/accounts.routes'));
+app.use('/api/parent', require('./routes/parent.routes'));
+app.use('/api/fees', require('./routes/fees.routes'));
+app.use('/api/sis', require('./routes/sisClasses.routes'));
 app.use('/api/sis', require('./routes/sisPeople.routes'));
 app.use('/api/academic', require('./routes/academic.routes'));
 app.use('/api/academic-structure', require('./routes/academicStructure.routes'));
@@ -871,6 +894,8 @@ app.get('/health/ready', async (req, res) => {
         'Schedule npm run worker:sis-sync -- --apply via cron (hourly or nightly per SisIntegrationConfig.schedule)',
       erpHoldRetryWorker:
         'Schedule npm run worker:erp-hold-retry via cron to drain failed ERP hold webhooks / DLQ',
+      sisWebhookWorker:
+        'Schedule npm run worker:sis-webhooks via cron (every 5 minutes) to retry school webhooks',
       quizwaveCleanup:
         lifecycle.apiSchedulersEnabled
           ? null

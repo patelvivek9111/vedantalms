@@ -15,6 +15,7 @@ import {
   fullName,
   sisPeople,
 } from './sisPeopleApi';
+import { StudentHistory, StudentPapers, StudentPhoto, StudentSiblings } from './StudentExtras';
 
 const dateInput = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -49,7 +50,19 @@ type Draft = {
   allergies: string;
   conditions: string;
   emergencyNotes: string;
+  motherTongue: string;
+  religion: string;
+  medium: string;
+  nationality: string;
+  minority: string;
+  bpl: string;
+  aay: string;
+  cwsn: string;
+  disabilityType: string;
+  boardSubjects: string;
 };
+
+const yesNo = (b?: boolean) => (b ? 'yes' : 'no');
 
 function toDraft(s: StudentRecord): Draft {
   return {
@@ -82,6 +95,16 @@ function toDraft(s: StudentRecord): Draft {
     allergies: s.medical?.allergies || '',
     conditions: s.medical?.conditions || '',
     emergencyNotes: s.medical?.emergencyNotes || '',
+    motherTongue: s.govt?.motherTongue || '',
+    religion: s.govt?.religion || '',
+    medium: s.govt?.medium || '',
+    nationality: s.govt?.nationality || 'Indian',
+    minority: yesNo(s.govt?.minority),
+    bpl: yesNo(s.govt?.bpl),
+    aay: yesNo(s.govt?.aay),
+    cwsn: yesNo(s.govt?.cwsn),
+    disabilityType: s.govt?.disabilityType || '',
+    boardSubjects: (s.govt?.boardSubjects || []).map((x) => `${x.code} ${x.name}`.trim()).join('\n'),
   };
 }
 
@@ -108,6 +131,25 @@ function fromDraft(d: Draft) {
     contact: { phone: d.phone, email: d.email },
     address: { line1: d.line1, city: d.city, district: d.district, state: d.state, pincode: d.pincode },
     medical: { allergies: d.allergies, conditions: d.conditions, emergencyNotes: d.emergencyNotes },
+    govt: {
+      motherTongue: d.motherTongue,
+      religion: d.religion,
+      medium: d.medium,
+      nationality: d.nationality,
+      minority: d.minority === 'yes',
+      bpl: d.bpl === 'yes',
+      aay: d.aay === 'yes',
+      cwsn: d.cwsn === 'yes',
+      disabilityType: d.cwsn === 'yes' ? d.disabilityType : '',
+      boardSubjects: d.boardSubjects
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => {
+          const [code, ...rest] = l.split(/\s+/);
+          return { code, name: rest.join(' ') };
+        }),
+    },
   };
 }
 
@@ -199,14 +241,22 @@ export function RegistrarRecordDetail() {
         ← All student records
       </Link>
       <div className={ru.cardHead}>
-        <div>
+        <div className="flex items-center gap-4">
+          <StudentPhoto studentId={recordId} hasPhoto={Boolean(s.photoFileId)} onChange={() => void load()} />
+          <div>
           <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-50">{fullName(s)}</h2>
           <p className={ru.muted}>
             Adm {s.admissionNumber}
             {s.classLevel ? ` · Class ${s.classLevel}${s.section ? `-${s.section}` : ''}` : ''}
           </p>
+          </div>
         </div>
-        <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
+        <div className="flex items-center gap-2">
+          <Link to={`/registrar/certificates?student=${recordId}`} className={ru.btnSecondary}>
+            Issue certificate
+          </Link>
+          <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
+        </div>
       </div>
 
       {error && <div className={ru.alertError}>{error}</div>}
@@ -265,6 +315,25 @@ export function RegistrarRecordDetail() {
               placeholder: 'Only the last 4 digits are kept',
               autoComplete: 'off',
             })}
+          </div>
+        </section>
+
+        <section className={ru.card}>
+          <h3 className={ru.sectionTitle}>For UDISE+ and board registration</h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {input('motherTongue', 'Mother tongue')}
+            {input('religion', 'Religion')}
+            {input('medium', 'Medium of instruction')}
+            {input('nationality', 'Nationality')}
+            {select('minority', 'Minority', { no: 'No', yes: 'Yes' })}
+            {select('bpl', 'BPL card', { no: 'No', yes: 'Yes' })}
+            {select('aay', 'Antyodaya (AAY) card', { no: 'No', yes: 'Yes' })}
+            {select('cwsn', 'Child with special needs', { no: 'No', yes: 'Yes' })}
+            {draft.cwsn === 'yes' && input('disabilityType', 'Type of impairment')}
+            <label className={`${ru.label} sm:col-span-3`}>
+              Board subjects (code and name, one per line)
+              <textarea className={`${ru.input} min-h-[80px]`} value={draft.boardSubjects} onChange={set('boardSubjects')} placeholder={'184 English Language and Literature\n041 Mathematics Standard'} />
+            </label>
           </div>
         </section>
 
@@ -369,6 +438,7 @@ export function RegistrarRecordDetail() {
               busy={saving}
               onLink={(body) => run(() => sisPeople.updateLink(link._id, body), 'Guardian updated')}
               onRemove={() => run(() => sisPeople.removeLink(link._id), 'Guardian removed from this student')}
+              onChanged={load}
             />
           ))}
           {!detail.guardians.length && <li className={ru.muted}>No guardians yet.</li>}
@@ -494,6 +564,9 @@ export function RegistrarRecordDetail() {
           {!detail.consents.length && <li className={ru.empty}>No consent decisions recorded.</li>}
         </ul>
       </section>
+      <StudentSiblings studentId={recordId} />
+      <StudentPapers studentId={recordId} />
+      <StudentHistory studentId={recordId} refresh={detail ? 1 : 0} />
     </div>
   );
 }
@@ -504,14 +577,43 @@ function GuardianCard({
   busy,
   onLink,
   onRemove,
+  onChanged,
 }: {
   link: GuardianLink;
   guardian: Guardian;
   busy: boolean;
   onLink: (body: Partial<GuardianLink>) => Promise<unknown>;
   onRemove: () => Promise<unknown>;
+  onChanged?: () => unknown;
 }) {
   const [custody, setCustody] = useState(link.custodyNote || '');
+  const [access, setAccess] = useState<{ inviteUrl: string | null; message: string; error?: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const grant = async () => {
+    setCopied(false);
+    try {
+      const r = await sisPeople.grantAppAccess(guardian._id);
+      setAccess({
+        inviteUrl: r.data.inviteUrl,
+        message: r.data.inviteUrl
+          ? `Set-up link emailed to ${r.data.email}. You can also send it on WhatsApp. It works for 7 days.`
+          : `${r.data.email} already has a parent login. It now sees this child.`,
+      });
+      onChanged?.();
+    } catch (err) {
+      setAccess({ inviteUrl: null, message: errorMessage(err, 'Could not give app access'), error: true });
+    }
+  };
+  const revoke = async () => {
+    if (!window.confirm(`Stop ${fullName(guardian)} seeing their children in the parent app?`)) return;
+    try {
+      await sisPeople.revokeAppAccess(guardian._id);
+      setAccess({ inviteUrl: null, message: 'Parent app access removed.' });
+      onChanged?.();
+    } catch (err) {
+      setAccess({ inviteUrl: null, message: errorMessage(err, 'Could not remove access'), error: true });
+    }
+  };
   const toggle = (key: keyof GuardianLink, label: string) => (
     <label className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300">
       <input type="checkbox" disabled={busy} checked={Boolean(link[key])} onChange={(e) => void onLink({ [key]: e.target.checked })} />
@@ -547,6 +649,34 @@ function GuardianCard({
         {toggle('canViewRecords', 'Sees records in app')}
         {toggle('isFeePayer', 'Pays fees')}
       </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className={guardian.userId ? ru.pillOk : ru.pillOff}>{guardian.userId ? 'Has parent app' : 'No parent app login'}</span>
+        <button type="button" className={ru.btnSecondary} disabled={busy} onClick={() => void grant()}>
+          {guardian.userId ? 'Resend app link' : 'Give parent app access'}
+        </button>
+        {guardian.userId && (
+          <button type="button" className={ru.btnGhost} disabled={busy} onClick={() => void revoke()}>
+            Remove app access
+          </button>
+        )}
+      </div>
+      {access && (
+        <div className={`mt-2 ${access.error ? ru.alertError : ru.alertInfo}`}>
+          {access.message}
+          {access.inviteUrl && (
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <code className="break-all text-xs">{access.inviteUrl}</code>
+              <button
+                type="button"
+                className={ru.cardAction}
+                onClick={() => void navigator.clipboard?.writeText(access.inviteUrl || '').then(() => setCopied(true))}
+              >
+                {copied ? 'Copied' : 'Copy link'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className={`${ru.label} flex-1`}>
           Custody note
