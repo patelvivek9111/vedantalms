@@ -340,6 +340,7 @@ async function moveStage(ctx, id, body = {}) {
     after: { stage: to, note: body.note || '', force: Boolean(body.force) },
     severity: body.force ? 'warning' : 'info',
   });
+  require('./webhooks.service').emit(tenantId, 'admission.stage_changed', { applicationId: String(app._id), applicationNumber: app.applicationNumber, classLevel: app.classLevel, from, to });
   return app.toObject();
 }
 

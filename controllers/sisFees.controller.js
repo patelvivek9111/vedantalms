@@ -1,5 +1,6 @@
 const fees = require('../services/sis/fees.service');
 const gateway = require('../services/sis/feeGateway.service');
+const openingDues = require('../services/sis/openingDues.service');
 const parent = require('../services/sis/parentApp.service');
 const StudentRecord = require('../models/sis/studentRecord.model');
 const ClassGroup = require('../models/sis/classGroup.model');
@@ -110,4 +111,11 @@ exports.webhook = async (req, res) => {
   } catch (err) {
     fail(res, req, err);
   }
+};
+
+exports.importOpeningDues = handle((req, ctx) => openingDues.importOpeningDues(ctx, { csvText: req.body?.csvText, dryRun: req.body?.dryRun !== false }));
+exports.openingDuesTemplate = (req, res) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="opening-dues-template.csv"');
+  res.send(openingDues.templateCsv());
 };

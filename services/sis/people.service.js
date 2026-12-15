@@ -180,6 +180,8 @@ async function assertAdmissionNumberFree(tenantId, admissionNumber, exceptId = n
   }
 }
 
+const hook = (tenantId, event, s) => require('./webhooks.service').emit(tenantId, event, { studentId: String(s._id), admissionNumber: s.admissionNumber, classLevel: s.classLevel, section: s.section, status: s.status });
+
 async function createStudent(ctx, body = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   await assertAdmissionNumberFree(tenantId, body.admissionNumber);
@@ -200,6 +202,7 @@ async function createStudent(ctx, body = {}) {
     duplicateToHttp(err, 'A student with this admission number or login already exists');
   }
   await audit(ctx, 'sis.student', doc._id, 'sis.student.created', { after: auditView(doc) });
+  hook(tenantId, 'student.created', doc);
   return doc.toObject();
 }
 
@@ -240,6 +243,7 @@ async function updateStudent(ctx, studentId, body = {}) {
     after: auditView(student),
     severity: body.status && body.status !== before.status ? 'warning' : 'info',
   });
+  if (['classLevel', 'section', 'status', 'rollNumber'].some((k) => String(before[k] ?? '') !== String(student[k] ?? ''))) hook(tenantId, 'student.updated', student);
   return student.toObject();
 }
 

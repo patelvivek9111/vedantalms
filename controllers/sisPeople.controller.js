@@ -50,6 +50,8 @@ exports.importStudents = handle((req, ctx) =>
     csvText: req.body?.csvText,
     rows: req.body?.rows,
     dryRun: req.body?.dryRun !== false,
+    source: req.body?.source || 'mysl8te',
+    mapping: req.body?.mapping,
   }),
   { created: false }
 );

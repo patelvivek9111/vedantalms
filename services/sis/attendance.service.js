@@ -219,6 +219,7 @@ async function saveRegister(ctx, classId, { date, period = -1, entries = [] } = 
     if (alerted) await DailyAttendance.updateOne({ _id: doc._id, rootAccountId: tenantId }, { $set: { alertsSentAt: new Date() } });
   }
   const counts = Object.fromEntries(STATUSES.map((s) => [s, doc.entries.filter((e) => e.status === s).length]));
+  require('./webhooks.service').emit(tenantId, 'attendance.marked', { classId: String(cls._id), classLevel: cls.classLevel, section: cls.section, date: d.toISOString().slice(0, 10), period: p, counts });
   return { saved: doc.entries.length, notMarked: roster.length - doc.entries.length, counts, parentsAlerted: alerted };
 }
 

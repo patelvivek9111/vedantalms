@@ -14,6 +14,9 @@ router.get('/classes', read, c.classes);
 router.get('/settings', read, c.settings);
 router.put('/settings', write, c.saveSettings);
 
+router.get('/opening-dues/template', write, c.openingDuesTemplate);
+router.post('/opening-dues/import', write, c.importOpeningDues);
+
 router.get('/heads', read, c.heads);
 router.post('/heads', write, c.createHead);
 router.patch('/heads/:id', write, c.updateHead);

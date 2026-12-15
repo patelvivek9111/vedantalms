@@ -6,6 +6,12 @@
  * apply step then creates new students, updates existing ones (matched by admission
  * number, only filling cells that are not blank) and links up to two guardians each
  * (matched by phone number within the school).
+ *
+ * Moving from another school system: pass `source: 'fedena'` or `source: 'entab'` and the
+ * export from that system is read as it is (its column names, combined "batch" or class
+ * names in Roman numerals, dates like 14-Aug-2014). Any column the file names differently
+ * can be pointed at the right field with `mapping` ({ first_name: 'Student Given Name' }).
+ * The preview lists which columns were understood and which were left out.
  */
 const StudentRecord = require('../../models/sis/studentRecord.model');
 const Guardian = require('../../models/sis/guardian.model');
@@ -82,6 +88,123 @@ const ALIASES = {
   guardian2_phone: ['guardian2_phone', 'father_phone', 'parent2_phone'],
 };
 
+/**
+ * What other school systems call the same columns. Fedena's student export and
+ * Entab CampusCare's student master both use these names; staff can map any others.
+ */
+const SOURCE_ALIASES = {
+  fedena: {
+    admission_number: ['admission_no', 'admission_number'],
+    first_name: ['first_name'],
+    middle_name: ['middle_name'],
+    last_name: ['last_name'],
+    date_of_birth: ['date_of_birth'],
+    admission_date: ['admission_date'],
+    blood_group: ['blood_group'],
+    category: ['student_category', 'category'],
+    roll_number: ['roll_number', 'roll_no'],
+    phone: ['phone1', 'phone2', 'mobile_phone', 'phone'],
+    email: ['email'],
+    address: ['address_line1', 'address_line_1'],
+    city: ['city'],
+    state: ['state'],
+    pincode: ['pin_code', 'pincode'],
+    guardian1_name: ['guardian_name', 'guardian_first_name', 'mother_name'],
+    guardian1_relationship: ['guardian_relation', 'relation'],
+    guardian1_phone: ['guardian_mobile_phone', 'guardian_mobile', 'guardian_phone', 'mother_mobile'],
+    guardian1_email: ['guardian_email'],
+    guardian2_name: ['father_name'],
+    guardian2_phone: ['father_mobile', 'father_mobile_phone', 'father_phone'],
+  },
+  entab: {
+    admission_number: ['admission_no', 'adm_no', 'admno', 'registration_no'],
+    first_name: ['student_name', 'name', 'first_name'],
+    last_name: ['last_name', 'surname'],
+    date_of_birth: ['dob', 'date_of_birth', 'birth_date'],
+    admission_date: ['doa', 'date_of_admission', 'admission_date'],
+    class: ['class', 'class_name', 'present_class'],
+    section: ['section', 'sec'],
+    roll_number: ['roll_no', 'rollno'],
+    category: ['category', 'caste_category'],
+    house: ['house', 'house_name'],
+    phone: ['sms_no', 'mobile_no', 'student_mobile', 'phone'],
+    email: ['email', 'email_id'],
+    address: ['address', 'present_address', 'correspondence_address'],
+    city: ['city'],
+    state: ['state'],
+    pincode: ['pin', 'pincode', 'pin_code'],
+    guardian1_name: ['mother_name', 'mothers_name'],
+    guardian1_phone: ['mother_mobile', 'mother_mobile_no', 'mothers_mobile', 'mother_phone'],
+    guardian1_email: ['mother_email', 'mother_email_id'],
+    guardian2_name: ['father_name', 'fathers_name'],
+    guardian2_phone: ['father_mobile', 'father_mobile_no', 'fathers_mobile', 'father_phone'],
+    guardian2_email: ['father_email', 'father_email_id'],
+  },
+};
+const SOURCES = ['mysl8te', ...Object.keys(SOURCE_ALIASES)];
+
+const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12 };
+/** "Class VI", "Grade 6", "Std. 6th" and "VI" all become "6". Nursery, LKG and so on stay as written. */
+function cleanClass(v) {
+  const t = String(v || '').trim().replace(/^(class|grade|std\.?|standard)\s*/i, '');
+  if (ROMAN[t.toLowerCase()]) return String(ROMAN[t.toLowerCase()]);
+  const m = /^(\d{1,2})(st|nd|rd|th)?$/i.exec(t);
+  return m ? m[1] : t;
+}
+/** Fedena puts class and section in one "batch" cell: "Grade 6 - A", "6-A", "Class VI A". */
+function splitBatch(v) {
+  const t = String(v || '').trim().replace(/\s+\d{4}(\s*-\s*\d{2,4})?$/, '');
+  const m = /^(.*?)(?:\s*[-/]\s*|\s+)([A-Za-z])$/.exec(t);
+  if (m && m[1]) return { classLevel: cleanClass(m[1]), section: m[2].toUpperCase() };
+  return { classLevel: cleanClass(t), section: '' };
+}
+const normHeader = (h) => String(h || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+/**
+ * Rewrite one row from another system into this importer's own column names.
+ * Our own names in the file always win; then the staff's mapping; then the source's names.
+ */
+function fromSource(raw, source, mapping) {
+  const aliases = SOURCE_ALIASES[source] || {};
+  const out = { ...raw };
+  const used = new Set();
+  const pick = (key, list) => {
+    for (const col of list) {
+      if (raw[col] != null && String(raw[col]).trim() !== '') {
+        used.add(col);
+        return String(raw[col]).trim();
+      }
+    }
+    return '';
+  };
+  for (const key of TEMPLATE_COLUMNS) {
+    if (raw[key] != null && String(raw[key]).trim() !== '') {
+      used.add(key);
+      continue;
+    }
+    const mapped = mapping && mapping[key] ? normHeader(mapping[key]) : '';
+    const v = (mapped && pick(key, [mapped])) || pick(key, aliases[key] || []);
+    if (v) out[key] = v;
+  }
+  if (source === 'fedena' && !out.class && (raw.batch || raw.batch_name || raw.course_batch)) {
+    const b = splitBatch(raw.batch || raw.batch_name || raw.course_batch);
+    used.add(raw.batch ? 'batch' : raw.batch_name ? 'batch_name' : 'course_batch');
+    out.class = b.classLevel;
+    if (!out.section && b.section) out.section = b.section;
+  }
+  if (source !== 'mysl8te' && out.class) out.class = cleanClass(out.class);
+  // Entab exports one full "Student Name" cell.
+  if (source === 'entab' && out.first_name && !raw.last_name && !raw.first_name && /\s/.test(out.first_name)) {
+    const parts = out.first_name.split(/\s+/);
+    out.first_name = parts[0];
+    out.middle_name = out.middle_name || (parts.length > 2 ? parts.slice(1, -1).join(' ') : '');
+    out.last_name = parts.length > 1 ? parts[parts.length - 1] : '';
+  }
+  if (out.guardian2_name && (raw.father_name || raw.fathers_name) && !out.guardian2_relationship) out.guardian2_relationship = 'father';
+  if (out.guardian1_name && (raw.mother_name || raw.mothers_name) && !out.guardian1_relationship) out.guardian1_relationship = 'mother';
+  return { row: out, used };
+}
+
 /** RFC 4180 CSV: quoted cells may hold commas, quotes ("") and line breaks. */
 function parseCsv(text) {
   const src = String(text || '').replace(/^﻿/, '');
@@ -133,17 +256,24 @@ function cellOf(raw, key) {
   return '';
 }
 
-/** Accepts YYYY-MM-DD, DD/MM/YYYY and DD-MM-YYYY (Indian registers use day first). */
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+/** Accepts YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY and DD-Mon-YYYY (Indian registers use day first). */
 function parseDate(value) {
   if (!value) return { value: undefined };
   let y;
   let m;
   let d;
-  let match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
+  let match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(value);
   if (match) [, y, m, d] = match;
   else {
     match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(value);
     if (match) [, d, m, y] = match;
+  }
+  if (!match) {
+    match = /^(\d{1,2})[\s/.-]([A-Za-z]{3})[A-Za-z]*[\s/.,-]+(\d{4})$/.exec(value);
+    if (match && MONTHS[match[2].toLowerCase()]) [, d, , y] = match, (m = MONTHS[match[2].toLowerCase()]);
+    else match = null;
   }
   if (!match) return { error: `Date "${value}" should be DD/MM/YYYY` };
   const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
@@ -288,8 +418,23 @@ function buildRow(raw) {
   return { student, guardians, errors };
 }
 
-async function importStudents(ctx, { csvText, rows, dryRun = true } = {}) {
-  const parsed = Array.isArray(rows) && rows.length ? rows : parseCsv(csvText);
+async function importStudents(ctx, { csvText, rows, dryRun = true, source = 'mysl8te', mapping } = {}) {
+  if (!SOURCES.includes(source)) {
+    const err = new Error(`Source should be one of ${SOURCES.join(', ')}`);
+    err.status = 400;
+    throw err;
+  }
+  const original = Array.isArray(rows) && rows.length ? rows : parseCsv(csvText);
+  const headers = [...new Set(original.flatMap((r) => Object.keys(r)))];
+  const usedCols = new Set();
+  const cleanMap = mapping && typeof mapping === 'object' ? Object.fromEntries(Object.entries(mapping).filter(([k, v]) => TEMPLATE_COLUMNS.includes(k) && typeof v === 'string' && v.trim())) : null;
+  const parsed = original.map((raw) => {
+    const { row, used } = fromSource(raw, source, cleanMap);
+    used.forEach((c) => usedCols.add(c));
+    return row;
+  });
+  for (const h of headers) if (TEMPLATE_COLUMNS.includes(h) || Object.values(ALIASES).some((list) => list.includes(h))) usedCols.add(h);
+  const columns = { understood: headers.filter((h) => usedCols.has(h)), leftOut: headers.filter((h) => !usedCols.has(h)) };
   if (!parsed.length) {
     const err = new Error('The file has no rows. Keep the header row and add one student per row.');
     err.status = 400;
@@ -353,7 +498,7 @@ async function importStudents(ctx, { csvText, rows, dryRun = true } = {}) {
     errors: r.errors,
   }));
 
-  if (dryRun) return { dryRun: true, summary, rows: report };
+  if (dryRun) return { dryRun: true, source, columns, summary, rows: report };
 
   const results = { created: 0, updated: 0, guardiansLinked: 0, failed: 0 };
   for (const r of built) {
@@ -392,17 +537,17 @@ async function importStudents(ctx, { csvText, rows, dryRun = true } = {}) {
     entityType: 'sis.student_import',
     entityId: `${Date.now()}`,
     action: 'sis.student.imported',
-    after: { summary, results },
+    after: { source, summary, results },
     ip: ctx.ip,
     requestId: ctx.requestId,
     rootAccountId: tenantId,
   });
 
-  return { dryRun: false, summary, results, rows: report };
+  return { dryRun: false, source, columns, summary, results, rows: report };
 }
 
 function templateCsv() {
   return `${TEMPLATE_COLUMNS.join(',')}\n${TEMPLATE_EXAMPLE.join(',')}\n`;
 }
 
-module.exports = { importStudents, parseCsv, parseDate, buildRow, templateCsv, TEMPLATE_COLUMNS, MAX_ROWS };
+module.exports = { importStudents, parseCsv, parseDate, buildRow, templateCsv, fromSource, cleanClass, splitBatch, TEMPLATE_COLUMNS, SOURCES, MAX_ROWS };

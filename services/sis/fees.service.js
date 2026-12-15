@@ -494,7 +494,7 @@ function splitHeads(d, amount) {
 async function collect(ctx, body = {}, { gateway } = {}) {
   const tenantId = tenantOf(ctx);
   const sid = oid(body.studentId, 'student');
-  const student = await StudentRecord.findOne({ rootAccountId: tenantId, _id: sid }).select('firstName lastName').lean();
+  const student = await StudentRecord.findOne({ rootAccountId: tenantId, _id: sid }).select('firstName lastName admissionNumber').lean();
   if (!student) throw httpError(404, 'Student not found');
   const amount = paise(body.amount);
   if (!amount) throw httpError(400, 'Enter the amount received');
@@ -569,6 +569,7 @@ async function collect(ctx, body = {}, { gateway } = {}) {
     throw err;
   }
   await audit(ctx, tenantId, 'sis.fee_payment', payment._id, 'sis.fees.collected', { after: { receipt: payment.receiptNumber, amount, mode, studentId: String(sid) } });
+  require('./webhooks.service').emit(tenantId, 'fee.payment_received', { paymentId: String(payment._id), receiptNumber: payment.receiptNumber, studentId: String(sid), admissionNumber: student.admissionNumber, amount, mode, paidOn: payment.paidOn, online: Boolean(gateway) });
   return receipt(ctx, payment._id);
 }
 
@@ -607,6 +608,7 @@ async function voidPayment(ctx, id, { status, reason } = {}) {
     after: { receipt: p.receiptNumber, amount: p.amount, reason },
     severity: 'warning',
   });
+  require('./webhooks.service').emit(tenantId, 'fee.payment_cancelled', { paymentId: String(p._id), receiptNumber: p.receiptNumber, studentId: String(p.studentId), amount: p.amount, status, reason: String(reason).slice(0, 200) });
   return claimed.toObject();
 }
 

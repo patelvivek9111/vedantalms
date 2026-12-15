@@ -251,6 +251,7 @@ async function recordAndReturn(ctx, tenantId, student, type, data, duplicateOf, 
     requestId: ctx.requestId,
     rootAccountId: tenantId,
   });
+  require('./webhooks.service').emit(tenantId, 'certificate.issued', { certificateId: String(doc._id), type, number, studentId: String(student._id), admissionNumber: student.admissionNumber, duplicate: Boolean(duplicateOf) });
   return withPrint(tenantId, doc.toObject());
 }
 

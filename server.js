@@ -639,6 +639,7 @@ app.use('/api/sis', require('./routes/sisWelfare.routes'));
 app.use('/api/sis', require('./routes/sisTransport.routes'));
 app.use('/api/sis', require('./routes/sisCampus.routes'));
 app.use('/api/sis', require('./routes/sisInsights.routes'));
+app.use('/api/sis', require('./routes/sisWebhooks.routes'));
 app.use('/api/parent', require('./routes/parent.routes'));
 app.use('/api/fees', require('./routes/fees.routes'));
 app.use('/api/sis', require('./routes/sisClasses.routes'));
@@ -890,6 +891,8 @@ app.get('/health/ready', async (req, res) => {
         'Schedule npm run worker:sis-sync -- --apply via cron (hourly or nightly per SisIntegrationConfig.schedule)',
       erpHoldRetryWorker:
         'Schedule npm run worker:erp-hold-retry via cron to drain failed ERP hold webhooks / DLQ',
+      sisWebhookWorker:
+        'Schedule npm run worker:sis-webhooks via cron (every 5 minutes) to retry school webhooks',
       quizwaveCleanup:
         lifecycle.apiSchedulersEnabled
           ? null

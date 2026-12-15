@@ -62,6 +62,8 @@ const InventoryItem = require('../models/sis/inventoryItem.model');
 const Asset = require('../models/sis/asset.model');
 const PurchaseRequest = require('../models/sis/purchaseRequest.model');
 const SavedReport = require('../models/sis/savedReport.model');
+const WebhookEndpoint = require('../models/sis/webhookEndpoint.model');
+const WebhookDelivery = require('../models/sis/webhookDelivery.model');
 
 const criticalModels = [
   Message,
@@ -127,6 +129,8 @@ const criticalModels = [
   Asset,
   PurchaseRequest,
   SavedReport,
+  WebhookEndpoint,
+  WebhookDelivery,
   ExamForm,
 ];
 
