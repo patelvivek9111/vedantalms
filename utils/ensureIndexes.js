@@ -35,6 +35,11 @@ const FeeDemand = require('../models/sis/feeDemand.model');
 const FeePayment = require('../models/sis/feePayment.model');
 const FeeOrder = require('../models/sis/feeOrder.model');
 const FeeHold = require('../models/sis/feeHold.model');
+const Exam = require('../models/sis/exam.model');
+const ExamMark = require('../models/sis/examMark.model');
+const ReportCardSettings = require('../models/sis/reportCardSettings.model');
+const TermAssessment = require('../models/sis/termAssessment.model');
+const PromotionRecord = require('../models/sis/promotionRecord.model');
 
 const criticalModels = [
   Message,
@@ -74,6 +79,11 @@ const criticalModels = [
   FeePayment,
   FeeOrder,
   FeeHold,
+  Exam,
+  ExamMark,
+  ReportCardSettings,
+  TermAssessment,
+  PromotionRecord,
 ];
 
 const ensureCriticalIndexes = async (logger = console) => {

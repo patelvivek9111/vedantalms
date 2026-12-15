@@ -631,6 +631,7 @@ app.use('/api/sis/admissions', require('./routes/sisAdmissions.routes'));
 app.use('/api/sis/attendance', require('./routes/sisAttendance.routes'));
 app.use('/api/sis', require('./routes/sisParentStaff.routes'));
 app.use('/api/sis', require('./routes/sisCirculars.routes'));
+app.use('/api/sis', require('./routes/sisExams.routes'));
 app.use('/api/parent', require('./routes/parent.routes'));
 app.use('/api/fees', require('./routes/fees.routes'));
 app.use('/api/sis', require('./routes/sisClasses.routes'));
