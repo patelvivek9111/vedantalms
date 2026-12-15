@@ -63,8 +63,8 @@ function parseDate(v, label) {
 }
 
 async function staffSettings(tenantId) {
-  const p = await SchoolProfile.findOne({ rootAccountId: tenantId }).select('counsellorIds nurseIds').lean();
-  return { counsellorIds: ids(p?.counsellorIds || []), nurseIds: ids(p?.nurseIds || []) };
+  const p = await SchoolProfile.findOne({ rootAccountId: tenantId }).select('counsellorIds nurseIds librarianIds wardenIds').lean();
+  return { counsellorIds: ids(p?.counsellorIds || []), nurseIds: ids(p?.nurseIds || []), librarianIds: ids(p?.librarianIds || []), wardenIds: ids(p?.wardenIds || []) };
 }
 
 /** Classes this teacher teaches or is class teacher of, and the students in them. */
@@ -129,9 +129,16 @@ async function findStudents(ctx, { q } = {}) {
 async function myAccess(ctx) {
   if (!isStaff(ctx)) throw httpError(403, 'Not allowed');
   const tenantId = tenantOf(ctx);
-  const { counsellorIds, nurseIds } = await staffSettings(tenantId);
+  const { counsellorIds, nurseIds, librarianIds, wardenIds } = await staffSettings(tenantId);
   const me = String(ctx.actorId);
-  return { office: isOffice(ctx), admin: isAdmin(ctx), counsellor: counsellorIds.includes(me), nurse: isOffice(ctx) || nurseIds.includes(me) };
+  return {
+    office: isOffice(ctx),
+    admin: isAdmin(ctx),
+    counsellor: counsellorIds.includes(me),
+    nurse: isOffice(ctx) || nurseIds.includes(me),
+    librarian: isOffice(ctx) || librarianIds.includes(me),
+    warden: isOffice(ctx) || wardenIds.includes(me),
+  };
 }
 
 async function welfareStaff(ctx) {
@@ -147,8 +154,8 @@ async function welfareStaff(ctx) {
   return { ...s, staff: staff.map((u) => ({ _id: u._id, name: name(u), email: u.email, role: u.role })) };
 }
 
-async function saveWelfareStaff(ctx, { counsellorIds, nurseIds } = {}) {
-  if (!isAdmin(ctx)) throw httpError(403, 'Only the school admin can choose counsellors and nurses', 'ADMIN_ONLY');
+async function saveWelfareStaff(ctx, { counsellorIds, nurseIds, librarianIds, wardenIds } = {}) {
+  if (!isAdmin(ctx)) throw httpError(403, 'Only the school admin can give staff these duties', 'ADMIN_ONLY');
   const tenantId = tenantOf(ctx);
   const clean = async (list, label) => {
     if (list === undefined) return undefined;
@@ -161,10 +168,14 @@ async function saveWelfareStaff(ctx, { counsellorIds, nurseIds } = {}) {
   const set = {};
   const c = await clean(counsellorIds, 'counsellors');
   const n = await clean(nurseIds, 'nurses');
+  const l = await clean(librarianIds, 'librarians');
+  const w = await clean(wardenIds, 'wardens');
   if (c) set.counsellorIds = c;
   if (n) set.nurseIds = n;
+  if (l) set.librarianIds = l;
+  if (w) set.wardenIds = w;
   await SchoolProfile.findOneAndUpdate({ rootAccountId: tenantId }, { $set: set, $setOnInsert: { rootAccountId: tenantId, accountId: tenantId } }, { upsert: true, runValidators: true });
-  await audit(ctx, tenantId, 'sis.welfare', tenantId, 'sis.welfare.staff_changed', { counsellors: ids(set.counsellorIds || []), nurses: ids(set.nurseIds || []) }, 'warning');
+  await audit(ctx, tenantId, 'sis.welfare', tenantId, 'sis.welfare.staff_changed', { counsellors: ids(set.counsellorIds || []), nurses: ids(set.nurseIds || []), librarians: ids(set.librarianIds || []), wardens: ids(set.wardenIds || []) }, 'warning');
   return welfareStaff(ctx);
 }
 
@@ -643,6 +654,7 @@ async function earlyWarning(ctx, { classGroupId, days } = {}) {
 }
 
 module.exports = {
+  staffSettings,
   myAccess,
   findStudents,
   welfareStaff,

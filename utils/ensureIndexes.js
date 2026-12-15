@@ -53,6 +53,14 @@ const HealthVisit = require('../models/sis/healthVisit.model');
 const TransportRoute = require('../models/sis/transportRoute.model');
 const TransportAllocation = require('../models/sis/transportAllocation.model');
 const BusTrip = require('../models/sis/busTrip.model');
+const Hostel = require('../models/sis/hostel.model');
+const HostelAllocation = require('../models/sis/hostelAllocation.model');
+const HostelLeave = require('../models/sis/hostelLeave.model');
+const LibraryBook = require('../models/sis/libraryBook.model');
+const LibraryLoan = require('../models/sis/libraryLoan.model');
+const InventoryItem = require('../models/sis/inventoryItem.model');
+const Asset = require('../models/sis/asset.model');
+const PurchaseRequest = require('../models/sis/purchaseRequest.model');
 
 const criticalModels = [
   Message,
@@ -109,6 +117,14 @@ const criticalModels = [
   TransportRoute,
   TransportAllocation,
   BusTrip,
+  Hostel,
+  HostelAllocation,
+  HostelLeave,
+  LibraryBook,
+  LibraryLoan,
+  InventoryItem,
+  Asset,
+  PurchaseRequest,
   ExamForm,
 ];
 

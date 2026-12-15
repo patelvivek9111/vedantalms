@@ -30,6 +30,18 @@ const schoolProfileSchema = new mongoose.Schema(
     counsellorIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: [] },
     /** Staff who record sick-room visits, besides the Office. */
     nurseIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: [] },
+    /** Staff who run the library, besides the Office. */
+    librarianIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: [] },
+    /** Hostel wardens, besides the Office. */
+    wardenIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: [] },
+    library: {
+      loanDays: { type: Number, default: 14, min: 1, max: 120 },
+      maxLoans: { type: Number, default: 2, min: 1, max: 20 },
+      staffMaxLoans: { type: Number, default: 5, min: 1, max: 50 },
+      /** Fine for each late day, in paise. */
+      finePerDay: { type: Number, default: 100, min: 0 },
+      maxRenewals: { type: Number, default: 2, min: 0, max: 10 },
+    },
   },
   { timestamps: true }
 );
