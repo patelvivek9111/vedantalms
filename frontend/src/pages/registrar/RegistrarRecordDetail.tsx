@@ -247,7 +247,12 @@ export function RegistrarRecordDetail() {
             {s.classLevel ? ` · Class ${s.classLevel}${s.section ? `-${s.section}` : ''}` : ''}
           </p>
         </div>
-        <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
+        <div className="flex items-center gap-2">
+          <Link to={`/registrar/certificates?student=${recordId}`} className={ru.btnSecondary}>
+            Issue certificate
+          </Link>
+          <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
+        </div>
       </div>
 
       {error && <div className={ru.alertError}>{error}</div>}

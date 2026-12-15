@@ -33,6 +33,7 @@ export function isParentAllowedPath(pathname: string): boolean {
     pathname === '/login' ||
     pathname === '/privacy' ||
     pathname === '/terms' ||
+    pathname.startsWith('/verify/') ||
     pathname.startsWith('/accept-invite') ||
     pathname.startsWith('/forgot-password') ||
     pathname.startsWith('/reset-password')
@@ -48,6 +49,7 @@ export function isAccountantAllowedPath(pathname: string): boolean {
     pathname === '/login' ||
     pathname === '/privacy' ||
     pathname === '/terms' ||
+    pathname.startsWith('/verify/') ||
     pathname.startsWith('/accept-invite') ||
     pathname.startsWith('/forgot-password') ||
     pathname.startsWith('/reset-password')

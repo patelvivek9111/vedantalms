@@ -112,6 +112,8 @@ const ParentMessages = lazyWithRetry(() => import('./pages/ParentMessages').then
 const RegistrarCirculars = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.RegistrarCirculars })));
 const MyNotices = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.MyNotices })));
 const FeesDesk = lazyWithRetry(() => import('./pages/fees/FeesDesk').then(m => ({ default: m.FeesDesk })));
+const RegistrarCertificates = lazyWithRetry(() => import('./pages/registrar/RegistrarCertificates').then(m => ({ default: m.RegistrarCertificates })));
+const VerifyCertificate = lazyWithRetry(() => import('./pages/public/VerifyCertificate').then(m => ({ default: m.VerifyCertificate })));
 const RegistrarGovt = lazyWithRetry(() => import('./pages/registrar/RegistrarGovt').then(m => ({ default: m.RegistrarGovt })));
 const RegistrarExams = lazyWithRetry(() => import('./pages/registrar/RegistrarExams').then(m => ({ default: m.RegistrarExams })));
 const TeacherExams = lazyWithRetry(() => import('./pages/exams/TeacherExams').then(m => ({ default: m.TeacherExams })));
@@ -359,6 +361,7 @@ function AppContent() {
           />
           <Route path="/privacy" element={withRouteLoader(<PrivacyPolicy />)} />
           <Route path="/apply/:token" element={withRouteLoader(<AdmissionApply />)} />
+          <Route path="/verify/:code" element={withRouteLoader(<VerifyCertificate />)} />
           <Route path="/terms" element={withRouteLoader(<TermsOfService />)} />
           <Route path="/forgot-password" element={withRouteLoader(<ForgotPassword />)} />
           <Route path="/reset-password" element={withRouteLoader(<ResetPassword />)} />
@@ -774,6 +777,7 @@ function AppContent() {
             <Route path="circulars" element={withRouteLoader(<RegistrarCirculars />)} />
             <Route path="exams" element={withRouteLoader(<RegistrarExams />)} />
             <Route path="govt" element={withRouteLoader(<RegistrarGovt />)} />
+            <Route path="certificates" element={withRouteLoader(<RegistrarCertificates />)} />
             <Route path="fees" element={withRouteLoader(<FeesDesk />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />
             <Route path="students" element={withRouteLoader(<RegistrarStudents />)} />

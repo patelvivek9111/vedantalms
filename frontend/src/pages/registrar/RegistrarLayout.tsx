@@ -19,6 +19,7 @@ const NAV: {
   { id: 'attendance', to: '/registrar/attendance', label: 'Attendance', roles: ['admin', 'registrar'] },
   { id: 'circulars', to: '/registrar/circulars', label: 'Circulars', roles: ['admin', 'registrar'] },
   { id: 'exams', to: '/registrar/exams', label: 'Exams', roles: ['admin', 'registrar'] },
+  { id: 'certificates', to: '/registrar/certificates', label: 'Certificates', roles: ['admin', 'registrar'] },
   { id: 'govt', to: '/registrar/govt', label: 'Govt returns', roles: ['admin', 'registrar'] },
   { id: 'fees', to: '/registrar/fees', label: 'Fees', roles: ['admin', 'registrar'] },
   { id: 'terms', to: '/registrar/terms', label: 'Terms', roles: ['admin', 'registrar', 'department_admin'] },
