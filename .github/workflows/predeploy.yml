@@ -61,11 +61,13 @@ jobs:
         run: npm run test:pre-rollout
 
       # Split in two and raise the heap: in one process the whole suite exceeds Node's default ~2 GB.
+      # The API suite still runs one file at a time, but in a worker that is restarted when it
+      # grows past 1.5 GB, so memory no longer piles up across hundreds of files.
       - name: Backend API tests (full suite)
         timeout-minutes: 25
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-        run: npx jest tests/unit/api --runInBand --forceExit
+        run: npx jest tests/unit/api --maxWorkers=1 --workerIdleMemoryLimit=1536MB --forceExit
 
       - name: Backend integration tests (full suite)
         timeout-minutes: 15

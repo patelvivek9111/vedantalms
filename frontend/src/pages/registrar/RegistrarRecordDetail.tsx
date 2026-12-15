@@ -15,6 +15,7 @@ import {
   fullName,
   sisPeople,
 } from './sisPeopleApi';
+import { StudentHistory, StudentPapers, StudentPhoto, StudentSiblings } from './StudentExtras';
 
 const dateInput = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -240,12 +241,15 @@ export function RegistrarRecordDetail() {
         ← All student records
       </Link>
       <div className={ru.cardHead}>
-        <div>
+        <div className="flex items-center gap-4">
+          <StudentPhoto studentId={recordId} hasPhoto={Boolean(s.photoFileId)} onChange={() => void load()} />
+          <div>
           <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-50">{fullName(s)}</h2>
           <p className={ru.muted}>
             Adm {s.admissionNumber}
             {s.classLevel ? ` · Class ${s.classLevel}${s.section ? `-${s.section}` : ''}` : ''}
           </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Link to={`/registrar/certificates?student=${recordId}`} className={ru.btnSecondary}>
@@ -560,6 +564,9 @@ export function RegistrarRecordDetail() {
           {!detail.consents.length && <li className={ru.empty}>No consent decisions recorded.</li>}
         </ul>
       </section>
+      <StudentSiblings studentId={recordId} />
+      <StudentPapers studentId={recordId} />
+      <StudentHistory studentId={recordId} refresh={detail ? 1 : 0} />
     </div>
   );
 }

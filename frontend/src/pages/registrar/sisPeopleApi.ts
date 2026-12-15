@@ -4,6 +4,7 @@ import { registrarAuthHeaders, registrarGet, registrarPatch, registrarPost, regi
 export type StudentStatus = 'applicant' | 'enrolled' | 'alumni' | 'withdrawn' | 'transferred';
 
 export type StudentRecord = {
+  photoFileId?: string | null;
   _id: string;
   admissionNumber: string;
   firstName: string;
