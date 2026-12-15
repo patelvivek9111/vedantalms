@@ -6,12 +6,15 @@ import { DAY_SHORT } from '../registrar/timetableApi';
 import { LeaveRequest, STATUS_LABEL, todayIso } from '../registrar/attendanceApi';
 import { NoticeList } from '../registrar/RegistrarCirculars';
 import { ParentFees } from './ParentFees';
+import { ReportCardView } from '../exams/ReportCardView';
+import { DateSheet, ReportCard, fmtDate } from '../registrar/examsApi';
 import { CONSENT_TEXT, Child, ChildAttendance, ChildTimetable, Consent, Homework, Thread, parentApi } from './parentApi';
 
-type Tab = 'notices' | 'fees' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
+type Tab = 'notices' | 'fees' | 'results' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'notices', label: 'Notices' },
   { id: 'fees', label: 'Fees' },
+  { id: 'results', label: 'Report card' },
   { id: 'attendance', label: 'Attendance' },
   { id: 'timetable', label: 'Timetable' },
   { id: 'homework', label: 'Homework' },
@@ -100,6 +103,7 @@ export function ParentHome() {
           </div>
           {tab === 'notices' && <NoticeList load={parentApi.notices as never} markRead={parentApi.readNotice} />}
           {tab === 'fees' && <ParentFees id={child._id} childName={child.firstName} />}
+          {tab === 'results' && <ResultsTab id={child._id} />}
           {tab === 'attendance' && <AttendanceTab id={child._id} />}
           {tab === 'timetable' && <TimetableTab id={child._id} />}
           {tab === 'homework' && <HomeworkTab id={child._id} />}
@@ -458,3 +462,57 @@ function ConsentTab({ id }: { id: string }) {
 }
 
 export default ParentHome;
+
+/** Published results and the upcoming date sheet. */
+function ResultsTab({ id }: { id: string }) {
+  const [card, setCard] = useState<ReportCard | null>(null);
+  const [held, setHeld] = useState('');
+  const [sheet, setSheet] = useState<DateSheet>([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setCard(null);
+    setHeld('');
+    parentApi
+      .reportCard(id)
+      .then((r) => setCard(r.data))
+      .catch((err) => {
+        if (err?.response?.data?.code === 'FEE_HOLD') setHeld(errorMessage(err, 'The report card is held by the school office.'));
+        else setError(errorMessage(err, 'Could not load the report card'));
+      });
+    parentApi
+      .dateSheet(id)
+      .then((r) => setSheet(r.data))
+      .catch(() => setSheet([]));
+  }, [id]);
+  const upcoming = sheet.flatMap((e) => e.papers.map((p) => ({ ...p, exam: e.name }))).filter((p) => String(p.date).slice(0, 10) >= todayIso());
+  return (
+    <div className="space-y-4">
+      {upcoming.length > 0 && (
+        <section className={ru.card}>
+          <h3 className={ru.cardTitle}>Upcoming exams</h3>
+          <ul className="mt-2 space-y-1 text-sm">
+            {upcoming.map((p, i) => (
+              <li key={p._id || i}>
+                <strong>{fmtDate(p.date)}</strong> · {p.subject} ({p.exam}){p.start ? ` · ${[p.start, p.end].filter(Boolean).join('–')}` : ''}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {held && <p className={ru.alertError}>{held}</p>}
+      {error && <p className={ru.alertError}>{error}</p>}
+      {card && (
+        <section className={ru.card}>
+          {card.rows.length > 0 && (
+            <div className="mb-2 flex justify-end print:hidden">
+              <button type="button" className={ru.btnSecondary} onClick={() => window.print()}>
+                Print
+              </button>
+            </div>
+          )}
+          <ReportCardView card={card} />
+        </section>
+      )}
+    </div>
+  );
+}

@@ -70,6 +70,7 @@ const getNavItems = (userRole: string) => {
       ...baseItems,
       { label: 'Timetable', icon: Clock, to: '/my-timetable' },
       { label: 'Register', icon: ClipboardCheck, to: '/class-register' },
+      { label: 'Marks', icon: FileText, to: '/exam-marks' },
       { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
       { label: 'Circulars', icon: Megaphone, to: '/circulars' },
       { label: 'Groups', icon: Users, to: '/groups' },

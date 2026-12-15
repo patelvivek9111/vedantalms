@@ -28,6 +28,8 @@ export type Consent = { purpose: string; decision: 'granted' | 'refused' | 'with
 export type Message = { _id: string; from: 'parent' | 'staff'; body: string; at: string };
 export type Thread = { _id: string; studentId: string; subject: string; lastMessageAt: string; unread: boolean; closed: boolean; messages: Message[] };
 
+import type { DateSheet, ReportCard } from '../registrar/examsApi';
+
 export type ParentNotice = { _id: string; title: string; body: string; category: string; sentAt: string; readAt: string | null; studentIds?: string[] };
 
 const c = (id: string) => `/api/parent/children/${id}`;
@@ -48,6 +50,8 @@ export const parentApi = {
   startThread: (id: string, subject: string, body: string) => registrarPost<{ data: Thread }>(`${c(id)}/messages`, { subject, body }),
   reply: (id: string, threadId: string, body: string) => registrarPost<{ data: Thread }>(`${c(id)}/messages/${threadId}`, { body }),
   markRead: (id: string, threadId: string) => registrarPost(`${c(id)}/messages/${threadId}/read`),
+  reportCard: (id: string) => registrarGet<{ data: ReportCard }>(`${c(id)}/report-card`),
+  dateSheet: (id: string) => registrarGet<{ data: DateSheet }>(`${c(id)}/date-sheet`),
 };
 
 export const CONSENT_TEXT: Record<string, { title: string; text: string }> = {
