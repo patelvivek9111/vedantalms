@@ -7,6 +7,7 @@ export function homePathForRole(role: string | undefined | null): string {
   if (r === 'platform_admin') return '/admin/institutions';
   if (r === 'admin') return '/dashboard';
   if (r === 'parent') return '/parent';
+  if (r === 'accountant') return '/fees';
   return '/dashboard';
 }
 
@@ -38,6 +39,21 @@ export function isParentAllowedPath(pathname: string): boolean {
   );
 }
 
+/** Paths an accountant may use: the fees desk, their own account, and sign-in pages. */
+export function isAccountantAllowedPath(pathname: string): boolean {
+  return (
+    pathname === '/fees' ||
+    pathname.startsWith('/fees/') ||
+    pathname.startsWith('/account') ||
+    pathname === '/login' ||
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname.startsWith('/accept-invite') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password')
+  );
+}
+
 function roleCanAccessPath(role: string | undefined | null, pathname: string): boolean {
   const r = String(role || '').toLowerCase();
   if (r === 'platform_admin') {
@@ -45,6 +61,9 @@ function roleCanAccessPath(role: string | undefined | null, pathname: string): b
   }
   if (r === 'parent') {
     return isParentAllowedPath(pathname);
+  }
+  if (r === 'accountant') {
+    return isAccountantAllowedPath(pathname);
   }
   if (pathname.startsWith('/admin/institutions')) {
     return false;

@@ -15,6 +15,7 @@ export type RegistrarNavId =
   | 'timetable'
   | 'attendance'
   | 'circulars'
+  | 'fees'
   | 'students'
   | 'programs'
   | 'sections'
@@ -48,6 +49,7 @@ const SCHOOL: ModeFlags = {
     'timetable',
     'attendance',
     'circulars',
+    'fees',
     'terms',
     'students',
     'programs',
@@ -82,6 +84,7 @@ const COLLEGE: ModeFlags = {
     'timetable',
     'attendance',
     'circulars',
+    'fees',
     'terms',
     'students',
     'programs',

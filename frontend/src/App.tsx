@@ -28,7 +28,7 @@ import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useMessagingSocketConnection } from './hooks/inbox/useMessagingSocketConnection';
 import { useNotificationSocketConnection } from './hooks/notifications/useNotificationSocketConnection';
 import { useNotificationCrossTabSync } from './hooks/notifications/useNotificationCrossTabSync';
-import { loginRedirectPath, homePathForRole, isPlatformAdminAllowedPath, isParentAllowedPath } from './utils/loginRedirect';
+import { loginRedirectPath, homePathForRole, isPlatformAdminAllowedPath, isParentAllowedPath, isAccountantAllowedPath } from './utils/loginRedirect';
 import { AdminPhoneGate } from './components/admin/AdminPhoneGate';
 
 // Auth side-pages and legal copy — not first-paint critical.
@@ -111,6 +111,7 @@ const ParentHome = lazyWithRetry(() => import('./pages/parent/ParentHome').then(
 const ParentMessages = lazyWithRetry(() => import('./pages/ParentMessages').then(m => ({ default: m.ParentMessages })));
 const RegistrarCirculars = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.RegistrarCirculars })));
 const MyNotices = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.MyNotices })));
+const FeesDesk = lazyWithRetry(() => import('./pages/fees/FeesDesk').then(m => ({ default: m.FeesDesk })));
 const RegistrarAttendance = lazyWithRetry(() => import('./pages/registrar/RegistrarAttendance').then(m => ({ default: m.RegistrarAttendance })));
 const RegistrarTerms = lazyWithRetry(() => import('./pages/registrar/RegistrarTerms').then(m => ({ default: m.RegistrarTerms })));
 const RegistrarStudents = lazyWithRetry(() => import('./pages/registrar/RegistrarStudents').then(m => ({ default: m.RegistrarStudents })));
@@ -224,6 +225,10 @@ function DashboardWrapper() {
     return <Navigate to="/parent" replace />;
   }
 
+  if (user?.role === 'accountant') {
+    return <Navigate to="/fees" replace />;
+  }
+
   // Render admin dashboard for institution admins
   if (user?.role === 'admin') {
     return (
@@ -289,6 +294,9 @@ function AppContent() {
   // Parent and Accountant logins are not allowed on live sockets yet.
   const socketUserId = user && !['parent', 'accountant'].includes(String(user.role)) ? user._id : undefined;
   const isParent = user?.role === 'parent';
+  const isAccountant = user?.role === 'accountant';
+  // Parents and accountants have their own one-screen apps, without the LMS sidebar.
+  const ownApp = isParent || isAccountant;
   useMessagingSocketConnection(socketUserId, token);
   useNotificationSocketConnection(socketUserId, token);
   useNotificationCrossTabSync(user?._id);
@@ -304,6 +312,10 @@ function AppContent() {
     return <Navigate to="/parent" replace />;
   }
 
+  if (isAccountant && !isAccountantAllowedPath(location.pathname)) {
+    return <Navigate to="/fees" replace />;
+  }
+
   return (
     <MobileKeyboardProvider>
     <div
@@ -315,9 +327,9 @@ function AppContent() {
     >
       {isAuthenticated && <SkipToMain />}
       {isAuthenticated && offline && <NetworkOfflineBanner />}
-      {isAuthenticated && !isParent && <StudentViewGlobalChrome />}
-      {isAuthenticated && !isParent && <GlobalSidebar />}
-      {isAuthenticated && !isParent && !hideMobileBottomNav && <BottomNav />}
+      {isAuthenticated && !ownApp && <StudentViewGlobalChrome />}
+      {isAuthenticated && !ownApp && <GlobalSidebar />}
+      {isAuthenticated && !ownApp && !hideMobileBottomNav && <BottomNav />}
       <main
         id="main-content"
         tabIndex={-1}
@@ -583,6 +595,14 @@ function AppContent() {
             }
           />
           <Route
+            path="/fees"
+            element={
+              <PrivateRoute allowedRoles={['accountant']}>
+                {withRouteLoader(<FeesDesk standalone />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
             path="/circulars"
             element={
               <PrivateRoute allowedRoles={['teacher', 'admin', 'registrar']}>
@@ -741,6 +761,7 @@ function AppContent() {
             <Route path="timetable" element={withRouteLoader(<RegistrarTimetable />)} />
             <Route path="attendance" element={withRouteLoader(<RegistrarAttendance />)} />
             <Route path="circulars" element={withRouteLoader(<RegistrarCirculars />)} />
+            <Route path="fees" element={withRouteLoader(<FeesDesk />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />
             <Route path="students" element={withRouteLoader(<RegistrarStudents />)} />
             <Route path="students/:studentId" element={withRouteLoader(<RegistrarStudentStub />)} />

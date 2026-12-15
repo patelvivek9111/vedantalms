@@ -5,11 +5,13 @@ import { errorMessage } from '../registrar/sisPeopleApi';
 import { DAY_SHORT } from '../registrar/timetableApi';
 import { LeaveRequest, STATUS_LABEL, todayIso } from '../registrar/attendanceApi';
 import { NoticeList } from '../registrar/RegistrarCirculars';
+import { ParentFees } from './ParentFees';
 import { CONSENT_TEXT, Child, ChildAttendance, ChildTimetable, Consent, Homework, Thread, parentApi } from './parentApi';
 
-type Tab = 'notices' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
+type Tab = 'notices' | 'fees' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'notices', label: 'Notices' },
+  { id: 'fees', label: 'Fees' },
   { id: 'attendance', label: 'Attendance' },
   { id: 'timetable', label: 'Timetable' },
   { id: 'homework', label: 'Homework' },
@@ -97,6 +99,7 @@ export function ParentHome() {
             ))}
           </div>
           {tab === 'notices' && <NoticeList load={parentApi.notices as never} markRead={parentApi.readNotice} />}
+          {tab === 'fees' && <ParentFees id={child._id} childName={child.firstName} />}
           {tab === 'attendance' && <AttendanceTab id={child._id} />}
           {tab === 'timetable' && <TimetableTab id={child._id} />}
           {tab === 'homework' && <HomeworkTab id={child._id} />}
