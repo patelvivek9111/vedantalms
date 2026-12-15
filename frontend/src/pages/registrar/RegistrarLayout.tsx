@@ -13,6 +13,7 @@ const NAV: {
   roles: readonly string[];
 }[] = [
   { id: 'dashboard', to: '/registrar/dashboard', label: 'Dashboard', roles: ['admin', 'registrar', 'department_admin'] },
+  { id: 'insights', to: '/registrar/insights', label: 'School overview', roles: ['admin', 'registrar'] },
   { id: 'records', to: '/registrar/records', label: 'Student records', roles: ['admin', 'registrar'] },
   { id: 'admissions', to: '/registrar/admissions', label: 'Admissions', roles: ['admin', 'registrar'] },
   { id: 'timetable', to: '/registrar/timetable', label: 'Timetable', roles: ['admin', 'registrar'] },

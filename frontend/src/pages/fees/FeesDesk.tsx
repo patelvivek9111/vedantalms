@@ -7,13 +7,15 @@ import { DuesRow, MODES, Payment, Receipt, Summary, classOf, dateIn, feesApi, in
 import { FeesCollect } from './FeesCollect';
 import { FeesSetup } from './FeesSetup';
 import { ReceiptView } from './ReceiptView';
+import { ReportBuilder } from '../insights/Insights';
 
-type Tab = 'overview' | 'collect' | 'dues' | 'receipts' | 'setup';
+type Tab = 'overview' | 'collect' | 'dues' | 'receipts' | 'reports' | 'setup';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'collect', label: 'Collect' },
   { id: 'dues', label: 'Dues' },
   { id: 'receipts', label: 'Receipts' },
+  { id: 'reports', label: 'Reports' },
   { id: 'setup', label: 'Set up' },
 ];
 
@@ -53,6 +55,7 @@ export function FeesDesk({ standalone = false }: { standalone?: boolean }) {
       {tab === 'collect' && <FeesCollect key={openStudent || 'none'} canWrite={canWrite} isAdmin={isAdmin} initialStudentId={openStudent} />}
       {tab === 'dues' && <Dues canWrite={canWrite} onOpen={(id) => (setOpenStudent(id), setTab('collect'))} />}
       {tab === 'receipts' && <ReceiptsList canWrite={canWrite} />}
+      {tab === 'reports' && <ReportBuilder />}
       {tab === 'setup' && <FeesSetup canWrite={canWrite} />}
     </div>
   );

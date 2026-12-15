@@ -117,6 +117,7 @@ const MyCollege = lazyWithRetry(() => import('./pages/college/MyCollege').then(m
 const TeacherCollegeMarks = lazyWithRetry(() => import('./pages/college/TeacherCollegeMarks').then(m => ({ default: m.TeacherCollegeMarks })));
 const RegistrarTransport = lazyWithRetry(() => import('./pages/registrar/RegistrarTransport').then(m => ({ default: m.RegistrarTransport })));
 const BusTracker = lazyWithRetry(() => import('./pages/public/BusTracker').then(m => ({ default: m.BusTracker })));
+const Insights = lazyWithRetry(() => import('./pages/insights/Insights').then(m => ({ default: m.Insights })));
 const Campus = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.Campus })));
 const RegistrarHostel = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.RegistrarHostel })));
 const RegistrarLibrary = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.RegistrarLibrary })));
@@ -832,6 +833,7 @@ function AppContent() {
             <Route path="certificates" element={withRouteLoader(<RegistrarCertificates />)} />
             <Route path="welfare" element={withRouteLoader(<Welfare />)} />
             <Route path="transport" element={withRouteLoader(<RegistrarTransport />)} />
+            <Route path="insights" element={withRouteLoader(<Insights />)} />
             <Route path="hostel" element={withRouteLoader(<RegistrarHostel />)} />
             <Route path="library" element={withRouteLoader(<RegistrarLibrary />)} />
             <Route path="stores" element={withRouteLoader(<RegistrarStores />)} />

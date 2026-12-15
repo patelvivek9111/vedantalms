@@ -19,6 +19,7 @@ export type RegistrarNavId =
   | 'govt'
   | 'certificates'
   | 'welfare'
+  | 'insights'
   | 'transport'
   | 'hostel'
   | 'library'
@@ -60,6 +61,7 @@ const SCHOOL: ModeFlags = {
     'circulars',
     'exams',
     'certificates',
+    'insights',
     'welfare',
     'transport',
     'hostel',
@@ -104,6 +106,7 @@ const COLLEGE: ModeFlags = {
     'college',
     'exams',
     'certificates',
+    'insights',
     'welfare',
     'transport',
     'hostel',
