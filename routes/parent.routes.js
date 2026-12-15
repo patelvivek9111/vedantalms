@@ -1,4 +1,5 @@
 const express = require('express');
+const welfare = require('../controllers/sisWelfare.controller');
 const { protect, authorize } = require('../middleware/auth');
 const c = require('../controllers/sisParent.controller');
 
@@ -15,6 +16,7 @@ router.post('/children/:studentId/fees/orders', fees.parentStartOrder);
 router.post('/fees/verify', fees.parentVerify);
 const exams = require('../controllers/sisExams.controller');
 router.get('/children/:studentId/report-card', exams.parentReportCard);
+router.get('/children/:studentId/conduct', welfare.parentConduct);
 router.get('/children/:studentId/date-sheet', exams.parentDateSheet);
 router.post('/notices/:id/read', c.readNotice);
 router.get('/children/:studentId/attendance', c.attendance);

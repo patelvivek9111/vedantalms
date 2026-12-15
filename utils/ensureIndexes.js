@@ -47,6 +47,9 @@ const CourseRegistration = require('../models/sis/courseRegistration.model');
 const CourseResult = require('../models/sis/courseResult.model');
 const UniExam = require('../models/sis/uniExam.model');
 const ExamForm = require('../models/sis/examForm.model');
+const Incident = require('../models/sis/incident.model');
+const CounsellingNote = require('../models/sis/counsellingNote.model');
+const HealthVisit = require('../models/sis/healthVisit.model');
 
 const criticalModels = [
   Message,
@@ -97,6 +100,9 @@ const criticalModels = [
   CourseRegistration,
   CourseResult,
   UniExam,
+  Incident,
+  CounsellingNote,
+  HealthVisit,
   ExamForm,
 ];
 

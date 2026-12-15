@@ -26,6 +26,10 @@ const schoolProfileSchema = new mongoose.Schema(
     principalName: { type: String, default: '', trim: true, maxlength: 120 },
     /** Small image as a data: URL, used on certificates. */
     logo: { type: String, default: '', maxlength: 300000 },
+    /** Staff (teacher or Office logins) who may read counselling notes. Set by the school admin. */
+    counsellorIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: [] },
+    /** Staff who record sick-room visits, besides the Office. */
+    nurseIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: [] },
   },
   { timestamps: true }
 );
