@@ -22,6 +22,7 @@ const NAV: {
   { id: 'college', to: '/registrar/college', label: 'College academics', roles: ['admin', 'registrar'] },
   { id: 'certificates', to: '/registrar/certificates', label: 'Certificates', roles: ['admin', 'registrar'] },
   { id: 'welfare', to: '/registrar/welfare', label: 'Student welfare', roles: ['admin', 'registrar'] },
+  { id: 'transport', to: '/registrar/transport', label: 'Transport', roles: ['admin', 'registrar'] },
   { id: 'govt', to: '/registrar/govt', label: 'Govt returns', roles: ['admin', 'registrar'] },
   { id: 'fees', to: '/registrar/fees', label: 'Fees', roles: ['admin', 'registrar'] },
   { id: 'terms', to: '/registrar/terms', label: 'Terms', roles: ['admin', 'registrar', 'department_admin'] },

@@ -115,6 +115,8 @@ const FeesDesk = lazyWithRetry(() => import('./pages/fees/FeesDesk').then(m => (
 const RegistrarCollege = lazyWithRetry(() => import('./pages/registrar/RegistrarCollege').then(m => ({ default: m.RegistrarCollege })));
 const MyCollege = lazyWithRetry(() => import('./pages/college/MyCollege').then(m => ({ default: m.MyCollege })));
 const TeacherCollegeMarks = lazyWithRetry(() => import('./pages/college/TeacherCollegeMarks').then(m => ({ default: m.TeacherCollegeMarks })));
+const RegistrarTransport = lazyWithRetry(() => import('./pages/registrar/RegistrarTransport').then(m => ({ default: m.RegistrarTransport })));
+const BusTracker = lazyWithRetry(() => import('./pages/public/BusTracker').then(m => ({ default: m.BusTracker })));
 const Welfare = lazyWithRetry(() => import('./pages/welfare/Welfare').then(m => ({ default: m.Welfare })));
 const RegistrarCertificates = lazyWithRetry(() => import('./pages/registrar/RegistrarCertificates').then(m => ({ default: m.RegistrarCertificates })));
 const VerifyCertificate = lazyWithRetry(() => import('./pages/public/VerifyCertificate').then(m => ({ default: m.VerifyCertificate })));
@@ -366,6 +368,7 @@ function AppContent() {
           <Route path="/privacy" element={withRouteLoader(<PrivacyPolicy />)} />
           <Route path="/apply/:token" element={withRouteLoader(<AdmissionApply />)} />
           <Route path="/verify/:code" element={withRouteLoader(<VerifyCertificate />)} />
+          <Route path="/bus/:token" element={withRouteLoader(<BusTracker />)} />
           <Route path="/terms" element={withRouteLoader(<TermsOfService />)} />
           <Route path="/forgot-password" element={withRouteLoader(<ForgotPassword />)} />
           <Route path="/reset-password" element={withRouteLoader(<ResetPassword />)} />
@@ -807,6 +810,7 @@ function AppContent() {
             <Route path="govt" element={withRouteLoader(<RegistrarGovt />)} />
             <Route path="certificates" element={withRouteLoader(<RegistrarCertificates />)} />
             <Route path="welfare" element={withRouteLoader(<Welfare />)} />
+            <Route path="transport" element={withRouteLoader(<RegistrarTransport />)} />
             <Route path="college" element={withRouteLoader(<RegistrarCollege />)} />
             <Route path="fees" element={withRouteLoader(<FeesDesk />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />

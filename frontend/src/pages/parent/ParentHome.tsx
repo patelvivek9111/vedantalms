@@ -8,15 +8,18 @@ import { NoticeList } from '../registrar/RegistrarCirculars';
 import { ParentFees } from './ParentFees';
 import { ReportCardView } from '../exams/ReportCardView';
 import { DateSheet, ReportCard, fmtDate } from '../registrar/examsApi';
+import { ago, mapsLink } from '../registrar/transportApi';
+import type { ChildTransport } from '../registrar/transportApi';
 import { ACTION_TEXT, CATEGORY_TEXT, OUTCOME_TEXT, when, whenTime } from '../registrar/welfareApi';
 import { CONSENT_TEXT, ChildConduct, Child, ChildAttendance, ChildTimetable, Consent, Homework, Thread, parentApi } from './parentApi';
 
-type Tab = 'notices' | 'fees' | 'results' | 'conduct' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
+type Tab = 'notices' | 'fees' | 'results' | 'conduct' | 'bus' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'notices', label: 'Notices' },
   { id: 'fees', label: 'Fees' },
   { id: 'results', label: 'Report card' },
   { id: 'conduct', label: 'Conduct and health' },
+  { id: 'bus', label: 'Bus' },
   { id: 'attendance', label: 'Attendance' },
   { id: 'timetable', label: 'Timetable' },
   { id: 'homework', label: 'Homework' },
@@ -107,6 +110,7 @@ export function ParentHome() {
           {tab === 'fees' && <ParentFees id={child._id} childName={child.firstName} />}
           {tab === 'results' && <ResultsTab id={child._id} />}
           {tab === 'conduct' && <ConductTab id={child._id} />}
+          {tab === 'bus' && <BusTab id={child._id} />}
           {tab === 'attendance' && <AttendanceTab id={child._id} />}
           {tab === 'timetable' && <TimetableTab id={child._id} />}
           {tab === 'homework' && <HomeworkTab id={child._id} />}
@@ -465,6 +469,71 @@ function ConsentTab({ id }: { id: string }) {
 }
 
 export default ParentHome;
+
+/** The child's bus: stop and times, crew phones, where the bus is now, and today's boarding. */
+export function BusTab({ id }: { id: string }) {
+  const [data, setData] = useState<ChildTransport | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let stop = false;
+    const load = () =>
+      parentApi
+        .transport(id)
+        .then((r) => !stop && setData(r.data))
+        .catch((err) => !stop && setError(errorMessage(err, 'Could not load the bus')));
+    setData(null);
+    load();
+    const timer = window.setInterval(load, 30000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, [id]);
+  if (!data) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-slate-500">Loading…</p>;
+  if (!data.seat) return <p className="text-sm text-slate-500">Your child does not use the school bus.</p>;
+  const v = data.route.vehicle;
+  return (
+    <div className="space-y-4">
+      <section className={ru.card}>
+        <h3 className={ru.cardTitle}>
+          {data.route.name} · {v.number}
+        </h3>
+        {data.stop && (
+          <p className="mt-1 text-sm">
+            Stop: <strong>{data.stop.name}</strong> · pick-up {data.stop.pickupTime || '–'} · drop {data.stop.dropTime || '–'}
+          </p>
+        )}
+        <p className="mt-1 text-sm text-slate-600">
+          {v.driverName && <>Driver {v.driverName} {v.driverPhone && <a className="text-sky-700 underline" href={`tel:${v.driverPhone}`}>{v.driverPhone}</a>} </>}
+          {v.attendantName && <>· Attendant {v.attendantName} {v.attendantPhone && <a className="text-sky-700 underline" href={`tel:${v.attendantPhone}`}>{v.attendantPhone}</a>}</>}
+        </p>
+      </section>
+      <section className={ru.card}>
+        <h3 className={ru.cardTitle}>Right now</h3>
+        {data.trip && data.position?.lat !== null && data.position?.lng !== null && data.position ? (
+          <p className="mt-1 text-sm">
+            The bus is on its {data.trip.direction === 'pickup' ? 'morning' : 'afternoon'} trip
+            {data.distanceMeters !== null ? `, about ${data.distanceMeters < 1000 ? `${data.distanceMeters} m` : `${(data.distanceMeters / 1000).toFixed(1)} km`} from your stop` : ''} (updated {ago(data.position.at)}).{' '}
+            <a className="text-sky-700 underline" href={mapsLink(data.position.lat as number, data.position.lng as number)} target="_blank" rel="noreferrer">
+              See on map
+            </a>
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-slate-500">{data.trip ? 'The bus has started but its location is not coming through yet.' : 'The bus is not on a trip right now.'}</p>
+        )}
+        {data.today.length > 0 && (
+          <ul className="mt-2 text-sm">
+            {data.today.map((e) => (
+              <li key={e.at}>
+                {new Date(e.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · {e.kind === 'boarded' ? 'Boarded the bus' : e.kind === 'dropped' ? 'Got off the bus' : 'Marked absent on the bus'}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
 
 /** What the school has shared about conduct, and sick-room visits. */
 export function ConductTab({ id }: { id: string }) {

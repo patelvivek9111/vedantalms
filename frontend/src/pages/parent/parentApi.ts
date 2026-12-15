@@ -1,4 +1,5 @@
 import { registrarGet, registrarPost } from '../registrar/registrarApi';
+import type { ChildTransport } from '../registrar/transportApi';
 import type { AttendanceStatus, Counts, LeaveRequest } from '../registrar/attendanceApi';
 import type { BellSchedule } from '../registrar/timetableApi';
 
@@ -53,6 +54,7 @@ export const parentApi = {
   reportCard: (id: string) => registrarGet<{ data: ReportCard }>(`${c(id)}/report-card`),
   dateSheet: (id: string) => registrarGet<{ data: DateSheet }>(`${c(id)}/date-sheet`),
   conduct: (id: string) => registrarGet<{ data: ChildConduct }>(`${c(id)}/conduct`),
+  transport: (id: string) => registrarGet<{ data: ChildTransport }>(`${c(id)}/transport`),
 };
 
 export type ChildConduct = {
