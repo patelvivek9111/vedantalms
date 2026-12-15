@@ -2,10 +2,11 @@
  * Course- and tenant-scoped access checks for routes that load a course-owned
  * document by ID.
  *
- * Rollout is controlled by COURSE_ACCESS_MODE:
- *   - "log" (default): never blocks. Denials are logged as `course_access.denied`
- *     so we can see who would be affected before turning enforcement on.
- *   - "enforce": denials return 404 (other school) or 403 (same school, not allowed).
+ * Controlled by COURSE_ACCESS_MODE:
+ *   - "enforce" (default): denials return 404 (other school) or 403 (same school, not allowed).
+ *   - "log": never blocks reads. Denials are only logged as `course_access.denied`.
+ *     Only for staging a change; it lets any signed-in user of the school read a
+ *     course they are not on (for example another class's submissions).
  *   - "off": no checks, no logs.
  *
  * Role matrix:
@@ -25,9 +26,10 @@ const SCHOOL_STAFF_ROLES = new Set(['admin', ...REGISTRAR_ROLES]);
 const stats = { checked: 0, denied: 0, enforced: 0, byRoute: {} };
 
 function getMode() {
-  const raw = String(process.env.COURSE_ACCESS_MODE || 'log').trim().toLowerCase();
-  if (raw === 'enforce' || raw === 'off') return raw;
-  return 'log';
+  // Blocking is the default: an unset or mistyped value must not leave reads open.
+  const raw = String(process.env.COURSE_ACCESS_MODE || 'enforce').trim().toLowerCase();
+  if (raw === 'log' || raw === 'off') return raw;
+  return 'enforce';
 }
 
 function idOf(value) {

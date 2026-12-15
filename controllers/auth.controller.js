@@ -22,6 +22,11 @@ function isLegacyUserClaimEnabled() {
   return !['0', 'false', 'no', 'off'].includes(String(raw).trim().toLowerCase());
 }
 
+async function isDefaultRoot(rootAccountId) {
+  const { resolveDefaultRootId } = require('../middleware/tenant');
+  return String(await resolveDefaultRootId()) === String(rootAccountId);
+}
+
 function resolveRegistrationRole(requestedRole, rootAccountId) {
   if (isPublicRegistrationDisabled(rootAccountId)) {
     return null;
@@ -217,8 +222,11 @@ exports.login = async (req, res) => {
     // Migration window: legacy users missing rootAccountId (env-gated; disable after backfill).
     // The claim into this school is applied only after the password is verified below,
     // so a failed login attempt can never move someone else's account.
+    // Legacy rows come from the single-school days, so they may only be claimed into the
+    // default school. Claiming into any school chosen at login (X-Account-Id, ?account=)
+    // would let an old account, possibly a teacher or admin, join another school.
     let legacyClaimPending = false;
-    if (!user && req.rootAccountId && isLegacyUserClaimEnabled()) {
+    if (!user && req.rootAccountId && isLegacyUserClaimEnabled() && (await isDefaultRoot(req.rootAccountId))) {
       const legacy = await User.findOne({
         email: normalizedEmail,
         $or: [{ rootAccountId: null }, { rootAccountId: { $exists: false } }],

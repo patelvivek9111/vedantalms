@@ -93,9 +93,20 @@ describe('Course access checks (COURSE_ACCESS_MODE)', () => {
   const asA = (req, token) => req.set('Host', 'localhost').query({ account: rootA.code }).set('Authorization', `Bearer ${token}`);
   const asB = (req, token) => req.set('Host', 'course-access-b.test').set('Authorization', `Bearer ${token}`);
 
-  describe('log mode (default): reads unchanged, writes always checked', () => {
+  describe('default (no COURSE_ACCESS_MODE set): reads are blocked', () => {
     beforeEach(() => {
       delete process.env.COURSE_ACCESS_MODE;
+    });
+
+    it('a student not on the roster cannot read a page', async () => {
+      const res = await asA(request(app).get(`/api/pages/view/${pageA._id}`), tokens.outsiderStudentA);
+      expect(res.status).toBe(403);
+    });
+  });
+
+  describe('log mode: reads unchanged, writes always checked', () => {
+    beforeEach(() => {
+      process.env.COURSE_ACCESS_MODE = 'log';
     });
 
     // Was "another teacher can still edit an announcement (logged only)". Writes are

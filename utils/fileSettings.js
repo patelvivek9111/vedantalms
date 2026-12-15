@@ -17,32 +17,42 @@ const DEFAULT_ALLOWED_MIMES = [
   'video/webm',
 ];
 
-let cachedSettings = null;
-let cacheAt = 0;
+// One entry per school: each school's admin sets its own upload limits, so a cached
+// copy must never be shared with another school's requests.
+const settingsCache = new Map();
 const CACHE_MS = 60 * 1000;
+
+function cacheKey() {
+  const { getTenantRootAccountId } = require('./tenantContext');
+  const id = getTenantRootAccountId();
+  return id ? String(id) : '';
+}
 
 async function loadUploadSettings() {
   const now = Date.now();
-  if (cachedSettings && now - cacheAt < CACHE_MS) {
-    return cachedSettings;
+  const key = cacheKey();
+  const hit = settingsCache.get(key);
+  if (hit && now - hit.at < CACHE_MS) {
+    return hit.settings;
   }
+  let settings;
   try {
-    const doc = await SystemSettings.getSettings();
+    const doc = await SystemSettings.getSettings(key || undefined);
     const lean = doc?.toObject ? doc.toObject() : doc;
     const maxMb = lean?.general?.maxFileSize ?? 10;
     const allowed = lean?.general?.allowedFileTypes;
-    cachedSettings = {
+    settings = {
       maxFileSizeBytes: Math.max(1, Number(maxMb) || 10) * 1024 * 1024,
       allowedMimeTypes: mapAllowedTypesToMimes(allowed),
     };
   } catch {
-    cachedSettings = {
+    settings = {
       maxFileSizeBytes: DEFAULT_MAX_BYTES,
       allowedMimeTypes: DEFAULT_ALLOWED_MIMES,
     };
   }
-  cacheAt = now;
-  return cachedSettings;
+  settingsCache.set(key, { settings, at: now });
+  return settings;
 }
 
 const EXT_TO_MIME = {
@@ -76,8 +86,7 @@ function mapAllowedTypesToMimes(allowed) {
 }
 
 function clearUploadSettingsCache() {
-  cachedSettings = null;
-  cacheAt = 0;
+  settingsCache.clear();
 }
 
 /** Infer MIME from filename when the browser sends an empty or generic type. */
