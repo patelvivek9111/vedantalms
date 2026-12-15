@@ -75,6 +75,7 @@ const getNavItems = (userRole: string, institutionMode?: string) => {
       ...(college ? [{ label: 'Uni marks', icon: FileText, to: '/college-marks' }] : []),
       { label: 'Welfare', icon: Shield, to: '/welfare' },
       { label: 'Campus', icon: BookOpen, to: '/campus' },
+      { label: 'My work', icon: ClipboardCheck, to: '/my-staff' },
       { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
       { label: 'Circulars', icon: Megaphone, to: '/circulars' },
       { label: 'Groups', icon: Users, to: '/groups' },
