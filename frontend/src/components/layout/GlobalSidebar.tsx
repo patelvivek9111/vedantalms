@@ -74,6 +74,7 @@ const getNavItems = (userRole: string, institutionMode?: string) => {
       { label: 'Marks', icon: FileText, to: '/exam-marks' },
       ...(college ? [{ label: 'Uni marks', icon: FileText, to: '/college-marks' }] : []),
       { label: 'Welfare', icon: Shield, to: '/welfare' },
+      { label: 'Campus', icon: BookOpen, to: '/campus' },
       { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
       { label: 'Circulars', icon: Megaphone, to: '/circulars' },
       { label: 'Groups', icon: Users, to: '/groups' },
@@ -86,6 +87,7 @@ const getNavItems = (userRole: string, institutionMode?: string) => {
     ? [
         { label: 'Report', icon: FileText, to: '/reports/transcript' },
         { label: 'Notices', icon: Megaphone, to: '/notices' },
+        { label: 'Library', icon: BookOpen, to: '/my-library' },
         ...(college ? [{ label: 'My courses', icon: ClipboardCheck, to: '/my-college' }] : []),
       ]
     : [];

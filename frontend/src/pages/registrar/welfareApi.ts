@@ -70,7 +70,7 @@ export type Incident = {
   reportedByName: string;
   resolvedByName?: string;
 };
-export type Access = { office: boolean; admin: boolean; counsellor: boolean; nurse: boolean };
+export type Access = { office: boolean; admin: boolean; counsellor: boolean; nurse: boolean; librarian?: boolean; warden?: boolean };
 export type Note = {
   _id: string;
   studentId: string;
@@ -102,14 +102,14 @@ export type WarningRow = {
   score: number;
   flags: { code: string; level: 'watch' | 'high'; text: string }[];
 };
-export type WelfareStaff = { counsellorIds: string[]; nurseIds: string[]; staff: { _id: string; name: string; email: string; role: string }[] };
+export type WelfareStaff = { counsellorIds: string[]; nurseIds: string[]; librarianIds?: string[]; wardenIds?: string[]; staff: { _id: string; name: string; email: string; role: string }[] };
 
 const b = '/api/sis/welfare';
 export const welfareApi = {
   me: () => registrarGet<{ data: Access }>(`${b}/me`),
   findStudents: (q: string) => registrarGet<{ data: MiniStudent[] }>(`${b}/students`, { q }),
   staff: () => registrarGet<{ data: WelfareStaff }>(`${b}/staff`),
-  saveStaff: async (body: { counsellorIds?: string[]; nurseIds?: string[] }) => (await axios.put(registrarUrl(`${b}/staff`), body, { headers: registrarAuthHeaders() })).data as { data: WelfareStaff },
+  saveStaff: async (body: { counsellorIds?: string[]; nurseIds?: string[]; librarianIds?: string[]; wardenIds?: string[] }) => (await axios.put(registrarUrl(`${b}/staff`), body, { headers: registrarAuthHeaders() })).data as { data: WelfareStaff },
   incidents: (params: { status?: string; kind?: string; studentId?: string } = {}) => registrarGet<{ data: Incident[] }>(`${b}/incidents`, params),
   report: (body: Record<string, unknown>) => registrarPost<{ data: Incident }>(`${b}/incidents`, body),
   updateIncident: (id: string, body: Record<string, unknown>) => registrarPatch<{ data: Incident }>(`${b}/incidents/${id}`, body),

@@ -117,6 +117,11 @@ const MyCollege = lazyWithRetry(() => import('./pages/college/MyCollege').then(m
 const TeacherCollegeMarks = lazyWithRetry(() => import('./pages/college/TeacherCollegeMarks').then(m => ({ default: m.TeacherCollegeMarks })));
 const RegistrarTransport = lazyWithRetry(() => import('./pages/registrar/RegistrarTransport').then(m => ({ default: m.RegistrarTransport })));
 const BusTracker = lazyWithRetry(() => import('./pages/public/BusTracker').then(m => ({ default: m.BusTracker })));
+const Campus = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.Campus })));
+const RegistrarHostel = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.RegistrarHostel })));
+const RegistrarLibrary = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.RegistrarLibrary })));
+const RegistrarStores = lazyWithRetry(() => import('./pages/campus/Campus').then(m => ({ default: m.RegistrarStores })));
+const MyLibrary = lazyWithRetry(() => import('./pages/campus/LibraryDesk').then(m => ({ default: m.MyLibrary })));
 const Welfare = lazyWithRetry(() => import('./pages/welfare/Welfare').then(m => ({ default: m.Welfare })));
 const RegistrarCertificates = lazyWithRetry(() => import('./pages/registrar/RegistrarCertificates').then(m => ({ default: m.RegistrarCertificates })));
 const VerifyCertificate = lazyWithRetry(() => import('./pages/public/VerifyCertificate').then(m => ({ default: m.VerifyCertificate })));
@@ -656,6 +661,22 @@ function AppContent() {
             }
           />
           <Route
+            path="/campus"
+            element={
+              <PrivateRoute allowedRoles={['teacher']}>
+                {withRouteLoader(<Campus />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/my-library"
+            element={
+              <PrivateRoute allowedRoles={['student']}>
+                {withRouteLoader(<MyLibrary />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
             path="/welfare"
             element={
               <PrivateRoute allowedRoles={['teacher']}>
@@ -811,6 +832,9 @@ function AppContent() {
             <Route path="certificates" element={withRouteLoader(<RegistrarCertificates />)} />
             <Route path="welfare" element={withRouteLoader(<Welfare />)} />
             <Route path="transport" element={withRouteLoader(<RegistrarTransport />)} />
+            <Route path="hostel" element={withRouteLoader(<RegistrarHostel />)} />
+            <Route path="library" element={withRouteLoader(<RegistrarLibrary />)} />
+            <Route path="stores" element={withRouteLoader(<RegistrarStores />)} />
             <Route path="college" element={withRouteLoader(<RegistrarCollege />)} />
             <Route path="fees" element={withRouteLoader(<FeesDesk />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />

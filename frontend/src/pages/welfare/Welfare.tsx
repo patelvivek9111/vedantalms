@@ -49,7 +49,7 @@ export function Welfare({ standalone = false }: { standalone?: boolean }) {
   ];
   if (access?.counsellor || access?.admin) tabs.push(['counselling', 'Counselling']);
   if (access?.nurse) tabs.push(['health', 'Sick room']);
-  if (access?.admin) tabs.push(['staff', 'Counsellors and nurses']);
+  if (access?.admin) tabs.push(['staff', 'Staff duties']);
 
   const body = (
     <>
@@ -752,12 +752,19 @@ function StaffTab() {
       .catch((err) => setError(errorMessage(err, 'Could not load staff')));
   }, []);
   if (!data) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-slate-500">Loading…</p>;
-  const toggle = (key: 'counsellorIds' | 'nurseIds', id: string) =>
-    setData({ ...data, [key]: data[key].includes(id) ? data[key].filter((x) => x !== id) : [...data[key], id] });
+  type Key = 'counsellorIds' | 'nurseIds' | 'librarianIds' | 'wardenIds';
+  const list = (key: Key) => data[key] || [];
+  const toggle = (key: Key, id: string) => setData({ ...data, [key]: list(key).includes(id) ? list(key).filter((x) => x !== id) : [...list(key), id] });
+  const DUTIES: [Key, string][] = [
+    ['counsellorIds', 'Counsellor'],
+    ['nurseIds', 'Nurse'],
+    ['librarianIds', 'Librarian'],
+    ['wardenIds', 'Warden'],
+  ];
   const save = async () => {
     setError('');
     try {
-      setData((await welfareApi.saveStaff({ counsellorIds: data.counsellorIds, nurseIds: data.nurseIds })).data);
+      setData((await welfareApi.saveStaff({ counsellorIds: list('counsellorIds'), nurseIds: list('nurseIds'), librarianIds: list('librarianIds'), wardenIds: list('wardenIds') })).data);
       setNotice('Saved.');
     } catch (err) {
       setError(errorMessage(err, 'Could not save'));
@@ -765,15 +772,16 @@ function StaffTab() {
   };
   return (
     <section className={`${ru.card} space-y-3`}>
-      <p className="text-sm text-slate-600">Counsellors can read and write counselling notes. Nurses can record sick-room visits and see students’ allergies. Office staff can always record visits.</p>
+      <p className="text-sm text-slate-600">Counsellors can read and write counselling notes. Nurses can record sick-room visits and see students’ allergies. Librarians run the library desk and wardens run the hostel desk. Office staff can always do all of these except read counselling notes.</p>
       {error && <p className={ru.alertError}>{error}</p>}
       {notice && <p className={ru.alertOk}>{notice}</p>}
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs uppercase text-slate-500">
             <th className="py-1">Staff</th>
-            <th>Counsellor</th>
-            <th>Nurse</th>
+            {DUTIES.map(([k, label]) => (
+              <th key={k}>{label}</th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -782,12 +790,11 @@ function StaffTab() {
               <td className="py-1">
                 {s.name} <span className="text-xs text-slate-500">{s.email}</span>
               </td>
-              <td>
-                <input type="checkbox" aria-label={`Counsellor: ${s.name}`} checked={data.counsellorIds.includes(s._id)} onChange={() => toggle('counsellorIds', s._id)} />
-              </td>
-              <td>
-                <input type="checkbox" aria-label={`Nurse: ${s.name}`} checked={data.nurseIds.includes(s._id)} onChange={() => toggle('nurseIds', s._id)} />
-              </td>
+              {DUTIES.map(([k, label]) => (
+                <td key={k}>
+                  <input type="checkbox" aria-label={`${label}: ${s.name}`} checked={list(k).includes(s._id)} onChange={() => toggle(k, s._id)} />
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>

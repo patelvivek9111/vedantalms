@@ -10,16 +10,18 @@ import { ReportCardView } from '../exams/ReportCardView';
 import { DateSheet, ReportCard, fmtDate } from '../registrar/examsApi';
 import { ago, mapsLink } from '../registrar/transportApi';
 import type { ChildTransport } from '../registrar/transportApi';
+import { ChildCampus, MEAL_TEXT, day as dayText, rupees } from '../registrar/campusApi';
 import { ACTION_TEXT, CATEGORY_TEXT, OUTCOME_TEXT, when, whenTime } from '../registrar/welfareApi';
 import { CONSENT_TEXT, ChildConduct, Child, ChildAttendance, ChildTimetable, Consent, Homework, Thread, parentApi } from './parentApi';
 
-type Tab = 'notices' | 'fees' | 'results' | 'conduct' | 'bus' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
+type Tab = 'notices' | 'fees' | 'results' | 'conduct' | 'bus' | 'campus' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'notices', label: 'Notices' },
   { id: 'fees', label: 'Fees' },
   { id: 'results', label: 'Report card' },
   { id: 'conduct', label: 'Conduct and health' },
   { id: 'bus', label: 'Bus' },
+  { id: 'campus', label: 'Hostel and library' },
   { id: 'attendance', label: 'Attendance' },
   { id: 'timetable', label: 'Timetable' },
   { id: 'homework', label: 'Homework' },
@@ -111,6 +113,7 @@ export function ParentHome() {
           {tab === 'results' && <ResultsTab id={child._id} />}
           {tab === 'conduct' && <ConductTab id={child._id} />}
           {tab === 'bus' && <BusTab id={child._id} />}
+          {tab === 'campus' && <CampusTab id={child._id} />}
           {tab === 'attendance' && <AttendanceTab id={child._id} />}
           {tab === 'timetable' && <TimetableTab id={child._id} />}
           {tab === 'homework' && <HomeworkTab id={child._id} />}
@@ -526,6 +529,121 @@ export function BusTab({ id }: { id: string }) {
             {data.today.map((e) => (
               <li key={e.at}>
                 {new Date(e.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · {e.kind === 'boarded' ? 'Boarded the bus' : e.kind === 'dropped' ? 'Got off the bus' : 'Marked absent on the bus'}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** The child's hostel bed, today's mess menu, out-passes and library books. */
+export function CampusTab({ id }: { id: string }) {
+  const [data, setData] = useState<ChildCampus | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [f, setF] = useState({ from: '', to: '', reason: '', goingWith: '' });
+  const load = useCallback(() => {
+    parentApi
+      .campus(id)
+      .then((r) => setData(r.data))
+      .catch((err) => setError(errorMessage(err, 'Could not load')));
+  }, [id]);
+  useEffect(() => {
+    setData(null);
+    load();
+  }, [load]);
+  if (!data) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-slate-500">Loading…</p>;
+  const h = data.hostel;
+  const ask = async () => {
+    setError('');
+    setNotice('');
+    try {
+      await parentApi.outPass(id, { ...f, from: new Date(f.from).toISOString(), to: new Date(f.to).toISOString() });
+      setF({ from: '', to: '', reason: '', goingWith: '' });
+      setNotice('Sent to the warden. You will get a notice when they decide.');
+      load();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not send the request'));
+    }
+  };
+  return (
+    <div className="space-y-4">
+      {error && <p className={ru.alertError}>{error}</p>}
+      {notice && <p className={ru.alertOk}>{notice}</p>}
+      {h ? (
+        <section className={`${ru.card} space-y-2`}>
+          <h3 className={ru.cardTitle}>
+            {h.name} · room {h.room}, bed {h.bed}
+          </h3>
+          <p className="text-sm text-slate-600">
+            Warden {h.wardenName || '–'}{' '}
+            {h.wardenPhone && (
+              <a className="text-sky-700 underline" href={`tel:${h.wardenPhone}`}>
+                {h.wardenPhone}
+              </a>
+            )}
+          </p>
+          {h.todayMenu.length > 0 && (
+            <div className="text-sm">
+              <p className="font-medium">Today in the mess</p>
+              <ul>
+                {h.todayMenu.map((m) => (
+                  <li key={m.meal}>
+                    {MEAL_TEXT[m.meal] || m.meal}: {m.items}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <details className={ru.cardMuted}>
+            <summary className="cursor-pointer text-sm font-semibold">Ask for an out-pass</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <label className={ru.label}>
+                Leaving
+                <input type="datetime-local" className={ru.input} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
+              </label>
+              <label className={ru.label}>
+                Back by
+                <input type="datetime-local" className={ru.input} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
+              </label>
+              <label className={ru.label}>
+                Reason
+                <input className={ru.input} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+              </label>
+              <label className={ru.label}>
+                Going with
+                <input className={ru.input} value={f.goingWith} onChange={(e) => setF({ ...f, goingWith: e.target.value })} />
+              </label>
+            </div>
+            <button type="button" className={`${ru.btnPrimary} mt-2`} disabled={!f.from || !f.to || !f.reason.trim()} onClick={ask}>
+              Send request
+            </button>
+          </details>
+          {h.leaves.length > 0 && (
+            <ul className="text-sm">
+              {h.leaves.map((l) => (
+                <li key={l._id}>
+                  {dayText(l.from)} to {dayText(l.to)} · {l.reason} · <span className="text-slate-500">{l.status}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <p className="text-sm text-slate-500">Your child does not live in the school hostel.</p>
+      )}
+      <section className={ru.card}>
+        <h3 className={ru.cardTitle}>Library books</h3>
+        {data.library.length === 0 ? (
+          <p className="mt-1 text-sm text-slate-500">No library books out.</p>
+        ) : (
+          <ul className="mt-1 text-sm">
+            {data.library.map((b) => (
+              <li key={b._id}>
+                <strong>{b.title}</strong> · {b.returnedAt ? 'returned' : `due ${dayText(b.dueAt)}`}
+                {b.fine > 0 && <span className="text-red-700"> · fine {rupees(b.fine)}</span>}
               </li>
             ))}
           </ul>

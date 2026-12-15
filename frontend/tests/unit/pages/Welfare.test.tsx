@@ -165,7 +165,7 @@ describe('Counsellors and nurses', () => {
     routes(admin, { '/api/sis/welfare/staff': { counsellorIds: [], nurseIds: [], staff: [{ _id: 'u1', name: 'Priya T', email: 'p@x.in', role: 'teacher' }] } });
     axPut.mockResolvedValue({ data: { data: { counsellorIds: ['u1'], nurseIds: [], staff: [{ _id: 'u1', name: 'Priya T', email: 'p@x.in', role: 'teacher' }] } } });
     render(<Welfare />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Counsellors and nurses' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Staff duties' }));
     fireEvent.click(await screen.findByLabelText('Counsellor: Priya T'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(axPut).toHaveBeenCalledWith('/api/sis/welfare/staff', { counsellorIds: ['u1'], nurseIds: [] }, { headers: {} }));
