@@ -61,6 +61,7 @@ const LibraryLoan = require('../models/sis/libraryLoan.model');
 const InventoryItem = require('../models/sis/inventoryItem.model');
 const Asset = require('../models/sis/asset.model');
 const PurchaseRequest = require('../models/sis/purchaseRequest.model');
+const SavedReport = require('../models/sis/savedReport.model');
 
 const criticalModels = [
   Message,
@@ -125,6 +126,7 @@ const criticalModels = [
   InventoryItem,
   Asset,
   PurchaseRequest,
+  SavedReport,
   ExamForm,
 ];
 
