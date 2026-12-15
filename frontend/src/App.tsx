@@ -115,6 +115,7 @@ const FeesDesk = lazyWithRetry(() => import('./pages/fees/FeesDesk').then(m => (
 const RegistrarCollege = lazyWithRetry(() => import('./pages/registrar/RegistrarCollege').then(m => ({ default: m.RegistrarCollege })));
 const MyCollege = lazyWithRetry(() => import('./pages/college/MyCollege').then(m => ({ default: m.MyCollege })));
 const TeacherCollegeMarks = lazyWithRetry(() => import('./pages/college/TeacherCollegeMarks').then(m => ({ default: m.TeacherCollegeMarks })));
+const Welfare = lazyWithRetry(() => import('./pages/welfare/Welfare').then(m => ({ default: m.Welfare })));
 const RegistrarCertificates = lazyWithRetry(() => import('./pages/registrar/RegistrarCertificates').then(m => ({ default: m.RegistrarCertificates })));
 const VerifyCertificate = lazyWithRetry(() => import('./pages/public/VerifyCertificate').then(m => ({ default: m.VerifyCertificate })));
 const RegistrarGovt = lazyWithRetry(() => import('./pages/registrar/RegistrarGovt').then(m => ({ default: m.RegistrarGovt })));
@@ -652,6 +653,14 @@ function AppContent() {
             }
           />
           <Route
+            path="/welfare"
+            element={
+              <PrivateRoute allowedRoles={['teacher']}>
+                {withRouteLoader(<Welfare standalone />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
             path="/exam-marks"
             element={
               <PrivateRoute allowedRoles={['teacher', 'admin', 'registrar']}>
@@ -797,6 +806,7 @@ function AppContent() {
             <Route path="exams" element={withRouteLoader(<RegistrarExams />)} />
             <Route path="govt" element={withRouteLoader(<RegistrarGovt />)} />
             <Route path="certificates" element={withRouteLoader(<RegistrarCertificates />)} />
+            <Route path="welfare" element={withRouteLoader(<Welfare />)} />
             <Route path="college" element={withRouteLoader(<RegistrarCollege />)} />
             <Route path="fees" element={withRouteLoader(<FeesDesk />)} />
             <Route path="terms" element={withRouteLoader(<RegistrarTerms />)} />

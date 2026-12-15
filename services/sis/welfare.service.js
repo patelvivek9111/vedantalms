@@ -125,6 +125,15 @@ async function findStudents(ctx, { q } = {}) {
 
 // ——— Staff settings: counsellors and nurses ———
 
+/** What this person can open, so the screens show only their tabs. */
+async function myAccess(ctx) {
+  if (!isStaff(ctx)) throw httpError(403, 'Not allowed');
+  const tenantId = tenantOf(ctx);
+  const { counsellorIds, nurseIds } = await staffSettings(tenantId);
+  const me = String(ctx.actorId);
+  return { office: isOffice(ctx), admin: isAdmin(ctx), counsellor: counsellorIds.includes(me), nurse: isOffice(ctx) || nurseIds.includes(me) };
+}
+
 async function welfareStaff(ctx) {
   if (!isOffice(ctx)) throw httpError(403, 'Not allowed');
   const tenantId = tenantOf(ctx);
@@ -634,6 +643,7 @@ async function earlyWarning(ctx, { classGroupId, days } = {}) {
 }
 
 module.exports = {
+  myAccess,
   findStudents,
   welfareStaff,
   saveWelfareStaff,

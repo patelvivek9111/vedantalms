@@ -18,6 +18,7 @@ function handle(fn, { created = false } = {}) {
   };
 }
 
+exports.me = handle((req, ctx) => w.myAccess(ctx));
 exports.findStudents = handle((req, ctx) => w.findStudents(ctx, req.query));
 exports.staff = handle((req, ctx) => w.welfareStaff(ctx));
 exports.saveStaff = handle((req, ctx) => w.saveWelfareStaff(ctx, req.body));

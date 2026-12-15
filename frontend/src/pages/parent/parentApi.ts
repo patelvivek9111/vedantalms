@@ -52,6 +52,12 @@ export const parentApi = {
   markRead: (id: string, threadId: string) => registrarPost(`${c(id)}/messages/${threadId}/read`),
   reportCard: (id: string) => registrarGet<{ data: ReportCard }>(`${c(id)}/report-card`),
   dateSheet: (id: string) => registrarGet<{ data: DateSheet }>(`${c(id)}/date-sheet`),
+  conduct: (id: string) => registrarGet<{ data: ChildConduct }>(`${c(id)}/conduct`),
+};
+
+export type ChildConduct = {
+  incidents: { _id: string; kind: 'concern' | 'merit'; date: string; category: string; severity: string; description: string; action: string; actionNote?: string; suspensionDays: number; status: string }[];
+  visits: { _id: string; at: string; complaint: string; treatment?: string; medicineGiven?: string; outcome: string; temperatureC: number | null }[];
 };
 
 export const CONSENT_TEXT: Record<string, { title: string; text: string }> = {

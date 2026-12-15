@@ -8,13 +8,15 @@ import { NoticeList } from '../registrar/RegistrarCirculars';
 import { ParentFees } from './ParentFees';
 import { ReportCardView } from '../exams/ReportCardView';
 import { DateSheet, ReportCard, fmtDate } from '../registrar/examsApi';
-import { CONSENT_TEXT, Child, ChildAttendance, ChildTimetable, Consent, Homework, Thread, parentApi } from './parentApi';
+import { ACTION_TEXT, CATEGORY_TEXT, OUTCOME_TEXT, when, whenTime } from '../registrar/welfareApi';
+import { CONSENT_TEXT, ChildConduct, Child, ChildAttendance, ChildTimetable, Consent, Homework, Thread, parentApi } from './parentApi';
 
-type Tab = 'notices' | 'fees' | 'results' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
+type Tab = 'notices' | 'fees' | 'results' | 'conduct' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'notices', label: 'Notices' },
   { id: 'fees', label: 'Fees' },
   { id: 'results', label: 'Report card' },
+  { id: 'conduct', label: 'Conduct and health' },
   { id: 'attendance', label: 'Attendance' },
   { id: 'timetable', label: 'Timetable' },
   { id: 'homework', label: 'Homework' },
@@ -104,6 +106,7 @@ export function ParentHome() {
           {tab === 'notices' && <NoticeList load={parentApi.notices as never} markRead={parentApi.readNotice} />}
           {tab === 'fees' && <ParentFees id={child._id} childName={child.firstName} />}
           {tab === 'results' && <ResultsTab id={child._id} />}
+          {tab === 'conduct' && <ConductTab id={child._id} />}
           {tab === 'attendance' && <AttendanceTab id={child._id} />}
           {tab === 'timetable' && <TimetableTab id={child._id} />}
           {tab === 'homework' && <HomeworkTab id={child._id} />}
@@ -462,6 +465,63 @@ function ConsentTab({ id }: { id: string }) {
 }
 
 export default ParentHome;
+
+/** What the school has shared about conduct, and sick-room visits. */
+export function ConductTab({ id }: { id: string }) {
+  const [data, setData] = useState<ChildConduct | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setData(null);
+    parentApi
+      .conduct(id)
+      .then((r) => setData(r.data))
+      .catch((err) => setError(errorMessage(err, 'Could not load conduct and health')));
+  }, [id]);
+  if (!data) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-slate-500">Loading…</p>;
+  return (
+    <div className="space-y-4">
+      <section className={ru.card}>
+        <h3 className={ru.cardTitle}>Conduct</h3>
+        {data.incidents.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">Nothing shared by the school.</p>
+        ) : (
+          <ul className="mt-2 space-y-2 text-sm">
+            {data.incidents.map((i) => (
+              <li key={i._id}>
+                <span className={i.kind === 'merit' ? ru.pillOk : ru.pill}>{i.kind === 'merit' ? 'Well done' : 'Note'}</span> <strong>{CATEGORY_TEXT[i.category] || i.category}</strong> · {when(i.date)}
+                <p className="text-slate-700 dark:text-slate-300">{i.description}</p>
+                {i.kind === 'concern' && i.action !== 'none' && (
+                  <p className="text-xs text-slate-500">
+                    School action: {ACTION_TEXT[i.action]}
+                    {i.action === 'suspension' && i.suspensionDays ? ` for ${i.suspensionDays} day${i.suspensionDays === 1 ? '' : 's'}` : ''}
+                    {i.actionNote ? ` · ${i.actionNote}` : ''}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className={ru.card}>
+        <h3 className={ru.cardTitle}>Sick-room visits</h3>
+        {data.visits.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">No visits.</p>
+        ) : (
+          <ul className="mt-2 space-y-1 text-sm">
+            {data.visits.map((v) => (
+              <li key={v._id}>
+                <strong>{whenTime(v.at)}</strong> · {v.complaint}
+                {v.temperatureC ? ` · ${v.temperatureC}°C` : ''} · {OUTCOME_TEXT[v.outcome]}
+                {v.treatment ? ` · ${v.treatment}` : ''}
+                {v.medicineGiven ? ` · medicine: ${v.medicineGiven}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
 
 /** Published results and the upcoming date sheet. */
 function ResultsTab({ id }: { id: string }) {
