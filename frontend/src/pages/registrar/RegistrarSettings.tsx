@@ -11,8 +11,9 @@ import {
 } from '../../services/academicApi';
 import { registrarGet, registrarPatch, registrarAuthHeaders, registrarUrl } from './registrarApi';
 import { ru } from './registrarUi';
+import { OFFICE_MODULES, OFFICE_SETTINGS_CHANGED, resolveOfficeModules } from './officeNav';
 
-type Panel = 'grading' | 'calendar' | 'transcripts' | 'sis' | 'holds' | 'integrations' | 'webhooks' | 'links';
+type Panel = 'sections' | 'grading' | 'calendar' | 'transcripts' | 'sis' | 'holds' | 'integrations' | 'webhooks' | 'links';
 
 type TranscriptTemplate = {
   _id: string;
@@ -30,6 +31,7 @@ type SisConfig = {
 };
 
 const PANELS: { id: Panel; label: string }[] = [
+  { id: 'sections', label: 'Office sections' },
   { id: 'grading', label: 'Grading defaults' },
   { id: 'calendar', label: 'Calendar & enrollment' },
   { id: 'transcripts', label: 'Transcript templates' },
@@ -50,7 +52,7 @@ async function putSisConfig(body: Partial<SisConfig>) {
 export function RegistrarSettings() {
   const { user } = useAuth();
   const isAdmin = String(user?.role) === 'admin';
-  const [panel, setPanel] = useState<Panel>('grading');
+  const [panel, setPanel] = useState<Panel>('sections');
   const [academic, setAcademic] = useState<AcademicSettingsResponse | null>(null);
   const [templates, setTemplates] = useState<TranscriptTemplate[]>([]);
   const [sis, setSis] = useState<SisConfig | null>(null);
@@ -97,8 +99,9 @@ export function RegistrarSettings() {
     setError('');
     try {
       const res = await updateAcademicSettings(patch as Parameters<typeof updateAcademicSettings>[0]);
-      setAcademic(res.data as AcademicSettingsResponse);
+      setAcademic((a) => ({ ...(a || {}), ...(res.data as AcademicSettingsResponse) }));
       setMessage('Saved');
+      window.dispatchEvent(new Event(OFFICE_SETTINGS_CHANGED));
     } catch (err: unknown) {
       setError(
         axios.isAxiosError(err) && err.response?.data?.message
@@ -162,8 +165,7 @@ export function RegistrarSettings() {
       <div>
         <h2 className={ru.sectionTitle}>Office settings</h2>
         <p className={`${ru.muted} mt-1`}>
-          Institution defaults for grading, calendar, transcripts, holds, and SIS. Deep-links keep Programs,
-          Accounts, and Admin as the single source of truth where noted.
+          Choose which sections your Office shows, and set defaults for grading, the calendar, transcripts and imports.
         </p>
       </div>
 
@@ -186,6 +188,58 @@ export function RegistrarSettings() {
       {message && (
         <div className={ru.alertOk}>
           {message}
+        </div>
+      )}
+
+      {panel === 'sections' && academic && (
+        <div className={`${ru.card} space-y-4 text-sm`}>
+          <label className={`${ru.label} max-w-sm`}>
+            This institution is a
+            <select
+              className={ru.select}
+              value={academic.institutionMode || 'mixed'}
+              disabled={saving}
+              onChange={(e) => void saveAcademic({ institutionMode: e.target.value as AcademicSettingsResponse['institutionMode'] })}
+            >
+              <option value="school">School</option>
+              <option value="college">College</option>
+              <option value="mixed">School and college</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend className="font-medium text-slate-800 dark:text-slate-100">Optional sections</legend>
+            <p className={`${ru.muted} mt-1`}>
+              Switch on only what your school uses. Switching a section off hides it from the Office menu; nothing
+              stored in it is deleted, and it comes back as it was when you switch it on again.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {OFFICE_MODULES.map((m) => {
+                const current = resolveOfficeModules(academic.institutionMode, academic.officeModules);
+                const checked = current.includes(m.id);
+                return (
+                  <li key={m.id}>
+                    <label className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={checked}
+                        onChange={() => {
+                          const next = checked ? current.filter((x) => x !== m.id) : [...current, m.id];
+                          // Show the tick straight away so a quick second click builds on this one.
+                          setAcademic((a) => (a ? { ...a, officeModules: next } : a));
+                          void saveAcademic({ officeModules: next });
+                        }}
+                      />
+                      <span>
+                        <span className="block font-medium text-slate-800 dark:text-slate-100">{m.label}</span>
+                        <span className={ru.muted}>{m.hint}</span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
         </div>
       )}
 
@@ -228,8 +282,8 @@ export function RegistrarSettings() {
             </select>
           </label>
           <p className={ru.muted}>
-            Controls which Registrar tabs and sub-tools appear for this institution. Same value as
-            Platform → Institutions mode (kept in sync). Refresh the page after changing.
+            Controls which Office sections and sub-tools appear for this institution. Same value as
+            Platform → Institutions mode (kept in sync).
           </p>
           <label className={`${ru.label} max-w-xs`}>
             Default enrollment method (new sections)

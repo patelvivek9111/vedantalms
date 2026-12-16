@@ -1,6 +1,9 @@
 const { permissionRole } = require('../utils/roles');
 const academicCalendarService = require('../services/academicCalendar.service');
 
+/** Office sections a school can switch on or off. */
+const OFFICE_MODULES = ['transport', 'hostel', 'library', 'stores', 'college'];
+
 exports.getAcademicSettings = async (req, res) => {
   try {
     const data = await academicCalendarService.getAcademicSettings();
@@ -22,7 +25,14 @@ exports.updateAcademicSettings = async (req, res) => {
     if (!['admin', 'registrar'].includes(permissionRole(req.user))) {
       return res.status(403).json({ success: false, message: 'Admin or registrar only' });
     }
-    const data = await academicCalendarService.updateAcademicSettings(req.body || {});
+    const patch = { ...(req.body || {}) };
+    if (patch.officeModules !== undefined) {
+      if (!Array.isArray(patch.officeModules)) {
+        return res.status(400).json({ success: false, message: 'officeModules must be a list' });
+      }
+      patch.officeModules = [...new Set(patch.officeModules.map(String))].filter((m) => OFFICE_MODULES.includes(m));
+    }
+    const data = await academicCalendarService.updateAcademicSettings(patch);
     res.json({ success: true, data });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

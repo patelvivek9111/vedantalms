@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ru } from './registrarUi';
 import { RegistrarRecordsImport } from './RegistrarRecordsImport';
 import { STATUS_LABELS, StudentRecord, StudentStatus, errorMessage, fullName, sisPeople } from './sisPeopleApi';
@@ -8,11 +8,13 @@ const EMPTY_FORM = { admissionNumber: '', firstName: '', lastName: '', classLeve
 
 export function RegistrarRecords() {
   const navigate = useNavigate();
+  // Office home's "Find a student" box opens this page with ?search=.
+  const [params] = useSearchParams();
   const [rows, setRows] = useState<StudentRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => params.get('search') || '');
   const [status, setStatus] = useState<string>('enrolled');
   const [classLevel, setClassLevel] = useState('');
   const [loading, setLoading] = useState(false);
@@ -84,7 +86,13 @@ export function RegistrarRecords() {
       <div className={ru.cardHead}>
         <div>
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Student records</h2>
-          <p className={ru.muted}>Admission details, guardians and consent for every student in the school.</p>
+          <p className={ru.muted}>
+            Admission details, guardians and consent for every student in the school. Looking for sign-in accounts
+            and course enrolments?{' '}
+            <Link className={ru.link} to="/registrar/students">
+              Student accounts
+            </Link>
+          </p>
         </div>
         <div className="flex gap-2">
           <button type="button" className={ru.btnSecondary} onClick={() => setImporting((v) => !v)}>

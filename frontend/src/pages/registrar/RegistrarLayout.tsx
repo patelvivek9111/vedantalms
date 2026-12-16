@@ -1,98 +1,129 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { MobileAppShell } from '../../components/common/MobileAppShell';
 import { useAuth } from '../../contexts/AuthContext';
 import { ru } from './registrarUi';
 import { useRegistrarMode } from './useRegistrarMode';
-import type { RegistrarNavId } from './registrarMode';
+import { buildOfficeMenu, isPathIn, OFFICE_HOME, type OfficeGroup, type OfficeItem } from './officeNav';
 
-const NAV: {
-  id: RegistrarNavId;
-  to: string;
-  label: string;
-  roles: readonly string[];
-}[] = [
-  { id: 'dashboard', to: '/registrar/dashboard', label: 'Dashboard', roles: ['admin', 'registrar', 'department_admin'] },
-  { id: 'insights', to: '/registrar/insights', label: 'School overview', roles: ['admin', 'registrar'] },
-  { id: 'records', to: '/registrar/records', label: 'Student records', roles: ['admin', 'registrar'] },
-  { id: 'admissions', to: '/registrar/admissions', label: 'Admissions', roles: ['admin', 'registrar'] },
-  { id: 'timetable', to: '/registrar/timetable', label: 'Timetable', roles: ['admin', 'registrar'] },
-  { id: 'attendance', to: '/registrar/attendance', label: 'Attendance', roles: ['admin', 'registrar'] },
-  { id: 'circulars', to: '/registrar/circulars', label: 'Circulars', roles: ['admin', 'registrar'] },
-  { id: 'exams', to: '/registrar/exams', label: 'Exams', roles: ['admin', 'registrar'] },
-  { id: 'college', to: '/registrar/college', label: 'College academics', roles: ['admin', 'registrar'] },
-  { id: 'certificates', to: '/registrar/certificates', label: 'Certificates', roles: ['admin', 'registrar'] },
-  { id: 'welfare', to: '/registrar/welfare', label: 'Student welfare', roles: ['admin', 'registrar'] },
-  { id: 'transport', to: '/registrar/transport', label: 'Transport', roles: ['admin', 'registrar'] },
-  { id: 'hostel', to: '/registrar/hostel', label: 'Hostel', roles: ['admin', 'registrar'] },
-  { id: 'library', to: '/registrar/library', label: 'Library', roles: ['admin', 'registrar'] },
-  { id: 'stores', to: '/registrar/stores', label: 'Stores and assets', roles: ['admin', 'registrar'] },
-  { id: 'govt', to: '/registrar/govt', label: 'Govt returns', roles: ['admin', 'registrar'] },
-  { id: 'fees', to: '/registrar/fees', label: 'Fees', roles: ['admin', 'registrar'] },
-  { id: 'staff', to: '/registrar/staff', label: 'Staff', roles: ['admin', 'registrar'] },
-  { id: 'payroll', to: '/registrar/payroll', label: 'Payroll', roles: ['admin'] },
-  { id: 'books', to: '/registrar/books', label: 'Accounts', roles: ['admin'] },
-  { id: 'terms', to: '/registrar/terms', label: 'Terms', roles: ['admin', 'registrar', 'department_admin'] },
-  { id: 'students', to: '/registrar/students', label: 'Students', roles: ['admin', 'registrar', 'department_admin'] },
-  { id: 'programs', to: '/registrar/programs', label: 'Programs', roles: ['admin', 'registrar', 'department_admin'] },
-  { id: 'sections', to: '/registrar/sections', label: 'Sections', roles: ['admin', 'registrar', 'department_admin'] },
-  { id: 'grades', to: '/registrar/grades', label: 'Grade status', roles: ['admin', 'registrar', 'department_admin'] },
-  { id: 'transcripts', to: '/registrar/transcripts', label: 'Transcripts', roles: ['admin', 'registrar'] },
-  { id: 'reports', to: '/registrar/reports', label: 'Reports', roles: ['admin', 'registrar', 'department_admin'] },
-  { id: 'operations', to: '/registrar/operations', label: 'Operations', roles: ['admin', 'registrar', 'department_admin'] },
-  { id: 'sis', to: '/registrar/sis', label: 'SIS', roles: ['admin', 'registrar'] },
-  { id: 'settings', to: '/registrar/settings', label: 'Settings', roles: ['admin', 'registrar', 'department_admin'] },
-];
+/** Detail pages that open from a list and are not menu items themselves. */
+const DETAIL_PREFIXES = ['/registrar/students/', '/registrar/records/', '/registrar/admissions/'];
+
+function linkClass({ isActive }: { isActive: boolean }) {
+  return isActive ? ru.sideLinkActive : ru.sideLink;
+}
+
+function OfficeMenuList({
+  groups,
+  pathname,
+  onNavigate,
+}: {
+  groups: OfficeGroup[];
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  const activeGroup = groups.find((g) => g.items.some((i) => isPathIn(pathname, i.to)))?.id;
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // The group holding the current page opens by itself; the others stay folded until clicked.
+  useEffect(() => {
+    if (activeGroup) setOpen((o) => ({ ...o, [activeGroup]: true }));
+  }, [activeGroup]);
+
+  return (
+    <ul className="space-y-0.5">
+      <li>
+        <NavLink to={OFFICE_HOME.to} className={linkClass} onClick={onNavigate}>
+          Home
+        </NavLink>
+      </li>
+      {groups.map((g) => {
+        if (g.items.length === 1) {
+          const item = g.items[0];
+          return (
+            <li key={g.id}>
+              <NavLink to={item.to} className={linkClass} onClick={onNavigate}>
+                {item.label}
+              </NavLink>
+            </li>
+          );
+        }
+        const isOpen = Boolean(open[g.id]);
+        return (
+          <li key={g.id}>
+            <button
+              type="button"
+              className={g.id === activeGroup ? ru.sideGroupActive : ru.sideGroup}
+              aria-expanded={isOpen}
+              onClick={() => setOpen((o) => ({ ...o, [g.id]: !isOpen }))}
+            >
+              <span>{g.label}</span>
+              <span aria-hidden className={`text-xs transition ${isOpen ? 'rotate-90' : ''}`}>
+                ›
+              </span>
+            </button>
+            {isOpen && (
+              <ul className="mb-1 ml-3 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2 dark:border-slate-700">
+                {g.items.map((item) => (
+                  <li key={item.id}>
+                    <NavLink to={item.to} className={linkClass} onClick={onNavigate}>
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function RegistrarLayout() {
   const { user } = useAuth();
-  const { flags, mode, loading } = useRegistrarMode();
+  const { flags, modules, loading } = useRegistrarMode();
   const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const role = user?.role || '';
-  // Office staff limited to one branch keep their old menu until branch-scoped records exist.
+  // Office staff limited to one branch keep the department menu until branch-scoped records exist.
   const branchLimited = role === 'registrar' && Boolean((user as { branchAccountId?: string | null } | null)?.branchAccountId);
-  const links = NAV.filter(
-    (n) =>
-      (n.roles as readonly string[]).includes(branchLimited ? 'department_admin' : role) &&
-      flags.nav.includes(n.id)
+  const menu = useMemo(
+    () =>
+      buildOfficeMenu({
+        role: branchLimited ? 'department_admin' : role,
+        modeNav: flags.nav,
+        modeLabels: flags.navLabels,
+        modules,
+      }),
+    [branchLimited, role, flags, modules]
   );
   const homeTo = role === 'admin' ? '/dashboard' : '/account';
   const homeLabel = role === 'admin' ? 'Admin home' : 'Account';
 
-  // If current path is hidden for this mode, bounce to dashboard
-  const pathAllowed = links.some(
-    (l) => location.pathname === l.to || location.pathname.startsWith(`${l.to}/`)
-  );
+  const current: OfficeItem | undefined = menu.allowed.find((l) => isPathIn(location.pathname, l.to));
+  useEffect(() => setMobileOpen(false), [location.pathname]);
+
+  // A page this person can't use (or one the school switched off) goes back to Office home.
   if (
     !loading &&
     location.pathname.startsWith('/registrar') &&
     location.pathname !== '/registrar' &&
     location.pathname !== '/registrar/' &&
-    !pathAllowed &&
-    !location.pathname.startsWith('/registrar/students/') &&
-    !location.pathname.startsWith('/registrar/records/') &&
-    !location.pathname.startsWith('/registrar/admissions/')
+    !current &&
+    !DETAIL_PREFIXES.some((p) => location.pathname.startsWith(p))
   ) {
     return <Navigate to="/registrar/dashboard" replace />;
   }
 
-  const modeBadge =
-    mode === 'school' ? 'School mode' : mode === 'college' ? 'College mode' : 'Mixed mode';
+  const pageLabel = current && current.id !== 'dashboard' ? current.label : 'Home';
 
   return (
-    <MobileAppShell title="Registrar">
+    <MobileAppShell title="Office">
       <div className={ru.shell}>
-        <div className={ru.container}>
+        <div className={ru.officeContainer}>
           <header className={ru.headerRow}>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-700 dark:text-sky-400">
-                  Academic records
-                </p>
-                <span className={ru.pill}>{modeBadge}</span>
-              </div>
               <h1 className={ru.title}>Office</h1>
-              <p className={ru.subtitle}>{flags.subtitle}</p>
             </div>
             <Link to={homeTo} className={ru.backLink}>
               <span aria-hidden>←</span>
@@ -100,21 +131,38 @@ export function RegistrarLayout() {
             </Link>
           </header>
 
-          <nav className={ru.nav} aria-label="Registrar sections">
-            {links.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) => (isActive ? ru.navLinkActive : ru.navLink)}
-              >
-                {flags.navLabels[item.id] || item.label}
-              </NavLink>
-            ))}
-          </nav>
+          {/* Phones and tablets: one button opens the same grouped menu. */}
+          <div className="lg:hidden">
+            <button
+              type="button"
+              className={`${ru.btnSecondary} w-full justify-between`}
+              aria-expanded={mobileOpen}
+              aria-controls="office-menu-mobile"
+              onClick={() => setMobileOpen((v) => !v)}
+            >
+              <span>
+                <span className="text-slate-500 dark:text-slate-400">Office menu: </span>
+                {pageLabel}
+              </span>
+              <span aria-hidden>{mobileOpen ? '▴' : '▾'}</span>
+            </button>
+            {mobileOpen && (
+              <nav id="office-menu-mobile" aria-label="Office sections" className={`${ru.card} mt-2 p-2 sm:p-2`}>
+                <OfficeMenuList groups={menu.groups} pathname={location.pathname} onNavigate={() => setMobileOpen(false)} />
+              </nav>
+            )}
+          </div>
 
-          <main className="min-w-0">
-            <Outlet />
-          </main>
+          <div className="lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-6">
+            <nav aria-label="Office sections" className="hidden lg:block">
+              <div className={`${ru.card} sticky top-4 p-2 sm:p-2`}>
+                <OfficeMenuList groups={menu.groups} pathname={location.pathname} />
+              </div>
+            </nav>
+            <main className="min-w-0">
+              <Outlet />
+            </main>
+          </div>
         </div>
       </div>
     </MobileAppShell>

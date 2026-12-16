@@ -98,7 +98,7 @@ const AdminSystemSettings = lazyWithRetry(() => import('./pages/AdminSystemSetti
 const AdminCourseOversight = lazyWithRetry(() => import('./pages/AdminCourseOversight').then(m => ({ default: m.AdminCourseOversight })));
 const AdminSecurity = lazyWithRetry(() => import('./pages/AdminSecurity').then(m => ({ default: m.AdminSecurity })));
 const RegistrarOffice = lazyWithRetry(() => import('./pages/registrar/RegistrarLayout').then(m => ({ default: m.RegistrarLayout })));
-const RegistrarDashboard = lazyWithRetry(() => import('./pages/registrar/RegistrarDashboard').then(m => ({ default: m.RegistrarDashboard })));
+const RegistrarDashboard = lazyWithRetry(() => import('./pages/registrar/OfficeHome').then(m => ({ default: m.OfficeHome })));
 const RegistrarRecords = lazyWithRetry(() => import('./pages/registrar/RegistrarRecords').then(m => ({ default: m.RegistrarRecords })));
 const RegistrarRecordDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarRecordDetail').then(m => ({ default: m.RegistrarRecordDetail })));
 const AdmissionApply = lazyWithRetry(() => import('./pages/public/AdmissionApply').then(m => ({ default: m.AdmissionApply })));

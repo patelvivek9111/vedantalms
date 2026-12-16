@@ -136,6 +136,11 @@ const systemSettingsSchema = new mongoose.Schema({
       enum: ['college', 'school', 'mixed'],
       default: 'mixed',
     },
+    /**
+     * Optional Office sections this school has switched on (transport, hostel, library, stores, college).
+     * Unset means "use the defaults": all off, except college academics for a college.
+     */
+    officeModules: { type: [String], default: undefined },
     defaultScheduleType: {
       type: String,
       enum: ['single_term', 'full_year', 'custom'],

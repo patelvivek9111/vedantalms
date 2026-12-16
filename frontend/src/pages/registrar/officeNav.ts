@@ -1,0 +1,163 @@
+import type { InstitutionMode } from '../../services/academicApi';
+import type { RegistrarNavId } from './registrarMode';
+
+/** Optional Office sections a school switches on in Office settings. */
+export type OfficeModule = 'transport' | 'hostel' | 'library' | 'stores' | 'college';
+
+export const OFFICE_MODULES: { id: OfficeModule; label: string; hint: string }[] = [
+  { id: 'transport', label: 'Transport', hint: 'Bus routes, stops, riders and live bus tracking.' },
+  { id: 'hostel', label: 'Hostel', hint: 'Rooms and beds, mess menu and out-passes.' },
+  { id: 'library', label: 'Library', hint: 'Book catalogue, loans and fines.' },
+  { id: 'stores', label: 'Stores and assets', hint: 'Stock, purchase requests and school assets.' },
+  { id: 'college', label: 'College academics', hint: 'Credits, electives, semesters and CGPA for colleges.' },
+];
+
+/** Window event fired when Office settings changes the mode or the optional sections. */
+export const OFFICE_SETTINGS_CHANGED = 'office-settings-changed';
+
+/** Saved choice wins; with none saved, extras are off except college academics for a college. */
+export function resolveOfficeModules(mode: InstitutionMode | string | null | undefined, saved: string[] | null | undefined): OfficeModule[] {
+  const known = new Set(OFFICE_MODULES.map((m) => m.id));
+  if (Array.isArray(saved)) return saved.filter((m): m is OfficeModule => known.has(m as OfficeModule));
+  return mode === 'college' ? ['college'] : [];
+}
+
+const ALL = ['admin', 'registrar', 'department_admin'] as const;
+const OFFICE = ['admin', 'registrar'] as const;
+const ADMIN = ['admin'] as const;
+
+export type OfficeItem = {
+  id: RegistrarNavId;
+  to: string;
+  label: string;
+  roles: readonly string[];
+  /** Shown only when the school has switched this section on. */
+  module?: OfficeModule;
+  /** Reachable by link, but left out of the menu (another item covers it). */
+  menu?: 'hide-when-records';
+};
+
+export type OfficeGroup = { id: string; label: string; items: OfficeItem[] };
+
+/** The Office menu, in the order staff use it. A group with one item shows as a plain link. */
+export const OFFICE_GROUPS: OfficeGroup[] = [
+  {
+    id: 'students',
+    label: 'Students',
+    items: [
+      { id: 'records', to: '/registrar/records', label: 'Student records', roles: OFFICE },
+      // Login accounts list; staff who can see Student records reach it from there.
+      { id: 'students', to: '/registrar/students', label: 'Students', roles: ALL, menu: 'hide-when-records' },
+      { id: 'admissions', to: '/registrar/admissions', label: 'Admissions', roles: OFFICE },
+      { id: 'certificates', to: '/registrar/certificates', label: 'Certificates', roles: OFFICE },
+      { id: 'welfare', to: '/registrar/welfare', label: 'Welfare and health', roles: OFFICE },
+    ],
+  },
+  {
+    id: 'classes',
+    label: 'Classes',
+    items: [
+      { id: 'sections', to: '/registrar/sections', label: 'Sections', roles: ALL },
+      { id: 'programs', to: '/registrar/programs', label: 'Programs', roles: ALL },
+      { id: 'terms', to: '/registrar/terms', label: 'Terms', roles: ALL },
+      { id: 'timetable', to: '/registrar/timetable', label: 'Timetable', roles: OFFICE },
+      { id: 'college', to: '/registrar/college', label: 'College academics', roles: OFFICE, module: 'college' },
+    ],
+  },
+  {
+    id: 'attendance',
+    label: 'Attendance',
+    items: [{ id: 'attendance', to: '/registrar/attendance', label: 'Attendance', roles: OFFICE }],
+  },
+  {
+    id: 'results',
+    label: 'Exams and results',
+    items: [
+      { id: 'exams', to: '/registrar/exams', label: 'Exams and marks', roles: OFFICE },
+      { id: 'grades', to: '/registrar/grades', label: 'Grade sign-off', roles: ALL },
+      { id: 'transcripts', to: '/registrar/transcripts', label: 'Transcripts', roles: OFFICE },
+    ],
+  },
+  {
+    id: 'money',
+    label: 'Fees and money',
+    items: [
+      { id: 'fees', to: '/registrar/fees', label: 'Fees', roles: OFFICE },
+      { id: 'payroll', to: '/registrar/payroll', label: 'Payroll', roles: ADMIN },
+      { id: 'books', to: '/registrar/books', label: 'Accounts', roles: ADMIN },
+    ],
+  },
+  {
+    id: 'staff',
+    label: 'Staff',
+    items: [{ id: 'staff', to: '/registrar/staff', label: 'Staff', roles: OFFICE }],
+  },
+  {
+    id: 'notices',
+    label: 'Notices',
+    items: [{ id: 'circulars', to: '/registrar/circulars', label: 'Notices', roles: OFFICE }],
+  },
+  {
+    id: 'campus',
+    label: 'Campus',
+    items: [
+      { id: 'transport', to: '/registrar/transport', label: 'Transport', roles: OFFICE, module: 'transport' },
+      { id: 'hostel', to: '/registrar/hostel', label: 'Hostel', roles: OFFICE, module: 'hostel' },
+      { id: 'library', to: '/registrar/library', label: 'Library', roles: OFFICE, module: 'library' },
+      { id: 'stores', to: '/registrar/stores', label: 'Stores and assets', roles: OFFICE, module: 'stores' },
+    ],
+  },
+  {
+    id: 'setup',
+    label: 'Reports and setup',
+    items: [
+      { id: 'reports', to: '/registrar/reports', label: 'Reports', roles: ALL },
+      { id: 'insights', to: '/registrar/insights', label: 'Student lists', roles: OFFICE },
+      { id: 'govt', to: '/registrar/govt', label: 'Govt returns', roles: OFFICE },
+      { id: 'operations', to: '/registrar/operations', label: 'Enrolment tools', roles: ALL },
+      { id: 'sis', to: '/registrar/sis', label: 'Import and sync', roles: OFFICE },
+      { id: 'settings', to: '/registrar/settings', label: 'Office settings', roles: ALL },
+    ],
+  },
+];
+
+export const OFFICE_HOME: OfficeItem = { id: 'dashboard', to: '/registrar/dashboard', label: 'Home', roles: ALL };
+
+export type OfficeMenu = {
+  /** Every page this person may open. */
+  allowed: OfficeItem[];
+  /** The groups to show in the menu, empty groups left out. */
+  groups: OfficeGroup[];
+};
+
+/**
+ * What one person sees in the Office: their role, the institution mode (which hides
+ * college-only or school-only tools) and the optional sections the school switched on.
+ */
+export function buildOfficeMenu(opts: {
+  role: string;
+  modeNav: readonly RegistrarNavId[];
+  modeLabels: Partial<Record<RegistrarNavId, string>>;
+  modules: readonly OfficeModule[];
+}): OfficeMenu {
+  const { role, modeNav, modeLabels, modules } = opts;
+  const visible = (item: OfficeItem) =>
+    item.roles.includes(role) &&
+    (item.module ? modules.includes(item.module) : modeNav.includes(item.id));
+  const label = (item: OfficeItem) => ({ ...item, label: modeLabels[item.id] || item.label });
+
+  const allowed: OfficeItem[] = [OFFICE_HOME];
+  const groups: OfficeGroup[] = [];
+  for (const g of OFFICE_GROUPS) {
+    const items = g.items.filter(visible).map(label);
+    allowed.push(...items);
+    const hasRecords = items.some((i) => i.id === 'records');
+    const shown = items.filter((i) => !(i.menu === 'hide-when-records' && hasRecords));
+    if (shown.length) groups.push({ ...g, items: shown });
+  }
+  return { allowed, groups };
+}
+
+export function isPathIn(pathname: string, to: string): boolean {
+  return pathname === to || pathname.startsWith(`${to}/`);
+}

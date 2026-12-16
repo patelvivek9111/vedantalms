@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { registrarGet } from './registrarApi';
 import { ru } from './registrarUi';
+import { useAuth } from '../../contexts/AuthContext';
 
 type StudentRow = {
   _id: string;
@@ -18,6 +19,9 @@ type StudentRow = {
 };
 
 export function RegistrarStudents() {
+  const { user } = useAuth();
+  const branchLimited = Boolean((user as { branchAccountId?: string | null } | null)?.branchAccountId);
+  const canSeeRecords = user?.role === 'admin' || (user?.role === 'registrar' && !branchLimited);
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<StudentRow[]>([]);
   const [error, setError] = useState('');
@@ -44,6 +48,22 @@ export function RegistrarStudents() {
 
   return (
     <div className={ru.page}>
+      <div>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Student accounts</h2>
+        <p className={ru.muted}>
+          Sign-in accounts, course enrolments, holds and transcripts.
+          {canSeeRecords && (
+            <>
+              {' '}
+              For admission details, guardians and consent, use{' '}
+              <Link className={ru.link} to="/registrar/records">
+                Student records
+              </Link>
+              .
+            </>
+          )}
+        </p>
+      </div>
       <form onSubmit={search} className={`${ru.card} flex flex-wrap gap-2 items-end`}>
         <label className={`${ru.label} flex-1 min-w-[200px]`}>
           Search students

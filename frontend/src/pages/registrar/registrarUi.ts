@@ -7,6 +7,15 @@ export const ru = {
   shell:
     'registrar-office relative min-h-[calc(100dvh-4rem)] bg-gradient-to-b from-slate-100/90 via-slate-50 to-white dark:from-slate-950 dark:via-slate-950 dark:to-slate-900',
   container: 'relative mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 space-y-6',
+  officeContainer: 'relative mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6 space-y-4',
+  sideLink:
+    'block rounded-lg px-3 py-1.5 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-50',
+  sideLinkActive:
+    'block rounded-lg bg-sky-50 px-3 py-1.5 text-sm font-semibold text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
+  sideGroup:
+    'flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800',
+  sideGroupActive:
+    'flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-sm font-semibold text-slate-900 transition hover:bg-slate-100 dark:text-slate-50 dark:hover:bg-slate-800',
   headerRow: 'flex flex-wrap items-start justify-between gap-4',
   title: 'text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 sm:text-[1.65rem]',
   subtitle: 'mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400',
