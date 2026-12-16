@@ -4,6 +4,7 @@ import axios from 'axios';
 import { API_URL } from '../config';
 import { getMemoryAuthToken } from '../utils/authToken';
 import { MobileAppShell } from '../components/common/MobileAppShell';
+import { CourseChips, type CourseMatch } from './registrar/OfficePickers';
 
 type AccountNode = {
   _id: string;
@@ -88,10 +89,14 @@ function AccountBranch({
   );
 }
 
+function flattenAccounts(nodes: AccountNode[], depth = 0): { node: AccountNode; depth: number }[] {
+  return nodes.flatMap((node) => [{ node, depth }, ...flattenAccounts(node.children || [], depth + 1)]);
+}
+
 export function AdminAccountTree() {
   const [tree, setTree] = useState<AccountNode[]>([]);
   const [error, setError] = useState('');
-  const [courseIds, setCourseIds] = useState('');
+  const [courses, setCourses] = useState<CourseMatch[]>([]);
   const [targetAccountId, setTargetAccountId] = useState('');
 
   const load = useCallback(async () => {
@@ -114,16 +119,14 @@ export function AdminAccountTree() {
 
   const moveCourses = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ids = courseIds
-      .split(/[\s,]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const ids = courses.map((c) => c._id);
+    if (!targetAccountId || !ids.length) return setError('Choose the sub-account and at least one course.');
     await axios.post(
       `${API_URL}/api/admin/accounts/move-courses`,
       { accountId: targetAccountId, courseIds: ids },
       { headers: authHeaders() }
     );
-    setCourseIds('');
+    setCourses([]);
     await load();
   };
 
@@ -154,20 +157,23 @@ export function AdminAccountTree() {
 
         <form onSubmit={moveCourses} className="border rounded-md p-3 space-y-2 text-sm border-gray-200 dark:border-gray-700">
           <h2 className="font-medium">Move courses into a sub-account</h2>
-          <input
-            className="w-full rounded border px-2 py-1 dark:bg-gray-800"
-            placeholder="Target account ID"
-            value={targetAccountId}
-            onChange={(e) => setTargetAccountId(e.target.value)}
-            required
-          />
-          <input
-            className="w-full rounded border px-2 py-1 dark:bg-gray-800"
-            placeholder="Course IDs (comma/space separated)"
-            value={courseIds}
-            onChange={(e) => setCourseIds(e.target.value)}
-            required
-          />
+          <label className="block">
+            Move into
+            <select
+              className="mt-1 w-full rounded border px-2 py-1 dark:bg-gray-800"
+              value={targetAccountId}
+              onChange={(e) => setTargetAccountId(e.target.value)}
+              required
+            >
+              <option value="">Choose a sub-account…</option>
+              {flattenAccounts(tree).map(({ node, depth }) => (
+                <option key={node._id} value={node._id}>
+                  {`${'— '.repeat(depth)}${node.name}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <CourseChips label="Courses to move" picked={courses} onChange={setCourses} />
           <button type="submit" className="rounded bg-indigo-600 text-white px-3 py-1.5">
             Move courses
           </button>

@@ -17,6 +17,7 @@ export function RegistrarRecords() {
   const [search, setSearch] = useState(() => params.get('search') || '');
   const [status, setStatus] = useState<string>('enrolled');
   const [classLevel, setClassLevel] = useState('');
+  const [login, setLogin] = useState(() => params.get('login') || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
@@ -32,6 +33,7 @@ export function RegistrarRecords() {
         search: search.trim() || undefined,
         status: status || undefined,
         classLevel: classLevel.trim() || undefined,
+        login: login || undefined,
         page,
         limit: 50,
       });
@@ -43,12 +45,12 @@ export function RegistrarRecords() {
     } finally {
       setLoading(false);
     }
-  }, [search, status, classLevel, page]);
+  }, [search, status, classLevel, login, page]);
 
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, page]);
+  }, [status, login, page]);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,7 +110,7 @@ export function RegistrarRecords() {
 
       {adding && (
         <form onSubmit={create} className={`${ru.card} grid gap-3 sm:grid-cols-3`} aria-label="Add student">
-          {field('admissionNumber', 'Admission number', { required: true })}
+          {field('admissionNumber', 'Admission number', { placeholder: 'Leave blank for the next number' })}
           {field('firstName', 'First name', { required: true })}
           {field('lastName', 'Last name')}
           {field('classLevel', 'Class or year', { placeholder: 'e.g. 8' })}
@@ -161,6 +163,21 @@ export function RegistrarRecords() {
             ))}
           </select>
         </label>
+        <label className={`${ru.label} w-40`}>
+          Login
+          <select
+            className={ru.select}
+            value={login}
+            onChange={(e) => {
+              setPage(1);
+              setLogin(e.target.value);
+            }}
+          >
+            <option value="">Any</option>
+            <option value="linked">Has a login</option>
+            <option value="none">No login yet</option>
+          </select>
+        </label>
         <button type="submit" className={ru.btnSecondary}>
           Search
         </button>
@@ -180,6 +197,7 @@ export function RegistrarRecords() {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-3">
+              {!s.userId && <span className={ru.pillWarn}>No login</span>}
               <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
               <Link className={ru.link} to={`/registrar/records/${s._id}`}>
                 Open

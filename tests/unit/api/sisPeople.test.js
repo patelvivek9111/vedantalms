@@ -233,7 +233,7 @@ afterAll(async () => {
 
     const applied = await as(tokens.office).post('/api/sis/students/import').send({ csvText: csv, dryRun: false });
     expect(applied.status).toBe(200);
-    expect(applied.body.data.results).toEqual({ created: 2, updated: 1, guardiansLinked: 3, failed: 0 });
+    expect(applied.body.data.results).toEqual({ created: 2, updated: 1, guardiansLinked: 3, loginsLinked: 0, failed: 0 });
 
     const asha = await StudentRecord.findOne({ admissionNumber: 'NEW-1' }).lean();
     expect(asha.ids.aadhaarLast4).toBe('9012');
@@ -246,7 +246,7 @@ afterAll(async () => {
     expect(await GuardianLink.countDocuments({ studentId: kiran._id, isPrimary: true })).toBe(1);
 
     const again = await as(tokens.office).post('/api/sis/students/import').send({ csvText: csv, dryRun: false });
-    expect(again.body.data.results).toEqual({ created: 0, updated: 3, guardiansLinked: 0, failed: 0 });
+    expect(again.body.data.results).toEqual({ created: 0, updated: 3, guardiansLinked: 0, loginsLinked: 0, failed: 0 });
     expect(await SystemAuditEvent.countDocuments({ action: 'sis.student.imported' })).toBeGreaterThanOrEqual(2);
   });
 

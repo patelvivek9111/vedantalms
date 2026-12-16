@@ -314,8 +314,8 @@ function buildRow(raw) {
     if (value !== undefined && value !== '') student[key] = value;
   };
 
+  // A blank admission number is fine: the new student gets the school's next number on import.
   set('admissionNumber', cellOf(raw, 'admission_number'));
-  if (!student.admissionNumber) errors.push('Admission number is missing');
 
   let first = cellOf(raw, 'first_name');
   let last = cellOf(raw, 'last_name');
@@ -473,7 +473,7 @@ async function importStudents(ctx, { csvText, rows, dryRun = true, source = 'mys
     }
     if (r.action !== 'error') {
       // Catch model-level problems (lengths, formats) in the preview too.
-      const probe = new StudentRecord({ firstName: 'x', ...r.student, ids: { ...(r.student.ids || {}), aadhaar: undefined } });
+      const probe = new StudentRecord({ firstName: 'x', admissionNumber: 'probe', ...r.student, ids: { ...(r.student.ids || {}), aadhaar: undefined } });
       const invalid = probe.validateSync();
       if (invalid) {
         r.errors.push(...Object.values(invalid.errors).map((e) => e.message));
@@ -491,7 +491,7 @@ async function importStudents(ctx, { csvText, rows, dryRun = true, source = 'mys
   };
   const report = built.map((r) => ({
     line: r.line,
-    admissionNumber: r.student.admissionNumber || '',
+    admissionNumber: r.student.admissionNumber || (r.action === 'create' ? 'New number' : ''),
     name: [r.student.firstName, r.student.lastName].filter(Boolean).join(' '),
     action: r.action,
     guardians: r.guardians.length,
@@ -500,19 +500,23 @@ async function importStudents(ctx, { csvText, rows, dryRun = true, source = 'mys
 
   if (dryRun) return { dryRun: true, source, columns, summary, rows: report };
 
-  const results = { created: 0, updated: 0, guardiansLinked: 0, failed: 0 };
+  const results = { created: 0, updated: 0, guardiansLinked: 0, loginsLinked: 0, failed: 0 };
   for (const r of built) {
     if (r.action === 'error') continue;
     const out = report.find((x) => x.line === r.line);
     try {
       let studentId = r.studentId;
       if (r.action === 'create') {
-        studentId = String((await people.createStudent(ctx, r.student))._id);
+        const created = await people.createStudent(ctx, r.student);
+        studentId = String(created._id);
+        out.admissionNumber = created.admissionNumber;
         results.created += 1;
       } else {
         await people.updateStudent(ctx, studentId, r.student);
         results.updated += 1;
       }
+      // A student login with the same email is linked to the record straight away.
+      if (await people.autoLinkLoginByEmail(ctx, studentId)) results.loginsLinked += 1;
       const hasPrimary = await GuardianLink.exists({ rootAccountId: tenantId, studentId, isPrimary: true });
       for (const [idx, g] of r.guardians.entries()) {
         const found = g.phone ? await Guardian.findOne({ rootAccountId: tenantId, phone: g.phone }).select('_id').lean() : null;

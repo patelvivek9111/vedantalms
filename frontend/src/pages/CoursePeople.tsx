@@ -14,6 +14,7 @@ interface Student {
   email: string;
   profilePicture?: string;
   isTestStudent?: boolean;
+  studentProfile?: { admissionNumber?: string };
 }
 
 interface EnrollmentRequest {
@@ -252,7 +253,10 @@ const CoursePeople: React.FC = () => {
                         </span>
                       ) : null}
                     </p>
-                    <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">{student.email}</p>
+                    <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">
+                      {student.studentProfile?.admissionNumber ? `ID ${student.studentProfile.admissionNumber} · ` : ''}
+                      {student.email}
+                    </p>
                   </div>
                 </div>
                 {isTeacherOrAdmin && !student.isTestStudent && (

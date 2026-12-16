@@ -13,6 +13,11 @@ router.get(
   ctrl.getDashboard
 );
 router.get(
+  '/courses/search',
+  requireCapability(CAPABILITIES.VIEW_REGISTRAR_DASHBOARD),
+  ctrl.searchCourses
+);
+router.get(
   '/students/search',
   requireCapability(CAPABILITIES.VIEW_REGISTRAR_DASHBOARD),
   ctrl.searchStudents

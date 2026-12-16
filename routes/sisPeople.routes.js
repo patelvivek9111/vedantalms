@@ -14,6 +14,7 @@ router.post('/students/import', c.importStudents);
 router.post('/students', c.createStudent);
 router.get('/students/:id', c.getStudent);
 router.patch('/students/:id', c.updateStudent);
+router.post('/students/:id/login', c.grantStudentLogin);
 router.post('/students/:id/guardians', c.addGuardian);
 router.post('/students/:id/consents', c.recordConsent);
 router.patch('/guardians/:id', c.updateGuardian);
