@@ -11,6 +11,8 @@ export type CalendarPresetKey =
 
 export interface AcademicSettings {
   institutionMode: InstitutionMode;
+  /** Optional Office sections switched on; unset means the defaults. */
+  officeModules?: string[];
   defaultScheduleType: 'single_term' | 'full_year' | 'custom';
   calendarStyle: 'us' | 'india';
   calendarPreset: CalendarPresetKey;

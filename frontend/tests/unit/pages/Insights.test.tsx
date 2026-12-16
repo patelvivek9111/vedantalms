@@ -14,7 +14,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { role: 'admi
 
 import axios from 'axios';
 import { downloadCsv, registrarGet, registrarPost } from '@/pages/registrar/registrarApi';
-import { Insights, ReportBuilder } from '@/pages/insights/Insights';
+import { OverviewPanel, ReportBuilder } from '@/pages/insights/Insights';
 
 const get = registrarGet as unknown as ReturnType<typeof vi.fn>;
 const post = registrarPost as unknown as ReturnType<typeof vi.fn>;
@@ -34,10 +34,10 @@ const fields = { columns: [{ key: 'admissionNumber', label: 'Admission no.' }, {
 
 beforeEach(() => vi.clearAllMocks());
 
-describe('School overview', () => {
+describe('Office home overview', () => {
   it('shows today across the school', async () => {
     get.mockResolvedValue({ data: overview });
-    render(<Insights />);
+    render(<OverviewPanel />);
     expect(await screen.findByText('50%')).toBeTruthy();
     expect(document.body.textContent).toContain('Not yet: 10-A');
     expect(document.body.textContent).toContain('₹10,000');
@@ -47,9 +47,19 @@ describe('School overview', () => {
 
   it('shows only money when the school sections are not allowed', async () => {
     get.mockResolvedValue({ data: { asOf: '2026-12-15', sections: { money: true, school: false }, money: overview.money } });
-    render(<Insights />);
+    render(<OverviewPanel />);
     expect(await screen.findByText('Fees collected today')).toBeTruthy();
     expect(screen.queryByText('Attendance today')).toBeNull();
+  });
+
+  it('leaves out campus lines for sections the school has switched off', async () => {
+    get.mockResolvedValue({ data: overview });
+    render(<OverviewPanel modules={['library']} />);
+    expect(await screen.findByText('50%')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('beds');
+    expect(document.body.textContent).not.toContain('riders');
+    expect(document.body.textContent).toContain('Library books overdue');
+    expect(document.body.textContent).toContain('Certificates this month');
   });
 });
 

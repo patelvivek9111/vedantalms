@@ -4,30 +4,15 @@ import { downloadCsv } from '../registrar/registrarApi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { MODE_TEXT, Overview, ReportColumn, ReportFilters, ReportResult, STAGE_TEXT, SavedReport, inr, insightsApi } from '../registrar/insightsApi';
 
-type Tab = 'overview' | 'reports';
-
-/** The principal's page: a school overview and custom student reports. */
+/** Build a list of students with the columns and filters you need, download it, and save it for next time. */
 export function Insights() {
-  const [tab, setTab] = useState<Tab>('overview');
   return (
     <div className="space-y-4">
       <div>
-        <h1 className={ru.title}>School overview</h1>
-        <p className={ru.subtitle}>Today at a glance, and student lists you can build and download.</p>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Student lists</h2>
+        <p className={ru.muted}>Pick columns and filters, see the list, and download it as a spreadsheet.</p>
       </div>
-      <div role="tablist" className={ru.tabRow}>
-        {(
-          [
-            ['overview', 'Today'],
-            ['reports', 'Custom reports'],
-          ] as [Tab, string][]
-        ).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? ru.tabActive : ru.tab} onClick={() => setTab(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {tab === 'overview' ? <OverviewPanel /> : <ReportBuilder />}
+      <ReportBuilder />
     </div>
   );
 }
@@ -66,7 +51,8 @@ function Bars({ label, items }: { label: string; items: { key: string; value: nu
   );
 }
 
-export function OverviewPanel() {
+export function OverviewPanel({ modules }: { modules?: readonly string[] } = {}) {
+  const on = (m: string) => !modules || modules.includes(m);
   const [o, setO] = useState<Overview | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -164,20 +150,28 @@ export function OverviewPanel() {
         )}
         {o.campus && (
           <section className={ru.card}>
-            <h3 className={ru.cardTitle}>Campus</h3>
+            <h3 className={ru.cardTitle}>{modules && !modules.length ? 'This month' : 'Campus'}</h3>
             <ul className="mt-2 grid grid-cols-2 gap-1 text-sm">
+              {on('transport') && (
               <li>
                 Bus: <strong>{o.campus.busRiders}</strong> riders, {o.campus.busSeats} seats on {o.campus.busRoutes} routes
               </li>
-              <li>
-                Hostel: <strong>{o.campus.hostelOccupied}</strong> of {o.campus.hostelBeds} beds
-              </li>
-              <li>
-                Library books overdue: <strong>{o.campus.overdueBooks}</strong>
-              </li>
-              <li>
-                Purchase requests waiting: <strong>{o.campus.pendingPurchaseRequests}</strong>
-              </li>
+              )}
+              {on('hostel') && (
+                <li>
+                  Hostel: <strong>{o.campus.hostelOccupied}</strong> of {o.campus.hostelBeds} beds
+                </li>
+              )}
+              {on('library') && (
+                <li>
+                  Library books overdue: <strong>{o.campus.overdueBooks}</strong>
+                </li>
+              )}
+              {on('stores') && (
+                <li>
+                  Purchase requests waiting: <strong>{o.campus.pendingPurchaseRequests}</strong>
+                </li>
+              )}
               <li>
                 Certificates this month: <strong>{o.campus.certificatesMonth}</strong>
               </li>
