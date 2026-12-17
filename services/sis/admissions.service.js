@@ -344,14 +344,7 @@ async function moveStage(ctx, id, body = {}) {
   return app.toObject();
 }
 
-async function nextAdmissionNumber(tenantId, prefix) {
-  for (let i = 0; i < 50; i += 1) {
-    const seq = await SisCounter.next(tenantId, 'admission_number');
-    const candidate = `${prefix || 'ADM-'}${String(seq).padStart(4, '0')}`;
-    if (!(await StudentRecord.exists({ rootAccountId: tenantId, admissionNumber: candidate }))) return candidate;
-  }
-  throw httpError(409, 'Could not find a free admission number; enter one by hand');
-}
+const nextAdmissionNumber = (tenantId, prefix) => require('./people.service').nextAdmissionNumber(tenantId, prefix);
 
 /** Admit an accepted (or offered) applicant: create the student record and guardian. */
 async function enroll(ctx, id, body = {}) {

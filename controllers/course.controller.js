@@ -121,6 +121,10 @@ exports.createCourse = async (req, res) => {
 
     const finalSemester = defaultSemester;
     const rootId = req.rootAccountId || req.user.rootAccountId;
+    // Every course gets a code: a blank one is filled with a short unique code from the title.
+    if (!String(mergedCatalog.courseCode || '').trim()) {
+      mergedCatalog.courseCode = await require('../services/courseCode.service').suggestCourseCode(title, rootId);
+    }
     const owningAccountId = accountId || req.accountId || rootId;
 
     let resolvedTermId = academicTermId || null;

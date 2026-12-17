@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { registrarGet, registrarPost, registrarPatch, downloadPdfBase64, downloadRegistrarJobFile } from './registrarApi';
 import { ru } from './registrarUi';
+import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
 
 type Tab = 'issue' | 'requests' | 'templates' | 'bulk';
 
@@ -41,6 +42,8 @@ export function RegistrarTranscripts() {
   const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>('issue');
   const [studentId, setStudentId] = useState(params.get('studentId') || '');
+  // Opened from a student's page (?studentId=) the student is already chosen; otherwise staff search by name.
+  const [student, setStudent] = useState<AccountMatch | null>(params.get('studentId') ? { _id: params.get('studentId') as string, firstName: 'Loading…' } : null);
   const [term, setTerm] = useState('Fall');
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [notes, setNotes] = useState('');
@@ -68,7 +71,15 @@ export function RegistrarTranscripts() {
 
   useEffect(() => {
     const fromQuery = params.get('studentId');
-    if (fromQuery) setStudentId(fromQuery);
+    if (fromQuery) {
+      setStudentId(fromQuery);
+      registrarGet<{ data: { student?: AccountMatch } }>(`/api/registrar/students/${fromQuery}`)
+        .then((r) => {
+          const u = r.data?.student;
+          setStudent(u && u.firstName ? { ...u, _id: fromQuery } : { _id: fromQuery, firstName: 'Chosen student' });
+        })
+        .catch(() => setStudent({ _id: fromQuery, firstName: 'Chosen student' }));
+    }
   }, [params]);
 
   useEffect(() => {
@@ -363,15 +374,15 @@ export function RegistrarTranscripts() {
 
       {tab === 'issue' && (
         <form onSubmit={issue} className={`${ru.card} grid gap-3`}>
-          <label className={ru.label}>
-            Student ID
-            <input
-              className={ru.input}
-              value={studentId}
-              onChange={(e) => setStudentId(e.target.value)}
-              required
-            />
-          </label>
+          <StudentAccountPicker
+            label="Student"
+            picked={student}
+            required
+            onPick={(st) => {
+              setStudent(st);
+              setStudentId(st?._id || '');
+            }}
+          />
           <div className="grid grid-cols-2 gap-3">
             <label className={ru.label}>
               Term

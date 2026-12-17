@@ -7,6 +7,8 @@ export type StudentRecord = {
   photoFileId?: string | null;
   _id: string;
   admissionNumber: string;
+  /** The student's own login, when linked. */
+  userId?: string | null;
   firstName: string;
   middleName?: string;
   lastName?: string;
@@ -75,8 +77,12 @@ export type ConsentRecord = {
   decidedAt: string;
 };
 
+export type StudentLogin = { _id: string; firstName?: string; lastName?: string; email?: string; pendingPasswordSetup?: boolean; accountStatus?: string };
+
 export type StudentDetail = {
   student: StudentRecord;
+  /** The student's own sign-in, when the record is linked to one. */
+  login?: StudentLogin | null;
   guardians: { link: GuardianLink; guardian: Guardian }[];
   consents: ConsentRecord[];
   currentConsent: Record<string, string>;
@@ -143,6 +149,7 @@ export const sisPeople = {
     });
     return res.data;
   },
+  grantLogin: (id: string, email: string) => registrarPost<{ data: AppAccessResult }>(`/api/sis/students/${id}/login`, { email }),
   recordConsent: (id: string, body: Record<string, unknown>) =>
     registrarPost<{ data: ConsentRecord }>(`/api/sis/students/${id}/consents`, body),
 };

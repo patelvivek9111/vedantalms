@@ -294,6 +294,8 @@ router.get('/:courseId/students', protect, async (req, res) => {
     const { listActiveStudents } = require('../services/registrar/rosterRead.service');
     const students = await listActiveStudents(courseId, {
       rootAccountId: course.rootAccountId,
+      // Course staff also see each student's school ID (admission number).
+      select: 'firstName lastName email profilePicture role isTestStudent studentProfile.admissionNumber',
     });
     res.json(students);
   } catch (err) {

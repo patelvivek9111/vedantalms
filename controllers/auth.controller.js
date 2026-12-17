@@ -431,6 +431,8 @@ exports.getMe = async (req, res) => {
         profilePicture,
         rootAccountId: user.rootAccountId || null,
         isTestStudent: Boolean(user.isTestStudent),
+        // The school's student ID (admission number), shown on the student's own account page.
+        admissionNumber: user.role === 'student' ? user.studentProfile?.admissionNumber || '' : undefined,
         // Course-scoped Student View claim (present only while acting as Test Student)
         studentView: req.isStudentView && req.studentViewClaim ? req.studentViewClaim : null,
       },

@@ -16,6 +16,7 @@ import {
   sisPeople,
 } from './sisPeopleApi';
 import { StudentHistory, StudentPapers, StudentPhoto, StudentSiblings } from './StudentExtras';
+import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
 
 const dateInput = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -156,6 +157,119 @@ function fromDraft(d: Draft) {
 const NEW_GUARDIAN = { firstName: '', lastName: '', phone: '', email: '', relationship: 'mother', isPrimary: false };
 const NEW_CONSENT = { purpose: 'data_processing', decision: 'granted', method: 'paper_form', guardianId: '', note: '' };
 
+/**
+ * The student's own sign-in. Linking it makes the admission number their student ID everywhere,
+ * and lets them see their library, results and other Office records when they log in.
+ */
+function StudentLoginCard({ detail, recordId, onChanged }: { detail: StudentDetail; recordId: string; onChanged: () => void }) {
+  const login = detail.login;
+  const [mode, setMode] = useState<'idle' | 'new' | 'link'>('idle');
+  const [email, setEmail] = useState(detail.student.contact?.email || '');
+  const [pick, setPick] = useState<AccountMatch | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<{ message: string; inviteUrl?: string | null } | null>(null);
+
+  const act = async (fn: () => Promise<{ message: string; inviteUrl?: string | null }>) => {
+    setBusy(true);
+    setError('');
+    try {
+      setResult(await fn());
+      setMode('idle');
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not save'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={ru.card} aria-labelledby="student-login">
+      <div className={ru.cardHead}>
+        <h3 id="student-login" className={ru.cardTitle}>
+          Student login
+        </h3>
+        <span className={login ? ru.pillOk : ru.pillWarn}>{login ? 'Linked' : 'No login yet'}</span>
+      </div>
+      {error && <p className={`${ru.alertError} mb-2`}>{error}</p>}
+      {result && (
+        <div className={`${ru.alertOk} mb-2`}>
+          {result.message}
+          {result.inviteUrl && (
+            <div className="mt-1 break-all text-xs">
+              Set-password link (also emailed): <code>{result.inviteUrl}</code>
+            </div>
+          )}
+        </div>
+      )}
+      {login ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>
+            {`${login.firstName || ''} ${login.lastName || ''}`.trim()} · {login.email}
+            {login.pendingPasswordSetup ? ' · has not set a password yet' : ''}
+          </span>
+          <button
+            type="button"
+            className={ru.btnGhost}
+            disabled={busy}
+            onClick={() => void act(async () => (await sisPeople.update(recordId, { userId: null }), { message: 'Login unlinked. The login itself was not deleted.' }))}
+          >
+            Unlink
+          </button>
+        </div>
+      ) : mode === 'idle' ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p className={`${ru.muted} mr-auto`}>Without a login the student can't see their own records, and their course marks don't reach this record.</p>
+          <button type="button" className={ru.btnPrimary} onClick={() => setMode('new')}>
+            Give student login
+          </button>
+          <button type="button" className={ru.btnSecondary} onClick={() => setMode('link')}>
+            Link existing login
+          </button>
+        </div>
+      ) : mode === 'new' ? (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act(async () => {
+              const r = (await sisPeople.grantLogin(recordId, email)).data;
+              return { message: r.created ? `Login created for ${r.email}. They get an email to set a password.` : `Linked to the existing login ${r.email}.`, inviteUrl: r.inviteUrl };
+            });
+          }}
+        >
+          <label className={`${ru.label} min-w-[240px] flex-1`}>
+            Student's email
+            <input className={ru.input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <button type="submit" className={ru.btnPrimary} disabled={busy}>
+            {busy ? 'Saving…' : 'Create login'}
+          </button>
+          <button type="button" className={ru.btnGhost} onClick={() => setMode('idle')}>
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-end gap-2">
+          <StudentAccountPicker className="min-w-[260px] flex-1" label="Find the student's login" picked={pick} onPick={setPick} />
+          <button
+            type="button"
+            className={ru.btnPrimary}
+            disabled={!pick || busy}
+            onClick={() => pick && void act(async () => (await sisPeople.update(recordId, { userId: pick._id }), { message: 'Login linked.' }))}
+          >
+            Link
+          </button>
+          <button type="button" className={ru.btnGhost} onClick={() => setMode('idle')}>
+            Cancel
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function RegistrarRecordDetail() {
   const { recordId = '' } = useParams();
   const [detail, setDetail] = useState<StudentDetail | null>(null);
@@ -261,6 +375,8 @@ export function RegistrarRecordDetail() {
 
       {error && <div className={ru.alertError}>{error}</div>}
       {notice && <div className={ru.alertOk}>{notice}</div>}
+
+      <StudentLoginCard detail={detail} recordId={recordId} onChanged={() => void load()} />
 
       <form
         className="space-y-4"

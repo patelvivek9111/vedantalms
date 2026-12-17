@@ -476,7 +476,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
               value={formData.courseCode}
               onChange={handleChange}
               placeholder="e.g., CS101, MATH201"
-              helperText="Optional: Course code for catalog"
+              helperText="Leave blank and a short code is made from the title (e.g. MATH9A)"
             />
           </FormFieldGroup>
 

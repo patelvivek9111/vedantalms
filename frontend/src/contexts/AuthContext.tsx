@@ -24,6 +24,8 @@ export interface User {
   isTestStudent?: boolean;
   /** Present while JWT carries a course-scoped studentView claim */
   studentView?: StudentViewClaim | null;
+  /** Students only: the school's student ID (admission number). */
+  admissionNumber?: string;
 }
 
 interface AuthContextType {
@@ -71,6 +73,7 @@ function mapUser(userData: Record<string, unknown>): User {
     bio: String(userData.bio || ''),
     profilePicture: String(userData.profilePicture || ''),
     rootAccountId: userData.rootAccountId ? String(userData.rootAccountId) : null,
+    admissionNumber: userData.admissionNumber ? String(userData.admissionNumber) : undefined,
     isTestStudent: Boolean(userData.isTestStudent),
     studentView,
   };

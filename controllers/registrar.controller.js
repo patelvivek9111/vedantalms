@@ -1139,6 +1139,32 @@ exports.getDashboard = async (req, res) => {
   }
 };
 
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Find courses by title, course code or join code, so Office staff never need a database ID. */
+exports.searchCourses = async (req, res) => {
+  try {
+    if (!assertCanAccessStudentApi(req, res)) return;
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    if (q.length < 2) {
+      return res.status(400).json({ success: false, message: 'q must be at least 2 characters' });
+    }
+    const { filter } = await buildAccountScopeFilter(req);
+    const rx = new RegExp(escapeRegex(q), 'i');
+    const or = [{ title: rx }, { 'catalog.courseCode': rx }, { enrollmentJoinCode: q.toUpperCase() }];
+    if (mongoose.Types.ObjectId.isValid(q) && String(new mongoose.Types.ObjectId(q)) === q) or.push({ _id: q });
+    const courses = await Course.find({ ...filter, $or: or })
+      .select('title catalog.courseCode instructor published')
+      .populate('instructor', 'firstName lastName')
+      .sort({ title: 1 })
+      .limit(20)
+      .lean();
+    return res.json({ success: true, data: courses });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 exports.searchStudents = async (req, res) => {
   try {
     if (!assertCanAccessStudentApi(req, res)) return;

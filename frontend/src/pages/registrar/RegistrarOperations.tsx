@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { ru } from './registrarUi';
 import { useAuth } from '../../contexts/AuthContext';
+import { CoursePicker, StudentAccountChips, StudentAccountPicker, type AccountMatch, type CourseMatch } from './OfficePickers';
 import {
   AcademicTerm,
   registrarAuthHeaders,
@@ -52,6 +53,25 @@ type WaitlistEntry = {
   student?: { _id?: string; firstName?: string; lastName?: string; email?: string };
 };
 
+/** The enrolment picked from the list, shown by name instead of its database ID. */
+function EnrollmentChoice({ id, rows, onClear }: { id: string; rows: EnrollmentRow[]; onClear: () => void }) {
+  const row = rows.find((r) => r._id === id);
+  if (!id) return <p className="self-center text-xs text-slate-500">Pick an enrolment from the list below.</p>;
+  const who = row ? `${row.studentId?.firstName || ''} ${row.studentId?.lastName || ''}`.trim() || row.studentId?.email || 'Student' : 'Chosen enrolment';
+  const course = row ? `${row.lmsCourseId?.catalog?.courseCode ? `${row.lmsCourseId.catalog.courseCode} ` : ''}${row.lmsCourseId?.title || 'Course'}` : '';
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm dark:border-sky-900 dark:bg-sky-950/40">
+      <span className="min-w-0 truncate">
+        {who}
+        {course ? ` · ${course}` : ''}
+      </span>
+      <button type="button" className={ru.link} onClick={onClear}>
+        Clear
+      </button>
+    </div>
+  );
+}
+
 /** Enrollments / holds / SIS + R2 preview, CSV, transfer, waitlist, history. */
 export function RegistrarOperations() {
   const { user } = useAuth();
@@ -69,6 +89,11 @@ export function RegistrarOperations() {
   const [sisCsv, setSisCsv] = useState('');
   const [bulkCourseId, setBulkCourseId] = useState('');
   const [bulkStudentIds, setBulkStudentIds] = useState('');
+  const [bulkCourse, setBulkCourse] = useState<CourseMatch | null>(null);
+  const [bulkStudents, setBulkStudents] = useState<AccountMatch[]>([]);
+  const [transferTo, setTransferTo] = useState<CourseMatch | null>(null);
+  const [waitlistCourse, setWaitlistCourse] = useState<CourseMatch | null>(null);
+  const [holdStudent, setHoldStudent] = useState<AccountMatch | null>(null);
   const [bulkCsv, setBulkCsv] = useState('');
   const [override, setOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
@@ -152,8 +177,10 @@ export function RegistrarOperations() {
 
   const placeHold = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!holdForm.studentId) return setError('Choose a student first.');
     await registrarPost('/api/registrar/holds', holdForm);
     setHoldForm({ studentId: '', holdType: 'registration', reason: '', blocksTranscript: false });
+    setHoldStudent(null);
     setMessage('Hold placed');
     await loadCore();
   };
@@ -238,6 +265,7 @@ export function RegistrarOperations() {
   const doTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!transferEnrollmentId || !transferToCourseId) return setError('Pick an enrolment from the list and the course to move it to.');
     try {
       await registrarPost(`/api/registrar/enrollments/${transferEnrollmentId}/transfer`, {
         toCourseId: transferToCourseId,
@@ -257,6 +285,7 @@ export function RegistrarOperations() {
   const doPatch = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!patchId) return setError('Pick an enrolment from the list first.');
     try {
       await registrarPatch(`/api/registrar/enrollments/${patchId}`, {
         status: patchStatus,
@@ -429,19 +458,15 @@ export function RegistrarOperations() {
             className={`${ru.card} grid gap-2 sm:grid-cols-3 text-sm`}
           >
             <h3 className="sm:col-span-3 font-medium">Transfer enrollment</h3>
-            <input
-              className={ru.input}
-              placeholder="Enrollment ID"
-              value={transferEnrollmentId}
-              onChange={(e) => setTransferEnrollmentId(e.target.value)}
+            <EnrollmentChoice id={transferEnrollmentId} rows={enrollments} onClear={() => setTransferEnrollmentId('')} />
+            <CoursePicker
+              label="Move to course"
+              picked={transferTo}
               required
-            />
-            <input
-              className={ru.input}
-              placeholder="Target course ID"
-              value={transferToCourseId}
-              onChange={(e) => setTransferToCourseId(e.target.value)}
-              required
+              onPick={(c) => {
+                setTransferTo(c);
+                setTransferToCourseId(c?._id || '');
+              }}
             />
             <input
               className={ru.input}
@@ -460,13 +485,7 @@ export function RegistrarOperations() {
             className={`${ru.card} grid gap-2 sm:grid-cols-3 text-sm`}
           >
             <h3 className="sm:col-span-3 font-medium">Update enrollment status</h3>
-            <input
-              className={ru.input}
-              placeholder="Enrollment ID"
-              value={patchId}
-              onChange={(e) => setPatchId(e.target.value)}
-              required
-            />
+            <EnrollmentChoice id={patchId} rows={enrollments} onClear={() => setPatchId('')} />
             <select
               className={ru.input}
               value={patchStatus}
@@ -500,17 +519,12 @@ export function RegistrarOperations() {
                   </span>
                   <span className="text-gray-500">{row.status}</span>
                 </div>
-                <div className="text-xs text-gray-500 font-mono">
-                  {row._id}
-                  <button
-                    type="button"
-                    className={`ml-2 ${ru.link}`}
-                    onClick={() => setTransferEnrollmentId(row._id)}
-                  >
-                    use for transfer
+                <div className="text-xs text-gray-500">
+                  <button type="button" className={ru.link} onClick={() => setTransferEnrollmentId(row._id)}>
+                    Transfer…
                   </button>
-                  <button type="button" className={`ml-2 ${ru.link}`} onClick={() => setPatchId(row._id)}>
-                    use for patch
+                  <button type="button" className={`ml-3 ${ru.link}`} onClick={() => setPatchId(row._id)}>
+                    Change status…
                   </button>
                 </div>
                 {(row.statusHistory || []).slice(-2).length > 0 && (
@@ -530,25 +544,29 @@ export function RegistrarOperations() {
       {tab === 'bulk' && (
         <section className="space-y-4 text-sm">
           <p className="text-gray-600 dark:text-gray-400">
-            Preview runs the enrollment rules engine. CSV format:{' '}
-            <code>studentEmailOrId,courseCodeOrId</code>
+            Pick a course and students by name, or paste many lines of <code>student email,course code</code>. Preview checks the enrolment rules first.
           </p>
           <form onSubmit={bulkEnroll} className={`${ru.card} grid gap-2`}>
-            <input
-              className={ru.input}
-              placeholder="Course ID (single-course mode)"
-              value={bulkCourseId}
-              onChange={(e) => setBulkCourseId(e.target.value)}
+            <CoursePicker
+              label="Course"
+              picked={bulkCourse}
+              onPick={(c) => {
+                setBulkCourse(c);
+                setBulkCourseId(c?._id || '');
+              }}
             />
-            <input
-              className={ru.input}
-              placeholder="Student IDs (comma/space separated)"
-              value={bulkStudentIds}
-              onChange={(e) => setBulkStudentIds(e.target.value)}
+            <StudentAccountChips
+              label="Students to enrol"
+              picked={bulkStudents}
+              onChange={(next) => {
+                setBulkStudents(next);
+                setBulkStudentIds(next.map((x) => x._id).join(','));
+              }}
             />
+            <span className="text-xs text-slate-500">Or paste many at once, one per line: student email, course code.</span>
             <textarea
               className={`${ru.textarea} min-h-[100px]`}
-              placeholder={'student@school.edu,CS101\n68abc...,MATH201'}
+              placeholder={'asha@school.in,MATH9A\nravi@school.in,SCI9A'}
               value={bulkCsv}
               onChange={(e) => setBulkCsv(e.target.value)}
             />
@@ -607,14 +625,15 @@ export function RegistrarOperations() {
       {tab === 'waitlist' && (
         <section className="space-y-4 text-sm">
           <div className="flex flex-wrap gap-2 items-end">
-            <label className="flex-1 min-w-[200px]">
-              Course ID
-              <input
-                className={ru.input}
-                value={waitlistCourseId}
-                onChange={(e) => setWaitlistCourseId(e.target.value)}
-              />
-            </label>
+            <CoursePicker
+              className="flex-1 min-w-[200px]"
+              label="Course"
+              picked={waitlistCourse}
+              onPick={(c) => {
+                setWaitlistCourse(c);
+                setWaitlistCourseId(c?._id || '');
+              }}
+            />
             <button type="button" className={ru.btnSecondary} onClick={() => void loadWaitlist()}>
               Load waitlist
             </button>
@@ -652,12 +671,14 @@ export function RegistrarOperations() {
             onSubmit={placeHold}
             className={`${ru.card} grid gap-2 sm:grid-cols-2 text-sm`}
           >
-            <input
-              className={ru.input}
-              placeholder="Student ID"
-              value={holdForm.studentId}
-              onChange={(e) => setHoldForm((f) => ({ ...f, studentId: e.target.value }))}
+            <StudentAccountPicker
+              label="Student"
+              picked={holdStudent}
               required
+              onPick={(st) => {
+                setHoldStudent(st);
+                setHoldForm((f) => ({ ...f, studentId: st?._id || '' }));
+              }}
             />
             <select
               className={ru.input}

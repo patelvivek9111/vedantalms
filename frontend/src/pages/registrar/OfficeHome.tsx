@@ -8,6 +8,7 @@ import { RegistrarDashboard } from './RegistrarDashboard';
 import { ru } from './registrarUi';
 import { buildOfficeMenu } from './officeNav';
 import { useRegistrarMode } from './useRegistrarMode';
+import { sisPeople } from './sisPeopleApi';
 
 type DashboardCounts = {
   activeHolds: number;
@@ -18,7 +19,7 @@ type DashboardCounts = {
 type Todo = { key: string; text: string; to: string; action: string };
 
 /** Things that need someone today, worked out from the overview and the registrar counts. Only non-zero ones show. */
-function buildTodos(o: Overview | null, d: DashboardCounts | null, can: (to: string) => boolean): Todo[] {
+function buildTodos(o: Overview | null, d: DashboardCounts | null, can: (to: string) => boolean, noLogin = 0): Todo[] {
   const todos: Todo[] = [];
   const a = o?.attendance?.today;
   if (a && a.classesTotal > a.classesMarked) {
@@ -52,7 +53,10 @@ function buildTodos(o: Overview | null, d: DashboardCounts | null, can: (to: str
   if (d && d.sisErrors > 0) {
     todos.push({ key: 'sis', text: `${d.sisErrors} imported row${d.sisErrors === 1 ? '' : 's'} need checking`, to: '/registrar/sis', action: 'Check' });
   }
-  return todos.filter((t) => can(t.to));
+  if (noLogin > 0) {
+    todos.push({ key: 'logins', text: `${noLogin} enrolled student${noLogin === 1 ? ' has' : 's have'} no login linked to their record`, to: '/registrar/records?login=none', action: 'Link logins' });
+  }
+  return todos.filter((t) => can(t.to.split('?')[0]));
 }
 
 const QUICK_ACTIONS: { to: string; label: string; hint: string }[] = [
@@ -72,6 +76,7 @@ function SchoolOfficeHome({ role }: { role: string }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [counts, setCounts] = useState<DashboardCounts | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [noLogin, setNoLogin] = useState(0);
 
   const allowed = useMemo(
     () => buildOfficeMenu({ role, modeNav: flags.nav, modeLabels: flags.navLabels, modules }).allowed.map((i) => i.to),
@@ -84,8 +89,10 @@ function SchoolOfficeHome({ role }: { role: string }) {
     Promise.all([
       insightsApi.overview().then((r) => r.data).catch(() => null),
       registrarGet<{ data: DashboardCounts }>('/api/registrar/dashboard').then((r) => r.data).catch(() => null),
-    ]).then(([o, d]) => {
+      sisPeople.list({ status: 'enrolled', login: 'none', limit: 1 }).then((r) => r.pagination?.total || 0).catch(() => 0),
+    ]).then(([o, d, n]) => {
       if (cancelled) return;
+      setNoLogin(n);
       setOverview(o);
       setCounts(d);
       setLoaded(true);
@@ -95,7 +102,7 @@ function SchoolOfficeHome({ role }: { role: string }) {
     };
   }, []);
 
-  const todos = buildTodos(overview, counts, can);
+  const todos = buildTodos(overview, counts, can, noLogin);
 
   return (
     <div className={ru.page}>

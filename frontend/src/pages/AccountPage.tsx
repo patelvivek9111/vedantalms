@@ -382,6 +382,12 @@ function ProfileSection() {
           <div className="mb-2 sm:mb-3">
             <span className="font-medium text-xs sm:text-sm">Email:</span> <span className="text-xs sm:text-sm break-all">{user?.email}</span>
           </div>
+          {user?.role === 'student' && (
+            <div className="mb-2 sm:mb-3">
+              <span className="font-medium text-xs sm:text-sm">Student ID:</span>{' '}
+              <span className="text-xs sm:text-sm">{user.admissionNumber || <span className="text-gray-500 dark:text-gray-400">(the school office hasn't linked your record yet)</span>}</span>
+            </div>
+          )}
           <div className="mb-3 sm:mb-4">
             <span className="font-medium text-xs sm:text-sm">Bio:</span> <span className="text-xs sm:text-sm">{user?.bio ? user.bio : <span className="text-gray-500 dark:text-gray-400">(not set)</span>}</span>
           </div>

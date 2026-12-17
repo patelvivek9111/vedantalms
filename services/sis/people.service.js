@@ -10,6 +10,7 @@ const Guardian = require('../../models/sis/guardian.model');
 const GuardianLink = require('../../models/sis/guardianLink.model');
 const ConsentRecord = require('../../models/sis/consentRecord.model');
 const User = require('../../models/user.model');
+const SisCounter = require('../../models/sis/sisCounter.model');
 const { recordAuditEvent } = require('../academicAudit.service');
 
 const STUDENT_FIELDS = [
@@ -151,6 +152,8 @@ async function listStudents(ctx, query = {}) {
   if (query.status) filter.status = String(query.status);
   if (query.classLevel) filter.classLevel = String(query.classLevel);
   if (query.section) filter.section = String(query.section);
+  if (query.login === 'none') filter.userId = null;
+  if (query.login === 'linked') filter.userId = { $type: 'objectId' };
   if (query.search) {
     const safe = String(query.search).slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const rx = new RegExp(safe, 'i');
@@ -182,10 +185,115 @@ async function assertAdmissionNumberFree(tenantId, admissionNumber, exceptId = n
 
 const hook = (tenantId, event, s) => require('./webhooks.service').emit(tenantId, event, { studentId: String(s._id), admissionNumber: s.admissionNumber, classLevel: s.classLevel, section: s.section, status: s.status });
 
+/** The school's next free admission number (ADM-0001, ADM-0002, …), shared with Admissions. */
+async function nextAdmissionNumber(tenantId, prefix) {
+  for (let i = 0; i < 50; i += 1) {
+    const seq = await SisCounter.next(tenantId, 'admission_number');
+    const candidate = `${prefix || 'ADM-'}${String(seq).padStart(4, '0')}`;
+    if (!(await StudentRecord.exists({ rootAccountId: tenantId, admissionNumber: candidate }))) return candidate;
+  }
+  throw httpError(409, 'Could not find a free admission number; enter one by hand');
+}
+
+/**
+ * The admission number is the one student ID: copy it onto the linked login, so the student,
+ * their teachers and the older Office screens all see and search the same number.
+ */
+async function syncLoginProfile(record) {
+  if (!record?.userId) return;
+  await User.updateOne(
+    { _id: record.userId, rootAccountId: record.rootAccountId },
+    { $set: { 'studentProfile.admissionNumber': record.admissionNumber } }
+  ).setOptions({ skipTenantScope: true });
+}
+
+/**
+ * Give a student record a login: link the school's existing student login with this email,
+ * or create one and email a set-password link (also returned, to share another way).
+ */
+async function grantStudentLogin(ctx, studentId, body = {}) {
+  const tenantId = requireTenant(ctx.tenantId);
+  const record = await findStudentOr404(tenantId, studentId);
+  if (record.userId) throw httpError(409, 'This student already has a login', 'ALREADY_LINKED');
+  const email = String(body.email || record.contact?.email || '').toLowerCase().trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'Enter the student’s email address', 'EMAIL_REQUIRED');
+
+  let user = await User.findOne({ rootAccountId: tenantId, email }).setOptions({ skipTenantScope: true });
+  if (user && user.role !== 'student') throw httpError(409, 'This email already belongs to a staff or parent login. Use the student’s own email.', 'EMAIL_IN_USE');
+  if (user && (await StudentRecord.exists({ rootAccountId: tenantId, userId: user._id }))) {
+    throw httpError(409, 'This login is already linked to another student record', 'LOGIN_LINKED');
+  }
+  let created = false;
+  if (!user) {
+    const crypto = require('crypto');
+    const { ensureAccountMembership } = require('../tenancy/accountMembership.service');
+    user = await User.create({
+      firstName: record.firstName,
+      lastName: record.lastName || '-',
+      email,
+      password: `${crypto.randomBytes(24).toString('base64url')}Aa1!`,
+      role: 'student',
+      pendingPasswordSetup: true,
+      rootAccountId: tenantId,
+      accountId: tenantId,
+      studentProfile: { admissionNumber: record.admissionNumber },
+    });
+    await ensureAccountMembership({ user, rootAccountId: tenantId, accountId: tenantId, role: 'student' });
+    created = true;
+  }
+  record.userId = user._id;
+  if (!record.contact?.email) record.set('contact.email', email);
+  record.updatedBy = ctx.actorId;
+  try {
+    await record.save();
+  } catch (err) {
+    duplicateToHttp(err, 'This login is already linked to another student record');
+  }
+  await syncLoginProfile(record);
+
+  let inviteUrl = null;
+  if (user.pendingPasswordSetup) {
+    const AccountInvite = require('../../models/accountInvite.model');
+    await AccountInvite.updateMany({ rootAccountId: tenantId, email, acceptedAt: null }, { $set: { expiresAt: new Date() } });
+    const { invite, rawToken } = await AccountInvite.createInvite({ rootAccountId: tenantId, email, role: 'student', invitedBy: ctx.actorId, ttlHours: 24 * 7 });
+    const base = (process.env.FRONTEND_URL || process.env.PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+    inviteUrl = `${base}/accept-invite?token=${encodeURIComponent(rawToken)}`;
+    try {
+      const Account = require('../../models/account.model');
+      const { sendEmail } = require('../../utils/emailService');
+      const { buildAccountInviteEmail } = require('../../utils/inviteEmailTemplate');
+      const account = await Account.findById(tenantId).select('name').lean();
+      const mail = buildAccountInviteEmail({ accountName: account?.name, role: 'student', inviteUrl, expiresAt: invite.expiresAt });
+      await sendEmail(email, mail.subject, mail.html, mail.text, { rootAccountId: tenantId });
+    } catch (err) {
+      console.warn('Student invite email not sent:', err.message);
+    }
+  }
+  await audit(ctx, 'sis.student', record._id, 'sis.student.login_granted', { after: { userId: String(user._id), created } });
+  return { userId: user._id, email, created, inviteUrl, pendingSetup: Boolean(user.pendingPasswordSetup) };
+}
+
+/** Link a record to the school's student login with the same email, when there is exactly that one and it is free. */
+async function autoLinkLoginByEmail(ctx, studentId) {
+  const tenantId = requireTenant(ctx.tenantId);
+  const record = await StudentRecord.findOne({ rootAccountId: tenantId, _id: studentId });
+  const email = String(record?.contact?.email || '').toLowerCase().trim();
+  if (!record || record.userId || !email) return false;
+  const user = await User.findOne({ rootAccountId: tenantId, email, role: 'student' }).select('_id').setOptions({ skipTenantScope: true }).lean();
+  if (!user || (await StudentRecord.exists({ rootAccountId: tenantId, userId: user._id }))) return false;
+  record.userId = user._id;
+  record.updatedBy = ctx.actorId;
+  await record.save();
+  await syncLoginProfile(record);
+  return true;
+}
+
 async function createStudent(ctx, body = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   await assertAdmissionNumberFree(tenantId, body.admissionNumber);
   const fields = pickFields(body, STUDENT_FIELDS);
+  // Left blank, the student gets the school's next admission number.
+  if (!String(fields.admissionNumber || '').trim()) fields.admissionNumber = await nextAdmissionNumber(tenantId);
   normaliseIds(fields);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);
   let doc;
@@ -201,6 +309,7 @@ async function createStudent(ctx, body = {}) {
   } catch (err) {
     duplicateToHttp(err, 'A student with this admission number or login already exists');
   }
+  await syncLoginProfile(doc);
   await audit(ctx, 'sis.student', doc._id, 'sis.student.created', { after: auditView(doc) });
   hook(tenantId, 'student.created', doc);
   return doc.toObject();
@@ -215,8 +324,12 @@ async function getStudent(ctx, studentId, { includeMedical = false } = {}) {
   const consents = await ConsentRecord.find({ rootAccountId: tenantId, studentId: student._id })
     .sort({ decidedAt: -1 })
     .lean();
+  const login = student.userId
+    ? await User.findOne({ _id: student.userId, rootAccountId: tenantId }).select('firstName lastName email pendingPasswordSetup accountStatus').setOptions({ skipTenantScope: true }).lean()
+    : null;
   return {
     student: includeMedical ? student : stripMedical(student),
+    login,
     guardians: links.map((l) => ({ link: { ...l, guardianId: l.guardianId?._id || l.guardianId }, guardian: l.guardianId })),
     consents,
     currentConsent: currentConsentByPurpose(consents),
@@ -238,6 +351,7 @@ async function updateStudent(ctx, studentId, body = {}) {
   } catch (err) {
     duplicateToHttp(err, 'A student with this admission number or login already exists');
   }
+  if (student.userId && (fields.userId !== undefined || before.admissionNumber !== student.admissionNumber)) await syncLoginProfile(student);
   await audit(ctx, 'sis.student', student._id, 'sis.student.updated', {
     before,
     after: auditView(student),
@@ -398,6 +512,9 @@ async function recordConsent(ctx, studentId, body = {}) {
 }
 
 module.exports = {
+  nextAdmissionNumber,
+  grantStudentLogin,
+  autoLinkLoginByEmail,
   listStudents,
   createStudent,
   getStudent,

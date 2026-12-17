@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { ru } from './registrarUi';
+import { CoursePicker, StudentAccountPicker, type AccountMatch, type CourseMatch } from './OfficePickers';
 import {
   downloadCsv,
   registrarAuthHeaders,
@@ -43,6 +44,8 @@ export function RegistrarReports() {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [studentId, setStudentId] = useState('');
   const [courseId, setCourseId] = useState('');
+  const [student, setStudent] = useState<AccountMatch | null>(null);
+  const [course, setCourse] = useState<CourseMatch | null>(null);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [label, setLabel] = useState('');
   const [boardNote, setBoardNote] = useState('');
@@ -219,24 +222,26 @@ export function RegistrarReports() {
           />
         </label>
         {mode === 'india' && indiaMeta?.needsStudent && (
-          <label className={ru.label}>
-            Student ID
-            <input
-              className={ru.input}
-              value={studentId}
-              onChange={(e) => setStudentId(e.target.value)}
-            />
-          </label>
+          <StudentAccountPicker
+            className="min-w-[240px]"
+            label="Student"
+            picked={student}
+            onPick={(st) => {
+              setStudent(st);
+              setStudentId(st?._id || '');
+            }}
+          />
         )}
         {mode === 'india' && indiaMeta?.needsCourse && (
-          <label className={ru.label}>
-            Course ID
-            <input
-              className={ru.input}
-              value={courseId}
-              onChange={(e) => setCourseId(e.target.value)}
-            />
-          </label>
+          <CoursePicker
+            className="min-w-[240px]"
+            label="Course"
+            picked={course}
+            onPick={(c) => {
+              setCourse(c);
+              setCourseId(c?._id || '');
+            }}
+          />
         )}
         <button
           type="button"
