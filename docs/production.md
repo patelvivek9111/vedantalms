@@ -65,7 +65,10 @@ npm run worker:grading-jobs   # BullMQ worker (requires REDIS_URL)
 | `CLAMAV_ENABLED` | Virus scan uploads (`CLAMAV_HOST` / `CLAMAV_PORT`) |
 | `MESSAGE_SANITIZER` | Set `dompurify` for inbox/message HTML |
 | `STORAGE_PROVIDER` | `cloudinary` (or S3) — not local disk in production |
-| `DISABLE_PUBLIC_REGISTRATION` | Optional; onboard users via admin only |
+| `DISABLE_PUBLIC_REGISTRATION` | Set `true` for schools: otherwise anyone can create a student login in any school |
+| `COURSE_ACCESS_MODE` | Default `enforce`. `log` only records refused course reads (lets any signed-in user of the school read courses they are not on); use it only to stage a change |
+| `MESSAGING_POLICY_ENFORCED` | Set `true` so students can only message people in their own courses |
+| `ALLOW_LEGACY_USER_CLAIM` | Old accounts with no school are joined to the default school at sign-in. Set `false` once every account has a school |
 
 Path overrides: see [architecture.md](./architecture.md).
 
@@ -143,6 +146,8 @@ Use before go-live and after major deployments.
 ### Auth & access
 
 - [ ] `DISABLE_PUBLIC_REGISTRATION=true` if onboarding via admin only
+- [ ] `COURSE_ACCESS_MODE` unset or `enforce` (never `log` in production)
+- [ ] `MESSAGING_POLICY_ENFORCED=true`
 - [ ] Admin accounts created through trusted channels
 - [ ] Password reset email (`SMTP_*`) configured
 - [ ] Suspended users blocked (`accountStatus=suspended`)

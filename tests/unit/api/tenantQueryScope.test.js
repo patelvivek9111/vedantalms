@@ -158,9 +158,24 @@ describe('School-scoped queries for signed-in requests', () => {
     });
 
     it('TENANT_QUERY_SCOPE=off restores the old behaviour (escape hatch)', async () => {
+      // The course read check blocks this on its own unless it is in log mode, so set
+      // that too: this test is about the query scope alone.
+      const previousMode = process.env.COURSE_ACCESS_MODE;
+      process.env.TENANT_QUERY_SCOPE = 'off';
+      process.env.COURSE_ACCESS_MODE = 'log';
+      try {
+        const res = await asB(request(app).get(`/api/modules/view/${moduleA._id}`), 'adminB');
+        expect(res.status).toBe(200);
+      } finally {
+        if (previousMode === undefined) delete process.env.COURSE_ACCESS_MODE;
+        else process.env.COURSE_ACCESS_MODE = previousMode;
+      }
+    });
+
+    it('with the query scope off, the course read check still keeps School B out by default', async () => {
       process.env.TENANT_QUERY_SCOPE = 'off';
       const res = await asB(request(app).get(`/api/modules/view/${moduleA._id}`), 'adminB');
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(404);
     });
   });
 

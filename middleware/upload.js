@@ -30,33 +30,29 @@ function buildFileFilter(allowedMimeTypes) {
   };
 }
 
-let cachedUpload = null;
-let cachedAt = 0;
-const CACHE_MS = 60 * 1000;
+// Multer instances by the settings object they were built from. loadUploadSettings
+// caches settings per school, so each school gets its own limits and allowed types.
+let uploadsBySettings = new WeakMap();
 
 async function buildUploadMiddleware() {
-  const now = Date.now();
-  if (cachedUpload && now - cachedAt < CACHE_MS) {
-    return cachedUpload;
-  }
-
   const settings = await loadUploadSettings();
-  const storage = useObjectStorage ? multer.memoryStorage() : buildDiskStorage();
+  const cached = uploadsBySettings.get(settings);
+  if (cached) return cached;
 
-  cachedUpload = multer({
+  const storage = useObjectStorage ? multer.memoryStorage() : buildDiskStorage();
+  const upload = multer({
     storage,
     fileFilter: buildFileFilter(settings.allowedMimeTypes),
     limits: {
       fileSize: settings.maxFileSizeBytes || DEFAULT_MAX_BYTES,
     },
   });
-  cachedAt = now;
-  return cachedUpload;
+  uploadsBySettings.set(settings, upload);
+  return upload;
 }
 
 function invalidateUploadCache() {
-  cachedUpload = null;
-  cachedAt = 0;
+  uploadsBySettings = new WeakMap();
 }
 
 /**

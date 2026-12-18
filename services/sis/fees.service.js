@@ -915,7 +915,13 @@ async function tallyExport(ctx, { from, to, format = 'xml' } = {}) {
   });
 
   if (format === 'csv') {
-    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    // A cell that starts with = + - @ would run as a formula in Excel; names come from
+    // admission forms, so prefix those with a quote. Amounts are formatted numbers, never negative.
+    const q = (v) => {
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
     const lines = [['Date', 'Voucher No', 'Ledger', 'Debit', 'Credit', 'Narration'].map(q).join(',')];
     for (const v of vouchers) {
       lines.push([v.date.toISOString().slice(0, 10), v.number, v.debitLedger, rupees(v.amount), '', v.narration].map(q).join(','));

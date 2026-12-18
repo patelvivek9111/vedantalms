@@ -219,6 +219,11 @@ describe('Fees', () => {
     expect(tally.text).toContain('<LEDGERNAME>Bank</LEDGERNAME>');
     const csv = await a.get(`/api/fees/export/tally?from=${daysFromNow(-1)}&to=${daysFromNow(0)}&format=csv`);
     expect(csv.text.split('\r\n')[0]).toBe('"Date","Voucher No","Ledger","Debit","Credit","Narration"');
+    // A name that looks like a spreadsheet formula is exported as text.
+    await models.studentRecord.updateOne({ _id: asha._id }, { $set: { firstName: '=HYPERLINK("http://x","y")' } });
+    const csv2 = await a.get(`/api/fees/export/tally?from=${daysFromNow(-1)}&to=${daysFromNow(0)}&format=csv`);
+    expect(csv2.text).toContain(`"'=HYPERLINK(""http://x"",""y"")`);
+    expect(csv2.text).not.toMatch(/,"=/);
     const sum = (await a.get('/api/fees/summary')).body.data;
     expect(sum.collected).toBe(300000);
   });

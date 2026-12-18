@@ -109,8 +109,18 @@ describe('courseAccess.service enforceCourseAccess modes', () => {
 
   const outsider = () => reqFor({ _id: 'x0000000000000000000000x', role: 'teacher' });
 
-  it('defaults to log mode: logs but never blocks', () => {
+  it('defaults to enforce mode, also for a mistyped value', () => {
     delete process.env.COURSE_ACCESS_MODE;
+    expect(getMode()).toBe('enforce');
+    const res = mockRes();
+    expect(enforceCourseAccess(outsider(), res, course, 'staff', 'test.route')).toBe(true);
+    expect(res.statusCode).toBe(403);
+    process.env.COURSE_ACCESS_MODE = 'enfroce';
+    expect(getMode()).toBe('enforce');
+  });
+
+  it('log mode logs but never blocks', () => {
+    process.env.COURSE_ACCESS_MODE = 'log';
     expect(getMode()).toBe('log');
     const res = mockRes();
     expect(enforceCourseAccess(outsider(), res, course, 'staff', 'test.route')).toBe(false);

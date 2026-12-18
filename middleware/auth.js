@@ -154,6 +154,17 @@ exports.protect = async (req, res, next) => {
         });
       }
     }
+    // A legacy account with no school yet belongs to the default school only. Without
+    // this, it could act inside any school by sending that school's X-Account-Id.
+    if (!req.isPlatformAdmin && !user.rootAccountId && req.rootAccountId) {
+      const { resolveDefaultRootId } = require('./tenant');
+      if (String(await resolveDefaultRootId()) !== String(req.rootAccountId)) {
+        return res.status(403).json({
+          success: false,
+          error: 'This account belongs to a different institution.',
+        });
+      }
+    }
 
     // Platform admins may switch tenant via X-Account-Id already resolved in middleware;
     // stamp context flag for downstream.

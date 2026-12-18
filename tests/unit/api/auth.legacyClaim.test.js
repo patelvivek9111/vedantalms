@@ -142,4 +142,54 @@ describe('Auth — legacy user claim gate', () => {
     }).lean();
     expect(audit).toBeNull();
   });
+
+  describe('another school', () => {
+    let Account;
+    let rootB;
+
+    beforeEach(async () => {
+      Account = require('../../../models/account.model');
+      await Account.deleteMany({ code: 'LEGACYB' });
+      rootB = await Account.create({ name: 'Legacy School B', code: 'LEGACYB', parentAccountId: null, institutionMode: 'school' });
+    });
+
+    afterEach(async () => {
+      await Account.deleteMany({ code: 'LEGACYB' });
+    });
+
+    async function unscopedAdmin(email) {
+      const legacy = await User.create({ firstName: 'Legacy', lastName: 'Admin', email, password: 'Password1!', role: 'admin' });
+      await User.updateOne({ _id: legacy._id }, { $unset: { rootAccountId: 1, accountId: 1 } });
+      return legacy;
+    }
+
+    test('a legacy account cannot claim itself into a school other than the default one', async () => {
+      process.env.ALLOW_LEGACY_USER_CLAIM = 'true';
+      const legacy = await unscopedAdmin('legacy-claim.otherschool@example.com');
+
+      const res = await request(app)
+        .post('/api/auth/login')
+        .set('Host', 'localhost')
+        .set('X-Account-Id', String(rootB._id))
+        .send({ email: 'legacy-claim.otherschool@example.com', password: 'Password1!' });
+
+      expect(res.status).toBe(401);
+      expect((await User.findById(legacy._id).lean()).rootAccountId == null).toBe(true);
+    });
+
+    test("a legacy account's token does not work inside another school", async () => {
+      const legacy = await unscopedAdmin('legacy-claim.token@example.com');
+      const token = (await User.findById(legacy._id)).getSignedJwtToken();
+
+      const own = await request(app).get('/api/auth/me').set('Host', 'localhost').set('Authorization', `Bearer ${token}`);
+      expect(own.status).toBe(200);
+
+      const other = await request(app)
+        .get('/api/admin/users')
+        .set('Host', 'localhost')
+        .set('X-Account-Id', String(rootB._id))
+        .set('Authorization', `Bearer ${token}`);
+      expect(other.status).toBe(403);
+    });
+  });
 });
