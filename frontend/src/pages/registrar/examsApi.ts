@@ -48,6 +48,7 @@ export type ExamSettings = {
   scale: Grade[];
   passPercent: number;
   compartmentSubjects: number;
+  divisions?: { distinction: number; first: number; second: number };
   coScholasticAreas: string[];
   hpcDomains: string[];
   showRank: boolean;

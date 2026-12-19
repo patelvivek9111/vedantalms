@@ -222,6 +222,24 @@ async function deleteClass(ctx, id) {
   if (students > 0) {
     throw httpError(409, `Move or withdraw the ${students} student${students === 1 ? '' : 's'} in this class first`, 'HAS_STUDENTS');
   }
+  // A class with attendance or marks is part of students' records (report cards, transcripts,
+  // certificates). Keep it, hidden from this year's lists, instead of deleting it.
+  const DailyAttendance = require('../../models/sis/dailyAttendance.model');
+  const ExamMark = require('../../models/sis/examMark.model');
+  const hasHistory =
+    (await DailyAttendance.exists({ rootAccountId: tenantId, classGroupId: doc._id })) || (await ExamMark.exists({ rootAccountId: tenantId, classGroupId: doc._id }));
+  if (hasHistory) {
+    if (doc.active !== false) {
+      doc.active = false;
+      await doc.save();
+      await audit(ctx, 'sis.class', doc._id, 'sis.class.archived', { before: { active: true }, after: { active: false } });
+    }
+    return {
+      removed: false,
+      archived: true,
+      message: 'This class has attendance or marks, so it was archived instead of deleted. Its records stay on the students’ report cards.',
+    };
+  }
   const subjectIds = await ClassSubject.find({ rootAccountId: tenantId, classGroupId: doc._id }).distinct('_id');
   const slotIds = await TimetableSlot.find({ rootAccountId: tenantId, classGroupId: doc._id }).distinct('_id');
   if (slotIds.length) await Substitution.deleteMany({ rootAccountId: tenantId, timetableSlotId: { $in: slotIds } });

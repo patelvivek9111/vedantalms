@@ -149,6 +149,11 @@ afterAll(async () => {
     expect(dup.status).toBe(409);
     const bad = await as(tokens.office).post('/api/sis/students').send(newStudent({ admissionNumber: 'ADM-2', ids: { apaarId: '12' } }));
     expect(bad.status).toBe(400);
+    // One APAAR ID belongs to one student.
+    expect((await as(tokens.office).post('/api/sis/students').send(newStudent({ admissionNumber: 'ADM-3', ids: { apaarId: '123456789012' } }))).status).toBe(201);
+    const twin = await as(tokens.office).post('/api/sis/students').send(newStudent({ admissionNumber: 'ADM-4', ids: { apaarId: '1234 5678 9012' } }));
+    expect(twin.status).toBe(409);
+    expect(twin.body.code).toBe('DUPLICATE_APAAR');
   });
 
   it('refuses teachers, students and branch-limited office staff', async () => {

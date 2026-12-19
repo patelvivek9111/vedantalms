@@ -103,6 +103,25 @@ describe('classes and subjects', () => {
     const notTeacher = await as(office).patch(`/api/sis/classes/${a._id}`).send({ classTeacherId: new mongoose.Types.ObjectId() });
     expect(notTeacher.status).toBe(400);
   });
+
+  it('archives a class that has attendance instead of deleting it, and deletes an empty one', async () => {
+    const { a, b } = await setup();
+    const DailyAttendance = require('../../../models/sis/dailyAttendance.model');
+    await DailyAttendance.deleteMany({});
+    await DailyAttendance.create({
+      classGroupId: a._id, academicYear: YEAR, date: new Date('2027-07-01'), entries: [{ studentId: new mongoose.Types.ObjectId(), status: 'present' }],
+      markedBy: teachers.maths.user._id, rootAccountId: rootA._id, accountId: rootA._id,
+    });
+    const kept = await as(office).delete(`/api/sis/classes/${a._id}`);
+    expect(kept.status).toBe(200);
+    expect(kept.body.data).toMatchObject({ removed: false, archived: true });
+    expect(await models.ClassGroup.exists({ _id: a._id, active: false })).toBeTruthy();
+    expect(await DailyAttendance.countDocuments({ classGroupId: a._id })).toBe(1);
+
+    const gone = await as(office).delete(`/api/sis/classes/${b._id}`);
+    expect(gone.body.data.removed).toBe(true);
+    expect(await models.ClassGroup.exists({ _id: b._id })).toBeNull();
+  });
 });
 
 describe('timetable', () => {

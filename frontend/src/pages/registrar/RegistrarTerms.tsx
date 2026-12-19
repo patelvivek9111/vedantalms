@@ -119,7 +119,7 @@ export function RegistrarTerms() {
   const applySeasonYearDefaults = (next: Partial<ReturnType<typeof blankForm>>, prev = form) => {
     const season = next.season ?? prev.season;
     const academicYear = next.academicYear ?? prev.academicYear;
-    const patch: Partial<typeof emptyForm> = { ...next };
+    const patch: Partial<ReturnType<typeof blankForm>> = { ...next };
     if (!editingId) {
       if (!prev.name.trim() || prev.name === suggestName(prev.season, prev.academicYear)) {
         patch.name = suggestName(season, academicYear);

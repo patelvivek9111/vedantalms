@@ -76,7 +76,7 @@ export const timetableApi = {
   bulkClasses: (body: { academicYear: string; classLevels: string[]; sections: string[] }) =>
     registrarPost<{ data: { created: number } }>('/api/sis/classes/bulk', body),
   updateClass: (id: string, body: Record<string, unknown>) => registrarPatch(`/api/sis/classes/${id}`, body),
-  deleteClass: (id: string) => del<{ data: { removed: boolean } }>(`/api/sis/classes/${id}`),
+  deleteClass: (id: string) => del<{ data: { removed: boolean; archived?: boolean; message?: string } }>(`/api/sis/classes/${id}`),
   subjects: (classId: string) => registrarGet<{ data: ClassSubject[] }>(`/api/sis/classes/${classId}/subjects`),
   addSubject: (classId: string, body: Record<string, unknown>) => registrarPost(`/api/sis/classes/${classId}/subjects`, body),
   updateSubject: (id: string, body: Record<string, unknown>) => registrarPatch(`/api/sis/subjects/${id}`, body),

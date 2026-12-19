@@ -5,6 +5,7 @@ import StudentCourseGradesPanel from '../../components/grades/StudentCourseGrade
 import { registrarGet, registrarPatch, registrarPost, downloadPdfBase64 } from './registrarApi';
 import { ru } from './registrarUi';
 import { currentAcademicYear, timetableApi } from './timetableApi';
+import type { ParentCourseGradebook } from '../parent/parentApi';
 
 const INDIAN_STATES = [
   'Andaman and Nicobar Islands',
@@ -235,7 +236,7 @@ export function RegistrarStudent360() {
     if (!studentId || !openCourseId) {
       return Promise.reject(new Error('Choose a course'));
     }
-    return registrarGet(`/api/registrar/students/${studentId}/courses/${openCourseId}/grades`);
+    return registrarGet<{ data: ParentCourseGradebook }>(`/api/registrar/students/${studentId}/courses/${openCourseId}/grades`);
   }, [studentId, openCourseId]);
 
   const load = useCallback(async () => {

@@ -9,6 +9,9 @@ const write = [protect, authorize('accountant', 'admin')];
 
 router.get('/summary', read, c.summary);
 router.get('/gateway', read, c.gatewayStatus);
+router.get('/online-to-check', read, c.onlineToCheck);
+router.post('/online-to-check/:id/record', write, c.onlineRetry);
+router.post('/online-to-check/:id/refunded', write, c.onlineRefunded);
 router.get('/students', read, c.students);
 router.get('/classes', read, c.classes);
 router.get('/settings', read, c.settings);
