@@ -1,14 +1,33 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { useTenant } from '../contexts/TenantContext';
 import FloatingLabelInput from '../components/common/FloatingLabelInput';
 import FloatingLabelPasswordInput from '../components/common/FloatingLabelPasswordInput';
+import { homePathForRole } from '../utils/loginRedirect';
+
+const ROLE_LABELS: Record<string, string> = {
+  parent: 'Parent',
+  student: 'Student',
+  teacher: 'Teacher',
+  registrar: 'Registrar',
+  admin: 'Admin',
+  department_admin: 'Department admin',
+  accountant: 'Accountant',
+  platform_admin: 'Platform admin',
+};
+
+function roleLabel(role: string) {
+  const key = role.trim().toLowerCase();
+  return ROLE_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1);
+}
 
 export function AcceptInvite() {
   const [params] = useSearchParams();
   const token = params.get('token') || '';
   const navigate = useNavigate();
+  const { user, login } = useAuth();
   const { tenant } = useTenant();
 
   const [email, setEmail] = useState('');
@@ -73,14 +92,13 @@ export function AcceptInvite() {
         body.lastName = lastName;
       }
       await api.post('/auth/accept-invite', body);
-      navigate('/login', {
-        replace: true,
-        state: {
-          message: pendingPasswordSetup
-            ? 'Password set. Please sign in.'
-            : 'Account created. Please sign in.',
-        },
-      });
+      try {
+        const signedIn = await login(email, password);
+        navigate(homePathForRole(signedIn.role), { replace: true });
+      } catch {
+        navigate('/login', { replace: true });
+      }
+      return;
     } catch (err: unknown) {
       const msg =
         err &&
@@ -106,14 +124,32 @@ export function AcceptInvite() {
         {loading ? (
           <p className="mt-6 text-sm text-slate-500">Loading invitation…</p>
         ) : error && !email ? (
-          <p className="mt-6 text-sm text-red-600" role="alert">
-            {error}
-          </p>
+          <div className="mt-6 space-y-3">
+            <p className="text-sm text-red-600" role="alert">
+              {error}
+            </p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              If you already accepted, sign in with the email from the message. A Parent signs in there and opens the parent portal.
+            </p>
+            <Link to="/login" className="inline-block text-sm font-medium text-indigo-600">
+              Sign in
+            </Link>
+          </div>
         ) : (
           <form className="mt-6 space-y-4" onSubmit={onSubmit}>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Invited as <span className="font-medium">{role}</span> · {email}
+              Invited as <span className="font-medium">{roleLabel(role)}</span> · {email}
             </p>
+            {role === 'parent' && (
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Set a password to open the parent portal. Next time, sign in with this email.
+              </p>
+            )}
+            {user && user.email.toLowerCase() !== email.toLowerCase() && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                You are signed in as {user.email}. Finishing this invitation signs you in as {email} instead.
+              </p>
+            )}
             {pendingPasswordSetup ? (
               <p
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
@@ -160,12 +196,12 @@ export function AcceptInvite() {
               className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
             >
               {submitting
-                ? pendingPasswordSetup
-                  ? 'Saving…'
-                  : 'Creating…'
-                : pendingPasswordSetup
-                  ? 'Set password'
-                  : 'Create account'}
+                ? 'Opening…'
+                : role === 'parent'
+                  ? 'Open parent portal'
+                  : pendingPasswordSetup
+                    ? 'Set password'
+                    : 'Create account'}
             </button>
             <p className="text-center text-sm text-slate-500">
               Already have an account?{' '}

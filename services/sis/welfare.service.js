@@ -25,6 +25,7 @@ const Guardian = require('../../models/sis/guardian.model');
 const GuardianLink = require('../../models/sis/guardianLink.model');
 const SchoolProfile = require('../../models/sis/schoolProfile.model');
 const User = require('../../models/user.model');
+const LoginActivity = require('../../models/loginActivity.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
 
@@ -116,11 +117,76 @@ async function findStudents(ctx, { q } = {}) {
   const text = String(q || '').trim();
   if (text.length < 2) return [];
   const rx = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  return StudentRecord.find({ rootAccountId: tenantId, status: 'enrolled', $or: [{ firstName: rx }, { lastName: rx }, { admissionNumber: rx }] })
+  const or = [{ firstName: rx }, { lastName: rx }, { admissionNumber: rx }];
+  const classMatch = text.match(/^([A-Za-z0-9]+)\s*[-/]\s*([A-Za-z0-9]+)$/);
+  if (classMatch) {
+    const level = classMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const section = classMatch[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    or.push({ classLevel: new RegExp(`^${level}$`, 'i'), section: new RegExp(`^${section}$`, 'i') });
+  }
+  const filter = { rootAccountId: tenantId, status: 'enrolled', $or: or };
+  if (!isOffice(ctx)) {
+    const mine = await myClassStudents(ctx, tenantId);
+    if (!mine.studentIds.length) return [];
+    filter._id = { $in: mine.studentIds };
+  }
+  return StudentRecord.find(filter)
     .select('firstName lastName admissionNumber classLevel section')
     .sort({ firstName: 1 })
     .limit(20)
     .lean();
+}
+
+const classLabelOf = (c) => (c.section ? `${c.classLevel}-${c.section}` : String(c.classLevel || ''));
+
+/** Classes staff can pick from: Office sees all active; teachers see classes they teach. */
+async function listPickerClasses(ctx) {
+  if (!isStaff(ctx)) throw httpError(403, 'Not allowed');
+  const tenantId = tenantOf(ctx);
+  let classes;
+  if (isOffice(ctx)) {
+    classes = await ClassGroup.find({ rootAccountId: tenantId, active: { $ne: false } }).lean();
+  } else {
+    classes = (await myClassStudents(ctx, tenantId)).classes;
+  }
+  return classes
+    .map((c) => ({ _id: c._id, label: classLabelOf(c), classLevel: c.classLevel, section: c.section, academicYear: c.academicYear }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+}
+
+/** Enrolled students in a class. Teachers may only open classes they teach. */
+async function listClassStudents(ctx, classGroupId) {
+  if (!isStaff(ctx)) throw httpError(403, 'Not allowed');
+  const tenantId = tenantOf(ctx);
+  const id = oid(classGroupId, 'class');
+  const cls = await ClassGroup.findOne({ _id: id, rootAccountId: tenantId, active: { $ne: false } }).lean();
+  if (!cls) throw httpError(404, 'Class not found');
+  if (!isOffice(ctx)) {
+    const mine = (await myClassStudents(ctx, tenantId)).classes.map((c) => String(c._id));
+    if (!mine.includes(String(cls._id))) throw httpError(403, 'Not your class', 'NOT_YOUR_CLASS');
+  }
+  const students = await StudentRecord.find({
+    rootAccountId: tenantId,
+    status: 'enrolled',
+    classLevel: cls.classLevel,
+    section: cls.section,
+  })
+    .select('firstName lastName admissionNumber classLevel section rollNumber')
+    .lean();
+  students.sort(
+    (a, b) =>
+      String(a.rollNumber || '').localeCompare(String(b.rollNumber || ''), undefined, { numeric: true }) ||
+      String(a.firstName || '').localeCompare(String(b.firstName || ''))
+  );
+  return students.map((s) => ({
+    _id: s._id,
+    firstName: s.firstName,
+    lastName: s.lastName,
+    admissionNumber: s.admissionNumber,
+    classLevel: s.classLevel,
+    section: s.section,
+    rollNumber: s.rollNumber,
+  }));
 }
 
 // ——— Staff settings: counsellors and nurses ———
@@ -552,6 +618,14 @@ async function lmsStats(tenantId, students, since) {
   const userIds = withLogin.map((s) => s.userId);
   const users = await User.find({ _id: { $in: userIds } }).select('lastLogin').setOptions({ skipTenantScope: true }).lean();
   const lastLogin = new Map(users.map((u) => [String(u._id), u.lastLogin || null]));
+  const missingLogin = users.filter((u) => !u.lastLogin).map((u) => u._id);
+  if (missingLogin.length) {
+    const latest = await LoginActivity.aggregate([
+      { $match: { userId: { $in: missingLogin }, success: true } },
+      { $group: { _id: '$userId', last: { $max: '$timestamp' } } },
+    ]);
+    latest.forEach((row) => lastLogin.set(String(row._id), row.last));
+  }
   const courses = await Course.find({ rootAccountId: tenantId, students: { $in: userIds } }).select('_id students').setOptions({ skipTenantScope: true }).lean();
   const modules = await Module.find({ rootAccountId: tenantId, course: { $in: courses.map((c) => c._id) } }).select('_id course').setOptions({ skipTenantScope: true }).lean();
   const courseOfModule = new Map(modules.map((m) => [String(m._id), String(m.course)]));
@@ -657,6 +731,8 @@ module.exports = {
   staffSettings,
   myAccess,
   findStudents,
+  listPickerClasses,
+  listClassStudents,
   welfareStaff,
   saveWelfareStaff,
   listIncidents,

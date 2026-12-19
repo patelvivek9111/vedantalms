@@ -47,6 +47,8 @@ interface StudentGradesViewProps {
   studentGradeSummaryReady: boolean;
   resolvedGradingPolicy?: import('../../utils/gradeUtils').ResolvedGradingPolicy | null;
   gradingPolicyLoading?: boolean;
+  /** Parents view the same page without opening the assignment itself. */
+  openItems?: boolean;
 }
 
 function normalizeAssignmentCategoryName(v: unknown): string {
@@ -193,6 +195,7 @@ const StudentGradesView: React.FC<StudentGradesViewProps> = ({
   studentGradeSummaryReady,
   resolvedGradingPolicy = null,
   gradingPolicyLoading = false,
+  openItems = true,
 }) => {
   const navigate = useNavigate();
   const [expandedRubricId, setExpandedRubricId] = useState<string | null>(null);
@@ -354,6 +357,7 @@ const StudentGradesView: React.FC<StudentGradesViewProps> = ({
   ]);
 
   const openAssignment = (assignment: any) => {
+    if (!openItems) return;
     navigate(getStudentGradeItemPath(course._id, assignment));
   };
 
@@ -417,23 +421,30 @@ const StudentGradesView: React.FC<StudentGradesViewProps> = ({
                 className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 transition-colors"
               >
                 <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openAssignment(assignment)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openAssignment(assignment);
-                    }
-                  }}
-                  className="cursor-pointer hover:opacity-90"
-                  aria-label={`Open ${assignment.title}`}
+                  role={openItems ? 'button' : undefined}
+                  tabIndex={openItems ? 0 : undefined}
+                  onClick={openItems ? () => openAssignment(assignment) : undefined}
+                  onKeyDown={
+                    openItems
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openAssignment(assignment);
+                          }
+                        }
+                      : undefined
+                  }
+                  className={openItems ? 'cursor-pointer hover:opacity-90' : undefined}
+                  aria-label={openItems ? `Open ${assignment.title}` : undefined}
                 >
                 <div className="flex items-start justify-between mb-2">
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base mb-1">
                       {assignment.title}
                     </h3>
+                    {!openItems && assignmentFeedback ? (
+                      <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">{assignmentFeedback}</p>
+                    ) : null}
                     {assignment.group ? (
                       <div className="text-xs text-gray-500 dark:text-gray-400 mb-2">{assignment.group}</div>
                     ) : null}
@@ -546,11 +557,14 @@ const StudentGradesView: React.FC<StudentGradesViewProps> = ({
                     return (
                   <React.Fragment key={`student-assignment-${assignment._id}-${idx}`}>
                   <tr
-                    className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors duration-150 cursor-pointer"
-                    onClick={() => openAssignment(assignment)}
+                    className={`hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors duration-150 ${openItems ? 'cursor-pointer' : ''}`}
+                    onClick={openItems ? () => openAssignment(assignment) : undefined}
                   >
                     <td className="px-4 py-3">
                       <div className="font-medium text-gray-900 dark:text-gray-100">{assignment.title}</div>
+                      {!openItems && assignmentFeedback ? (
+                        <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">{assignmentFeedback}</p>
+                      ) : null}
                       {assignment.group ? (
                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">{assignment.group}</div>
                       ) : null}
@@ -586,7 +600,7 @@ const StudentGradesView: React.FC<StudentGradesViewProps> = ({
                             <ClipboardList className="h-4 w-4" />
                           </button>
                         ) : null}
-                        {assignmentFeedback ? (
+                        {openItems && assignmentFeedback ? (
                           <button
                             type="button"
                             className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"

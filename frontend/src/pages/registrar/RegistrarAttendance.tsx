@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { ru } from './registrarUi';
 import { downloadCsv } from './registrarApi';
 import { errorMessage, sisPeople, StudentRecord } from './sisPeopleApi';
 import { ClassGroup, currentAcademicYear, timetableApi } from './timetableApi';
 import {
+  AttendanceStatus,
   LeaveRequest,
   LowRow,
   MonthRegister,
+  STATUS_LABEL,
   STATUS_SHORT,
   SchoolDay,
   attendanceApi,
@@ -15,6 +18,70 @@ import {
   studentName,
   todayIso,
 } from './attendanceApi';
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function monthLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleString(undefined, { month: 'long', year: 'numeric' });
+}
+
+function dayIso(month: string, day: number): string {
+  return `${month}-${String(day).padStart(2, '0')}`;
+}
+
+function calendarCells(month: string): Array<number | null> {
+  const [y, m] = month.split('-').map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const startDow = new Date(y, m - 1, 1).getDay();
+  const cells: Array<number | null> = [];
+  for (let i = 0; i < startDow; i += 1) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d += 1) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
+function dayMarkSummary(data: MonthRegister, iso: string) {
+  const idx = data.days.indexOf(iso);
+  const roster = data.rows.length;
+  if (idx < 0) {
+    return { marked: false, present: 0, absent: 0, late: 0, roster, ratio: `0/${roster}` };
+  }
+  let present = 0;
+  let absent = 0;
+  let late = 0;
+  for (const row of data.rows) {
+    const mark = row.marks[idx];
+    if (!mark) continue;
+    if (mark === 'present') present += 1;
+    else if (mark === 'absent') absent += 1;
+    else if (mark === 'late') late += 1;
+    else if (mark === 'half_day' || mark === 'excused' || mark === 'leave') present += 1;
+  }
+  const attended = present + late;
+  return {
+    marked: true,
+    present: attended,
+    absent,
+    late,
+    roster,
+    ratio: `${attended}/${roster}`,
+  };
+}
+
+function dayStudentMarks(data: MonthRegister, iso: string) {
+  const idx = data.days.indexOf(iso);
+  if (idx < 0) {
+    return data.rows.map((r) => ({ student: r.student, status: null as AttendanceStatus | null }));
+  }
+  return data.rows.map((r) => ({ student: r.student, status: r.marks[idx] }));
+}
 
 type Tab = 'today' | 'low' | 'month' | 'leave';
 const TABS: { id: Tab; label: string }[] = [
@@ -113,7 +180,7 @@ function TodayTab() {
             {!data.absentees.length ? (
               <p className={ru.muted}>No one is marked absent.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+              <ul className="mt-2 divide-y divide-gray-100 text-sm dark:divide-gray-800">
                 {data.absentees.map((s) => (
                   <li key={s._id} className="flex justify-between py-1.5">
                     <Link className={ru.link} to={`/registrar/records/${s._id}`}>
@@ -187,17 +254,38 @@ function MonthTab({ classes }: { classes: ClassGroup[] }) {
   const [month, setMonth] = useState(todayIso().slice(0, 7));
   const [data, setData] = useState<MonthRegister | null>(null);
   const [error, setError] = useState('');
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+
   useEffect(() => {
     if (!classId && classes.length) setClassId(classes[0]._id);
   }, [classes, classId]);
+
   useEffect(() => {
     if (!classId) return;
     setError('');
+    setSelectedDay(null);
     attendanceApi
       .month(classId, month)
       .then((r) => setData(r.data))
-      .catch((err) => setError(errorMessage(err, 'Could not load the register')));
+      .catch((err) => {
+        setData(null);
+        setError(errorMessage(err, 'Could not load the register'));
+      });
   }, [classId, month]);
+
+  const cells = useMemo(() => calendarCells(month), [month]);
+  const today = todayIso();
+  const selectedMarks = data && selectedDay ? dayStudentMarks(data, selectedDay) : [];
+  const selectedSummary = data && selectedDay ? dayMarkSummary(data, selectedDay) : null;
+  const selectedLabel = selectedDay
+    ? new Date(`${selectedDay}T12:00:00`).toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : '';
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
@@ -211,47 +299,163 @@ function MonthTab({ classes }: { classes: ClassGroup[] }) {
             ))}
           </select>
         </label>
-        <label className={ru.label}>
-          Month
-          <input aria-label="Month" type="month" className={ru.input} value={month} onChange={(e) => setMonth(e.target.value)} />
-        </label>
-        {data && (
-          <button className={ru.btnSecondary} onClick={() => downloadCsv(`attendance-${data.class.label}-${data.month}.csv`, monthCsv(data))}>
-            Download CSV
-          </button>
-        )}
       </div>
       {!classes.length && <p className={ru.muted}>Set up classes under Timetable first.</p>}
       {error && <div className={ru.alertError}>{error}</div>}
-      {data && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-          <table className="min-w-full text-xs" aria-label="Month register">
-            <thead>
-              <tr>
-                <th className="p-2 text-left">Student</th>
-                {data.days.map((d) => (
-                  <th key={d} className="p-1 text-center">
-                    {d.slice(8)}
-                  </th>
-                ))}
-                <th className="p-2 text-right">%</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((r) => (
-                <tr key={r.student._id} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="whitespace-nowrap p-2">{studentName(r.student)}</td>
-                  {r.marks.map((m, i) => (
-                    <td key={i} className={`p-1 text-center ${m === 'absent' ? 'font-semibold text-red-600' : 'text-slate-600'}`}>
-                      {m ? STATUS_SHORT[m] : ''}
-                    </td>
-                  ))}
-                  <td className={`p-2 text-right font-medium ${r.percent !== null && r.percent < 75 ? 'text-red-600' : ''}`}>{r.percent ?? '–'}</td>
-                </tr>
+
+      <div className={ru.card}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-50">Monthly Attendance Calendar</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-900">
+              <button
+                type="button"
+                className={ru.btnGhost}
+                aria-label="Previous month"
+                onClick={() => setMonth((m) => shiftMonth(m, -1))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="min-w-[9.5rem] px-2 text-center text-sm font-medium text-gray-800 dark:text-gray-100">
+                {monthLabel(month)}
+              </span>
+              <button
+                type="button"
+                className={ru.btnGhost}
+                aria-label="Next month"
+                onClick={() => setMonth((m) => shiftMonth(m, 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            {data && (
+              <button
+                type="button"
+                className={ru.btnSecondary}
+                onClick={() => downloadCsv(`attendance-${data.class.label}-${data.month}.csv`, monthCsv(data))}
+              >
+                <Download className="mr-1.5 h-4 w-4" />
+                Export CSV
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-7 gap-2 text-center text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+          {WEEKDAYS.map((d) => (
+            <div key={d} className="py-1">
+              {d}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-1 grid grid-cols-7 gap-2" role="grid" aria-label="Month attendance calendar">
+          {cells.map((day, i) => {
+            if (day == null) {
+              return <div key={`empty-${i}`} className="min-h-[5.5rem] rounded-xl border border-transparent" />;
+            }
+            const iso = dayIso(month, day);
+            const summary = data
+              ? dayMarkSummary(data, iso)
+              : { marked: false, present: 0, roster: 0, ratio: '–', absent: 0, late: 0 };
+            const pct = summary.roster ? Math.round((summary.present / summary.roster) * 100) : 0;
+            const selected = selectedDay === iso;
+            const isToday = iso === today;
+            const future = iso > today;
+            return (
+              <button
+                key={iso}
+                type="button"
+                role="gridcell"
+                aria-selected={selected}
+                disabled={future}
+                onClick={() => setSelectedDay(iso)}
+                className={`flex min-h-[5.5rem] flex-col items-stretch rounded-xl border px-2 py-2 text-left transition ${
+                  selected
+                    ? 'border-blue-400 bg-blue-50 shadow-sm dark:border-blue-500 dark:bg-blue-950/40'
+                    : future
+                      ? 'cursor-not-allowed border-gray-100 bg-gray-50/60 opacity-60 dark:border-gray-800 dark:bg-gray-900/40'
+                      : 'border-gray-200 bg-white hover:border-blue-300 hover:bg-blue-50/50 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-blue-600'
+                } ${isToday && !selected ? 'ring-1 ring-blue-300 dark:ring-blue-700' : ''}`}
+              >
+                <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">{day}</span>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      !summary.marked
+                        ? 'bg-transparent'
+                        : pct >= 90
+                          ? 'bg-emerald-500'
+                          : pct >= 75
+                            ? 'bg-blue-500'
+                            : 'bg-amber-500'
+                    }`}
+                    style={{ width: `${summary.marked ? pct : 0}%` }}
+                  />
+                </div>
+                <span className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">{summary.ratio}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+          Click a date to see who was present, late, or absent. Ratio is present (incl. late) out of the class roster.
+        </p>
+      </div>
+
+      {selectedDay && data && (
+        <div className={ru.card}>
+          <div className={ru.cardHead}>
+            <div>
+              <h3 className={ru.cardTitle}>{selectedLabel}</h3>
+              <p className={ru.muted}>
+                {data.class.label}
+                {selectedSummary?.marked
+                  ? ` · ${selectedSummary.present} present · ${selectedSummary.absent} absent`
+                  : ' · No register taken yet'}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/class-register" className={ru.btnSecondary}>
+                Open register
+              </Link>
+              <button type="button" className={ru.btnGhost} onClick={() => setSelectedDay(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+
+          {!selectedSummary?.marked ? (
+            <p className={ru.muted}>Nobody has been marked for this day yet.</p>
+          ) : (
+            <ul className="mt-1 divide-y divide-gray-100 dark:divide-gray-800">
+              {selectedMarks.map(({ student, status }) => (
+                <li key={student._id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <Link className={ru.link} to={`/registrar/records/${student._id}`}>
+                    {studentName(student)}
+                  </Link>
+                  {status ? (
+                    <span
+                      className={
+                        status === 'absent'
+                          ? ru.pillWarn
+                          : status === 'late'
+                            ? ru.pill
+                            : status === 'present'
+                              ? ru.pillOk
+                              : ru.pill
+                      }
+                      title={STATUS_LABEL[status]}
+                    >
+                      {STATUS_SHORT[status]} · {STATUS_LABEL[status]}
+                    </span>
+                  ) : (
+                    <span className={ru.pillOff}>Not marked</span>
+                  )}
+                </li>
               ))}
-            </tbody>
-          </table>
-          {!data.days.length && <div className={ru.empty}>No registers taken this month.</div>}
+            </ul>
+          )}
         </div>
       )}
     </div>
@@ -333,12 +537,12 @@ function LeaveTab({ classes }: { classes: ClassGroup[] }) {
               <>
                 <input aria-label="Find student" className={ru.input} placeholder="Name or admission no." value={q} onChange={(e) => setQ(e.target.value)} />
                 {found.length > 0 && (
-                  <ul className="mt-1 rounded-lg border border-slate-200 bg-white text-sm dark:border-slate-700 dark:bg-slate-900">
+                  <ul className="mt-1 rounded-lg border border-gray-200 bg-white text-sm dark:border-gray-700 dark:bg-gray-900">
                     {found.map((s) => (
                       <li key={s._id}>
                         <button
                           type="button"
-                          className="w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+                          className="w-full px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
                           onClick={() => setForm({ ...form, studentId: s._id, studentLabel: `${studentName(s)} (${s.classLevel || ''}${s.section ? `-${s.section}` : ''})` })}
                         >
                           {studentName(s)} · {s.admissionNumber}

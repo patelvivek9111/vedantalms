@@ -195,6 +195,12 @@ async function unseated(ctx, { q } = {}) {
   if (text) {
     const rx = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     filter.$or = [{ firstName: rx }, { lastName: rx }, { admissionNumber: rx }];
+    const classMatch = text.match(/^([A-Za-z0-9]+)\s*[-/]\s*([A-Za-z0-9]+)$/);
+    if (classMatch) {
+      const level = classMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const section = classMatch[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or.push({ classLevel: new RegExp(`^${level}$`, 'i'), section: new RegExp(`^${section}$`, 'i') });
+    }
   }
   return StudentRecord.find(filter).select('firstName lastName admissionNumber classLevel section').sort({ classLevel: 1, firstName: 1 }).limit(50).lean();
 }

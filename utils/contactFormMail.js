@@ -153,7 +153,7 @@ async function sendWithResend({ apiKey, from, to, replyTo, subject, text, html }
     },
     body: JSON.stringify({
       from: from.includes('<') ? from : `MySl8te contact <${from}>`,
-      to: [to],
+      to: Array.isArray(to) ? to : [to],
       reply_to: replyTo || undefined,
       subject,
       text,
@@ -306,10 +306,69 @@ async function sendContactInquiry({ name, email, organization, jobTitle, userCou
   };
 }
 
+const DEFAULT_PLATFORM_FROM = 'donotreply@mysl8te.com';
+
+function platformFromAddress() {
+  return (process.env.MAIL_FROM || DEFAULT_PLATFORM_FROM).trim();
+}
+
+/**
+ * Account mail (password links, invites) when a school has not saved its own SMTP.
+ * Uses the same Resend key as the contact form, from donotreply@mysl8te.com.
+ */
+async function sendPlatformMail({ to, subject, text, html }) {
+  const recipients = (Array.isArray(to) ? to : String(to || '').split(','))
+    .map((value) => String(value).trim())
+    .filter(Boolean);
+  const fromAddr = platformFromAddress();
+  const fromName = (process.env.MAIL_FROM_NAME || 'MySl8te').trim() || 'MySl8te';
+  const from = `${fromName} <${fromAddr}>`;
+  const apiKey = resendApiKey();
+
+  if (apiKey) {
+    try {
+      const sent = await withAttemptTimeout(
+        sendWithResend({ apiKey, from, to: recipients, subject, text, html }),
+        'Resend'
+      );
+      return { success: true, messageId: sent.messageId };
+    } catch (err) {
+      console.error('Platform mail (Resend) failed:', err.message);
+      if (process.env.CONTACT_SMTP_FALLBACK !== 'true') {
+        return { success: false, error: err.message };
+      }
+    }
+  }
+
+  const envTransporter = getEnvTransporter();
+  if (envTransporter) {
+    try {
+      const info = await withAttemptTimeout(
+        envTransporter.sendMail({
+          from,
+          to: recipients.join(', '),
+          subject,
+          text,
+          html,
+        }),
+        'CONTACT_SMTP'
+      );
+      return { success: true, messageId: info.messageId || null };
+    } catch (err) {
+      console.error('Platform mail (SMTP) failed:', err.message);
+      return { success: false, error: err.message };
+    }
+  }
+
+  return { success: false, error: 'Email service not configured' };
+}
+
 module.exports = {
   sendContactInquiry,
   sendWithResend,
+  sendPlatformMail,
   DEFAULT_RECIPIENT,
+  DEFAULT_PLATFORM_FROM,
   SMTP_ATTEMPT_TIMEOUT_MS,
   RESEND_API_URL,
 };

@@ -9,6 +9,8 @@ const periodSchema = new mongoose.Schema(
     start: { type: String, required: true, match: [/^\d{2}:\d{2}$/, 'Use HH:MM'] },
     end: { type: String, required: true, match: [/^\d{2}:\d{2}$/, 'Use HH:MM'] },
     isBreak: { type: Boolean, default: false },
+    /** Days this period runs (1=Mon … 7=Sun). Empty means every day in the schedule. */
+    days: { type: [Number], default: undefined },
   },
   { _id: false }
 );

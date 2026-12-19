@@ -1,23 +1,39 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { registrarGet } from './registrarApi';
 import { ru } from './registrarUi';
 import { RegistrarRecordsImport } from './RegistrarRecordsImport';
+import { ClassGroupFields, ClassLevelFilter } from './ClassGroupFields';
 import { STATUS_LABELS, StudentRecord, StudentStatus, errorMessage, fullName, sisPeople } from './sisPeopleApi';
+
+type SignInAccount = {
+  _id: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  studentProfile?: { admissionNumber?: string };
+};
 
 const EMPTY_FORM = { admissionNumber: '', firstName: '', lastName: '', classLevel: '', section: '', dateOfBirth: '' };
 
 export function RegistrarRecords() {
   const navigate = useNavigate();
-  // Office home's "Find a student" box opens this page with ?search=.
+  // Office home's "Find a student" box opens this page with ?search=; "Link logins" uses ?login=.
   const [params] = useSearchParams();
+  const initialSearch = params.get('search') || '';
+  const initialLogin = params.get('login') || '';
   const [rows, setRows] = useState<StudentRecord[]>([]);
+  const [accounts, setAccounts] = useState<SignInAccount[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [search, setSearch] = useState(() => params.get('search') || '');
+  const [search, setSearch] = useState(initialSearch);
   const [status, setStatus] = useState<string>('enrolled');
   const [classLevel, setClassLevel] = useState('');
-  const [login, setLogin] = useState(() => params.get('login') || '');
+  const [login, setLogin] = useState(initialLogin);
+  /** Only fetch once they search, show everyone, or land with a deep-link filter. */
+  const [listed, setListed] = useState(() => Boolean(initialSearch.trim() || initialLogin));
+  const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
@@ -28,16 +44,27 @@ export function RegistrarRecords() {
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    const term = search.trim();
     try {
-      const res = await sisPeople.list({
-        search: search.trim() || undefined,
-        status: status || undefined,
-        classLevel: classLevel.trim() || undefined,
-        login: login || undefined,
-        page,
-        limit: 50,
-      });
-      setRows(res.data || []);
+      const [res, accountRows] = await Promise.all([
+        sisPeople.list({
+          search: term || undefined,
+          status: status || undefined,
+          classLevel: classLevel.trim() || undefined,
+          login: login || undefined,
+          page,
+          limit: 50,
+        }),
+        term.length >= 2
+          ? registrarGet<{ data: SignInAccount[] }>('/api/registrar/students/search', { q: term, limit: '15' })
+              .then((r) => r.data || [])
+              .catch(() => [] as SignInAccount[])
+          : Promise.resolve([] as SignInAccount[]),
+      ]);
+      const records = res.data || [];
+      const linked = new Set(records.map((s) => s.userId).filter(Boolean));
+      setRows(records);
+      setAccounts(accountRows.filter((a) => !linked.has(a._id)));
       setTotal(res.pagination?.total || 0);
       setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
@@ -48,9 +75,24 @@ export function RegistrarRecords() {
   }, [search, status, classLevel, login, page]);
 
   useEffect(() => {
+    if (!listed) return;
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, login, page]);
+  }, [listed, status, login, page, refresh, classLevel]);
+
+  const runSearch = () => {
+    setPage(1);
+    setListed(true);
+    setRefresh((n) => n + 1);
+  };
+
+  const showAll = () => {
+    setSearch('');
+    setClassLevel('');
+    setPage(1);
+    setListed(true);
+    setRefresh((n) => n + 1);
+  };
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,10 +127,10 @@ export function RegistrarRecords() {
 
   return (
     <div className={ru.page}>
-      <div className={ru.cardHead}>
+      <div className={ru.headerRow}>
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Student records</h2>
-          <p className={ru.muted}>
+          <h2 className={ru.title}>Student records</h2>
+          <p className={ru.subtitle}>
             Admission details, guardians and consent for every student in the school. Looking for sign-in accounts
             and course enrolments?{' '}
             <Link className={ru.link} to="/registrar/students">
@@ -106,15 +148,25 @@ export function RegistrarRecords() {
         </div>
       </div>
 
-      {importing && <RegistrarRecordsImport onDone={() => void load()} />}
+      {importing && (
+        <RegistrarRecordsImport
+          onDone={() => {
+            setListed(true);
+            setRefresh((n) => n + 1);
+          }}
+        />
+      )}
 
       {adding && (
         <form onSubmit={create} className={`${ru.card} grid gap-3 sm:grid-cols-3`} aria-label="Add student">
           {field('admissionNumber', 'Admission number', { placeholder: 'Leave blank for the next number' })}
           {field('firstName', 'First name', { required: true })}
           {field('lastName', 'Last name')}
-          {field('classLevel', 'Class or year', { placeholder: 'e.g. 8' })}
-          {field('section', 'Section', { placeholder: 'e.g. A' })}
+          <ClassGroupFields
+            classLevel={form.classLevel}
+            section={form.section}
+            onChange={({ classLevel, section }) => setForm((f) => ({ ...f, classLevel, section }))}
+          />
           {field('dateOfBirth', 'Date of birth', { type: 'date' })}
           <div className="sm:col-span-3 flex justify-end">
             <button type="submit" className={ru.btnPrimary} disabled={saving}>
@@ -128,23 +180,25 @@ export function RegistrarRecords() {
         className={`${ru.card} flex flex-wrap items-end gap-2`}
         onSubmit={(e) => {
           e.preventDefault();
-          setPage(1);
-          void load();
+          runSearch();
         }}
       >
         <label className={`${ru.label} min-w-[200px] flex-1`}>
           Search
           <input
             className={ru.input}
-            placeholder="Name, admission number or APAAR ID"
+            placeholder="Name, admission number, class like 6-A, or APAAR ID"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
-        <label className={`${ru.label} w-28`}>
-          Class
-          <input className={ru.input} value={classLevel} onChange={(e) => setClassLevel(e.target.value)} />
-        </label>
+        <ClassLevelFilter
+          value={classLevel}
+          onChange={(next) => {
+            setClassLevel(next);
+            setPage(1);
+          }}
+        />
         <label className={`${ru.label} w-40`}>
           Status
           <select
@@ -181,53 +235,95 @@ export function RegistrarRecords() {
         <button type="submit" className={ru.btnSecondary}>
           Search
         </button>
+        <button type="button" className={ru.btnSecondary} onClick={showAll}>
+          Show all students
+        </button>
       </form>
 
       {error && <div className={ru.alertError}>{error}</div>}
 
-      <ul className={ru.list}>
-        {rows.map((s) => (
-          <li key={s._id} className={`${ru.listItem} flex items-center justify-between gap-3`}>
-            <div className="min-w-0">
-              <div className="font-medium text-slate-900 dark:text-slate-100">{fullName(s)}</div>
-              <div className={ru.muted}>
-                Adm {s.admissionNumber}
-                {s.classLevel ? ` · Class ${s.classLevel}${s.section ? `-${s.section}` : ''}` : ''}
-                {s.rollNumber ? ` · Roll ${s.rollNumber}` : ''}
+      {!listed && !loading ? (
+        <p className={ru.empty}>
+          Search for a student, or choose <strong>Show all students</strong> to browse the full list.
+        </p>
+      ) : (
+        <>
+          {accounts.length > 0 && (
+            <section className={ru.card} aria-label="Sign-in accounts">
+              <h3 className={ru.cardTitle}>Sign-in accounts</h3>
+              <p className={`${ru.muted} mt-1`}>These students can log in. They do not have an admission record yet.</p>
+              <ul className={`${ru.list} mt-2`}>
+                {accounts.map((a) => (
+                  <li key={a._id} className={`${ru.listItem} flex items-center justify-between gap-3`}>
+                    <div className="min-w-0">
+                      <div className="font-medium text-gray-900 dark:text-gray-100">
+                        {[a.firstName, a.lastName].filter(Boolean).join(' ')}
+                      </div>
+                      <div className={ru.muted}>
+                        {a.email}
+                        {a.studentProfile?.admissionNumber ? ` · Adm ${a.studentProfile.admissionNumber}` : ''}
+                      </div>
+                    </div>
+                    <Link className={ru.link} to={`/registrar/students/${a._id}`}>
+                      Open
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <ul className={ru.list}>
+            {rows.map((s) => (
+              <li key={s._id} className={`${ru.listItem} flex items-center justify-between gap-3`}>
+                <div className="min-w-0">
+                  <div className="font-medium text-gray-900 dark:text-gray-100">{fullName(s)}</div>
+                  <div className={ru.muted}>
+                    Adm {s.admissionNumber}
+                    {s.classLevel ? ` · Class ${s.classLevel}${s.section ? `-${s.section}` : ''}` : ''}
+                    {s.rollNumber ? ` · Roll ${s.rollNumber}` : ''}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  {!s.userId && <span className={ru.pillWarn}>No login</span>}
+                  <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
+                  <Link className={ru.link} to={`/registrar/records/${s._id}`}>
+                    Open
+                  </Link>
+                </div>
+              </li>
+            ))}
+            {!loading && !rows.length && !accounts.length && (
+              <li className={ru.empty}>
+                {search.trim()
+                  ? `No student matches “${search.trim()}”.`
+                  : 'No student records yet. Use “Add student” to create one.'}
+              </li>
+            )}
+            {loading && <li className={ru.empty}>Loading…</li>}
+          </ul>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between">
+              <span className={ru.muted}>
+                {total} students · page {page} of {totalPages}
+              </span>
+              <div className="flex gap-2">
+                <button type="button" className={ru.btnSecondary} disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className={ru.btnSecondary}
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </button>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-3">
-              {!s.userId && <span className={ru.pillWarn}>No login</span>}
-              <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
-              <Link className={ru.link} to={`/registrar/records/${s._id}`}>
-                Open
-              </Link>
-            </div>
-          </li>
-        ))}
-        {!loading && !rows.length && <li className={ru.empty}>No student records yet. Use “Add student” to create one.</li>}
-        {loading && <li className={ru.empty}>Loading…</li>}
-      </ul>
-
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <span className={ru.muted}>
-            {total} students · page {page} of {totalPages}
-          </span>
-          <div className="flex gap-2">
-            <button type="button" className={ru.btnSecondary} disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              Previous
-            </button>
-            <button
-              type="button"
-              className={ru.btnSecondary}
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+          )}
+        </>
       )}
     </div>
   );

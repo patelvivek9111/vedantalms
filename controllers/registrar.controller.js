@@ -1258,6 +1258,7 @@ exports.getStudentStub = async (req, res) => {
     ]);
 
     const gradeRows = grades || [];
+    const liveGrades = tenantId ? await require('../services/sis/parentApp.service').liveGradesForLogin(tenantId, student._id) : [];
 
     const courseIds = [
       ...enrollments.map((e) => e.lmsCourseId?._id || e.lmsCourseId),
@@ -1299,6 +1300,7 @@ exports.getStudentStub = async (req, res) => {
         enrollments,
         holds,
         grades: gradeRows,
+        liveGrades,
         transcripts,
         audit: {
           system: auditEvents,
@@ -1313,6 +1315,30 @@ exports.getStudentStub = async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/** Same student course grades view the parent app opens, for Office staff. */
+exports.getStudentCourseGrades = async (req, res) => {
+  try {
+    if (!assertCanAccessStudentApi(req, res)) return;
+    const { filter, tenantId } = await buildStudentScopeFilter(req, { _id: req.params.id });
+    const student = await User.findOne(filter).select('firstName lastName').lean();
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student not found' });
+    }
+    if (!tenantId) {
+      return res.status(400).json({ success: false, message: 'Tenant required' });
+    }
+    const data = await require('../services/sis/parentApp.service').courseGradesForLogin(
+      tenantId,
+      student,
+      req.params.courseId
+    );
+    return res.json({ success: true, data });
+  } catch (err) {
+    const status = err.statusCode || err.status || 500;
+    return res.status(status).json({ success: false, message: err.message });
   }
 };
 
@@ -1939,10 +1965,11 @@ exports.fulfillTranscriptRequest = async (req, res) => {
 exports.issueOfficialTranscriptOffice = async (req, res) => {
   try {
     const tenantId = rootAccountIdFromRequest(req);
-    const { studentId, term, year, notes, templateId, requestId } = req.body || {};
+    const { studentId, term, year, notes, templateId, requestId, type } = req.body || {};
     if (!studentId || !term || !year) {
       return res.status(400).json({ success: false, message: 'studentId, term, and year are required' });
     }
+    const kind = type === 'unofficial' ? 'unofficial' : 'official';
     const data = await transcriptOffice.issueWithPdf({
       tenantId,
       studentId,
@@ -1953,6 +1980,7 @@ exports.issueOfficialTranscriptOffice = async (req, res) => {
       ip: req.ip,
       templateId,
       requestId,
+      type: kind,
     });
     return res.status(201).json({
       success: true,
@@ -1964,6 +1992,7 @@ exports.issueOfficialTranscriptOffice = async (req, res) => {
         gpaSummary: data.gpaSummary,
         pdfBase64: data.pdfBase64,
         templateId: data.templateId,
+        type: kind,
       },
     });
   } catch (err) {
@@ -1972,7 +2001,26 @@ exports.issueOfficialTranscriptOffice = async (req, res) => {
       message: err.message,
       code: err.code,
       ineligible: err.ineligible,
+      availableTerms: err.availableTerms,
     });
+  }
+};
+
+/** Term/year pairs for courses this student is on (for the Issue form). */
+exports.listStudentTranscriptTerms = async (req, res) => {
+  try {
+    if (!assertCanAccessStudentApi(req, res)) return;
+    const { filter, tenantId } = await buildStudentScopeFilter(req, { _id: req.params.id });
+    const student = await User.findOne(filter).select('_id rootAccountId').lean();
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student not found' });
+    }
+    const data = await require('../services/transcriptIssuance.service').listStudentCourseTerms(student._id, {
+      rootAccountId: tenantId || student.rootAccountId,
+    });
+    return res.json({ success: true, data });
+  } catch (err) {
+    return res.status(err.statusCode || err.status || 500).json({ success: false, message: err.message });
   }
 };
 

@@ -4,6 +4,8 @@ const Event = require('../models/event.model');
 const Course = require('../models/course.model');
 const Module = require('../models/module.model');
 const Assignment = require('../models/Assignment');
+const classes = require('./sis/classes.service');
+const { expandTimetableSlots } = require('./sis/timetableEvents');
 
 function parseCalendarIds(raw) {
   if (!raw) return [];
@@ -98,19 +100,36 @@ async function loadAssignmentEventsForCourses(courseIds, { start, end } = {}) {
   });
 }
 
+async function loadClassPeriodEvents(user, { start, end } = {}) {
+  const role = permissionRole(user);
+  if (!user?.rootAccountId || (role !== 'student' && role !== 'teacher' && role !== 'teaching_assistant')) return [];
+  const ctx = { tenantId: user.rootAccountId, actorId: user._id, role };
+  const view = role === 'student'
+    ? await classes.studentTimetable(ctx)
+    : await classes.teacherTimetable(ctx, user._id);
+  return expandTimetableSlots({
+    schedule: view.schedule,
+    slots: view.slots,
+    start,
+    end,
+    viewer: role === 'student' ? 'student' : 'teacher',
+  }).map((event) => ({ ...event, calendar: String(user._id) }));
+}
+
 async function buildCalendarFeed(user, { calendarIds = [], start, end } = {}) {
   const resolvedIds = await resolveAuthorizedCalendarIds(user, calendarIds);
   const userId = String(user._id);
   const personalIds = resolvedIds.filter((id) => id === userId);
   const courseIds = resolvedIds.filter((id) => id !== userId);
 
-  const [personalEvents, courseEvents, assignmentEvents] = await Promise.all([
+  const [personalEvents, courseEvents, assignmentEvents, classEvents] = await Promise.all([
     loadCalendarEvents(personalIds, { start, end }),
     loadCalendarEvents(courseIds, { start, end }),
     loadAssignmentEventsForCourses(courseIds, { start, end }),
+    personalIds.length ? loadClassPeriodEvents(user, { start, end }).catch(() => []) : [],
   ]);
 
-  const events = [...personalEvents, ...courseEvents, ...assignmentEvents].map((event) => ({
+  const events = [...personalEvents, ...courseEvents, ...assignmentEvents, ...classEvents].map((event) => ({
     ...event,
     start: event.start instanceof Date ? event.start.toISOString() : event.start,
     end: event.end instanceof Date ? event.end.toISOString() : event.end,
@@ -123,6 +142,7 @@ async function buildCalendarFeed(user, { calendarIds = [], start, end } = {}) {
       personal: personalEvents.length,
       course: courseEvents.length,
       assignments: assignmentEvents.length,
+      classes: classEvents.length,
       total: events.length,
     },
   };

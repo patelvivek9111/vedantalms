@@ -119,10 +119,10 @@ export function RegistrarAdmissions() {
 
   return (
     <div className={ru.page}>
-      <div className={ru.cardHead}>
+      <div className={ru.headerRow}>
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Admissions</h2>
-          <p className={ru.muted}>Enquiries, applications, offers and enrolment for each intake.</p>
+          <h2 className={ru.title}>Admissions</h2>
+          <p className={ru.subtitle}>Enquiries, applications, offers and enrolment for each intake.</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           {cycles.length > 0 && (
@@ -189,15 +189,15 @@ export function RegistrarAdmissions() {
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {seats.map((s) => (
               <div key={`${s.classLevel}-${s.quota}`} className={ru.cardMuted}>
-                <div className="text-sm font-medium text-slate-800 dark:text-slate-100">
+                <div className="text-sm font-medium text-gray-800 dark:text-gray-100">
                   Class {s.classLevel} · {QUOTA_LABELS[s.quota] || s.quota}
                 </div>
-                <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                <div className="mt-1 text-xs text-gray-600 dark:text-gray-400">
                   {s.taken} of {s.capacity} taken · {s.pipeline} in progress
                 </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded bg-slate-200 dark:bg-slate-700">
+                <div className="mt-2 h-1.5 overflow-hidden rounded bg-gray-200 dark:bg-gray-700">
                   <div
-                    className={s.taken >= s.capacity ? 'h-full bg-amber-500' : 'h-full bg-sky-600'}
+                    className={s.taken >= s.capacity ? 'h-full bg-amber-500' : 'h-full bg-blue-600'}
                     style={{ width: `${s.capacity ? Math.min(100, (s.taken / s.capacity) * 100) : 100}%` }}
                   />
                 </div>
@@ -236,7 +236,7 @@ export function RegistrarAdmissions() {
             <button type="submit" className={ru.btnSecondary}>
               Search
             </button>
-            <label className="flex shrink-0 items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300">
+            <label className="flex shrink-0 items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
               <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
               Follow-ups due
             </label>
@@ -245,7 +245,7 @@ export function RegistrarAdmissions() {
             {rows.map((a) => (
               <li key={a._id} className={`${ru.listItem} flex items-center justify-between gap-3`}>
                 <div className="min-w-0">
-                  <div className="font-medium text-slate-900 dark:text-slate-100">{applicantName(a)}</div>
+                  <div className="font-medium text-gray-900 dark:text-gray-100">{applicantName(a)}</div>
                   <div className={ru.muted}>
                     {a.applicationNumber} · Class {a.classLevel} · {QUOTA_LABELS[a.quota] || a.quota}
                     {a.guardian?.phone ? ` · ${a.guardian.phone}` : ''}
@@ -329,13 +329,13 @@ function CycleEditor({ cycle, onSaved, onNew }: { cycle?: Cycle; onSaved: (c: Cy
           Admission number prefix
           <input className={ru.input} value={admPrefix} onChange={(e) => setAdmPrefix(e.target.value)} placeholder="e.g. 2027/" />
         </label>
-        <label className="mt-6 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <label className="mt-6 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
           <input type="checkbox" checked={isOpen} onChange={(e) => setIsOpen(e.target.checked)} />
           Open for enquiries
         </label>
       </div>
       <div className={ru.cardMuted}>
-        <label className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-100">
+        <label className="flex items-center gap-2 text-sm font-medium text-gray-800 dark:text-gray-100">
           <input type="checkbox" checked={publicForm} onChange={(e) => setPublicForm(e.target.checked)} />
           Online application form
         </label>
@@ -348,7 +348,7 @@ function CycleEditor({ cycle, onSaved, onNew }: { cycle?: Cycle; onSaved: (c: Cy
             </label>
             {publicLink ? (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                <code className="break-all rounded bg-white px-2 py-1 dark:bg-slate-900">{publicLink}</code>
+                <code className="break-all rounded bg-white px-2 py-1 dark:bg-gray-900">{publicLink}</code>
                 <button type="button" className={ru.btnGhost} onClick={() => void navigator.clipboard?.writeText(publicLink)}>
                   Copy link
                 </button>

@@ -124,6 +124,28 @@ describe('Student logins', () => {
     expect((await User.findById(u.student.user._id).lean()).studentProfile.admissionNumber).toBe('S-2B');
   });
 
+  it('sends the set-password link to an email the student can open', async () => {
+    const { sendEmail } = require('../../../utils/emailService');
+    sendEmail.mockClear();
+    const rec = (await as(u.admin.token).post('/api/sis/students').send({ firstName: 'Neel', admissionNumber: 'S-10' })).body.data;
+    const school = `neel.school${DOMAIN}`;
+    const res = await as(u.admin.token).post(`/api/sis/students/${rec._id}/login`).send({
+      email: school,
+      notifyEmail: 'neel.home@example.com',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data.notifyEmail).toBe('neel.home@example.com');
+    expect(sendEmail).toHaveBeenCalled();
+    expect(sendEmail.mock.calls[0][0]).toBe('neel.home@example.com');
+    expect(sendEmail.mock.calls[0][2]).toContain(school);
+    const user = await User.findOne({ email: school }).lean();
+    expect(user.personalEmail).toBe('neel.home@example.com');
+
+    const again = await as(u.admin.token).post(`/api/sis/students/${rec._id}/login/resend`).send({ notifyEmail: 'neel.other@example.com' });
+    expect(again.status).toBe(201);
+    expect(sendEmail.mock.calls.at(-1)[0]).toBe('neel.other@example.com');
+  });
+
   it('is office-only', async () => {
     const rec = (await as(u.admin.token).post('/api/sis/students').send({ firstName: 'X', admissionNumber: 'S-9' })).body.data;
     const res = await as(u.teacher.token).post(`/api/sis/students/${rec._id}/login`).send({ email: `x${DOMAIN}` });

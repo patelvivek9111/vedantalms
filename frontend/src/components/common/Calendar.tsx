@@ -572,6 +572,7 @@ const CalendarPage: React.FC = () => {
   const handleSelectEvent = (event: RBCEvent) => {
 
     // Make assignment detection case-insensitive and fallback to event.type
+    if (event.resource?.source === 'timetable') return;
     const type = event.resource?.type || (event as any).type;
     const isAssignment = typeof type === 'string' && type.toLowerCase() === 'assignment';
     const assignmentId = event.resource?._id || (event as any)._id;

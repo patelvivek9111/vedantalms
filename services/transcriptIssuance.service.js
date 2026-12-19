@@ -15,16 +15,26 @@ function semesterMatches(course, term, year) {
 }
 
 /**
- * Build canonical transcript rows from current frozen snapshots (per course).
+ * Build canonical transcript rows from frozen snapshots (per course).
+ * Unofficial transcripts also fill live current marks when nothing is finalized yet.
  */
-async function buildTranscriptHashPayload(studentId, term, year, { rootAccountId } = {}) {
+async function buildTranscriptHashPayload(
+  studentId,
+  term,
+  year,
+  { rootAccountId, includeLiveGrades = false } = {}
+) {
   const courseFilter = withTenantFilter(
     { students: studentId, published: true },
     rootAccountId || undefined
   );
   const courses = await Course.find(courseFilter)
-    .select('_id title catalog semester createdAt rootAccountId')
+    .select('_id title catalog semester createdAt rootAccountId groups gradeScale gradingPeriodSettings')
     .lean();
+
+  const { calculateCourseGradeForStudent } = includeLiveGrades
+    ? require('./gradeCalculation.service')
+    : {};
 
   const rows = [];
   for (const course of courses) {
@@ -37,17 +47,59 @@ async function buildTranscriptHashPayload(studentId, term, year, { rootAccountId
       year
     );
 
+    let finalPercent = snap?.finalPercent ?? null;
+    let letterGrade = snap?.letterGrade ?? null;
+    let gradingPolicyHash = snap?.gradingPolicyHash ?? null;
+    let gradingPolicyVersion = snap?.gradingPolicyVersion ?? null;
+    let gradingEngineVersion = snap?.gradingEngineVersion ?? null;
+    let lifecycleStatus = snap?.lifecycleStatus ?? null;
+    let gradeSource = snap ? 'frozen' : null;
+
+    if (
+      includeLiveGrades &&
+      calculateCourseGradeForStudent &&
+      (finalPercent == null || !letterGrade || !OFFICIAL_LIFECYCLE.has(lifecycleStatus || ''))
+    ) {
+      try {
+        const live = await calculateCourseGradeForStudent(studentId, course, null, null, null, {
+          ignoreFinalizedGuard: true,
+          summaryOnly: true,
+        });
+        if (live) {
+          const livePercent = live.totalPercent ?? live.currentPercent ?? null;
+          const liveLetter = live.finalLetterGrade || live.letterGrade || null;
+          // Empty gradebooks often surface as 0% / F — treat that as "no mark yet" for unofficial.
+          const emptyLive =
+            !live.fromFrozenSnapshot &&
+            (livePercent == null || Number(livePercent) === 0) &&
+            (!liveLetter || liveLetter === 'F');
+          if (!emptyLive) {
+            if (finalPercent == null && livePercent != null) finalPercent = livePercent;
+            if (!letterGrade && liveLetter) letterGrade = liveLetter;
+            if (!gradingPolicyHash) gradingPolicyHash = live.policyHash || null;
+            if (!gradingPolicyVersion) gradingPolicyVersion = live.policyVersion || null;
+            if (!gradingEngineVersion) gradingEngineVersion = live.gradingEngineVersion || null;
+            if (!lifecycleStatus) lifecycleStatus = live.lifecycleStatus || 'CURRENT';
+            gradeSource = snap ? 'frozen+live' : 'live';
+          }
+        }
+      } catch {
+        /* keep snapshot / empty row */
+      }
+    }
+
     rows.push({
       courseId: String(course._id),
       courseCode: course.catalog?.courseCode || '',
       title: course.title || '',
       creditHours: course.catalog?.creditHours ?? course.catalog?.credits ?? null,
-      finalPercent: snap?.finalPercent ?? null,
-      letterGrade: snap?.letterGrade ?? null,
-      gradingPolicyHash: snap?.gradingPolicyHash ?? null,
-      gradingPolicyVersion: snap?.gradingPolicyVersion ?? null,
-      gradingEngineVersion: snap?.gradingEngineVersion ?? null,
-      lifecycleStatus: snap?.lifecycleStatus ?? null,
+      finalPercent,
+      letterGrade,
+      gradingPolicyHash,
+      gradingPolicyVersion,
+      gradingEngineVersion,
+      lifecycleStatus,
+      gradeSource,
     });
   }
 
@@ -61,16 +113,43 @@ async function buildTranscriptHashPayload(studentId, term, year, { rootAccountId
   };
 }
 
+/** Distinct term/year pairs for published courses this student is on. */
+async function listStudentCourseTerms(studentId, { rootAccountId } = {}) {
+  const courseFilter = withTenantFilter(
+    { students: studentId, published: true },
+    rootAccountId || undefined
+  );
+  const courses = await Course.find(courseFilter).select('semester createdAt').lean();
+  const byKey = new Map();
+  for (const course of courses) {
+    const sem = getSemesterFromCourse(course);
+    const key = `${sem.term}|${sem.year}`;
+    if (!byKey.has(key)) byKey.set(key, { term: sem.term, year: Number(sem.year) });
+  }
+  return [...byKey.values()].sort((a, b) => {
+    if (a.year !== b.year) return b.year - a.year;
+    return String(a.term).localeCompare(String(b.term));
+  });
+}
+
 /**
- * Official transcripts may only include FINALIZED/AMENDED frozen rows.
+ * Transcripts need at least one course for the term.
+ * Official ones may only include FINALIZED/AMENDED frozen rows; unofficial can use current snapshots.
  */
-function assertOfficialEligible(payload) {
+function assertOfficialEligible(payload, { availableTerms, requireFinalized = true } = {}) {
   if (!payload?.courses?.length) {
-    const err = new Error('No courses found for this student/term to issue an official transcript');
+    const hint =
+      availableTerms?.length > 0
+        ? ` Available terms for this student: ${availableTerms.map((t) => `${t.term} ${t.year}`).join(', ')}.`
+        : '';
+    const err = new Error(`No courses found for this student/term to issue a transcript.${hint}`);
     err.statusCode = 400;
     err.code = 'NO_COURSES';
+    err.availableTerms = availableTerms || [];
     throw err;
   }
+
+  if (!requireFinalized) return;
 
   const ineligible = payload.courses.filter(
     (c) => !c.lifecycleStatus || !OFFICIAL_LIFECYCLE.has(c.lifecycleStatus)
@@ -79,7 +158,7 @@ function assertOfficialEligible(payload) {
     const err = new Error(
       `Official transcript requires FINALIZED/AMENDED grades. Ineligible courses: ${ineligible
         .map((c) => `${c.courseCode || c.courseId}(${c.lifecycleStatus || 'NONE'})`)
-        .join(', ')}`
+        .join(', ')}. Choose Unofficial to issue without finalized grades.`
     );
     err.statusCode = 400;
     err.code = 'NOT_FINALIZED';
@@ -106,7 +185,9 @@ async function issueOfficialTranscript({
   ip,
   templateId,
   requestId,
+  /** @deprecated use `type: 'unofficial'` instead */
   skipOfficialGuard = false,
+  type = 'official',
 }) {
   const student = await User.findById(studentId)
     .select('rootAccountId accountId firstName lastName email studentProfile')
@@ -131,10 +212,17 @@ async function issueOfficialTranscript({
     }
   }
 
-  const payload = await buildTranscriptHashPayload(studentId, term, year, { rootAccountId });
-  if (!skipOfficialGuard) {
-    assertOfficialEligible(payload);
-  }
+  const kind = skipOfficialGuard ? 'unofficial' : type === 'unofficial' ? 'unofficial' : 'official';
+  const payload = await buildTranscriptHashPayload(studentId, term, year, {
+    rootAccountId,
+    includeLiveGrades: kind === 'unofficial',
+  });
+  const availableTerms =
+    payload.courses?.length > 0 ? undefined : await listStudentCourseTerms(studentId, { rootAccountId });
+  assertOfficialEligible(payload, {
+    availableTerms,
+    requireFinalized: kind === 'official',
+  });
 
   // Hash payload stays stable: only fields used historically for hashing
   const hashPayload = {
@@ -174,15 +262,15 @@ async function issueOfficialTranscript({
   try {
     const institutionalNotification = require('./institutionalNotification.service');
     await institutionalNotification.notifyUser(studentId, 'transcript_ready', {
-      message: `Your official transcript for ${term} ${year} is ready.`,
+      message: `Your ${kind} transcript for ${term} ${year} is ready.`,
       link: `/reports/transcript?term=${encodeURIComponent(term)}&year=${year}`,
-      metadata: { transcriptHash, verifyUrl, term, year: Number(year) },
+      metadata: { transcriptHash, verifyUrl, term, year: Number(year), type: kind },
     });
   } catch {
     /* non-blocking */
   }
 
-  return { log: log.toObject(), transcriptHash, payload, verifyUrl, student };
+  return { log: log.toObject(), transcriptHash, payload, verifyUrl, student, type: kind };
 }
 
 async function listIssuanceHistory(studentId, term, year, { limit = 20, rootAccountId } = {}) {
@@ -256,6 +344,7 @@ async function verifyByHash(transcriptHash) {
 module.exports = {
   OFFICIAL_LIFECYCLE,
   buildTranscriptHashPayload,
+  listStudentCourseTerms,
   assertOfficialEligible,
   issueOfficialTranscript,
   listIssuanceHistory,

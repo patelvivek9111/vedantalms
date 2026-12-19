@@ -182,6 +182,9 @@ const CourseDetail: React.FC = () => {
     user?.role === 'teaching_assistant' &&
     Array.isArray(course?.teachingAssistants) &&
     course.teachingAssistants.some((ta: unknown) => normalizeMongoIdRef(ta) === normalizeMongoIdRef(user?._id));
+  // Matches backend canViewCourseGrades for non-students (Office → Gradebook).
+  const canViewStaffGradebook =
+    isAdmin || isInstitutionalDiscussionStaff || isInstructor || isCourseTeachingAssistant;
   const discussionStaffAccess = Boolean(
     isAdmin || isInstitutionalDiscussionStaff || isInstructor || isCourseTeachingAssistant
   );
@@ -726,11 +729,12 @@ const CourseDetail: React.FC = () => {
     setStudentGradeSummaryReady,
   });
 
-  // Fetch paginated gradebook data for instructors/admins.
+  // Fetch paginated gradebook data for instructors/admins/office staff.
   const { pagination: gradebookPagination, cellMeta: gradebookCellMeta } = usePaginatedGradebook({
     activeSection,
     isInstructor,
     isAdmin,
+    canViewGradebook: canViewStaffGradebook,
     courseId: id,
     refresh: gradebookRefresh,
     gradingPeriodId: gradingPeriodParam,

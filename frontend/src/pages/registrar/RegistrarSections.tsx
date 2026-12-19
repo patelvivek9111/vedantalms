@@ -389,75 +389,61 @@ export function RegistrarSections() {
   };
 
   const methodLabel = (m?: string) => m || 'open';
+  const statusLabel = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   return (
     <div className={`${ru.page} max-w-5xl`}>
-      <p className={ru.muted}>
-        {isSchool
-          ? 'Manage class sections for each term and link them to teacher LMS courses.'
-          : (
-            <>
-              Manage catalog offerings, term sections, and cross-lists. See{' '}
-              <code className="text-xs">docs/registrar/CROSS_LIST_GRADEBOOKS.md</code> for shared vs split
-              gradebook rules (remount never merges history).
-            </>
-          )}
-      </p>
+      <div>
+        <h2 className={ru.title}>Sections</h2>
+        <p className={ru.subtitle}>
+          {isSchool
+            ? 'Term sections linked to teacher LMS courses for each class offering.'
+            : 'Catalog offerings, term sections, and cross-lists. Shared cross-lists remount content; they never merge grade history.'}
+        </p>
+      </div>
 
       {tabs.length > 1 && (
-      <div className={ru.tabRow}>
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={tab === t.id ? ru.tabActive : ru.tab}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      )}
-
-      {error && (
-        <div className={ru.alertError}>{error}</div>
-      )}
-      {message && (
-        <div className={ru.alertOk}>
-          {message}
+        <div className={ru.tabRow} role="tablist" aria-label="Sections areas">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={tab === t.id ? ru.tabActive : ru.tab}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       )}
 
+      {error && <div className={ru.alertError}>{error}</div>}
+      {message && <div className={ru.alertOk}>{message}</div>}
+
       {tab === 'sections' && (
-        <section className="space-y-3">
-          <div className="flex flex-wrap gap-3 items-end">
-            <label className="text-sm">
+        <section className="space-y-4">
+          <div className={`${ru.card} flex flex-wrap items-end gap-3`}>
+            <label className={`${ru.label} min-w-[12rem] flex-1`}>
               Term
-              <select
-                className={ru.input}
-                value={termId}
-                onChange={(e) => setTermId(e.target.value)}
-              >
-                <option value="">All</option>
+              <select className={ru.select} value={termId} onChange={(e) => setTermId(e.target.value)} aria-label="Term">
+                <option value="">All terms</option>
                 {terms.map((t) => (
                   <option key={t._id} value={t._id}>
-                    {t.name} ({t.code})
+                    {t.name}
                   </option>
                 ))}
               </select>
             </label>
-            <label className="text-sm">
+            <label className={`${ru.label} w-40`}>
               Status
-              <select
-                className={ru.input}
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
+              <select className={ru.select} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
                 <option value="all">All</option>
-                <option value="planned">planned</option>
-                <option value="published">published</option>
-                <option value="concluded">concluded</option>
-                <option value="cancelled">cancelled</option>
+                <option value="planned">Planned</option>
+                <option value="published">Published</option>
+                <option value="concluded">Concluded</option>
+                <option value="cancelled">Cancelled</option>
               </select>
             </label>
             <button type="button" className={ru.btnSecondary} onClick={() => void loadSections()}>
@@ -466,218 +452,175 @@ export function RegistrarSections() {
           </div>
 
           {mixedOfferingBanners.map((o) => (
-            <div
-              key={o.code}
-              className={`${ru.alertInfo} text-sm`}
-            >
-              Offering <strong>{o.code}</strong> {o.title}: mixed linked/unlinked ({o.linked}/{o.total}{' '}
-              linked). Create content courses for unlinked sections before term finalize.
+            <div key={o.code} className={ru.alertInfo}>
+              <strong>{o.code}</strong> {o.title}: {o.linked}/{o.total} sections have an LMS course. Link the rest before you finalize the term.
             </div>
           ))}
 
-          <ul className={ru.list}>
-            {sections.map((s) => {
-              const linked = s.contentLinked ?? Boolean(s.lmsCourseId);
-              const mode = s.crossListMode;
-              const expanded = expandedId === s._id;
-              return (
-                <li key={s._id} className="px-3 py-2 space-y-2">
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <div className="space-y-1">
-                      <div>
-                        <strong>{s.offeringId?.courseCode || '—'}</strong> §{s.sectionNumber} ·{' '}
-                        {s.status}
-                      </div>
-                      <div className="flex flex-wrap gap-1 text-xs">
-                        <span
-                          className={`rounded px-1.5 py-0.5 ${
-                            linked
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
-                              : 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100'
-                          }`}
-                        >
-                          {linked ? 'Linked' : 'Unlinked'}
-                        </span>
-                        {mode && (
-                          <span className={ru.pill}>
-                            {mode} cross-list
+          {!sections.length ? (
+            <div className={`${ru.card} ${ru.empty}`}>No sections for this filter.</div>
+          ) : (
+            <ul className="space-y-3">
+              {sections.map((s) => {
+                const linked = s.contentLinked ?? Boolean(s.lmsCourseId);
+                const mode = s.crossListMode;
+                const expanded = expandedId === s._id;
+                const instructor = s.instructorId
+                  ? `${s.instructorId.firstName || ''} ${s.instructorId.lastName || ''}`.trim()
+                  : '';
+                const title = s.offeringId?.title || s.lmsCourseId?.title || 'Untitled offering';
+                return (
+                  <li key={s._id} className={`${ru.card} space-y-3`}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-50">
+                            {s.offeringId?.courseCode || '—'}
+                            <span className="font-medium text-gray-500"> · §{s.sectionNumber}</span>
+                          </h3>
+                          <span className={s.status === 'published' ? ru.pillOk : s.status === 'planned' ? ru.pillWarn : ru.pill}>
+                            {statusLabel(s.status)}
                           </span>
-                        )}
-                        {s.publishMismatch === 'section_published_content_draft' && (
-                          <span className="rounded bg-orange-100 text-orange-900 px-1.5 py-0.5">
-                            Section published · content draft
-                          </span>
-                        )}
-                        {s.publishMismatch === 'content_published_section_not' && (
-                          <span className="rounded bg-orange-100 text-orange-900 px-1.5 py-0.5">
-                            Content published · section not
-                          </span>
-                        )}
-                        {typeof s.enrolledCount === 'number' && (
-                          <span className="rounded bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5">
-                            roster {s.enrolledCount}
-                            {s.maxEnrollment != null ? `/${s.maxEnrollment}` : ''}
-                          </span>
-                        )}
-                        {typeof s.waitlistCount === 'number' && s.waitlistCount > 0 && (
-                          <span className="rounded bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5">
-                            waitlist {s.waitlistCount}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <span className="flex flex-wrap gap-2 items-start">
-                      {s.openCourseUrl && (
-                        <Link className={ru.link} to={s.openCourseUrl}>
-                          Open course
-                        </Link>
-                      )}
-                      {s.openGradebookUrl && (
-                        <Link className={ru.link} to={s.openGradebookUrl}>
-                          Gradebook
-                        </Link>
-                      )}
-                      {s.archiveCourseUrl && (
-                        <Link className={ru.link} to={s.archiveCourseUrl}>
-                          Archive gradebook
-                        </Link>
-                      )}
-                      {!linked && (
-                        <button
-                          type="button"
-                          className={ru.link}
-                          disabled={busy}
-                          onClick={() => void linkContent(s._id)}
-                        >
-                          Create content
-                        </button>
-                      )}
-                      {s.status !== 'published' && (
-                        <button
-                          type="button"
-                          className={ru.link}
-                          onClick={() => void patchSection(s._id, { publish: true })}
-                        >
-                          Publish
-                        </button>
-                      )}
-                      {s.status === 'published' && (
-                        <button
-                          type="button"
-                          className={ru.link}
-                          onClick={() => void patchSection(s._id, { conclude: true })}
-                        >
-                          Conclude
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className={ru.link}
-                        onClick={() => void exportRoster(s._id, s.sectionNumber)}
-                      >
-                        Roster CSV
-                      </button>
-                      <button
-                        type="button"
-                        className={ru.link}
-                        onClick={() => {
-                          const next = expanded ? '' : s._id;
-                          setExpandedId(next);
-                          if (next) void loadWaitlist(s);
-                          else setWaitlist([]);
-                        }}
-                      >
-                        {expanded ? 'Hide' : 'Details'}
-                      </button>
-                    </span>
-                  </div>
-                  <div className="text-xs text-gray-500">
-                    {s.offeringId?.title || s.lmsCourseId?.title || '—'} · instructor{' '}
-                    {s.instructorId
-                      ? `${s.instructorId.firstName || ''} ${s.instructorId.lastName || ''}`.trim()
-                      : '—'}
-                  </div>
-                  {expanded && (
-                    <div className={`${ru.cardMuted} space-y-3`}>
-                      <label className="block text-sm max-w-xs">
-                        Enrollment method
-                        <select
-                          className={ru.input}
-                          value={methodLabel(s.enrollmentMethod)}
-                          onChange={(e) =>
-                            void patchSection(s._id, { enrollmentMethod: e.target.value })
-                          }
-                        >
-                          <option value="open">open</option>
-                          <option value="approval">approval</option>
-                          <option value="registrar_only">registrar_only</option>
-                          <option value="sis_only">sis_only</option>
-                        </select>
-                      </label>
-                      <p className="text-xs text-gray-600 dark:text-gray-400">
-                        {METHOD_HELP[methodLabel(s.enrollmentMethod)]}
-                      </p>
-                      {(methodLabel(s.enrollmentMethod) === 'sis_only' ||
-                        methodLabel(s.enrollmentMethod) === 'registrar_only') && (
-                        <p className="text-xs text-amber-800 dark:text-amber-200">
-                          Catalog self-join will not fill this section. Use registrar promote / SIS for seats.
+                        </div>
+                        <p className="text-sm text-gray-600 dark:text-gray-300">{title}</p>
+                        <p className={ru.muted}>
+                          {instructor ? `Instructor ${instructor}` : 'No instructor assigned'}
+                          {typeof s.enrolledCount === 'number'
+                            ? ` · Roster ${s.enrolledCount}${s.maxEnrollment != null ? ` / ${s.maxEnrollment}` : ''}`
+                            : ''}
+                          {typeof s.waitlistCount === 'number' && s.waitlistCount > 0 ? ` · Waitlist ${s.waitlistCount}` : ''}
                         </p>
-                      )}
-                      <div>
-                        <h4 className="font-medium mb-1">Waitlist</h4>
-                        {!linked ? (
-                          <p className="text-xs text-gray-500">Link content course to manage waitlist.</p>
-                        ) : (
-                          <ul className="divide-y border rounded text-xs">
-                            {waitlist.map((w, i) => {
-                              const st =
-                                typeof w.student === 'object' && w.student ? w.student : null;
-                              const sid = st?._id || (typeof w.student === 'string' ? w.student : '');
-                              return (
-                                <li key={i} className="px-2 py-1.5 flex justify-between gap-2">
-                                  <span>
-                                    {st
-                                      ? `${st.firstName || ''} ${st.lastName || ''}`.trim() ||
-                                        st.email
-                                      : sid || 'Student'}{' '}
-                                    {w.position != null ? `· #${w.position}` : ''}
-                                  </span>
-                                  {sid && (
-                                    <button
-                                      type="button"
-                                      className={ru.link}
-                                      disabled={busy}
-                                      onClick={() => void promoteWaitlist(s._id, sid)}
-                                    >
-                                      Promote
-                                    </button>
-                                  )}
-                                </li>
-                              );
-                            })}
-                            {!waitlist.length && (
-                              <li className="px-2 py-2 text-gray-500">Waitlist empty.</li>
-                            )}
-                          </ul>
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          <span className={linked ? ru.pillOk : ru.pillWarn}>{linked ? 'LMS linked' : 'Needs LMS course'}</span>
+                          {mode && <span className={ru.pill}>{mode} cross-list</span>}
+                          {s.publishMismatch === 'section_published_content_draft' && (
+                            <span className={ru.pillWarn}>Section live · course still draft</span>
+                          )}
+                          {s.publishMismatch === 'content_published_section_not' && (
+                            <span className={ru.pillWarn}>Course live · section not published</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {s.openCourseUrl && (
+                          <Link className={ru.btnPrimary} to={s.openCourseUrl}>
+                            Open course
+                          </Link>
                         )}
-                        {linked && waitlist.length > 0 && (
-                          <button
-                            type="button"
-                            className={`mt-2 ${ru.link} text-xs`}
-                            disabled={busy}
-                            onClick={() => void promoteWaitlist(s._id)}
-                          >
-                            Promote next
+                        {!linked && (
+                          <button type="button" className={ru.btnPrimary} disabled={busy} onClick={() => void linkContent(s._id)}>
+                            Create LMS course
                           </button>
                         )}
+                        {s.status !== 'published' ? (
+                          <button type="button" className={ru.btnSecondary} onClick={() => void patchSection(s._id, { publish: true })}>
+                            Publish
+                          </button>
+                        ) : (
+                          <button type="button" className={ru.btnSecondary} onClick={() => void patchSection(s._id, { conclude: true })}>
+                            Conclude
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={ru.btnGhost}
+                          onClick={() => {
+                            const next = expanded ? '' : s._id;
+                            setExpandedId(next);
+                            if (next) void loadWaitlist(s);
+                            else setWaitlist([]);
+                          }}
+                        >
+                          {expanded ? 'Hide details' : 'Details'}
+                        </button>
                       </div>
                     </div>
-                  )}
-                </li>
-              );
-            })}
-            {!sections.length && <li className={ru.empty}>No sections for this filter.</li>}
-          </ul>
+
+                    {(s.openGradebookUrl || s.archiveCourseUrl) && (
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-gray-100 pt-2 text-sm dark:border-gray-700">
+                        {s.openGradebookUrl && (
+                          <Link className={ru.link} to={s.openGradebookUrl}>
+                            Gradebook
+                          </Link>
+                        )}
+                        {s.archiveCourseUrl && (
+                          <Link className={ru.link} to={s.archiveCourseUrl}>
+                            Archive gradebook
+                          </Link>
+                        )}
+                        <button type="button" className={ru.link} onClick={() => void exportRoster(s._id, s.sectionNumber)}>
+                          Download roster CSV
+                        </button>
+                      </div>
+                    )}
+                    {!s.openGradebookUrl && !s.archiveCourseUrl && (
+                      <div className="border-t border-gray-100 pt-2 dark:border-gray-700">
+                        <button type="button" className={ru.link} onClick={() => void exportRoster(s._id, s.sectionNumber)}>
+                          Download roster CSV
+                        </button>
+                      </div>
+                    )}
+
+                    {expanded && (
+                      <div className={`${ru.cardMuted} space-y-3`}>
+                        <label className={`${ru.label} max-w-xs`}>
+                          Enrollment method
+                          <select
+                            className={ru.select}
+                            value={methodLabel(s.enrollmentMethod)}
+                            onChange={(e) => void patchSection(s._id, { enrollmentMethod: e.target.value })}
+                          >
+                            <option value="open">Open (catalog self-enroll)</option>
+                            <option value="approval">Approval required</option>
+                            <option value="registrar_only">Office only</option>
+                            <option value="sis_only">SIS only</option>
+                          </select>
+                        </label>
+                        <p className={ru.muted}>{METHOD_HELP[methodLabel(s.enrollmentMethod)]}</p>
+                        {(methodLabel(s.enrollmentMethod) === 'sis_only' || methodLabel(s.enrollmentMethod) === 'registrar_only') && (
+                          <p className="text-sm text-amber-800 dark:text-amber-200">
+                            Students cannot join from the catalog. Use Office promote or SIS for seats.
+                          </p>
+                        )}
+                        <div>
+                          <h4 className={ru.cardTitle}>Waitlist</h4>
+                          {!linked ? (
+                            <p className={`${ru.muted} mt-1`}>Create an LMS course first to manage the waitlist.</p>
+                          ) : (
+                            <ul className={`${ru.list} mt-2`}>
+                              {waitlist.map((w, i) => {
+                                const st = typeof w.student === 'object' && w.student ? w.student : null;
+                                const sid = st?._id || (typeof w.student === 'string' ? w.student : '');
+                                return (
+                                  <li key={i} className={`${ru.listItem} flex justify-between gap-2`}>
+                                    <span>
+                                      {st ? `${st.firstName || ''} ${st.lastName || ''}`.trim() || st.email : sid || 'Student'}
+                                      {w.position != null ? ` · #${w.position}` : ''}
+                                    </span>
+                                    {sid && (
+                                      <button type="button" className={ru.link} disabled={busy} onClick={() => void promoteWaitlist(s._id, sid)}>
+                                        Promote
+                                      </button>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                              {!waitlist.length && <li className={ru.empty}>Waitlist empty.</li>}
+                            </ul>
+                          )}
+                          {linked && waitlist.length > 0 && (
+                            <button type="button" className={`${ru.btnSecondary} mt-2`} disabled={busy} onClick={() => void promoteWaitlist(s._id)}>
+                              Promote next
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       )}
 

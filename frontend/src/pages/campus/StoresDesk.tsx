@@ -97,7 +97,7 @@ function Stock() {
       </div>
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-xs uppercase text-slate-500">
+          <tr className="text-left text-xs uppercase text-gray-500">
             <th className="py-1">Item</th>
             <th>In stock</th>
             <th>Reorder at</th>
@@ -106,14 +106,14 @@ function Stock() {
         </thead>
         <tbody>
           {rows.map((it) => (
-            <tr key={it._id} className="border-t border-slate-100 dark:border-slate-800">
+            <tr key={it._id} className="border-t border-gray-100 dark:border-gray-800">
               <td className="py-1">{it.name}</td>
               <td className={it.stock <= it.reorderLevel ? 'font-semibold text-red-700' : ''}>
                 {it.stock} {it.unit}
               </td>
               <td>{it.reorderLevel}</td>
               <td className="space-x-1 text-right">
-                <input aria-label={`Quantity for ${it.name}`} className="w-16 rounded border border-slate-300 px-1" inputMode="numeric" value={qty[it._id] || ''} onChange={(e) => setQty({ ...qty, [it._id]: e.target.value })} />
+                <input aria-label={`Quantity for ${it.name}`} className="w-16 rounded border border-gray-300 px-1" inputMode="numeric" value={qty[it._id] || ''} onChange={(e) => setQty({ ...qty, [it._id]: e.target.value })} />
                 <button type="button" className={ru.cardAction} onClick={() => move(it, 'issued')}>
                   Issue
                 </button>
@@ -225,12 +225,12 @@ function Assets() {
           </div>
           {data && (
             <>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-gray-600">
                 {data.count} assets in use or in store, bought for {rupees(data.totalCost)}
               </p>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs uppercase text-slate-500">
+                  <tr className="text-left text-xs uppercase text-gray-500">
                     <th className="py-1">Tag</th>
                     <th>Asset</th>
                     <th>Where</th>
@@ -241,7 +241,7 @@ function Assets() {
                 </thead>
                 <tbody>
                   {data.rows.map((a) => (
-                    <tr key={a._id} className={`border-t border-slate-100 dark:border-slate-800 ${a.status === 'disposed' ? 'text-slate-400' : ''}`}>
+                    <tr key={a._id} className={`border-t border-gray-100 dark:border-gray-800 ${a.status === 'disposed' ? 'text-gray-400' : ''}`}>
                       <td className="py-1 font-mono text-xs">{a.tag}</td>
                       <td>{a.name}</td>
                       <td>{[a.location, a.assignedTo].filter(Boolean).join(' · ')}</td>
@@ -365,16 +365,16 @@ export function PurchaseRequests({ office = false }: { office?: boolean }) {
         </div>
       )}
       {rows.length === 0 ? (
-        <p className="text-sm text-slate-500">No requests.</p>
+        <p className="text-sm text-gray-500">No requests.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
           {rows.map((r) => (
             <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <div>
                 <p>
-                  <span className="font-mono text-xs text-slate-500">{r.number}</span> <strong>{r.title}</strong> · {rupees(r.total)}
+                  <span className="font-mono text-xs text-gray-500">{r.number}</span> <strong>{r.title}</strong> · {rupees(r.total)}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-gray-500">
                   {PR_STATUS[r.status]} · asked by {r.requestedByName} on {day(r.createdAt)}
                   {r.decidedByName ? ` · decided by ${r.decidedByName}` : ''}
                   {r.decisionNote ? ` · ${r.decisionNote}` : ''}

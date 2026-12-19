@@ -118,6 +118,31 @@ afterAll(async () => {
     expect(JSON.stringify(stored)).not.toContain('12345678');
   });
 
+  it('finds a student by full name, one name, admission number or APAAR ID', async () => {
+    await as(tokens.office).post('/api/sis/students').send(newStudent({
+      middleName: 'K.', ids: { apaarId: '123456789012' },
+    }));
+    await as(tokens.office).post('/api/sis/students').send(newStudent({
+      admissionNumber: 'ADM-002', firstName: 'Ben', lastName: 'Shah',
+    }));
+
+    const full = await as(tokens.office).get('/api/sis/students').query({ search: 'Asha Rao' });
+    expect(full.status).toBe(200);
+    expect(full.body.data.map((s) => s.firstName)).toEqual(['Asha']);
+
+    const last = await as(tokens.office).get('/api/sis/students').query({ search: 'Shah' });
+    expect(last.body.data.map((s) => s.firstName)).toEqual(['Ben']);
+
+    const admission = await as(tokens.office).get('/api/sis/students').query({ search: 'ADM-001' });
+    expect(admission.body.data.map((s) => s.firstName)).toEqual(['Asha']);
+
+    const apaar = await as(tokens.office).get('/api/sis/students').query({ search: '123456789012' });
+    expect(apaar.body.data.map((s) => s.firstName)).toEqual(['Asha']);
+
+    const miss = await as(tokens.office).get('/api/sis/students').query({ search: 'Nobody' });
+    expect(miss.body.data).toEqual([]);
+  });
+
   it('rejects a duplicate admission number and a bad APAAR ID', async () => {
     expect((await as(tokens.office).post('/api/sis/students').send(newStudent())).status).toBe(201);
     const dup = await as(tokens.office).post('/api/sis/students').send(newStudent({ firstName: 'Other' }));

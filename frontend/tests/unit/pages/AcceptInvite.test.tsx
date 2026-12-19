@@ -17,6 +17,12 @@ vi.mock('@/contexts/TenantContext', () => ({
   }),
 }));
 
+const login = vi.hoisted(() => vi.fn());
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: null, login }),
+}));
+
 import api from '@/services/api';
 
 const mockedApi = api as unknown as {

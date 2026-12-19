@@ -49,7 +49,8 @@ export const CONCERN_AREA_TEXT: Record<string, string> = {
 };
 export const OUTCOME_TEXT: Record<string, string> = { back_to_class: 'Back to class', rested: 'Rested in sick room', sent_home: 'Sent home', hospital: 'Taken to hospital' };
 
-export type MiniStudent = { _id: string; firstName: string; lastName?: string; admissionNumber: string; classLevel?: string; section?: string };
+export type MiniStudent = { _id: string; firstName: string; lastName?: string; admissionNumber: string; classLevel?: string; section?: string; rollNumber?: string };
+export type PickerClass = { _id: string; label: string; classLevel?: string; section?: string; academicYear?: string };
 export type Incident = {
   _id: string;
   kind: 'concern' | 'merit';
@@ -108,6 +109,8 @@ const b = '/api/sis/welfare';
 export const welfareApi = {
   me: () => registrarGet<{ data: Access }>(`${b}/me`),
   findStudents: (q: string) => registrarGet<{ data: MiniStudent[] }>(`${b}/students`, { q }),
+  pickerClasses: () => registrarGet<{ data: PickerClass[] }>(`${b}/classes`),
+  classStudents: (classGroupId: string) => registrarGet<{ data: MiniStudent[] }>(`${b}/classes/${classGroupId}/students`),
   staff: () => registrarGet<{ data: WelfareStaff }>(`${b}/staff`),
   saveStaff: async (body: { counsellorIds?: string[]; nurseIds?: string[]; librarianIds?: string[]; wardenIds?: string[] }) => (await axios.put(registrarUrl(`${b}/staff`), body, { headers: registrarAuthHeaders() })).data as { data: WelfareStaff },
   incidents: (params: { status?: string; kind?: string; studentId?: string } = {}) => registrarGet<{ data: Incident[] }>(`${b}/incidents`, params),

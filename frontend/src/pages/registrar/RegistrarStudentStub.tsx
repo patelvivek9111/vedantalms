@@ -1,8 +1,88 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
+import StudentCourseGradesPanel from '../../components/grades/StudentCourseGradesPanel';
 import { registrarGet, registrarPatch, registrarPost, downloadPdfBase64 } from './registrarApi';
 import { ru } from './registrarUi';
+import { currentAcademicYear, timetableApi } from './timetableApi';
+
+const INDIAN_STATES = [
+  'Andaman and Nicobar Islands',
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chandigarh',
+  'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jammu and Kashmir',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Ladakh',
+  'Lakshadweep',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Puducherry',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+];
+
+function yearsAround(y: string) {
+  const a = Number(y.slice(0, 4));
+  return [a - 1, a, a + 1].map((n) => `${n}-${String((n + 1) % 100).padStart(2, '0')}`);
+}
+
+function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+  emptyLabel = '— None —',
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  emptyLabel?: string;
+}) {
+  const known = options.some((o) => o.value === value);
+  return (
+    <label className={ru.label}>
+      {label}
+      <select className={ru.select} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{emptyLabel}</option>
+        {value && !known && (
+          <option value={value}>
+            {value} (not in list — pick a standard value)
+          </option>
+        )}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 type Tab = 'profile' | 'enrollments' | 'grades' | 'transcripts' | 'holds' | 'audit' | 'documents';
 
@@ -60,6 +140,13 @@ type Student360 = {
     lifecycleStatus?: string;
     course?: { title?: string; catalog?: { courseCode?: string } };
   }[];
+  liveGrades?: {
+    courseId: string;
+    title: string;
+    code?: string;
+    teacherName?: string;
+    items: { _id: string; title: string; score: number | null; total: number | null }[];
+  }[];
   transcripts: {
     _id: string;
     term: string;
@@ -107,10 +194,15 @@ export function RegistrarStudent360() {
   const tab = (params.get('tab') as Tab) || 'profile';
   const [data, setData] = useState<Student360 | null>(null);
   const [programs, setPrograms] = useState<Program[]>([]);
+  const [batchOptions, setBatchOptions] = useState<string[]>(() => yearsAround(currentAcademicYear()));
+  const [classLevels, setClassLevels] = useState<string[]>([]);
+  const [sections, setSections] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  /** Course opened for the same My Grades view parents use. */
+  const [openCourseId, setOpenCourseId] = useState('');
   const [form, setForm] = useState({
     studentId: '',
     admissionNumber: '',
@@ -139,6 +231,13 @@ export function RegistrarStudent360() {
     setParams(next, { replace: true });
   };
 
+  const loadOpenCourseGrades = useCallback(() => {
+    if (!studentId || !openCourseId) {
+      return Promise.reject(new Error('Choose a course'));
+    }
+    return registrarGet(`/api/registrar/students/${studentId}/courses/${openCourseId}/grades`);
+  }, [studentId, openCourseId]);
+
   const load = useCallback(async () => {
     if (!studentId) return;
     setLoading(true);
@@ -149,6 +248,7 @@ export function RegistrarStudent360() {
         registrarGet<{ data: Program[] }>('/api/registrar/programs'),
       ]);
       setData(res.data);
+      setOpenCourseId('');
       setPrograms(progRes.data || []);
       const p = res.data?.student?.studentProfile || {};
       const programId =
@@ -181,6 +281,27 @@ export function RegistrarStudent360() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const year = currentAcademicYear();
+    timetableApi
+      .classes(year)
+      .then((r) => {
+        const rows = r.data || [];
+        const years = new Set<string>(yearsAround(year));
+        const levels = new Set<string>();
+        const secs = new Set<string>();
+        for (const c of rows) {
+          if (c.academicYear) years.add(String(c.academicYear));
+          if (c.classLevel) levels.add(String(c.classLevel));
+          if (c.section) secs.add(String(c.section));
+        }
+        setBatchOptions([...years].sort());
+        setClassLevels([...levels].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
+        setSections([...secs].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
+      })
+      .catch(() => undefined);
+  }, []);
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -320,19 +441,13 @@ export function RegistrarStudent360() {
 
       {tab === 'profile' && (
         <form onSubmit={saveProfile} className="grid gap-3 sm:grid-cols-2 text-sm max-w-3xl">
+          <p className={`${ru.muted} sm:col-span-2`}>
+            Batch, class and section come from Timetable classes so they match Student records and attendance. Program comes from Classes → Programs.
+          </p>
           {(
             [
               ['studentId', 'Student ID'],
               ['admissionNumber', 'Admission number'],
-              ['batch', 'Batch'],
-              ['currentYear', 'Current year'],
-              ['division', 'Division'],
-              ['guardianName', 'Guardian name'],
-              ['guardianPhone', 'Guardian phone'],
-              ['sisExternalId', 'SIS external ID'],
-              ['city', 'City'],
-              ['state', 'State'],
-              ['pincode', 'Pincode'],
             ] as const
           ).map(([key, label]) => (
             <label key={key} className={ru.label}>
@@ -344,20 +459,57 @@ export function RegistrarStudent360() {
               />
             </label>
           ))}
-          <label className={`${ru.label} sm:col-span-2`}>
-            Program
-            <select
-              className={ru.select}
-              value={form.programId}
-              onChange={(e) => setForm((f) => ({ ...f, programId: e.target.value }))}
-            >
-              <option value="">— None —</option>
-              {programs.map((p) => (
-                <option key={p._id} value={p._id}>
-                  {p.code} · {p.name}
-                </option>
-              ))}
-            </select>
+          <SelectField
+            label="Batch (academic year)"
+            value={form.batch}
+            onChange={(batch) => setForm((f) => ({ ...f, batch }))}
+            options={batchOptions.map((y) => ({ value: y, label: y }))}
+          />
+          <SelectField
+            label="Class / year"
+            value={form.currentYear}
+            onChange={(currentYear) => setForm((f) => ({ ...f, currentYear }))}
+            options={classLevels.map((l) => ({ value: l, label: l }))}
+            emptyLabel="— Not set —"
+          />
+          <SelectField
+            label="Section"
+            value={form.division}
+            onChange={(division) => setForm((f) => ({ ...f, division }))}
+            options={sections.map((s) => ({ value: s, label: s }))}
+            emptyLabel="— Not set —"
+          />
+          <SelectField
+            label="Program"
+            value={form.programId}
+            onChange={(programId) => setForm((f) => ({ ...f, programId }))}
+            options={programs.map((p) => ({ value: p._id, label: `${p.code} · ${p.name}` }))}
+          />
+          <label className={ru.label}>
+            Guardian name
+            <input className={ru.input} value={form.guardianName} onChange={(e) => setForm((f) => ({ ...f, guardianName: e.target.value }))} />
+          </label>
+          <label className={ru.label}>
+            Guardian phone
+            <input className={ru.input} value={form.guardianPhone} onChange={(e) => setForm((f) => ({ ...f, guardianPhone: e.target.value }))} inputMode="tel" />
+          </label>
+          <label className={ru.label}>
+            SIS external ID
+            <input className={ru.input} value={form.sisExternalId} onChange={(e) => setForm((f) => ({ ...f, sisExternalId: e.target.value }))} />
+          </label>
+          <label className={ru.label}>
+            City
+            <input className={ru.input} value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
+          </label>
+          <SelectField
+            label="State"
+            value={form.state}
+            onChange={(state) => setForm((f) => ({ ...f, state }))}
+            options={INDIAN_STATES.map((s) => ({ value: s, label: s }))}
+          />
+          <label className={ru.label}>
+            Pincode
+            <input className={ru.input} value={form.pincode} onChange={(e) => setForm((f) => ({ ...f, pincode: e.target.value }))} inputMode="numeric" />
           </label>
           <button
             type="submit"
@@ -387,43 +539,72 @@ export function RegistrarStudent360() {
         </ul>
       )}
 
-      {tab === 'grades' && (
-        <div className={`overflow-x-auto ${ru.card} !p-0`}>
-          <table className="min-w-full text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-800 text-left">
-              <tr>
-                <th className="px-3 py-2">Course</th>
-                <th className="px-3 py-2">Term</th>
-                <th className="px-3 py-2">Letter</th>
-                <th className="px-3 py-2">%</th>
-                <th className="px-3 py-2">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {data.grades.map((g) => (
-                <tr key={g._id}>
-                  <td className="px-3 py-2">
-                    {g.course?.catalog?.courseCode || ''} {g.course?.title || '—'}
-                  </td>
-                  <td className="px-3 py-2">
-                    {g.term || '—'} {g.year || ''}
-                  </td>
-                  <td className="px-3 py-2 font-medium">{g.letterGrade}</td>
-                  <td className="px-3 py-2">{g.finalPercent ?? '—'}</td>
-                  <td className="px-3 py-2">{g.lifecycleStatus || '—'}</td>
-                </tr>
-              ))}
-              {!data.grades.length && (
-                <tr>
-                  <td colSpan={5} className={ru.empty}>
-                    No frozen grade snapshots yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {tab === 'grades' &&
+        (openCourseId ? (
+          <StudentCourseGradesPanel load={loadOpenCourseGrades} onBack={() => setOpenCourseId('')} />
+        ) : (
+          <div className="space-y-4">
+            <section className={ru.card}>
+              <h3 className={ru.cardTitle}>Courses</h3>
+              {!(data.liveGrades || []).length && <p className={`${ru.muted} mt-2`}>No courses yet.</p>}
+              <ul className={`${ru.list} mt-2`}>
+                {(data.liveGrades || []).map((course) => (
+                  <li key={course.courseId}>
+                    <button
+                      type="button"
+                      className={`${ru.listItem} w-full text-left`}
+                      onClick={() => setOpenCourseId(String(course.courseId))}
+                    >
+                      <span className="font-medium">
+                        {course.code ? `${course.code} · ` : ''}
+                        {course.title}
+                      </span>
+                      {course.teacherName && <span className={`${ru.muted} block text-xs`}>{course.teacherName}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <div className={`overflow-x-auto ${ru.card} !p-0`}>
+              <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-800">
+                <h3 className={ru.cardTitle}>Finalized grades</h3>
+              </div>
+              <table className="min-w-full text-sm">
+                <thead className="bg-gray-50 dark:bg-gray-800 text-left">
+                  <tr>
+                    <th className="px-3 py-2">Course</th>
+                    <th className="px-3 py-2">Term</th>
+                    <th className="px-3 py-2">Letter</th>
+                    <th className="px-3 py-2">%</th>
+                    <th className="px-3 py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {data.grades.map((g) => (
+                    <tr key={g._id}>
+                      <td className="px-3 py-2">
+                        {g.course?.catalog?.courseCode || ''} {g.course?.title || '—'}
+                      </td>
+                      <td className="px-3 py-2">
+                        {g.term || '—'} {g.year || ''}
+                      </td>
+                      <td className="px-3 py-2 font-medium">{g.letterGrade}</td>
+                      <td className="px-3 py-2">{g.finalPercent ?? '—'}</td>
+                      <td className="px-3 py-2">{g.lifecycleStatus || '—'}</td>
+                    </tr>
+                  ))}
+                  {!data.grades.length && (
+                    <tr>
+                      <td colSpan={5} className={ru.empty}>
+                        No frozen grade snapshots yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
 
       {tab === 'transcripts' && (
         <div className="space-y-3">

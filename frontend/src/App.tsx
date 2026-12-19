@@ -374,7 +374,7 @@ function AppContent() {
           <Route path="/signup" element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : withRouteLoader(<Signup />)} />
           <Route
             path="/accept-invite"
-            element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : withRouteLoader(<AcceptInvite />)}
+            element={withRouteLoader(<AcceptInvite />)}
           />
           <Route path="/privacy" element={withRouteLoader(<PrivacyPolicy />)} />
           <Route path="/apply/:token" element={withRouteLoader(<AdmissionApply />)} />
@@ -605,7 +605,7 @@ function AppContent() {
           <Route
             path="/my-timetable"
             element={
-              <PrivateRoute allowedRoles={['teacher', 'teaching_assistant', 'admin', 'registrar']}>
+              <PrivateRoute allowedRoles={['teacher', 'teaching_assistant', 'admin', 'registrar', 'student']}>
                 {withRouteLoader(<MyTimetable />)}
               </PrivateRoute>
             }

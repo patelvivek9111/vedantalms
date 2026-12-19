@@ -32,6 +32,7 @@ beforeEach(() => {
     if (path.endsWith('/attendance')) return { data: { month: '2027-07', days: [{ date: '2027-07-05', status: 'absent' }], monthSummary: { percent: 0, daysCounted: 1 }, overall: { percent: 92.5, daysCounted: 40 } } };
     if (path.endsWith('/leave')) return { data: [] };
     if (path.endsWith('/messages')) return { data: [] };
+    if (path.endsWith('/courses')) return { data: [{ courseId: 'c1', title: 'Office Test Maths', code: 'OTM', teacherName: 'Radha', teacherEmail: 'teacher@vidyalms.com' }] };
     if (path.endsWith('/consents')) return { data: [{ purpose: 'photo_publication', decision: null, decidedAt: null, method: null }] };
     if (path === '/api/sis/parent-messages')
       return { data: [{ _id: 't1', studentId: 'k1', subject: 'Homework', lastMessageAt: '2027-07-05T10:00:00Z', unread: true, closed: false, messages: [{ _id: 'm1', from: 'parent', body: 'Riya missed the sheet', at: '2027-07-05T10:00:00Z' }], student: { firstName: 'Riya', classLevel: '5', section: 'B' }, guardian: { firstName: 'Meera', phone: '98' } }] };
@@ -64,11 +65,13 @@ describe('Parent app', () => {
     expect(post).toHaveBeenCalledWith('/api/parent/children/k1/leave', expect.objectContaining({ reason: 'Fever', type: 'sick' }));
 
     fireEvent.click(screen.getByRole('tab', { name: 'Messages' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Message the class teacher' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Message a teacher' }));
+    fireEvent.change(await screen.findByLabelText('Course'), { target: { value: 'c1' } });
+    expect(screen.getByText(/teacher@vidyalms.com/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Bus' } });
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Late today' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/parent/children/k1/messages', { subject: 'Bus', body: 'Late today' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/parent/children/k1/messages', { subject: 'Bus', body: 'Late today', courseId: 'c1' }));
 
     fireEvent.click(screen.getByRole('tab', { name: 'Consent' }));
     fireEvent.click(await screen.findByRole('button', { name: 'I do not agree' }));

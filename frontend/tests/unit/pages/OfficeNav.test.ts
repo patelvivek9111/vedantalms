@@ -15,7 +15,7 @@ describe('Office menu', () => {
       'Students: Student records, Admissions, Certificates, Welfare and health',
       'Classes: Classes, Streams, Terms, Timetable',
       'Attendance: Attendance',
-      'Exams and results: Exams and marks, Grade sign-off, Report cards',
+      'Results: Grade sign-off, Report cards',
       'Fees and money: Fees, Payroll, Accounts',
       'Staff: Staff',
       'Notices: Notices',
@@ -43,7 +43,7 @@ describe('Office menu', () => {
     expect(labels(m)).toEqual([
       'Students: Students',
       'Classes: Classes, Streams, Terms',
-      'Exams and results: Grade sign-off',
+      'Results: Grade sign-off',
       'Reports and setup: Reports, Enrolment tools, Office settings',
     ]);
   });

@@ -26,8 +26,16 @@ async function acquireLock(key, ttlMs = 120000) {
   if (cache.provider === 'redis' && cache.adapter.isAvailable?.()) {
     try {
       const redis = cache.adapter.getClient();
-      if (redis) {
-        const result = await redis.set(lockKey, token, 'PX', ttlMs, 'NX');
+      // ioredis queues commands while connecting, and maxRetriesPerRequest is null
+      // for BullMQ. A configured but unreachable Redis then never resolves SET.
+      if (redis && redis.status === 'ready') {
+        let timer;
+        const result = await Promise.race([
+          redis.set(lockKey, token, 'PX', ttlMs, 'NX'),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('redis lock timed out')), 2000);
+          }),
+        ]).finally(() => clearTimeout(timer));
         if (result === 'OK') {
           return {
             key: lockKey,

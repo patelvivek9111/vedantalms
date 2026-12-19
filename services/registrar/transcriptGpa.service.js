@@ -109,7 +109,8 @@ function resolveRepeatedCourses(rows, { repeatedCoursePolicy = 'highest' } = {})
 }
 
 function calculateGpa(rows, { gpaScale = 'india_10', repeatedCoursePolicy = 'highest' } = {}) {
-  const resolved = resolveRepeatedCourses(rows, { repeatedCoursePolicy });
+  const graded = (rows || []).filter((r) => r && r.letterGrade);
+  const resolved = resolveRepeatedCourses(graded, { repeatedCoursePolicy });
   let totalPoints = 0;
   let totalCredits = 0;
   for (const row of resolved) {

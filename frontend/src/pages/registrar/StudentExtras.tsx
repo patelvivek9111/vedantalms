@@ -44,7 +44,7 @@ export function StudentPhoto({ studentId, hasPhoto, onChange }: { studentId: str
   };
   return (
     <div className="flex items-center gap-3">
-      <div className="flex h-20 w-16 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-400 dark:border-slate-700 dark:bg-slate-800">{url ? <img src={url} alt="Student" className="h-full w-full object-cover" /> : 'No photo'}</div>
+      <div className="flex h-20 w-16 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-xs text-gray-400 dark:border-gray-700 dark:bg-gray-800">{url ? <img src={url} alt="Student" className="h-full w-full object-cover" /> : 'No photo'}</div>
       <div className="flex flex-col gap-1">
         <label className={`${ru.cardAction} cursor-pointer`}>
           {hasPhoto ? 'Change photo' : 'Add photo'}
@@ -125,7 +125,7 @@ export function StudentPapers({ studentId }: { studentId: string }) {
             <span className="flex items-center gap-2">
               <select
                 aria-label={`${p.type} status`}
-                className="rounded border border-slate-200 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900"
+                className="rounded border border-gray-200 px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-900"
                 value={p.status}
                 onChange={(e) =>
                   registrarPatch(`/api/sis/student-documents/${p._id}`, { status: e.target.value })

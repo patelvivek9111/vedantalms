@@ -20,6 +20,8 @@ function handle(fn, { created = false } = {}) {
 
 exports.me = handle((req, ctx) => w.myAccess(ctx));
 exports.findStudents = handle((req, ctx) => w.findStudents(ctx, req.query));
+exports.pickerClasses = handle((req, ctx) => w.listPickerClasses(ctx));
+exports.classStudents = handle((req, ctx) => w.listClassStudents(ctx, req.params.classGroupId));
 exports.staff = handle((req, ctx) => w.welfareStaff(ctx));
 exports.saveStaff = handle((req, ctx) => w.saveWelfareStaff(ctx, req.body));
 exports.incidents = handle((req, ctx) => w.listIncidents(ctx, req.query));

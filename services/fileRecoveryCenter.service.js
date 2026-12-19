@@ -54,26 +54,47 @@ async function listRecoverableFiles({
   return { items: enriched, nextCursor, hasMore };
 }
 
+function actorName(actor) {
+  if (!actor || typeof actor === 'string') return '';
+  const name = [actor.firstName, actor.lastName].filter(Boolean).join(' ').trim();
+  return name || actor.email || '';
+}
+
+function isSuspiciousAudit(event) {
+  return event?.severity === 'critical' || /suspicious|unsafe|ferpa/i.test(event?.action || '');
+}
+
 async function getFileAuditTimeline(fileAssetId, { limit = 100 } = {}) {
-  const events = await SystemAuditEvent.find({
+  const id = String(fileAssetId || '').trim();
+  if (!id) return { events: [], suspicious: [] };
+
+  require('../models/user.model');
+  const mongoose = require('mongoose');
+  const metaIds = [id];
+  if (mongoose.Types.ObjectId.isValid(id)) {
+    const asObjectId = new mongoose.Types.ObjectId(id);
+    if (String(asObjectId) === id) metaIds.push(asObjectId);
+  }
+
+  const rows = await SystemAuditEvent.find({
     $or: [
-      { entityType: 'file_asset', entityId: fileAssetId },
-      { 'metadata.fileAssetId': fileAssetId },
+      { entityType: 'file_asset', entityId: id },
+      { 'metadata.fileAssetId': { $in: metaIds } },
     ],
   })
     .sort({ createdAt: -1 })
     .limit(limit)
+    .populate('actor', 'firstName lastName email')
     .lean();
 
-  const ferpa = require('../models/systemAuditEvent.model');
-  const ferpaEvents = await ferpa
-    .find({ entityType: 'file_asset', entityId: fileAssetId, action: /ferpa|download|stream/i })
-    .sort({ createdAt: -1 })
-    .limit(50)
-    .lean()
-    .catch(() => []);
+  const events = rows.map((event) => ({
+    ...event,
+    actorName: actorName(event.actor),
+    reason: typeof event.metadata?.reason === 'string' ? event.metadata.reason : '',
+    suspicious: isSuspiciousAudit(event),
+  }));
 
-  return { events, suspicious: events.filter((e) => /suspicious|unsafe|ferpa/i.test(e.action)) };
+  return { events, suspicious: events.filter((event) => event.suspicious) };
 }
 
 async function restoreDeletedFile(fileAssetId, user, audit = {}) {

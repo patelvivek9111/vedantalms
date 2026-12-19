@@ -44,7 +44,7 @@ function at(path: string) {
 describe('Office student records', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('lists enrolled students and opens a new record after adding one', async () => {
+  it('does not list students until Show all, then opens a new record after adding one', async () => {
     get.mockImplementation(async (path: string) => {
       if (path === '/api/sis/students') return { data: [student], pagination: { page: 1, total: 1, totalPages: 1 } };
       return { data: { student: { ...student, _id: 's2', admissionNumber: 'ADM-8' }, guardians: [], consents: [], currentConsent: {} } };
@@ -52,6 +52,11 @@ describe('Office student records', () => {
     post.mockResolvedValue({ data: { _id: 's2' } });
     at('/registrar/records');
 
+    expect(screen.queryByText('Asha Rao')).toBeNull();
+    expect(get).not.toHaveBeenCalledWith('/api/sis/students', expect.anything());
+    expect(screen.getByText(/Search for a student/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all students' }));
     expect(await screen.findByText('Asha Rao')).toBeTruthy();
     expect(screen.getByText(/Adm ADM-7 · Class 8-A/)).toBeTruthy();
     expect(get).toHaveBeenCalledWith('/api/sis/students', expect.objectContaining({ status: 'enrolled', page: 1 }));

@@ -179,7 +179,7 @@ function CoursesTab() {
           </div>
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase text-slate-500">
+              <tr className="text-left text-xs uppercase text-gray-500">
                 <th className="py-2">Code</th>
                 <th>Title</th>
                 <th>Type</th>
@@ -192,7 +192,7 @@ function CoursesTab() {
             </thead>
             <tbody>
               {list.map((c) => (
-                <tr key={c._id} className="border-t border-slate-100 dark:border-slate-800">
+                <tr key={c._id} className="border-t border-gray-100 dark:border-gray-800">
                   <td className="py-1.5 font-medium">{c.courseCode}</td>
                   <td>{c.title}</td>
                   <td>{CATEGORY_LABEL[c.category] || '–'}</td>
@@ -260,7 +260,7 @@ function StructureTab() {
       .catch((err) => setError(errorMessage(err, 'Could not load the programme rules')));
   }, [programId]);
 
-  if (!programs.length) return <p className="text-sm text-slate-500">No programmes yet. Add them under Programs first.</p>;
+  if (!programs.length) return <p className="text-sm text-gray-500">No programmes yet. Add them under Programs first.</p>;
   const num = (k: keyof Structure, label: string) =>
     s && (
       <label className={ru.label}>
@@ -390,7 +390,7 @@ function StructureTab() {
               }
             />
           </label>
-          <p className="text-sm text-slate-600">Exits: {s.exits.map((e) => `${e.award} after ${e.credits} credits`).join(' · ')}</p>
+          <p className="text-sm text-gray-600">Exits: {s.exits.map((e) => `${e.award} after ${e.credits} credits`).join(' · ')}</p>
           <button type="button" className={ru.btnPrimary} onClick={save}>
             Save programme rules
           </button>
@@ -422,7 +422,7 @@ function ChoiceTab({ terms }: { terms: Term[] }) {
   }, [termId]);
   useEffect(load, [load]);
 
-  if (!terms.length) return <p className="text-sm text-slate-500">Add a term (with its add/drop dates) under Terms first.</p>;
+  if (!terms.length) return <p className="text-sm text-gray-500">Add a term (with its add/drop dates) under Terms first.</p>;
   return (
     <div className="space-y-4">
       <label className={`${ru.label} max-w-xs`}>
@@ -496,10 +496,10 @@ function ChoiceTab({ terms }: { terms: Term[] }) {
       {data && (
         <section className={ru.card}>
           <h3 className={ru.cardTitle}>Registrations ({data.rows.length})</h3>
-          <p className="mb-2 text-xs text-slate-500">{data.courseCounts.map((c) => `${c.courseCode}: ${c.students}`).join(' · ')}</p>
+          <p className="mb-2 text-xs text-gray-500">{data.courseCounts.map((c) => `${c.courseCode}: ${c.students}`).join(' · ')}</p>
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase text-slate-500">
+              <tr className="text-left text-xs uppercase text-gray-500">
                 <th className="py-2">Student</th>
                 <th>Sem</th>
                 <th>Credits</th>
@@ -510,7 +510,7 @@ function ChoiceTab({ terms }: { terms: Term[] }) {
             </thead>
             <tbody>
               {data.rows.map((r) => (
-                <tr key={r._id} className="border-t border-slate-100 dark:border-slate-800">
+                <tr key={r._id} className="border-t border-gray-100 dark:border-gray-800">
                   <td className="py-1.5">{r.student ? `${r.student.firstName} ${r.student.lastName || ''} (${r.student.admissionNumber})` : '–'}</td>
                   <td>{r.semester}</td>
                   <td>{r.credits}</td>
@@ -674,14 +674,14 @@ function ExamsTab({ terms }: { terms: Term[] }) {
             </button>
           </div>
           {exams.length === 0 ? (
-            <p className="text-sm text-slate-500">No university exams yet.</p>
+            <p className="text-sm text-gray-500">No university exams yet.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-gray-100 dark:divide-gray-800">
               {exams.map((e) => (
                 <li key={e._id} className="flex items-center justify-between py-2">
                   <div>
                     <p className="font-medium">{e.name}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-gray-500">
                       {UNI_STATUS_LABEL[e.status]} · {e.kind === 'regular' ? 'Regular' : 'Supplementary'} · {e.papers.length} papers
                     </p>
                   </div>
@@ -724,7 +724,7 @@ function ExamDetail({ exam: initial, onBack }: { exam: UniExam; onBack: () => vo
       <div className={ru.cardHead}>
         <div>
           <h3 className="text-lg font-semibold">{exam.name}</h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-gray-500">
             {UNI_STATUS_LABEL[exam.status]} · fee {rupees(exam.fee)}
             {exam.feePerBacklog ? ` + ${rupees(exam.feePerBacklog)} a backlog` : ''} · attendance {exam.minAttendance}%
           </p>
@@ -804,11 +804,11 @@ function FormsPanel({ exam }: { exam: UniExam }) {
     <section className={ru.card}>
       {error && <p className={ru.alertError}>{error}</p>}
       {forms.length === 0 ? (
-        <p className="text-sm text-slate-500">No forms yet. Open exam forms so students can fill them in.</p>
+        <p className="text-sm text-gray-500">No forms yet. Open exam forms so students can fill them in.</p>
       ) : (
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase text-slate-500">
+            <tr className="text-left text-xs uppercase text-gray-500">
               <th className="py-2">Student</th>
               <th>Papers</th>
               <th>Fee</th>
@@ -821,10 +821,10 @@ function FormsPanel({ exam }: { exam: UniExam }) {
             {forms.map((f) => {
               const who = f.student ? `${f.student.firstName} ${f.student.lastName || ''}`.trim() : '–';
               return (
-                <tr key={f._id} className="border-t border-slate-100 align-top dark:border-slate-800">
+                <tr key={f._id} className="border-t border-gray-100 align-top dark:border-gray-800">
                   <td className="py-1.5">
                     {who}
-                    <span className="block text-xs text-slate-500">{f.student?.admissionNumber}</span>
+                    <span className="block text-xs text-gray-500">{f.student?.admissionNumber}</span>
                   </td>
                   <td className="text-xs">{f.courses.map((c) => c.courseCode + (c.backlog ? '*' : '')).join(', ')}</td>
                   <td>
@@ -840,7 +840,7 @@ function FormsPanel({ exam }: { exam: UniExam }) {
                     {f.condoned && <span className="block text-xs">condoned</span>}
                     {f.shortage && f.status === 'submitted' && (
                       <span className="mt-1 flex gap-1">
-                        <input aria-label={`Condone reason for ${who}`} className="w-28 rounded border border-slate-300 px-1 text-xs" placeholder="Reason" value={reason[f._id] || ''} onChange={(e) => setReason({ ...reason, [f._id]: e.target.value })} />
+                        <input aria-label={`Condone reason for ${who}`} className="w-28 rounded border border-gray-300 px-1 text-xs" placeholder="Reason" value={reason[f._id] || ''} onChange={(e) => setReason({ ...reason, [f._id]: e.target.value })} />
                         <button type="button" className={ru.cardAction} onClick={() => decide(f, { condoned: true, condoneReason: reason[f._id] })}>
                           Condone
                         </button>
@@ -884,7 +884,7 @@ function FormsPanel({ exam }: { exam: UniExam }) {
           </tbody>
         </table>
       )}
-      <p className="mt-2 text-xs text-slate-500">* backlog paper</p>
+      <p className="mt-2 text-xs text-gray-500">* backlog paper</p>
     </section>
   );
 }
@@ -902,7 +902,7 @@ function SeatingPanel({ exam }: { exam: UniExam }) {
   };
   return (
     <section className={`${ru.card} space-y-3`}>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-gray-600">
         Seats every approved candidate, mixing papers so neighbours write different courses. Rooms: {exam.rooms.map((r) => `${r.name} (${r.capacity})`).join(', ') || 'none yet'}.
       </p>
       <div className="flex gap-2 print:hidden">
@@ -926,8 +926,8 @@ function SeatingPanel({ exam }: { exam: UniExam }) {
               <p className="text-xs font-semibold">{r.room}</p>
               <div className="mt-1 grid gap-1 text-xs" style={{ gridTemplateColumns: `repeat(${Math.max(1, r.columns)}, minmax(0, 1fr))` }}>
                 {r.seats.map((s) => (
-                  <div key={s.seat} className="rounded border border-slate-300 p-1">
-                    <span className="font-semibold">{s.seat}</span> {s.admissionNumber} <span className="text-slate-500">{s.courseCode}</span>
+                  <div key={s.seat} className="rounded border border-gray-300 p-1">
+                    <span className="font-semibold">{s.seat}</span> {s.admissionNumber} <span className="text-gray-500">{s.courseCode}</span>
                   </div>
                 ))}
               </div>
@@ -999,7 +999,7 @@ function ResultsPanel({ exam, isAdmin }: { exam: UniExam; isAdmin: boolean }) {
       {data && (
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase text-slate-500">
+            <tr className="text-left text-xs uppercase text-gray-500">
               <th className="py-2">Course</th>
               <th>Candidates</th>
               <th>Entered</th>
@@ -1010,7 +1010,7 @@ function ResultsPanel({ exam, isAdmin }: { exam: UniExam; isAdmin: boolean }) {
           </thead>
           <tbody>
             {data.courses.map((c) => (
-              <tr key={c.courseCode} className="border-t border-slate-100 dark:border-slate-800">
+              <tr key={c.courseCode} className="border-t border-gray-100 dark:border-gray-800">
                 <td className="py-1.5">
                   {c.courseCode} {c.title}
                 </td>
@@ -1069,7 +1069,7 @@ function FilesPanel({ exam }: { exam: UniExam }) {
   };
   return (
     <section className={`${ru.card} space-y-3`}>
-      <p className="text-sm text-slate-600">After results are published, download the credits file for the Academic Bank of Credits and the marksheet file for NAD / DigiLocker, then upload them on those portals. Direct upload switches on once the college’s NAD registration is in place.</p>
+      <p className="text-sm text-gray-600">After results are published, download the credits file for the Academic Bank of Credits and the marksheet file for NAD / DigiLocker, then upload them on those portals. Direct upload switches on once the college’s NAD registration is in place.</p>
       {error && <p className={ru.alertError}>{error}</p>}
       {notice && <p className={ru.alertOk}>{notice}</p>}
       {missing.length > 0 && <p className={ru.alertError}>No APAAR ID for: {missing.join(', ')}. Their credits cannot reach ABC until it is added.</p>}

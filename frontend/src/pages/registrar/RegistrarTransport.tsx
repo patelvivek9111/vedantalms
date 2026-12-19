@@ -93,7 +93,7 @@ export function RegistrarTransport() {
             ))}
           </div>
           <h3 className={ru.sectionTitle}>Stops in order</h3>
-          <p className="text-xs text-slate-500">Add the map position (latitude, longitude) to send parents an alert when the bus is close. In Google Maps, press and hold the stop to copy it.</p>
+          <p className="text-xs text-gray-500">Add the map position (latitude, longitude) to send parents an alert when the bus is close. In Google Maps, press and hold the stop to copy it.</p>
           {form.stops.map((s, i) => {
             const set = (patch: Partial<Form['stops'][number]>) => setForm({ ...form, stops: form.stops.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
             return (
@@ -141,22 +141,22 @@ export function RegistrarTransport() {
             </button>
           </div>
           {routes.length === 0 ? (
-            <p className="text-sm text-slate-500">No routes yet.</p>
+            <p className="text-sm text-gray-500">No routes yet.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-gray-100 dark:divide-gray-800">
               {routes.map((r) => (
                 <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <div>
                     <p className="font-medium">
-                      {r.name} {r.code && <span className="text-slate-500">({r.code})</span>} {!r.active && <span className={ru.pill}>not running</span>}
+                      {r.name} {r.code && <span className="text-gray-500">({r.code})</span>} {!r.active && <span className={ru.pill}>not running</span>}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-gray-500">
                       {r.vehicle.number || 'No bus number'} · {r.seats} of {r.vehicle.capacity} seats · {r.stops.length} stops
                       {r.trip ? ` · on a ${r.trip.direction === 'pickup' ? 'morning' : 'afternoon'} trip` : ''}
                       {r.live && r.lastPosition?.lat !== null && r.lastPosition?.lng !== null && r.lastPosition ? (
                         <>
                           {' · '}
-                          <a className="text-sky-700 underline" href={mapsLink(r.lastPosition.lat as number, r.lastPosition.lng as number)} target="_blank" rel="noreferrer">
+                          <a className="text-blue-700 underline" href={mapsLink(r.lastPosition.lat as number, r.lastPosition.lng as number)} target="_blank" rel="noreferrer">
                             live {ago(r.lastPosition.at)}
                           </a>
                         </>
@@ -227,7 +227,7 @@ function RouteDetail({ route, onBack, onEdit }: { route: Route; onBack: () => vo
         <QRCodeSVG value={link} size={96} aria-label="Tracking link code" />
         <div className="min-w-0 flex-1 space-y-1 text-sm">
           <p className="font-semibold">Tracking link for the bus</p>
-          <p className="text-xs text-slate-500">Open it on the attendant’s phone and keep it open during the trip. It sends the bus position and lets the attendant mark who boarded. Anyone with the link can do this, so change it if it is shared by mistake.</p>
+          <p className="text-xs text-gray-500">Open it on the attendant’s phone and keep it open during the trip. It sends the bus position and lets the attendant mark who boarded. Anyone with the link can do this, so change it if it is shared by mistake.</p>
           <p className="break-all font-mono text-xs">{link}</p>
           <div className="flex gap-2">
             <button type="button" className={ru.btnSecondary} onClick={() => navigator.clipboard?.writeText(link).then(() => setNotice('Link copied.'))}>
@@ -265,7 +265,7 @@ function RouteDetail({ route, onBack, onEdit }: { route: Route; onBack: () => vo
           </label>
           <label className={`${ru.label} flex-1`}>
             Students without a bus
-            <input className={ru.input} value={q} placeholder="Name or admission number" onChange={(e) => setQ(e.target.value)} />
+            <input className={ru.input} value={q} placeholder="Name, admission number, or class like 6-A" onChange={(e) => setQ(e.target.value)} />
           </label>
           <button type="button" className={ru.btnSecondary} onClick={async () => setFound((await transportApi.unseated(q)).data)}>
             Search
@@ -286,22 +286,22 @@ function RouteDetail({ route, onBack, onEdit }: { route: Route; onBack: () => vo
       <section className={ru.card}>
         <h3 className={ru.cardTitle}>Stops and students</h3>
         {!roster ? (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <p className="text-sm text-gray-500">Loading…</p>
         ) : (
           <ol className="mt-2 space-y-3 text-sm">
             {roster.stops.map((s) => (
               <li key={s._id}>
                 <p className="font-medium">
-                  {s.name} <span className="text-xs text-slate-500">pick-up {s.pickupTime || '–'} · drop {s.dropTime || '–'}{s.lat === null ? ' · no map position' : ''}</span>
+                  {s.name} <span className="text-xs text-gray-500">pick-up {s.pickupTime || '–'} · drop {s.dropTime || '–'}{s.lat === null ? ' · no map position' : ''}</span>
                 </p>
                 {s.students.length === 0 ? (
-                  <p className="text-xs text-slate-400">No students.</p>
+                  <p className="text-xs text-gray-400">No students.</p>
                 ) : (
                   <ul className="ml-4">
                     {s.students.map((x) => (
                       <li key={x.allocationId} className="flex items-center gap-2">
                         {x.student.firstName} {x.student.lastName} · {x.student.admissionNumber} · {[x.student.classLevel, x.student.section].filter(Boolean).join('-')}
-                        {x.direction !== 'both' && <span className="text-xs text-slate-500">({x.direction === 'pickup' ? 'mornings only' : 'afternoons only'})</span>}
+                        {x.direction !== 'both' && <span className="text-xs text-gray-500">({x.direction === 'pickup' ? 'mornings only' : 'afternoons only'})</span>}
                         <button
                           type="button"
                           className={ru.cardAction}

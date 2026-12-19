@@ -241,16 +241,16 @@ function ExamsTab({ year, exams, reload }: { year: string; exams: Exam[]; reload
             </button>
           </div>
           {exams.length === 0 ? (
-            <p className="text-sm text-slate-500">No exams yet. Create one to set its marks columns and date sheet.</p>
+            <p className="text-sm text-gray-500">No exams yet. Create one to set its marks columns and date sheet.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-gray-100 dark:divide-gray-800">
               {exams.map((e) => (
                 <li key={e._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <div>
                     <p className="font-medium">
-                      {e.name} <span className="text-xs text-slate-500">({e.term})</span>
+                      {e.name} <span className="text-xs text-gray-500">({e.term})</span>
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-gray-500">
                       {EXAM_STATUS_LABEL[e.status]} · classes {e.classLevels.join(', ')} · out of {e.components.reduce((a, c) => a + c.maxMarks, 0)}
                     </p>
                   </div>
@@ -315,13 +315,13 @@ function ExamDetail({ exam, onBack }: { exam: Exam; onBack: () => void }) {
           {exam.name}: marks entry ({EXAM_STATUS_LABEL[exam.status]})
         </h3>
         {!progress ? (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <p className="text-sm text-gray-500">Loading…</p>
         ) : progress.rows.length === 0 ? (
-          <p className="text-sm text-slate-500">No classes with subjects for this exam yet. Set up classes and subjects in Timetable.</p>
+          <p className="text-sm text-gray-500">No classes with subjects for this exam yet. Set up classes and subjects in Timetable.</p>
         ) : (
           <table className="mt-2 w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase text-slate-500">
+              <tr className="text-left text-xs uppercase text-gray-500">
                 <th className="py-2">Class</th>
                 <th>Subject</th>
                 <th>Teacher</th>
@@ -331,7 +331,7 @@ function ExamDetail({ exam, onBack }: { exam: Exam; onBack: () => void }) {
             </thead>
             <tbody>
               {progress.rows.map((r) => (
-                <tr key={r.classSubjectId} className="border-t border-slate-100 dark:border-slate-800">
+                <tr key={r.classSubjectId} className="border-t border-gray-100 dark:border-gray-800">
                   <td className="py-1.5">{r.classLabel}</td>
                   <td>{r.subject}</td>
                   <td>{r.teacher || '–'}</td>
@@ -359,7 +359,7 @@ function ExamDetail({ exam, onBack }: { exam: Exam; onBack: () => void }) {
           </div>
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase text-slate-500">
+              <tr className="text-left text-xs uppercase text-gray-500">
                 <th className="py-2">Date</th>
                 <th>Class</th>
                 <th>Subject</th>
@@ -368,7 +368,7 @@ function ExamDetail({ exam, onBack }: { exam: Exam; onBack: () => void }) {
             </thead>
             <tbody>
               {papers.map((p, i) => (
-                <tr key={p._id || i} className="border-t border-slate-100 dark:border-slate-800">
+                <tr key={p._id || i} className="border-t border-gray-100 dark:border-gray-800">
                   <td className="py-1.5">{fmtDate(p.date)}</td>
                   <td>{p.classLevel}</td>
                   <td>{p.subject}</td>
@@ -399,7 +399,7 @@ function ResultsTab({ year, terms }: { year: string; terms: string[] }) {
       .catch(() => setClasses([]));
   }, [year]);
 
-  if (!classes.length) return <p className="text-sm text-slate-500">No classes for {year} yet. Set them up in Timetable.</p>;
+  if (!classes.length) return <p className="text-sm text-gray-500">No classes for {year} yet. Set them up in Timetable.</p>;
   return (
     <section className={`${ru.card} space-y-3`}>
       <div className="flex flex-wrap items-end gap-3">
@@ -449,7 +449,7 @@ function PromotionPanel({ classId }: { classId: string }) {
   useEffect(load, [load]);
 
   const pending = useMemo(() => (data ? data.rows.filter((r) => !r.done) : []), [data]);
-  if (!data) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-slate-500">Loading…</p>;
+  if (!data) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-gray-500">Loading…</p>;
 
   const run = async () => {
     setBusy(true);
@@ -468,14 +468,14 @@ function PromotionPanel({ classId }: { classId: string }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-gray-600">
         Suggested from this year’s results. Change any you need to, then move the class to {data.nextYear}. Students already moved are kept as they are.
       </p>
       {error && <p className={ru.alertError}>{error}</p>}
       {notice && <p className={ru.alertOk}>{notice}</p>}
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-xs uppercase text-slate-500">
+          <tr className="text-left text-xs uppercase text-gray-500">
             <th className="py-2">Student</th>
             <th>Overall</th>
             <th>Result</th>
@@ -488,19 +488,19 @@ function PromotionPanel({ classId }: { classId: string }) {
             const c = choice[r.student._id];
             const name = studentName(r.student);
             return (
-              <tr key={r.student._id} className="border-t border-slate-100 dark:border-slate-800">
+              <tr key={r.student._id} className="border-t border-gray-100 dark:border-gray-800">
                 <td className="py-1.5 font-medium">{name}</td>
                 <td>{fmtPct(r.percent)}</td>
                 <td>{r.result ? RESULT_LABEL[r.result] : '–'}</td>
                 {r.done ? (
-                  <td colSpan={2} className="text-slate-500">
+                  <td colSpan={2} className="text-gray-500">
                     Done: {RESULT_LABEL[r.done.result]}
                     {r.done.toClass ? `, class ${r.done.toClass}` : ''}
                   </td>
                 ) : (
                   <>
                     <td>
-                      <select aria-label={`Decision for ${name}`} className="rounded border border-slate-300 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c?.result} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, result: e.target.value } })}>
+                      <select aria-label={`Decision for ${name}`} className="rounded border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-900" value={c?.result} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, result: e.target.value } })}>
                         {MOVES.map((m) => (
                           <option key={m} value={m}>
                             {RESULT_LABEL[m]}
@@ -512,7 +512,7 @@ function PromotionPanel({ classId }: { classId: string }) {
                       {c?.result === 'graduated' ? (
                         '–'
                       ) : (
-                        <input aria-label={`Next class for ${name}`} className="w-20 rounded border border-slate-300 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c?.toClass || ''} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, toClass: e.target.value } })} />
+                        <input aria-label={`Next class for ${name}`} className="w-20 rounded border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-900" value={c?.toClass || ''} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, toClass: e.target.value } })} />
                       )}
                     </td>
                   </>
@@ -549,7 +549,7 @@ function SettingsTab() {
       })
       .catch((err) => setError(errorMessage(err, 'Could not load settings')));
   }, []);
-  if (!s) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-slate-500">Loading…</p>;
+  if (!s) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-gray-500">Loading…</p>;
 
   const lines = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean);
   const setGrade = (i: number, patch: Partial<Grade>) => setS({ ...s, scale: s.scale.map((g, j) => (j === i ? { ...g, ...patch } : g)) });

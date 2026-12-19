@@ -81,7 +81,7 @@ function SearchPicker<T extends { _id: string }>({ label, placeholder, search, d
     return (
       <div className={className}>
         <span className={ru.label}>{label}</span>
-        <div className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-slate-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-slate-100">
+        <div className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-gray-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-gray-100">
           <span className="min-w-0 truncate">{describe(picked)}</span>
           <button type="button" className={ru.link} onClick={() => onPick(null)}>
             Change
@@ -118,12 +118,12 @@ function SearchPicker<T extends { _id: string }>({ label, placeholder, search, d
       </label>
       {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
       {open && q.trim().length >= 2 && (
-        <ul role="listbox" className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 bg-white text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
+        <ul role="listbox" className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-gray-200 bg-white text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900">
           {rows.map((r) => (
             <li key={r._id} role="option" aria-selected={false}>
               <button
                 type="button"
-                className="block w-full px-3 py-2 text-left hover:bg-sky-50 dark:hover:bg-slate-800"
+                className="block w-full px-3 py-2 text-left hover:bg-blue-50 dark:hover:bg-gray-800"
                 onClick={() => {
                   onPick(r);
                   setQ(multi ? '' : q);
@@ -134,7 +134,7 @@ function SearchPicker<T extends { _id: string }>({ label, placeholder, search, d
               </button>
             </li>
           ))}
-          {!rows.length && <li className="px-3 py-2 text-slate-500">No matches.</li>}
+          {!rows.length && <li className="px-3 py-2 text-gray-500">No matches.</li>}
         </ul>
       )}
     </div>
@@ -169,7 +169,7 @@ export function StudentAccountChips({ label, picked, onChange }: { label: string
           {picked.map((s) => (
             <li key={s._id} className={`${ru.pill} gap-1`}>
               {accountLabel(s)}
-              <button type="button" aria-label={`Remove ${accountLabel(s)}`} className="ml-1 text-slate-500 hover:text-slate-900" onClick={() => onChange(picked.filter((p) => p._id !== s._id))}>
+              <button type="button" aria-label={`Remove ${accountLabel(s)}`} className="ml-1 text-gray-500 hover:text-gray-900" onClick={() => onChange(picked.filter((p) => p._id !== s._id))}>
                 ×
               </button>
             </li>
@@ -190,7 +190,7 @@ export function CourseChips({ label, picked, onChange }: { label: string; picked
           {picked.map((c) => (
             <li key={c._id} className={`${ru.pill} gap-1`}>
               {courseLabel(c)}
-              <button type="button" aria-label={`Remove ${courseLabel(c)}`} className="ml-1 text-slate-500 hover:text-slate-900" onClick={() => onChange(picked.filter((p) => p._id !== c._id))}>
+              <button type="button" aria-label={`Remove ${courseLabel(c)}`} className="ml-1 text-gray-500 hover:text-gray-900" onClick={() => onChange(picked.filter((p) => p._id !== c._id))}>
                 ×
               </button>
             </li>

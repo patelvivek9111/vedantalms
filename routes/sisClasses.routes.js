@@ -7,16 +7,19 @@ const router = express.Router();
 // with the people routes, and unmatched requests should pass through untouched.
 
 // Teachers see their own week and today's cover.
-router.get('/timetable/me', protect, authorize('teacher', 'teaching_assistant', 'admin', 'registrar'), c.myTimetable);
+router.get('/timetable/me', protect, authorize('teacher', 'teaching_assistant', 'admin', 'registrar', 'student'), c.myTimetable);
 
 // Everything else: School admin and full Office staff.
 const office = [protect, authorize('admin', 'registrar')];
 
 router.get('/teachers', office, c.listTeachers);
 router.get('/classes', office, c.listClasses);
+router.get('/class-levels', office, c.listClassLevels);
+router.get('/unplaced-classes', office, c.listUnplacedClasses);
 router.post('/classes', office, c.createClass);
 router.post('/classes/bulk', office, c.createClassesBulk);
 router.patch('/classes/:id', office, c.updateClass);
+router.delete('/classes/:id', office, c.deleteClass);
 router.get('/classes/:id/roster', office, c.classRoster);
 router.get('/classes/:id/subjects', office, c.listSubjects);
 router.post('/classes/:id/subjects', office, c.createSubject);

@@ -41,6 +41,7 @@ exports.createStudent = handle((req, ctx) => people.createStudent(ctx, req.body)
 exports.getStudent = handle((req, ctx) => people.getStudent(ctx, req.params.id, { includeMedical: true }));
 exports.updateStudent = handle((req, ctx) => people.updateStudent(ctx, req.params.id, req.body));
 exports.grantStudentLogin = handle((req, ctx) => people.grantStudentLogin(ctx, req.params.id, req.body));
+exports.resendStudentPasswordLink = handle((req, ctx) => people.resendStudentPasswordLink(ctx, req.params.id, req.body));
 exports.addGuardian = handle((req, ctx) => people.addGuardian(ctx, req.params.id, req.body));
 exports.updateGuardian = handle((req, ctx) => people.updateGuardian(ctx, req.params.id, req.body));
 exports.updateGuardianLink = handle((req, ctx) => people.updateGuardianLink(ctx, req.params.linkId, req.body));

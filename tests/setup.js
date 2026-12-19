@@ -5,6 +5,21 @@ const fs = require('fs');
 const path = require('path');
 const { applyJestExportPaths } = require('./exportPaths');
 
+// ExcelJS's streaming reader uses a data/pause loop that drops unzipper entry
+// bytes, so workbook.xml is sometimes empty and sheet lookup crashes. Node's
+// stream iterator keeps those bytes. destroyOnReturn is off so stopping a
+// consumer does not abort unzipper's pipeline.
+{
+  const iteratePath = require.resolve('exceljs/lib/utils/iterate-stream');
+  require(iteratePath);
+  require.cache[iteratePath].exports = async function* iterateStream(stream) {
+    const iterator = typeof stream.iterator === 'function'
+      ? stream.iterator({ destroyOnReturn: false })
+      : stream[Symbol.asyncIterator]();
+    yield* iterator;
+  };
+}
+
 // Redirect export artifacts away from repo uploads/ before any service modules load.
 applyJestExportPaths();
 

@@ -595,11 +595,11 @@ export function RegistrarSis() {
               }}
               className={`rounded-xl border border-dashed px-4 py-6 text-center transition ${
                 csvDragOver
-                  ? 'border-sky-500 bg-sky-50/80 dark:border-sky-400 dark:bg-sky-950/30'
-                  : 'border-slate-300 bg-slate-50/60 dark:border-slate-600 dark:bg-slate-900/40'
+                  ? 'border-blue-500 bg-blue-50/80 dark:border-blue-400 dark:bg-blue-950/30'
+                  : 'border-gray-300 bg-gray-50/60 dark:border-gray-600 dark:bg-gray-900/40'
               }`}
             >
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+              <p className="text-sm font-medium text-gray-800 dark:text-gray-100">
                 Drop a .csv file here, or browse
               </p>
               <p className={`${ru.muted} mt-1 text-xs`}>

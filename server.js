@@ -1045,11 +1045,16 @@ if (process.env.NODE_ENV !== 'test') {
   initializeNotificationSocket(io.of('/notifications'));
 
   if (process.env.QUIZWAVE_DISTRIBUTED_TIMERS !== 'false') {
-    const { startQuizwaveTimerWorker } = require('./services/quizwaveTimerQueue.service');
-    const quizwaveTimerWorker = startQuizwaveTimerWorker(io);
-    if (quizwaveTimerWorker) {
-      logger.info('quizwave.distributed_timer_worker.started');
-    }
+    void (async () => {
+      const { ensureBullmqRedis } = require('./utils/bullmqConnection');
+      const redisReady = await ensureBullmqRedis();
+      if (!redisReady) return;
+      const { startQuizwaveTimerWorker } = require('./services/quizwaveTimerQueue.service');
+      const quizwaveTimerWorker = startQuizwaveTimerWorker(io);
+      if (quizwaveTimerWorker) {
+        logger.info('quizwave.distributed_timer_worker.started');
+      }
+    })();
   }
 }
 
@@ -1132,8 +1137,10 @@ if (process.env.NODE_ENV !== 'test') {
           }
         }
         startApiSchedulers();
+        const { ensureBullmqRedis } = require('./utils/bullmqConnection');
         const { startEmbeddedGradingWorkerIfNeeded } = require('./services/jobQueue.service');
-        if (startEmbeddedGradingWorkerIfNeeded()) {
+        const redisReady = await ensureBullmqRedis();
+        if (redisReady && startEmbeddedGradingWorkerIfNeeded()) {
           console.log('✅ Background job worker started (embedded with API)');
         }
         return;

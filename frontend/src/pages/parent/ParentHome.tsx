@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
-import { DAY_SHORT } from '../registrar/timetableApi';
+import { DayTimetable } from '../../components/timetable/DayTimetable';
 import { LeaveRequest, STATUS_LABEL, todayIso } from '../registrar/attendanceApi';
 import { NoticeList } from '../registrar/RegistrarCirculars';
 import { ParentFees } from './ParentFees';
@@ -12,9 +12,10 @@ import { ago, mapsLink } from '../registrar/transportApi';
 import type { ChildTransport } from '../registrar/transportApi';
 import { ChildCampus, MEAL_TEXT, day as dayText, rupees } from '../registrar/campusApi';
 import { ACTION_TEXT, CATEGORY_TEXT, OUTCOME_TEXT, when, whenTime } from '../registrar/welfareApi';
-import { CONSENT_TEXT, ChildConduct, Child, ChildAttendance, ChildTimetable, Consent, Homework, Thread, parentApi } from './parentApi';
+import { ParentCourseGrades } from './ParentCourseGrades';
+import { CONSENT_TEXT, ChildConduct, Child, ChildAttendance, ChildTimetable, Consent, ParentCourse, Thread, parentApi } from './parentApi';
 
-type Tab = 'notices' | 'fees' | 'results' | 'conduct' | 'bus' | 'campus' | 'attendance' | 'timetable' | 'homework' | 'leave' | 'messages' | 'consent';
+type Tab = 'notices' | 'fees' | 'results' | 'conduct' | 'bus' | 'campus' | 'attendance' | 'timetable' | 'leave' | 'messages' | 'consent';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'notices', label: 'Notices' },
   { id: 'fees', label: 'Fees' },
@@ -24,7 +25,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'campus', label: 'Hostel and library' },
   { id: 'attendance', label: 'Attendance' },
   { id: 'timetable', label: 'Timetable' },
-  { id: 'homework', label: 'Homework' },
   { id: 'leave', label: 'Leave' },
   { id: 'messages', label: 'Messages' },
   { id: 'consent', label: 'Consent' },
@@ -116,7 +116,6 @@ export function ParentHome() {
           {tab === 'campus' && <CampusTab id={child._id} />}
           {tab === 'attendance' && <AttendanceTab id={child._id} />}
           {tab === 'timetable' && <TimetableTab id={child._id} />}
-          {tab === 'homework' && <HomeworkTab id={child._id} />}
           {tab === 'leave' && <LeaveTab id={child._id} />}
           {tab === 'messages' && <MessagesTab id={child._id} />}
           {tab === 'consent' && <ConsentTab id={child._id} />}
@@ -179,67 +178,9 @@ function AttendanceTab({ id }: { id: string }) {
 
 function TimetableTab({ id }: { id: string }) {
   const { data, error } = useLoad<ChildTimetable>(() => parentApi.timetable(id), [id]);
-  const today = ((new Date().getDay() + 6) % 7) + 1;
-  const [day, setDay] = useState(today);
-  const days = data?.schedule?.days?.length ? data.schedule.days : [1, 2, 3, 4, 5, 6];
-  const periods = data?.schedule?.periods || [];
-  const slots = useMemo(() => new Map((data?.slots || []).filter((s) => s.day === day).map((s) => [s.periodIndex, s])), [data, day]);
   if (error) return <div className={ru.alertError}>{error}</div>;
-  if (data && !data.slots.length) return <p className={ru.muted}>The timetable is not ready yet.</p>;
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-1" role="tablist" aria-label="Day">
-        {days.map((d) => (
-          <button key={d} role="tab" aria-selected={day === d} className={day === d ? ru.tabActive : ru.tab} onClick={() => setDay(d)}>
-            {DAY_SHORT[d]}
-          </button>
-        ))}
-      </div>
-      <ul className={ru.list}>
-        {periods.map((p) => {
-          const s = slots.get(p.index);
-          return (
-            <li key={p.index} className={`${ru.listItem} flex justify-between gap-2 ${p.isBreak ? 'bg-slate-50 dark:bg-slate-800/40' : ''}`}>
-              <span className={ru.muted}>
-                {p.start}–{p.end}
-              </span>
-              <span className="text-right">
-                {p.isBreak ? (
-                  <span className={ru.muted}>{p.label || 'Break'}</span>
-                ) : s ? (
-                  <>
-                    <span className="font-medium">{s.subject}</span>
-                    {s.teacherName && <span className={`${ru.muted} block text-xs`}>{s.teacherName}</span>}
-                  </>
-                ) : (
-                  <span className={ru.muted}>–</span>
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function HomeworkTab({ id }: { id: string }) {
-  const { data, error } = useLoad<Homework[]>(() => parentApi.homework(id), [id]);
-  if (error) return <div className={ru.alertError}>{error}</div>;
-  return (
-    <ul className={ru.list}>
-      {data && !data.length && <li className={ru.empty}>No homework due.</li>}
-      {data?.map((h) => (
-        <li key={h._id} className={`${ru.listItem} flex justify-between gap-2`}>
-          <span>
-            <span className="font-medium">{h.title}</span>
-            {h.subject && <span className={`${ru.muted} block text-xs`}>{h.subject}</span>}
-          </span>
-          <span className={ru.muted}>Due {new Date(h.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  if (!data) return null;
+  return <DayTimetable schedule={data.schedule} slots={data.slots} />;
 }
 
 function LeaveTab({ id }: { id: string }) {
@@ -328,25 +269,33 @@ function LeaveTab({ id }: { id: string }) {
 
 function MessagesTab({ id }: { id: string }) {
   const { data, error, reload, setError } = useLoad<Thread[]>(() => parentApi.threads(id), [id]);
+  const { data: courses } = useLoad<ParentCourse[]>(() => parentApi.courses(id), [id]);
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [subject, setSubject] = useState('');
+  const [courseId, setCourseId] = useState('');
   const [composing, setComposing] = useState(false);
+  const [sentNote, setSentNote] = useState('');
   const thread = data?.find((t) => t._id === open) || null;
+  const course = courses?.find((c) => c.courseId === courseId) || null;
 
   const openThread = (t: Thread) => {
     setOpen(t._id);
     setDraft('');
+    setSentNote('');
     if (t.unread) void parentApi.markRead(id, t._id).catch(() => undefined);
   };
   const send = async () => {
     try {
       if (thread) await parentApi.reply(id, thread._id, draft);
       else {
-        const r = await parentApi.startThread(id, subject, draft);
+        if (!courseId) return;
+        const r = await parentApi.startThread(id, subject, draft, courseId);
         setOpen(r.data._id);
         setComposing(false);
         setSubject('');
+        const to = r.data.teacherEmail || course?.teacherEmail || 'the teacher';
+        setSentNote(r.data.emailed ? `Sent to ${to}.` : `Saved for the teacher. Email could not be sent to ${to}.`);
       }
       setDraft('');
       reload();
@@ -358,10 +307,11 @@ function MessagesTab({ id }: { id: string }) {
   return (
     <div className="space-y-3">
       {error && <div className={ru.alertError}>{error}</div>}
+      {sentNote && <div className={ru.alertOk}>{sentNote}</div>}
       {!thread && !composing && (
         <>
           <button className={ru.btnPrimary} onClick={() => setComposing(true)}>
-            Message the class teacher
+            Message a teacher
           </button>
           <ul className={ru.list}>
             {data && !data.length && <li className={ru.empty}>No messages yet.</li>}
@@ -389,17 +339,37 @@ function MessagesTab({ id }: { id: string }) {
                   <li key={m._id} className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${m.from === 'parent' ? 'ml-auto bg-sky-50 dark:bg-sky-950/40' : 'bg-slate-100 dark:bg-slate-800'}`}>
                     <div className="whitespace-pre-wrap">{m.body}</div>
                     <div className="mt-1 text-[10px] text-slate-500">
-                      {m.from === 'parent' ? 'You' : 'School'} · {new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                      {m.from === 'parent' ? 'You' : m.authorName || 'Teacher'} · {new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                     </div>
                   </li>
                 ))}
               </ul>
             </>
           ) : (
-            <label className={`${ru.label} mt-2`}>
-              Subject
-              <input aria-label="Subject" className={ru.input} value={subject} onChange={(e) => setSubject(e.target.value)} />
-            </label>
+            <div className="mt-2 space-y-3">
+              <label className={ru.label}>
+                Course
+                <select aria-label="Course" className={ru.select} value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+                  <option value="">Choose a course</option>
+                  {courses?.map((c) => (
+                    <option key={c.courseId} value={c.courseId}>
+                      {c.code ? `${c.code} · ` : ''}
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {courses && !courses.length && <p className={ru.muted}>This student is not in a course yet.</p>}
+              {course && (
+                <p className="text-sm text-slate-700 dark:text-slate-200">
+                  {course.teacherName || 'Teacher'} · {course.teacherEmail || 'No email on the teacher account'}
+                </p>
+              )}
+              <label className={ru.label}>
+                Subject
+                <input aria-label="Subject" className={ru.input} value={subject} onChange={(e) => setSubject(e.target.value)} />
+              </label>
+            </div>
           )}
           {thread?.closed ? (
             <p className={`${ru.muted} mt-3`}>The school closed this conversation. Start a new one if you need to.</p>
@@ -407,7 +377,7 @@ function MessagesTab({ id }: { id: string }) {
             <div className="mt-3 space-y-2">
               <textarea aria-label="Message" className={`${ru.input} min-h-[80px]`} value={draft} onChange={(e) => setDraft(e.target.value)} />
               <div className="flex justify-end">
-                <button className={ru.btnPrimary} onClick={send} disabled={!draft.trim()}>
+                <button className={ru.btnPrimary} onClick={send} disabled={!draft.trim() || (!thread && !courseId)}>
                   Send
                 </button>
               </div>
@@ -713,12 +683,20 @@ export function ConductTab({ id }: { id: string }) {
 /** Published results and the upcoming date sheet. */
 function ResultsTab({ id }: { id: string }) {
   const [card, setCard] = useState<ReportCard | null>(null);
+  const [courses, setCourses] = useState<ParentCourse[] | null>(null);
+  const [openCourse, setOpenCourse] = useState('');
   const [held, setHeld] = useState('');
   const [sheet, setSheet] = useState<DateSheet>([]);
   const [error, setError] = useState('');
   useEffect(() => {
     setCard(null);
+    setCourses(null);
+    setOpenCourse('');
     setHeld('');
+    parentApi
+      .courses(id)
+      .then((r) => setCourses(r.data))
+      .catch(() => setCourses([]));
     parentApi
       .reportCard(id)
       .then((r) => setCard(r.data))
@@ -732,6 +710,9 @@ function ResultsTab({ id }: { id: string }) {
       .catch(() => setSheet([]));
   }, [id]);
   const upcoming = sheet.flatMap((e) => e.papers.map((p) => ({ ...p, exam: e.name }))).filter((p) => String(p.date).slice(0, 10) >= todayIso());
+  if (openCourse) {
+    return <ParentCourseGrades studentId={id} courseId={openCourse} onBack={() => setOpenCourse('')} />;
+  }
   return (
     <div className="space-y-4">
       {upcoming.length > 0 && (
@@ -746,6 +727,23 @@ function ResultsTab({ id }: { id: string }) {
           </ul>
         </section>
       )}
+      <section className={ru.card}>
+        <h3 className={ru.cardTitle}>Courses</h3>
+        {courses && !courses.length && <p className={`${ru.muted} mt-2`}>No courses yet.</p>}
+        <ul className={`${ru.list} mt-2`}>
+          {courses?.map((course) => (
+            <li key={course.courseId}>
+              <button type="button" className={`${ru.listItem} w-full text-left`} onClick={() => setOpenCourse(course.courseId)}>
+                <span className="font-medium">
+                  {course.code ? `${course.code} · ` : ''}
+                  {course.title}
+                </span>
+                {course.teacherName && <span className={`${ru.muted} block text-xs`}>{course.teacherName}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
       {held && <p className={ru.alertError}>{held}</p>}
       {error && <p className={ru.alertError}>{error}</p>}
       {card && (

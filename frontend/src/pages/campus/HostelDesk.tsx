@@ -147,7 +147,7 @@ function Hostels() {
                   <td className="pr-2 font-medium">{d}</td>
                   {MEALS.map((m) => (
                     <td key={m} className="p-0.5">
-                      <input aria-label={`${d} ${MEAL_TEXT[m]}`} className="w-full rounded border border-slate-300 px-1 py-0.5" value={form.menu[key(di, m)] || ''} onChange={(e) => setForm({ ...form, menu: { ...form.menu, [key(di, m)]: e.target.value } })} />
+                      <input aria-label={`${d} ${MEAL_TEXT[m]}`} className="w-full rounded border border-gray-300 px-1 py-0.5" value={form.menu[key(di, m)] || ''} onChange={(e) => setForm({ ...form, menu: { ...form.menu, [key(di, m)]: e.target.value } })} />
                     </td>
                   ))}
                 </tr>
@@ -174,14 +174,14 @@ function Hostels() {
         </button>
       </div>
       {list.length === 0 ? (
-        <p className="text-sm text-slate-500">No hostels yet.</p>
+        <p className="text-sm text-gray-500">No hostels yet.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
           {list.map((h) => (
             <li key={h._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <div>
                 <p className="font-medium">{h.name}</p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-gray-500">
                   {h.occupied} of {h.beds} beds taken · {h.rooms.length} rooms · warden {h.wardenName || '–'}
                 </p>
               </div>
@@ -240,13 +240,13 @@ function Beds({ id, onBack }: { id: string; onBack: () => void }) {
           {data.rooms.map((r) => (
             <div key={r._id} className={ru.cardMuted}>
               <p className="font-semibold">
-                Room {r.number} {r.floor && <span className="text-xs font-normal text-slate-500">floor {r.floor}</span>}
+                Room {r.number} {r.floor && <span className="text-xs font-normal text-gray-500">floor {r.floor}</span>}
               </p>
               <ul className="mt-1 space-y-1 text-sm">
                 {r.beds.map((b) => (
                   <li key={b.bed} className="flex items-center justify-between gap-1">
                     <span>
-                      Bed {b.bed}: {b.student ? who(b.student) : <span className="text-slate-400">free</span>}
+                      Bed {b.bed}: {b.student ? who(b.student) : <span className="text-gray-400">free</span>}
                       {b.away && <span className="ml-1 text-xs text-amber-700">on out-pass</span>}
                     </span>
                     {b.allocationId ? (
@@ -354,15 +354,15 @@ function OutPasses() {
         </div>
       </details>
       {rows.length === 0 ? (
-        <p className="text-sm text-slate-500">No open out-passes.</p>
+        <p className="text-sm text-gray-500">No open out-passes.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
           {rows.map((r) => (
             <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span>
                 <strong>{who(r.student)}</strong> · {day(r.from)} to {day(r.to)} · {r.reason}
-                {r.requestedByParent && <span className="ml-1 text-xs text-sky-700">asked by parent</span>}
-                <span className="ml-1 text-xs text-slate-500">({r.status})</span>
+                {r.requestedByParent && <span className="ml-1 text-xs text-blue-700">asked by parent</span>}
+                <span className="ml-1 text-xs text-gray-500">({r.status})</span>
               </span>
               <span className="flex gap-1">
                 {STEPS[r.status].map((s) => (

@@ -145,7 +145,7 @@ const AdminRecoveryCenter: React.FC = () => {
                 )}
               </div>
               <h4 className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Audit timeline</h4>
-              <FileAuditTimeline fileAssetId={selected._id} />
+              <FileAuditTimeline fileAssetId={selected._id} refreshKey={refreshKey} />
             </>
           ) : (
             <p className="text-sm text-gray-500">Select a file from the list.</p>

@@ -44,9 +44,15 @@ interface Course {
   };
   scheduleType?: 'single_term' | 'full_year' | 'custom';
   academicYearLabel?: string | null;
+  academicTermId?: string | null;
   enrollmentRequests?: any[];
   waitlist?: any[];
 }
+
+type CourseExtra = {
+  academicYearLabel?: string | null;
+  academicTermId?: string | null;
+};
 
 interface CourseContextType {
   courses: Course[];
@@ -58,7 +64,7 @@ interface CourseContextType {
     catalogData?: any,
     semesterData?: any,
     scheduleType?: 'single_term' | 'full_year' | 'custom',
-    extra?: { academicYearLabel?: string | null }
+    extra?: CourseExtra
   ) => Promise<Course | null>;
   updateCourse: (
     id: string,
@@ -68,7 +74,7 @@ interface CourseContextType {
     semesterData?: any,
     defaultColor?: string,
     scheduleType?: 'single_term' | 'full_year' | 'custom',
-    extra?: { academicYearLabel?: string | null }
+    extra?: CourseExtra
   ) => Promise<void>;
   updateCourseDefaultColor: (id: string, defaultColor: string) => Promise<void>;
   deleteCourse: (id: string) => Promise<void>;
@@ -131,7 +137,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     catalogData?: any,
     semesterData?: any,
     scheduleType?: 'single_term' | 'full_year' | 'custom',
-    extra?: { academicYearLabel?: string | null }
+    extra?: CourseExtra
   ) => {
     try {
       setLoading(true);
@@ -143,6 +149,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         semester: semesterData,
         scheduleType: scheduleType || 'single_term',
         academicYearLabel: extra?.academicYearLabel ?? undefined,
+        academicTermId: extra?.academicTermId || undefined,
       });
       if (response.data.success) {
         setCourses([...courses, response.data.data]);
@@ -166,7 +173,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     semesterData?: any,
     defaultColor?: string,
     scheduleType?: 'single_term' | 'full_year' | 'custom',
-    extra?: { academicYearLabel?: string | null }
+    extra?: CourseExtra
   ) => {
     try {
       setLoading(true);
@@ -180,6 +187,9 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (scheduleType !== undefined) updateData.scheduleType = scheduleType;
       if (extra?.academicYearLabel !== undefined) {
         updateData.academicYearLabel = extra.academicYearLabel;
+      }
+      if (extra?.academicTermId !== undefined) {
+        updateData.academicTermId = extra.academicTermId || null;
       }
       
       const response = await api.put(`/courses/${id}`, updateData);

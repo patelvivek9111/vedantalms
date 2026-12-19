@@ -67,6 +67,30 @@ function wrapInstitutionEmail({ siteName, title, bodyHtml, footerNote }) {
 </html>`;
 }
 
+function displayRole(role) {
+  const key = String(role || 'member').trim().toLowerCase();
+  const labels = {
+    parent: 'Parent',
+    student: 'Student',
+    teacher: 'Teacher',
+    registrar: 'Registrar',
+    admin: 'Admin',
+    department_admin: 'Department admin',
+    accountant: 'Accountant',
+    platform_admin: 'Platform admin',
+    member: 'Member',
+  };
+  return labels[key] || key.charAt(0).toUpperCase() + key.slice(1);
+}
+
+function loginUrlFromInvite(inviteUrl) {
+  try {
+    return `${new URL(inviteUrl).origin}/login`;
+  } catch {
+    return '';
+  }
+}
+
 function ctaButton(href, label) {
   const safeHref = escapeHtml(href);
   const safeLabel = escapeHtml(label);
@@ -135,25 +159,34 @@ ${ctaButton(url, 'Set your password')}
  */
 function buildAccountInviteEmail({ accountName, role, inviteUrl, expiresAt }) {
   const site = String(accountName || 'MySL8TE').trim() || 'MySL8TE';
-  const inviteRole = String(role || 'member').trim();
+  const roleLabel = displayRole(role);
   const url = String(inviteUrl || '').trim();
   const expiresLabel = formatExpiry(expiresAt);
+  const loginUrl = loginUrlFromInvite(url);
+  const returnLine = loginUrl
+    ? roleLabel === 'Parent'
+      ? `After you set a password, this opens the parent portal. To come back later, sign in at ${loginUrl} with the email this message was sent to.`
+      : `To come back later, sign in at ${loginUrl} with the email this message was sent to.`
+    : 'To come back later, sign in with the email this message was sent to.';
 
   const subject = `You're invited to join ${site}`;
 
-  const text = `You have been invited as ${inviteRole} on ${site}.
+  const text = `You have been invited as ${roleLabel} on ${site}.
 
 Accept this invitation (link expires ${expiresLabel}):
 ${url}
 
+${returnLine}
+
 If you did not expect this email, you can ignore it.`;
 
   const bodyHtml = `
-<p style="margin:0 0 16px;">You have been invited to join <strong>${escapeHtml(site)}</strong> as <strong>${escapeHtml(inviteRole)}</strong>.</p>
+<p style="margin:0 0 16px;">You have been invited to join <strong>${escapeHtml(site)}</strong> as <strong>${escapeHtml(roleLabel)}</strong>.</p>
 <p style="margin:0;font-size:13px;color:#64748b;">This invitation expires <strong>${escapeHtml(expiresLabel)}</strong>.</p>
 ${ctaButton(url, 'Accept invitation')}
 <p style="margin:0;font-size:12px;color:#64748b;word-break:break-all;">Or paste this link into your browser:<br /><a href="${escapeHtml(url)}" style="color:#0284c7;">${escapeHtml(url)}</a></p>
-<p style="margin:20px 0 0;">If you did not expect this email, you can ignore it.</p>`;
+<p style="margin:20px 0 0;">${escapeHtml(returnLine)}</p>
+<p style="margin:12px 0 0;">If you did not expect this email, you can ignore it.</p>`;
 
   const html = wrapInstitutionEmail({
     siteName: site,
@@ -168,6 +201,7 @@ ${ctaButton(url, 'Accept invitation')}
 module.exports = {
   escapeHtml,
   formatExpiry,
+  displayRole,
   buildStudentActivationInviteEmail,
   buildAccountInviteEmail,
 };

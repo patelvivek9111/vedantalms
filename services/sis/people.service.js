@@ -52,6 +52,65 @@ const LINK_FIELDS = [
 ];
 const NESTED_FIELDS = new Set(['ids', 'contact', 'address', 'medical', 'govt', 'college']);
 
+function cleanEmail(value) {
+  return String(value || '').toLowerCase().trim();
+}
+
+function assertEmail(value, message) {
+  const email = cleanEmail(value);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw httpError(400, message, 'EMAIL_REQUIRED');
+  }
+  return email;
+}
+
+/**
+ * The sign-in address and the inbox that receives the link can differ. A new
+ * school address often has no mailbox yet, so the student gives an email they
+ * already open and sets the password from there.
+ */
+async function sendStudentPasswordLink({ tenantId, actorId, user, notifyEmail }) {
+  const loginEmail = cleanEmail(user.email);
+  const to = assertEmail(notifyEmail || loginEmail, 'Enter an email the student can open');
+  if (cleanEmail(user.personalEmail) !== to) {
+    user.personalEmail = to;
+    await user.save();
+  }
+
+  const AccountInvite = require('../../models/accountInvite.model');
+  await AccountInvite.updateMany(
+    { rootAccountId: tenantId, email: loginEmail, acceptedAt: null },
+    { $set: { expiresAt: new Date() } }
+  );
+  const { invite, rawToken } = await AccountInvite.createInvite({
+    rootAccountId: tenantId,
+    email: loginEmail,
+    role: 'student',
+    invitedBy: actorId,
+    ttlHours: 24 * 7,
+  });
+  const base = (process.env.FRONTEND_URL || process.env.PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const inviteUrl = `${base}/accept-invite?token=${encodeURIComponent(rawToken)}`;
+  let emailed = false;
+  try {
+    const Account = require('../../models/account.model');
+    const { sendEmail } = require('../../utils/emailService');
+    const { buildStudentActivationInviteEmail } = require('../../utils/inviteEmailTemplate');
+    const account = await Account.findById(tenantId).select('name').lean();
+    const mail = buildStudentActivationInviteEmail({
+      accountName: account?.name,
+      schoolEmail: loginEmail,
+      inviteUrl,
+      expiresAt: invite.expiresAt,
+    });
+    const sent = await sendEmail(to, mail.subject, mail.html, mail.text, { rootAccountId: tenantId });
+    emailed = sent?.success === true;
+  } catch (err) {
+    console.warn('Student invite email not sent:', err.message);
+  }
+  return { inviteUrl, notifyEmail: to, emailed };
+}
+
 function httpError(status, message, code) {
   const err = new Error(message);
   err.status = status;
@@ -86,10 +145,24 @@ function pickFields(body, fields, existing = null) {
 
 /** Aadhaar: never keep more than the last four digits, whatever the client sends. */
 function normaliseIds(update) {
+  if (update.section !== undefined) update.section = String(update.section || '').trim().toUpperCase();
   if (!update.ids) return;
   const raw = String(update.ids.aadhaar || update.ids.aadhaarLast4 || '').replace(/\D/g, '');
   delete update.ids.aadhaar;
   if (raw) update.ids.aadhaarLast4 = raw.slice(-4);
+  const apaar = String(update.ids.apaarId || '').replace(/\D/g, '');
+  if (apaar.length === 12 && (!update.ids.apaarStatus || update.ids.apaarStatus === 'not_started')) {
+    update.ids.apaarStatus = 'linked';
+  }
+}
+
+function withLinkedApaar(student) {
+  if (!student?.ids) return student;
+  const stored = student.ids.apaarStatus || 'not_started';
+  if (stored === 'not_started' && String(student.ids.apaarId || '').replace(/\D/g, '').length === 12) {
+    student.ids = { ...student.ids, apaarStatus: 'linked' };
+  }
+  return student;
 }
 
 function audit(ctx, entityType, entityId, action, { before = null, after = null, severity = 'info' } = {}) {
@@ -146,6 +219,23 @@ function duplicateToHttp(err, message) {
 
 // ——— Students ———
 
+/** Name, admission number, class like 6-A, or a full APAAR ID. Short numbers must not match inside an APAAR ID. */
+function studentSearchClause(term) {
+  const raw = String(term || '').trim().slice(0, 40);
+  const safe = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rx = new RegExp(safe, 'i');
+  const or = [{ firstName: rx }, { middleName: rx }, { lastName: rx }, { nameRegional: rx }, { admissionNumber: rx }];
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length >= 8) or.push({ 'ids.apaarId': new RegExp(digits.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') });
+  const classMatch = raw.match(/^([A-Za-z0-9]+)\s*[-/]\s*([A-Za-z0-9]+)$/);
+  if (classMatch) {
+    const level = classMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const section = classMatch[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    or.push({ classLevel: new RegExp(`^${level}$`, 'i'), section: new RegExp(`^${section}$`, 'i') });
+  }
+  return { $or: or };
+}
+
 async function listStudents(ctx, query = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   const filter = { rootAccountId: tenantId };
@@ -155,9 +245,13 @@ async function listStudents(ctx, query = {}) {
   if (query.login === 'none') filter.userId = null;
   if (query.login === 'linked') filter.userId = { $type: 'objectId' };
   if (query.search) {
-    const safe = String(query.search).slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const rx = new RegExp(safe, 'i');
-    filter.$or = [{ firstName: rx }, { lastName: rx }, { admissionNumber: rx }, { 'ids.apaarId': rx }];
+    // Each word must match some part of the student, so "Asha Patel" finds
+    // first name Asha and last name Patel instead of looking for that whole
+    // string in a single field.
+    const terms = String(query.search).trim().split(/\s+/).filter(Boolean).slice(0, 6);
+    const clauses = terms.map((term) => studentSearchClause(term));
+    if (clauses.length === 1) Object.assign(filter, clauses[0]);
+    else filter.$and = [...(filter.$and || []), ...clauses];
   }
   const limit = Math.min(200, Math.max(1, parseInt(query.limit, 10) || 50));
   const page = Math.max(1, parseInt(query.page, 10) || 1);
@@ -170,7 +264,7 @@ async function listStudents(ctx, query = {}) {
       .lean(),
     StudentRecord.countDocuments(filter),
   ]);
-  return { data: rows, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+  return { data: rows.map(withLinkedApaar), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }
 
 /** Checked in code as well as by the unique index, so a missing index can never let a duplicate in. */
@@ -252,25 +346,36 @@ async function grantStudentLogin(ctx, studentId, body = {}) {
   await syncLoginProfile(record);
 
   let inviteUrl = null;
+  let notifyEmail = email;
   if (user.pendingPasswordSetup) {
-    const AccountInvite = require('../../models/accountInvite.model');
-    await AccountInvite.updateMany({ rootAccountId: tenantId, email, acceptedAt: null }, { $set: { expiresAt: new Date() } });
-    const { invite, rawToken } = await AccountInvite.createInvite({ rootAccountId: tenantId, email, role: 'student', invitedBy: ctx.actorId, ttlHours: 24 * 7 });
-    const base = (process.env.FRONTEND_URL || process.env.PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-    inviteUrl = `${base}/accept-invite?token=${encodeURIComponent(rawToken)}`;
-    try {
-      const Account = require('../../models/account.model');
-      const { sendEmail } = require('../../utils/emailService');
-      const { buildAccountInviteEmail } = require('../../utils/inviteEmailTemplate');
-      const account = await Account.findById(tenantId).select('name').lean();
-      const mail = buildAccountInviteEmail({ accountName: account?.name, role: 'student', inviteUrl, expiresAt: invite.expiresAt });
-      await sendEmail(email, mail.subject, mail.html, mail.text, { rootAccountId: tenantId });
-    } catch (err) {
-      console.warn('Student invite email not sent:', err.message);
-    }
+    const sent = await sendStudentPasswordLink({
+      tenantId,
+      actorId: ctx.actorId,
+      user,
+      notifyEmail: body.notifyEmail || email,
+    });
+    inviteUrl = sent.inviteUrl;
+    notifyEmail = sent.notifyEmail;
   }
-  await audit(ctx, 'sis.student', record._id, 'sis.student.login_granted', { after: { userId: String(user._id), created } });
-  return { userId: user._id, email, created, inviteUrl, pendingSetup: Boolean(user.pendingPasswordSetup) };
+  await audit(ctx, 'sis.student', record._id, 'sis.student.login_granted', { after: { userId: String(user._id), created, notifyEmail } });
+  return { userId: user._id, email, notifyEmail, created, inviteUrl, pendingSetup: Boolean(user.pendingPasswordSetup) };
+}
+
+/** Send a fresh set-password link to an inbox the student already uses. */
+async function resendStudentPasswordLink(ctx, studentId, body = {}) {
+  const tenantId = requireTenant(ctx.tenantId);
+  const record = await findStudentOr404(tenantId, studentId);
+  if (!record.userId) throw httpError(409, 'This student does not have a login yet', 'NO_LOGIN');
+  const user = await User.findOne({ _id: record.userId, rootAccountId: tenantId }).setOptions({ skipTenantScope: true });
+  if (!user || user.role !== 'student') throw httpError(404, 'Login not found');
+  if (!user.pendingPasswordSetup) throw httpError(409, 'This student has already set a password', 'PASSWORD_ALREADY_SET');
+  const sent = await sendStudentPasswordLink({
+    tenantId,
+    actorId: ctx.actorId,
+    user,
+    notifyEmail: body.notifyEmail || user.personalEmail || user.email,
+  });
+  return { userId: user._id, email: user.email, pendingSetup: true, ...sent };
 }
 
 /** Link a record to the school's student login with the same email, when there is exactly that one and it is free. */
@@ -325,15 +430,40 @@ async function getStudent(ctx, studentId, { includeMedical = false } = {}) {
     .sort({ decidedAt: -1 })
     .lean();
   const login = student.userId
-    ? await User.findOne({ _id: student.userId, rootAccountId: tenantId }).select('firstName lastName email pendingPasswordSetup accountStatus').setOptions({ skipTenantScope: true }).lean()
+    ? await User.findOne({ _id: student.userId, rootAccountId: tenantId })
+        .select('firstName lastName email personalEmail pendingPasswordSetup accountStatus studentProfile')
+        .setOptions({ skipTenantScope: true })
+        .lean()
     : null;
+  // Older login profiles sometimes hold address/DOB that never made it onto the SIS record.
+  if (login?.studentProfile) fillEmptyFromLoginProfile(student, login.studentProfile);
+  withLinkedApaar(student);
   return {
     student: includeMedical ? student : stripMedical(student),
-    login,
+    login: login
+      ? {
+          _id: login._id,
+          firstName: login.firstName,
+          lastName: login.lastName,
+          email: login.email,
+          personalEmail: login.personalEmail,
+          pendingPasswordSetup: login.pendingPasswordSetup,
+          accountStatus: login.accountStatus,
+        }
+      : null,
     guardians: links.map((l) => ({ link: { ...l, guardianId: l.guardianId?._id || l.guardianId }, guardian: l.guardianId })),
     consents,
     currentConsent: currentConsentByPurpose(consents),
   };
+}
+
+function fillEmptyFromLoginProfile(student, profile) {
+  if (!student.dateOfBirth && profile.dateOfBirth) student.dateOfBirth = profile.dateOfBirth;
+  const src = profile.address || {};
+  student.address = student.address || {};
+  for (const key of ['line1', 'line2', 'city', 'district', 'state', 'pincode', 'country']) {
+    if (!student.address[key] && src[key]) student.address[key] = src[key];
+  }
 }
 
 async function updateStudent(ctx, studentId, body = {}) {
@@ -514,6 +644,7 @@ async function recordConsent(ctx, studentId, body = {}) {
 module.exports = {
   nextAdmissionNumber,
   grantStudentLogin,
+  resendStudentPasswordLink,
   autoLinkLoginByEmail,
   listStudents,
   createStudent,

@@ -116,11 +116,11 @@ function Counter() {
 }
 
 function LoanTable({ rows, actions }: { rows: Loan[]; actions?: (l: Loan) => React.ReactNode }) {
-  if (!rows.length) return <p className="text-sm text-slate-500">None.</p>;
+  if (!rows.length) return <p className="text-sm text-gray-500">None.</p>;
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="text-left text-xs uppercase text-slate-500">
+        <tr className="text-left text-xs uppercase text-gray-500">
           <th className="py-1">Book</th>
           <th>Borrower</th>
           <th>Due</th>
@@ -132,9 +132,9 @@ function LoanTable({ rows, actions }: { rows: Loan[]; actions?: (l: Loan) => Rea
         {rows.map((l) => {
           const late = !l.returnedAt && new Date(l.dueAt) < new Date();
           return (
-            <tr key={l._id} className="border-t border-slate-100 dark:border-slate-800">
+            <tr key={l._id} className="border-t border-gray-100 dark:border-gray-800">
               <td className="py-1">
-                {l.title} <span className="text-xs text-slate-500">{l.accession}</span>
+                {l.title} <span className="text-xs text-gray-500">{l.accession}</span>
               </td>
               <td>{l.student ? `${who(l.student)} · ${l.student.admissionNumber}` : l.staffName}</td>
               <td className={late ? 'font-semibold text-red-700' : ''}>{day(l.dueAt)}</td>
@@ -276,13 +276,13 @@ function Catalogue() {
               New book
             </button>
           </div>
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
             {rows.map((b) => (
               <li key={b._id} className="py-2 text-sm">
                 <p className="font-medium">
-                  {b.title} <span className="font-normal text-slate-500">{b.authors}</span>
+                  {b.title} <span className="font-normal text-gray-500">{b.authors}</span>
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-gray-500">
                   {b.available} of {b.total} on the shelf
                   {b.isbn ? ` · ISBN ${b.isbn}` : ''}
                   {b.copies ? ` · ${b.copies.map((c) => `${c.accession}${c.status !== 'available' ? ` (${c.status})` : ''}`).join(', ')}` : ''}
@@ -313,7 +313,7 @@ function Rules() {
   useEffect(() => {
     campusApi.libraryRules().then((x) => setR(x.data)).catch(() => setR(null));
   }, []);
-  if (!r) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (!r) return <p className="text-sm text-gray-500">Loading…</p>;
   const save = async () => {
     setError('');
     try {
@@ -375,7 +375,7 @@ export function MyLibrary() {
         <section className={ru.card}>
           <h3 className={ru.cardTitle}>My books</h3>
           {open.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-500">You have no library books.</p>
+            <p className="mt-2 text-sm text-gray-500">You have no library books.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {open.map((l) => (

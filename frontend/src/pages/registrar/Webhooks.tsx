@@ -71,7 +71,7 @@ export function Webhooks() {
           <p>
             Signing secret for {secret.url}. Copy it now; it will not be shown again.
           </p>
-          <code className="mt-1 block break-all rounded bg-white px-2 py-1 font-mono text-xs dark:bg-slate-900">{secret.secret}</code>
+          <code className="mt-1 block break-all rounded bg-white px-2 py-1 font-mono text-xs dark:bg-gray-900">{secret.secret}</code>
           <button type="button" className={`${ru.btnGhost} mt-1`} onClick={() => setSecret(null)}>
             I have copied it
           </button>
@@ -121,15 +121,15 @@ export function Webhooks() {
         </button>
       )}
       {list.length === 0 ? (
-        <p className="text-sm text-slate-500">No webhooks yet.</p>
+        <p className="text-sm text-gray-500">No webhooks yet.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
           {list.map((w) => (
             <li key={w._id} className="space-y-1 py-2 text-sm">
               <p className="font-medium break-all">
-                {w.url} {w.description && <span className="font-normal text-slate-500">· {w.description}</span>}
+                {w.url} {w.description && <span className="font-normal text-gray-500">· {w.description}</span>}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-gray-500">
                 {w.active ? 'On' : 'Off'}
                 {w.disabledReason ? ` (${w.disabledReason})` : ''} · {w.events.map(label).join(', ')}
                 {w.lastDeliveryAt ? ` · last sent ${when(w.lastDeliveryAt)}, answer ${w.lastStatus ?? 'none'}` : ''}
@@ -172,7 +172,7 @@ export function Webhooks() {
               </div>
               {log?.id === w._id && (
                 <ul className="mt-1 text-xs">
-                  {log.rows.length === 0 && <li className="text-slate-500">Nothing sent yet.</li>}
+                  {log.rows.length === 0 && <li className="text-gray-500">Nothing sent yet.</li>}
                   {log.rows.map((d) => (
                     <li key={d._id}>
                       {when(d.createdAt)} · {d.event} · {d.status}

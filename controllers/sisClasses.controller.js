@@ -1,8 +1,9 @@
 const classes = require('../services/sis/classes.service');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
+const { permissionRole } = require('../utils/roles');
 
 function ctxFrom(req) {
-  return { tenantId: rootAccountIdFromRequest(req), actorId: req.user._id, ip: req.ip, requestId: req.requestId };
+  return { tenantId: rootAccountIdFromRequest(req), actorId: req.user._id, role: permissionRole(req.user), ip: req.ip, requestId: req.requestId };
 }
 
 function handle(fn, { created = false } = {}) {
@@ -21,9 +22,12 @@ function handle(fn, { created = false } = {}) {
 }
 
 exports.listClasses = handle((req, ctx) => classes.listClasses(ctx, req.query));
+exports.listClassLevels = handle((req, ctx) => classes.listClassLevels(ctx, req.query));
+exports.listUnplacedClasses = handle((req, ctx) => classes.listUnplacedClasses(ctx, req.query));
 exports.createClass = handle((req, ctx) => classes.createClass(ctx, req.body), { created: true });
 exports.createClassesBulk = handle((req, ctx) => classes.createClassesBulk(ctx, req.body), { created: true });
 exports.updateClass = handle((req, ctx) => classes.updateClass(ctx, req.params.id, req.body));
+exports.deleteClass = handle((req, ctx) => classes.deleteClass(ctx, req.params.id));
 exports.classRoster = handle((req, ctx) => classes.classRoster(ctx, req.params.id));
 exports.listSubjects = handle((req, ctx) => classes.listSubjects(ctx, req.params.id));
 exports.createSubject = handle((req, ctx) => classes.createSubject(ctx, req.params.id, req.body), { created: true });

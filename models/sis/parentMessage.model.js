@@ -19,6 +19,8 @@ const parentMessageSchema = new mongoose.Schema(
     parentUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     /** The class teacher when the thread started; the Office can always read and reply. */
     teacherId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    /** The course the parent chose, when the message is about a subject teacher. */
+    courseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', default: null },
     subject: { type: String, required: true, trim: true, maxlength: 200 },
     messages: { type: [messageSchema], default: [] },
     lastMessageAt: { type: Date, default: Date.now },

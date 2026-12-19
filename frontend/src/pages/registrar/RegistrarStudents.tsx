@@ -49,8 +49,8 @@ export function RegistrarStudents() {
   return (
     <div className={ru.page}>
       <div>
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Student accounts</h2>
-        <p className={ru.muted}>
+        <h2 className={ru.title}>Student accounts</h2>
+        <p className={ru.subtitle}>
           Sign-in accounts, course enrolments, holds and transcripts.
           {canSeeRecords && (
             <>

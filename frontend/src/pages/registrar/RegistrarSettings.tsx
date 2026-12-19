@@ -207,7 +207,7 @@ export function RegistrarSettings() {
             </select>
           </label>
           <fieldset>
-            <legend className="font-medium text-slate-800 dark:text-slate-100">Optional sections</legend>
+            <legend className="font-medium text-gray-800 dark:text-gray-100">Optional sections</legend>
             <p className={`${ru.muted} mt-1`}>
               Switch on only what your school uses. Switching a section off hides it from the Office menu; nothing
               stored in it is deleted, and it comes back as it was when you switch it on again.
@@ -231,7 +231,7 @@ export function RegistrarSettings() {
                         }}
                       />
                       <span>
-                        <span className="block font-medium text-slate-800 dark:text-slate-100">{m.label}</span>
+                        <span className="block font-medium text-gray-800 dark:text-gray-100">{m.label}</span>
                         <span className={ru.muted}>{m.hint}</span>
                       </span>
                     </label>

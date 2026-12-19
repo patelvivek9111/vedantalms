@@ -13,6 +13,8 @@ interface UsePaginatedGradebookProps {
   activeSection: string;
   isInstructor: boolean;
   isAdmin: boolean;
+  /** Registrar / office / TA staff who can view gradebook but are not the course teacher. */
+  canViewGradebook?: boolean;
   courseId?: string;
   page?: number;
   pageSize?: number;
@@ -39,6 +41,7 @@ export function usePaginatedGradebook({
   activeSection,
   isInstructor,
   isAdmin,
+  canViewGradebook,
   courseId,
   page = 1,
   pageSize = 100,
@@ -55,12 +58,14 @@ export function usePaginatedGradebook({
 }: UsePaginatedGradebookProps) {
   const [pagination, setPagination] = useState<any>(null);
   const [cellMeta, setCellMeta] = useState<any>({});
+  const allowed =
+    Boolean(canViewGradebook) || isInstructor || isAdmin;
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadGradebookPage() {
-      if (activeSection !== 'gradebook' || (!isInstructor && !isAdmin) || !courseId) {
+      if (activeSection !== 'gradebook' || !allowed || !courseId) {
         setGradebookLoading?.(false);
         return;
       }
@@ -109,8 +114,7 @@ export function usePaginatedGradebook({
     };
   }, [
     activeSection,
-    isInstructor,
-    isAdmin,
+    allowed,
     courseId,
     page,
     pageSize,

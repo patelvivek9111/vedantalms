@@ -149,7 +149,7 @@ async function overview(ctx, { date } = {}) {
   const ys = yearStart(today);
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
   const [students, attendance, apps, incidents, visitsToday, certs, routes, seats, hostels, beds, overdueBooks, pendingPRs] = await Promise.all([
-    StudentRecord.find({ rootAccountId: tenantId, status: { $in: ['enrolled', 'withdrawn', 'transferred', 'alumni'] } }).select('status classLevel gender admissionDate leftDate').lean(),
+    StudentRecord.find({ rootAccountId: tenantId, status: { $in: ['enrolled', 'withdrawn', 'transferred', 'alumni'] } }).select('status classLevel gender admissionDate leftDate createdAt').lean(),
     attendanceSummary(tenantId, today),
     AdmissionApplication.find({ rootAccountId: tenantId, createdAt: { $gte: new Date(today.getTime() - 365 * DAY) } }).select('stage').lean(),
     Incident.find({ rootAccountId: tenantId, $or: [{ status: 'open' }, { date: { $gte: new Date(today.getTime() - 30 * DAY) } }] }).select('kind severity status date').lean(),
@@ -174,7 +174,7 @@ async function overview(ctx, { date } = {}) {
   for (const a of apps) stages[a.stage] = (stages[a.stage] || 0) + 1;
   out.students = {
     enrolled: enrolled.length,
-    joinedThisYear: enrolled.filter((s) => s.admissionDate && s.admissionDate >= ys).length,
+    joinedThisYear: enrolled.filter((s) => (s.admissionDate && s.admissionDate >= ys) || (!s.admissionDate && s.createdAt && s.createdAt >= ys)).length,
     leftThisYear: students.filter((s) => s.status !== 'enrolled' && s.leftDate && s.leftDate >= ys).length,
     byClass: Object.entries(byClass)
       .map(([classLevel, count]) => ({ classLevel, count }))
@@ -220,7 +220,15 @@ const COLUMNS = {
   admissionDate: { label: 'Admitted on', school: true, get: (s) => (s.admissionDate ? isoDay(s.admissionDate) : '') },
   house: { label: 'House', school: true, get: (s) => s.house },
   bloodGroup: { label: 'Blood group', school: true, get: (s) => s.bloodGroup },
-  apaarStatus: { label: 'APAAR status', school: true, get: (s) => s.ids?.apaarStatus || '' },
+  apaarStatus: {
+    label: 'APAAR status',
+    school: true,
+    get: (s) => {
+      const stored = s.ids?.apaarStatus || '';
+      if ((!stored || stored === 'not_started') && String(s.ids?.apaarId || '').replace(/\D/g, '').length === 12) return 'linked';
+      return stored;
+    },
+  },
   attendancePercent: { label: 'Attendance %', need: 'attendance', school: true, get: (s, x) => x.attendance ?? '' },
   daysAbsent: { label: 'Days absent', need: 'attendance', school: true, get: (s, x) => x.absent ?? '' },
   busRoute: { label: 'Bus route', need: 'transport', school: true, get: (s, x) => x.bus || '' },

@@ -24,7 +24,6 @@ function OfficeMenuList({
 }) {
   const activeGroup = groups.find((g) => g.items.some((i) => isPathIn(pathname, i.to)))?.id;
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  // The group holding the current page opens by itself; the others stay folded until clicked.
   useEffect(() => {
     if (activeGroup) setOpen((o) => ({ ...o, [activeGroup]: true }));
   }, [activeGroup]);
@@ -32,7 +31,7 @@ function OfficeMenuList({
   return (
     <ul className="space-y-0.5">
       <li>
-        <NavLink to={OFFICE_HOME.to} className={linkClass} onClick={onNavigate}>
+        <NavLink to={OFFICE_HOME.to} className={linkClass} onClick={onNavigate} end>
           Home
         </NavLink>
       </li>
@@ -49,7 +48,7 @@ function OfficeMenuList({
         }
         const isOpen = Boolean(open[g.id]);
         return (
-          <li key={g.id}>
+          <li key={g.id} className="pt-1">
             <button
               type="button"
               className={g.id === activeGroup ? ru.sideGroupActive : ru.sideGroup}
@@ -57,12 +56,12 @@ function OfficeMenuList({
               onClick={() => setOpen((o) => ({ ...o, [g.id]: !isOpen }))}
             >
               <span>{g.label}</span>
-              <span aria-hidden className={`text-xs transition ${isOpen ? 'rotate-90' : ''}`}>
+              <span aria-hidden className={`text-xs text-gray-400 transition ${isOpen ? 'rotate-90' : ''}`}>
                 ›
               </span>
             </button>
             {isOpen && (
-              <ul className="mb-1 ml-3 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2 dark:border-slate-700">
+              <ul className="mb-1 ml-2 mt-0.5 space-y-0.5 border-l border-gray-200 pl-2 dark:border-gray-700">
                 {g.items.map((item) => (
                   <li key={item.id}>
                     <NavLink to={item.to} className={linkClass} onClick={onNavigate}>
@@ -85,7 +84,6 @@ export function RegistrarLayout() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const role = user?.role || '';
-  // Office staff limited to one branch keep the department menu until branch-scoped records exist.
   const branchLimited = role === 'registrar' && Boolean((user as { branchAccountId?: string | null } | null)?.branchAccountId);
   const menu = useMemo(
     () =>
@@ -97,13 +95,9 @@ export function RegistrarLayout() {
       }),
     [branchLimited, role, flags, modules]
   );
-  const homeTo = role === 'admin' ? '/dashboard' : '/account';
-  const homeLabel = role === 'admin' ? 'Admin home' : 'Account';
-
   const current: OfficeItem | undefined = menu.allowed.find((l) => isPathIn(location.pathname, l.to));
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
-  // A page this person can't use (or one the school switched off) goes back to Office home.
   if (
     !loading &&
     location.pathname.startsWith('/registrar') &&
@@ -116,22 +110,40 @@ export function RegistrarLayout() {
   }
 
   const pageLabel = current && current.id !== 'dashboard' ? current.label : 'Home';
+  const isHome = pageLabel === 'Home';
 
   return (
-    <MobileAppShell title="Office">
+    <MobileAppShell title="Office" contentClassName="!bg-transparent">
       <div className={ru.shell}>
-        <div className={ru.officeContainer}>
-          <header className={ru.headerRow}>
-            <div className="min-w-0">
-              <h1 className={ru.title}>Office</h1>
-            </div>
-            <Link to={homeTo} className={ru.backLink}>
-              <span aria-hidden>←</span>
-              {homeLabel}
+        <header className="border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+          <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3.5 sm:px-6">
+            <Link
+              to="/registrar/dashboard"
+              className="group flex min-w-0 items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+            >
+              <span
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-sm font-bold tracking-tight text-white shadow-sm shadow-blue-600/25"
+                aria-hidden
+              >
+                Of
+              </span>
+              <span className="min-w-0">
+                <span className="block text-base font-semibold tracking-tight text-gray-900 group-hover:text-blue-700 dark:text-gray-50 dark:group-hover:text-blue-300">
+                  Office
+                </span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400">School administration</span>
+              </span>
             </Link>
-          </header>
+            {!isHome && (
+              <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 sm:flex">
+                <span className="h-5 w-px bg-gray-200 dark:bg-gray-700" aria-hidden />
+                <span className="truncate text-sm font-medium text-gray-600 dark:text-gray-300">{pageLabel}</span>
+              </nav>
+            )}
+          </div>
+        </header>
 
-          {/* Phones and tablets: one button opens the same grouped menu. */}
+        <div className={ru.officeContainer}>
           <div className="lg:hidden">
             <button
               type="button"
@@ -141,27 +153,33 @@ export function RegistrarLayout() {
               onClick={() => setMobileOpen((v) => !v)}
             >
               <span>
-                <span className="text-slate-500 dark:text-slate-400">Office menu: </span>
+                <span className="text-gray-500 dark:text-gray-400">Menu · </span>
                 {pageLabel}
               </span>
               <span aria-hidden>{mobileOpen ? '▴' : '▾'}</span>
             </button>
             {mobileOpen && (
-              <nav id="office-menu-mobile" aria-label="Office sections" className={`${ru.card} mt-2 p-2 sm:p-2`}>
+              <nav id="office-menu-mobile" aria-label="Office sections" className={`${ru.card} mt-2 !p-2`}>
                 <OfficeMenuList groups={menu.groups} pathname={location.pathname} onNavigate={() => setMobileOpen(false)} />
               </nav>
             )}
           </div>
 
-          <div className="lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-6">
-            <nav aria-label="Office sections" className="hidden lg:block">
-              <div className={`${ru.card} sticky top-4 p-2 sm:p-2`}>
-                <OfficeMenuList groups={menu.groups} pathname={location.pathname} />
-              </div>
-            </nav>
-            <main className="min-w-0">
-              <Outlet />
-            </main>
+          <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
+            <aside className="hidden lg:block">
+              <nav
+                aria-label="Office sections"
+                className="sticky top-4 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+              >
+                <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-700">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">Navigate</p>
+                </div>
+                <div className="p-2">
+                  <OfficeMenuList groups={menu.groups} pathname={location.pathname} />
+                </div>
+              </nav>
+            </aside>
+            <main className="min-w-0">{loading ? <p className={ru.muted}>Loading Office…</p> : <Outlet />}</main>
           </div>
         </div>
       </div>

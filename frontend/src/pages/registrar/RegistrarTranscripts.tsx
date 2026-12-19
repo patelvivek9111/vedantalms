@@ -5,7 +5,7 @@ import { registrarGet, registrarPost, registrarPatch, downloadPdfBase64, downloa
 import { ru } from './registrarUi';
 import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
 
-type Tab = 'issue' | 'requests' | 'templates' | 'bulk';
+type Tab = 'issue' | 'requests' | 'bulk';
 
 type IssueHistory = {
   _id: string;
@@ -15,17 +15,6 @@ type IssueHistory = {
   verifyUrl?: string;
   issuedAt?: string;
   createdAt?: string;
-};
-
-type Template = {
-  _id: string;
-  name: string;
-  format: string;
-  locale: string;
-  gpaScale: string;
-  repeatedCoursePolicy: string;
-  isDefault?: boolean;
-  includes?: string[];
 };
 
 type TranscriptRequest = {
@@ -38,6 +27,10 @@ type TranscriptRequest = {
   requestedAt?: string;
 };
 
+type CourseTerm = { term: string; year: number };
+
+const TERM_OPTIONS = ['Fall', 'Spring', 'Summer', 'Winter', 'Term 1', 'Term 2'];
+
 export function RegistrarTranscripts() {
   const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>('issue');
@@ -46,12 +39,11 @@ export function RegistrarTranscripts() {
   const [student, setStudent] = useState<AccountMatch | null>(params.get('studentId') ? { _id: params.get('studentId') as string, firstName: 'Loading…' } : null);
   const [term, setTerm] = useState('Fall');
   const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [studentTerms, setStudentTerms] = useState<CourseTerm[]>([]);
   const [notes, setNotes] = useState('');
-  const [templateId, setTemplateId] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [history, setHistory] = useState<IssueHistory[]>([]);
-  const [templates, setTemplates] = useState<Template[]>([]);
   const [requests, setRequests] = useState<TranscriptRequest[]>([]);
   const [bulkPreview, setBulkPreview] = useState<{
     ready?: number;
@@ -62,12 +54,30 @@ export function RegistrarTranscripts() {
   const [bulkJobStatus, setBulkJobStatus] = useState('');
   const [bulkDownloadToken, setBulkDownloadToken] = useState('');
   const [bulkFileName, setBulkFileName] = useState('');
-
-  const [tplName, setTplName] = useState('Official PDF');
-  const [tplScale, setTplScale] = useState('india_10');
-  const [tplRepeat, setTplRepeat] = useState('highest');
-  const [tplLocale, setTplLocale] = useState('en');
   const [requestType, setRequestType] = useState('official');
+
+  const applyStudentTerms = (terms: CourseTerm[], preferMatch = true) => {
+    setStudentTerms(terms);
+    if (!terms.length || !preferMatch) return;
+    const match = terms.find((t) => t.term === term && Number(t.year) === Number(year));
+    if (!match) {
+      setTerm(terms[0].term);
+      setYear(String(terms[0].year));
+    }
+  };
+
+  const loadStudentTerms = async (id: string) => {
+    if (!id) {
+      setStudentTerms([]);
+      return;
+    }
+    try {
+      const res = await registrarGet<{ data: CourseTerm[] }>(`/api/registrar/students/${id}/transcript-terms`);
+      applyStudentTerms(res.data || []);
+    } catch {
+      setStudentTerms([]);
+    }
+  };
 
   useEffect(() => {
     const fromQuery = params.get('studentId');
@@ -79,23 +89,10 @@ export function RegistrarTranscripts() {
           setStudent(u && u.firstName ? { ...u, _id: fromQuery } : { _id: fromQuery, firstName: 'Chosen student' });
         })
         .catch(() => setStudent({ _id: fromQuery, firstName: 'Chosen student' }));
+      void loadStudentTerms(fromQuery);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
-
-  useEffect(() => {
-    void loadTemplates();
-  }, []);
-
-  const loadTemplates = async () => {
-    try {
-      const res = await registrarGet<{ data: Template[] }>('/api/registrar/transcripts/templates');
-      setTemplates(res.data || []);
-      const def = (res.data || []).find((t) => t.isDefault) || (res.data || [])[0];
-      if (def && !templateId) setTemplateId(def._id);
-    } catch {
-      setTemplates([]);
-    }
-  };
 
   const loadRequests = async () => {
     try {
@@ -138,50 +135,26 @@ export function RegistrarTranscripts() {
         term: term.trim(),
         year: Number(year),
         notes: notes.trim() || undefined,
-        templateId: templateId || undefined,
+        type: requestType === 'unofficial' ? 'unofficial' : 'official',
       });
+      const kind = requestType === 'unofficial' ? 'unofficial' : 'official';
       setMessage(
-        `Issued official PDF (${res.data?.courseCount ?? 0} courses). Hash: ${
+        `Issued ${kind} PDF (${res.data?.courseCount ?? 0} courses). Hash: ${
           res.data?.transcriptHash || 'n/a'
         }`
       );
       if (res.data?.pdfBase64) {
         downloadPdfBase64(
           res.data.pdfBase64,
-          `transcript-${term}-${year}-${(res.data.transcriptHash || '').slice(0, 8)}.pdf`
+          `${kind}-transcript-${term}-${year}-${(res.data.transcriptHash || '').slice(0, 8)}.pdf`
         );
       }
       await loadHistory();
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err) && err.response?.data?.message
-          ? String(err.response.data.message)
-          : 'Issue failed'
-      );
-    }
-  };
-
-  const createTemplate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    try {
-      await registrarPost('/api/registrar/transcripts/templates', {
-        name: tplName,
-        format: 'pdf',
-        locale: tplLocale,
-        gpaScale: tplScale,
-        repeatedCoursePolicy: tplRepeat,
-        isDefault: templates.length === 0,
-        includes: ['gpa', 'credits', 'grading_scale_legend', 'affiliation'],
-      });
-      setMessage('Template created');
-      await loadTemplates();
-    } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err) && err.response?.data?.message
-          ? String(err.response.data.message)
-          : 'Template create failed'
-      );
+      const data = axios.isAxiosError(err) ? err.response?.data : null;
+      const available = Array.isArray(data?.availableTerms) ? (data.availableTerms as CourseTerm[]) : [];
+      if (available.length) applyStudentTerms(available, false);
+      setError(data?.message ? String(data.message) : 'Issue failed');
     }
   };
 
@@ -194,7 +167,6 @@ export function RegistrarTranscripts() {
         year: Number(year),
         type: requestType,
         notes: notes.trim() || undefined,
-        templateId: templateId || undefined,
       });
       setMessage('Request queued');
       setTab('requests');
@@ -264,7 +236,6 @@ export function RegistrarTranscripts() {
       }>('/api/registrar/transcripts/bulk', {
         term: term.trim(),
         year: Number(year),
-        templateId: templateId || undefined,
         async: true,
       });
       if (res.data?.jobId) {
@@ -339,7 +310,6 @@ export function RegistrarTranscripts() {
   const tabs: { id: Tab; label: string }[] = [
     { id: 'issue', label: 'Issue' },
     { id: 'requests', label: 'Requests' },
-    { id: 'templates', label: 'Templates' },
     { id: 'bulk', label: 'Bulk' },
   ];
 
@@ -381,17 +351,38 @@ export function RegistrarTranscripts() {
             onPick={(st) => {
               setStudent(st);
               setStudentId(st?._id || '');
+              void loadStudentTerms(st?._id || '');
             }}
           />
+          {studentTerms.length > 0 && (
+            <p className={ru.muted}>
+              Courses on file for:{' '}
+              {studentTerms.map((t) => (
+                <button
+                  key={`${t.term}-${t.year}`}
+                  type="button"
+                  className={`${ru.pill} mr-1 mb-1`}
+                  onClick={() => {
+                    setTerm(t.term);
+                    setYear(String(t.year));
+                    setError('');
+                  }}
+                >
+                  {t.term} {t.year}
+                </button>
+              ))}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <label className={ru.label}>
               Term
-              <input
-                className={ru.input}
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
-                required
-              />
+              <select className={ru.select} value={term} onChange={(e) => setTerm(e.target.value)} required>
+                {[...new Set([...TERM_OPTIONS, ...studentTerms.map((t) => t.term), term].filter(Boolean))].map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className={ru.label}>
               Year
@@ -405,28 +396,14 @@ export function RegistrarTranscripts() {
             </label>
           </div>
           <label className={ru.label}>
-            Template
-            <select
-              className={ru.select}
-              onChange={(e) => setTemplateId(e.target.value)}
-            >
-              <option value="">Default</option>
-              {templates.map((t) => (
-                <option key={t._id} value={t._id}>
-                  {t.name} ({t.gpaScale})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={ru.label}>
             Request type
             <select
               className={ru.select}
               value={requestType}
               onChange={(e) => setRequestType(e.target.value)}
             >
-              <option value="official">Official transcript</option>
-              <option value="unofficial">Unofficial</option>
+              <option value="official">Official transcript (needs finalized grades)</option>
+              <option value="unofficial">Unofficial (current marks OK)</option>
               <option value="bonafide">Bonafide certificate</option>
               <option value="migration_tc">Transfer / migration TC</option>
             </select>
@@ -440,8 +417,12 @@ export function RegistrarTranscripts() {
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={ru.btnPrimary}>
-              Issue official PDF
+            <button
+              type="submit"
+              className={ru.btnPrimary}
+              disabled={requestType !== 'official' && requestType !== 'unofficial'}
+            >
+              {requestType === 'unofficial' ? 'Issue unofficial PDF' : 'Issue official PDF'}
             </button>
             <button
               type="button"
@@ -515,69 +496,6 @@ export function RegistrarTranscripts() {
                     )}
                   </span>
                 )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {tab === 'templates' && (
-        <div className="space-y-4">
-          <form onSubmit={createTemplate} className={`${ru.card} grid gap-3`}>
-            <label className={ru.label}>
-              Name
-              <input
-                className={ru.input}
-                value={tplName}
-                onChange={(e) => setTplName(e.target.value)}
-                required
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className={ru.label}>
-                GPA scale
-                <select
-                  className={ru.select}
-                  onChange={(e) => setTplScale(e.target.value)}
-                >
-                  <option value="india_10">India 10-point</option>
-                  <option value="us_4">US 4.0</option>
-                  <option value="cbse_cgpa">CBSE CGPA</option>
-                </select>
-              </label>
-              <label className={ru.label}>
-                Locale
-                <select
-                  className={ru.select}
-                  value={tplLocale}
-                  onChange={(e) => setTplLocale(e.target.value)}
-                >
-                  <option value="en">English</option>
-                  <option value="hi">Hindi + English labels</option>
-                </select>
-              </label>
-              <label className={ru.label}>
-                Repeated courses
-                <select
-                  className={ru.select}
-                  value={tplRepeat}
-                  onChange={(e) => setTplRepeat(e.target.value)}
-                >
-                  <option value="highest">Highest</option>
-                  <option value="latest">Latest</option>
-                  <option value="average">Average</option>
-                </select>
-              </label>
-            </div>
-            <button type="submit" className={`${ru.btnPrimary} w-fit`}>
-              Create template
-            </button>
-          </form>
-          <ul className={ru.list}>
-            {templates.map((t) => (
-              <li key={t._id} className="px-3 py-2">
-                {t.name} · {t.format}/{t.locale} · {t.gpaScale} · repeat:{t.repeatedCoursePolicy}
-                {t.isDefault ? ' · default' : ''}
               </li>
             ))}
           </ul>

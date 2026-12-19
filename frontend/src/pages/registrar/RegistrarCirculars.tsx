@@ -273,7 +273,7 @@ function Compose({
           <div className="mt-2 flex flex-wrap gap-2">
             {!classes.length && <span className={ru.muted}>{office ? 'Set up classes under Timetable first.' : 'You are not class teacher of any class.'}</span>}
             {classes.map((c) => (
-              <label key={c._id} className="flex items-center gap-1.5 rounded-md border border-slate-200 px-2 py-1 text-sm dark:border-slate-700">
+              <label key={c._id} className="flex items-center gap-1.5 rounded-md border border-gray-200 px-2 py-1 text-sm dark:border-gray-700">
                 <input type="checkbox" checked={draft.classGroupIds.includes(c._id)} onChange={() => setDraft({ ...draft, classGroupIds: toggle(draft.classGroupIds, c._id) })} />
                 {c.label}
               </label>
@@ -354,7 +354,7 @@ function ReportView({ id, onBack }: { id: string; onBack: () => void }) {
         <>
           <div className={ru.card}>
             <div className={ru.cardTitle}>{data.circular.title}</div>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300">{data.circular.body}</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-300">{data.circular.body}</p>
             <p className={`${ru.muted} mt-2 text-xs`}>Sent {fmt(data.circular.sentAt)}</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-4">
@@ -384,10 +384,10 @@ function ReportView({ id, onBack }: { id: string; onBack: () => void }) {
               <option value="no_login">No app login</option>
             </select>
           </label>
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
             <table className="min-w-full text-sm" aria-label="Delivery log">
               <thead>
-                <tr className="text-left text-xs text-slate-500">
+                <tr className="text-left text-xs text-gray-500">
                   <th className="p-2">Name</th>
                   <th className="p-2">Group</th>
                   {data.circular.channels.map((c) => (
@@ -400,7 +400,7 @@ function ReportView({ id, onBack }: { id: string; onBack: () => void }) {
               </thead>
               <tbody>
                 {data.rows.map((r) => (
-                  <tr key={r._id} className="border-t border-slate-100 dark:border-slate-800">
+                  <tr key={r._id} className="border-t border-gray-100 dark:border-gray-800">
                     <td className="p-2">{r.name || '–'}</td>
                     <td className="p-2">{GROUP_LABEL[r.group]}</td>
                     {data.circular.channels.map((c) => {
@@ -468,7 +468,7 @@ export function NoticeList({ load = circularsApi.inbox, markRead = circularsApi.
             </span>
             <span className={`${ru.muted} text-xs`}>{fmt(n.sentAt)}</span>
           </button>
-          {open === n._id && <div className="whitespace-pre-wrap px-4 pb-3 text-sm text-slate-700 dark:text-slate-300">{n.body}</div>}
+          {open === n._id && <div className="whitespace-pre-wrap px-4 pb-3 text-sm text-gray-700 dark:text-gray-300">{n.body}</div>}
         </li>
       ))}
     </ul>

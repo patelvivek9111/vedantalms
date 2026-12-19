@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ru } from './registrarUi';
 import { errorMessage } from './sisPeopleApi';
-import { BellSchedule, ClassGroup, ClassSubject, DAY_SHORT, Period, Slot, currentAcademicYear, timetableApi } from './timetableApi';
+import { BellSchedule, ClassGroup, ClassSubject, DAY_SHORT, Period, Slot, currentAcademicYear, periodRunsOnDay, timetableApi } from './timetableApi';
+import { CourseMatch, CoursePicker, courseLabel } from './OfficePickers';
 
 type Tab = 'classes' | 'bells' | 'grid' | 'cover';
 type Teacher = { _id: string; name: string };
@@ -12,6 +13,7 @@ export function RegistrarTimetable() {
   const [classes, setClasses] = useState<ClassGroup[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [error, setError] = useState('');
+  const [focusClassId, setFocusClassId] = useState('');
 
   const loadClasses = useCallback(async () => {
     try {
@@ -33,10 +35,10 @@ export function RegistrarTimetable() {
 
   return (
     <div className={ru.page}>
-      <div className={ru.cardHead}>
+      <div className={ru.headerRow}>
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Classes and timetable</h2>
-          <p className={ru.muted}>Sections, subjects and teachers, the school day, the weekly timetable and daily cover.</p>
+          <h2 className={ru.title}>Classes and timetable</h2>
+          <p className={ru.subtitle}>Sections, subjects and teachers, the school day, the weekly timetable and daily cover.</p>
         </div>
         <label className={ru.label}>
           Academic year
@@ -58,15 +60,38 @@ export function RegistrarTimetable() {
         ))}
       </div>
       {error && <div className={ru.alertError}>{error}</div>}
-      {tab === 'classes' && <ClassesTab year={year} classes={classes} teachers={teachers} reload={loadClasses} />}
+      {tab === 'classes' && (
+        <ClassesTab
+          year={year}
+          classes={classes}
+          teachers={teachers}
+          reload={loadClasses}
+          onChooseDays={(classId) => {
+            setFocusClassId(classId);
+            setTab('grid');
+          }}
+        />
+      )}
       {tab === 'bells' && <BellsTab />}
-      {tab === 'grid' && <GridTab year={year} classes={classes} />}
+      {tab === 'grid' && <GridTab year={year} classes={classes} focusClassId={focusClassId} />}
       {tab === 'cover' && <CoverTab teachers={teachers} />}
     </div>
   );
 }
 
-function ClassesTab({ year, classes, teachers, reload }: { year: string; classes: ClassGroup[]; teachers: Teacher[]; reload: () => Promise<void> }) {
+function ClassesTab({
+  year,
+  classes,
+  teachers,
+  reload,
+  onChooseDays,
+}: {
+  year: string;
+  classes: ClassGroup[];
+  teachers: Teacher[];
+  reload: () => Promise<void>;
+  onChooseDays: (classId: string) => void;
+}) {
   const [levels, setLevels] = useState('');
   const [sections, setSections] = useState('A');
   const [openId, setOpenId] = useState('');
@@ -112,17 +137,38 @@ function ClassesTab({ year, classes, teachers, reload }: { year: string; classes
           <li key={c._id} className={ru.listItem}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="font-medium text-slate-900 dark:text-slate-100">Class {c.label}</div>
+                <div className="font-medium text-gray-900 dark:text-gray-100">Class {c.label}</div>
                 <div className={ru.muted}>
                   {c.studentCount || 0} students{c.room ? ` · Room ${c.room}` : ''}
                   {c.classTeacherName ? ` · Class teacher ${c.classTeacherName}` : ''}
                 </div>
               </div>
-              <button type="button" className={ru.cardAction} onClick={() => setOpenId(openId === c._id ? '' : c._id)}>
-                {openId === c._id ? 'Close' : 'Set up'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button type="button" className={ru.cardAction} onClick={() => setOpenId(openId === c._id ? '' : c._id)}>
+                  {openId === c._id ? 'Close' : 'Set up'}
+                </button>
+                <button
+                  type="button"
+                  className={ru.btnGhost}
+                  onClick={() => {
+                    if (!window.confirm(`Delete class ${c.label}? Its subjects and timetable for this class will be removed.`)) return;
+                    setError('');
+                    setMsg('');
+                    void timetableApi
+                      .deleteClass(c._id)
+                      .then(async () => {
+                        if (openId === c._id) setOpenId('');
+                        setMsg(`Class ${c.label} deleted`);
+                        await reload();
+                      })
+                      .catch((err) => setError(errorMessage(err, 'Could not delete that class')));
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
             </div>
-            {openId === c._id && <ClassSetup cls={c} teachers={teachers} onChanged={reload} />}
+            {openId === c._id && <ClassSetup cls={c} teachers={teachers} onChanged={reload} onChooseDays={() => onChooseDays(c._id)} />}
           </li>
         ))}
         {!classes.length && <li className={ru.empty}>No classes for {year} yet. Add them above.</li>}
@@ -131,10 +177,25 @@ function ClassesTab({ year, classes, teachers, reload }: { year: string; classes
   );
 }
 
-function ClassSetup({ cls, teachers, onChanged }: { cls: ClassGroup; teachers: Teacher[]; onChanged: () => Promise<void> }) {
+function ClassSetup({
+  cls,
+  teachers,
+  onChanged,
+  onChooseDays,
+}: {
+  cls: ClassGroup;
+  teachers: Teacher[];
+  onChanged: () => Promise<void>;
+  onChooseDays: () => void;
+}) {
   const [subjects, setSubjects] = useState<ClassSubject[]>([]);
   const [error, setError] = useState('');
-  const [draft, setDraft] = useState({ subject: '', teacherId: '', periodsPerWeek: '5' });
+  const [draft, setDraft] = useState<{ subject: string; teacherId: string; periodsPerWeek: string; course: CourseMatch | null }>({
+    subject: '',
+    teacherId: '',
+    periodsPerWeek: '5',
+    course: null,
+  });
 
   const load = useCallback(async () => {
     setSubjects((await timetableApi.subjects(cls._id)).data);
@@ -164,8 +225,17 @@ function ClassSetup({ cls, teachers, onChanged }: { cls: ClassGroup; teachers: T
     </select>
   );
 
+  const courseMatch = (s: ClassSubject): CourseMatch | null =>
+    s.lmsCourseId
+      ? {
+          _id: String(s.lmsCourseId),
+          title: s.lmsCourseTitle || s.subject,
+          catalog: s.lmsCourseCode ? { courseCode: s.lmsCourseCode } : undefined,
+        }
+      : null;
+
   return (
-    <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+    <div className="mt-3 space-y-3 border-t border-gray-100 pt-3 dark:border-gray-800">
       {error && <div className={ru.alertError}>{error}</div>}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className={ru.label}>
@@ -187,63 +257,130 @@ function ClassSetup({ cls, teachers, onChanged }: { cls: ClassGroup; teachers: T
           />
         </label>
       </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-slate-500">
-            <th className="py-1">Subject</th>
-            <th>Teacher</th>
-            <th>Periods a week</th>
-            <th>Placed</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {subjects.map((s) => (
-            <tr key={s._id} className="border-t border-slate-100 dark:border-slate-800">
-              <td className="py-1.5">{s.subject}</td>
-              <td>{teacherSelect(s.teacherId, (v) => void act(() => timetableApi.updateSubject(s._id, { teacherId: v || null })), `${s.subject} teacher`)}</td>
-              <td>
-                <input
-                  type="number"
-                  min={0}
-                  className={`${ru.input} mt-0 w-20`}
-                  aria-label={`${s.subject} periods a week`}
-                  defaultValue={s.periodsPerWeek}
-                  onBlur={(e) => Number(e.target.value) !== s.periodsPerWeek && void act(() => timetableApi.updateSubject(s._id, { periodsPerWeek: Number(e.target.value) }))}
+      <p className={ru.muted}>
+        Add the subject name that should appear on the week grid. Link the teacher’s LMS course (for example Math101) so parents and students use that course. Then choose days on the Timetable tab.
+      </p>
+      <div className="space-y-3">
+        {subjects.map((s) => {
+          const meetings = s.meetings || [];
+          const still = Math.max(0, s.periodsPerWeek - meetings.length);
+          return (
+            <div key={s._id} className="rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+              <div className="grid gap-2 lg:grid-cols-2">
+                <label className={ru.label}>
+                  Subject name on timetable
+                  <input
+                    className={ru.input}
+                    aria-label={`${s.subject} name`}
+                    defaultValue={s.subject}
+                    onBlur={(e) => {
+                      const next = e.target.value.trim();
+                      if (next && next !== s.subject) void act(() => timetableApi.updateSubject(s._id, { subject: next }));
+                    }}
+                  />
+                </label>
+                <label className={ru.label}>
+                  Teacher
+                  {teacherSelect(s.teacherId, (v) => void act(() => timetableApi.updateSubject(s._id, { teacherId: v || null })), `${s.subject} teacher`)}
+                </label>
+                <CoursePicker
+                  label="LMS course"
+                  picked={courseMatch(s)}
+                  onPick={(course) => void act(() => timetableApi.updateSubject(s._id, { lmsCourseId: course?._id || null }))}
                 />
-              </td>
-              <td className={s.placed < s.periodsPerWeek ? 'text-amber-700' : ''}>
-                {s.placed}/{s.periodsPerWeek}
-              </td>
-              <td className="text-right">
-                <button type="button" className={ru.btnGhost} onClick={() => void act(() => timetableApi.deleteSubject(s._id))}>
-                  Remove
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                <label className={ru.label}>
+                  Times a week
+                  <input
+                    type="number"
+                    min={0}
+                    className={ru.input}
+                    aria-label={`${s.subject} times a week`}
+                    defaultValue={s.periodsPerWeek}
+                    onBlur={(e) => Number(e.target.value) !== s.periodsPerWeek && void act(() => timetableApi.updateSubject(s._id, { periodsPerWeek: Number(e.target.value) }))}
+                  />
+                </label>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm text-gray-600 dark:text-gray-300">
+                  {meetings.length > 0 && meetings.map((meeting) => `${DAY_SHORT[meeting.day]}${meeting.start ? ` ${meeting.start}–${meeting.end}` : ''}`).join(' · ')}
+                  {still > 0 && (
+                    <span className="text-amber-700">
+                      {meetings.length > 0 ? ' · ' : ''}
+                      {still === 1 ? '1 more still needs a day' : `${still} more still need a day`}
+                    </span>
+                  )}
+                  {meetings.length === 0 && still === 0 && <span className="text-gray-400">No meetings</span>}
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" className={ru.btnSecondary} onClick={onChooseDays}>
+                    Choose days
+                  </button>
+                  <button type="button" className={ru.btnGhost} onClick={() => void act(() => timetableApi.deleteSubject(s._id))}>
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
       <form
-        className="flex flex-wrap items-end gap-2"
+        className={`${ru.card} space-y-3`}
         onSubmit={(e) => {
           e.preventDefault();
           void act(async () => {
-            await timetableApi.addSubject(cls._id, { subject: draft.subject, teacherId: draft.teacherId || null, periodsPerWeek: Number(draft.periodsPerWeek) || 0 });
-            setDraft({ subject: '', teacherId: '', periodsPerWeek: '5' });
+            await timetableApi.addSubject(cls._id, {
+              subject: draft.subject,
+              teacherId: draft.teacherId || null,
+              periodsPerWeek: Number(draft.periodsPerWeek) || 0,
+              lmsCourseId: draft.course?._id || null,
+            });
+            setDraft({ subject: '', teacherId: '', periodsPerWeek: '5', course: null });
           });
         }}
       >
-        <input className={`${ru.input} mt-0 w-44`} placeholder="Subject" aria-label="New subject" required value={draft.subject} onChange={(e) => setDraft((d) => ({ ...d, subject: e.target.value }))} />
-        <div className="w-48">{teacherSelect(draft.teacherId, (v) => setDraft((d) => ({ ...d, teacherId: v })), 'New subject teacher')}</div>
-        <input
-          type="number"
-          min={0}
-          className={`${ru.input} mt-0 w-24`}
-          aria-label="New subject periods a week"
-          value={draft.periodsPerWeek}
-          onChange={(e) => setDraft((d) => ({ ...d, periodsPerWeek: e.target.value }))}
-        />
+        <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Add a subject to this class</div>
+        <div className="grid gap-2 lg:grid-cols-2">
+          <label className={ru.label}>
+            Subject name on timetable
+            <input
+              className={ru.input}
+              placeholder="e.g. Math101"
+              aria-label="New subject"
+              required
+              value={draft.subject}
+              onChange={(e) => setDraft((d) => ({ ...d, subject: e.target.value }))}
+            />
+          </label>
+          <label className={ru.label}>
+            Teacher
+            {teacherSelect(draft.teacherId, (v) => setDraft((d) => ({ ...d, teacherId: v })), 'New subject teacher')}
+          </label>
+          <CoursePicker
+            label="LMS course"
+            picked={draft.course}
+            onPick={(course) =>
+              setDraft((d) => ({
+                ...d,
+                course,
+                subject: d.subject || course?.title || '',
+                teacherId: d.teacherId,
+              }))
+            }
+          />
+          <label className={ru.label}>
+            Times a week
+            <input
+              type="number"
+              min={0}
+              className={ru.input}
+              aria-label="New subject times a week"
+              value={draft.periodsPerWeek}
+              onChange={(e) => setDraft((d) => ({ ...d, periodsPerWeek: e.target.value }))}
+            />
+          </label>
+        </div>
+        {draft.course && <p className={ru.muted}>Linked to {courseLabel(draft.course)}.</p>}
         <button type="submit" className={ru.btnSecondary}>
           Add subject
         </button>
@@ -285,13 +422,47 @@ function BellsTab() {
 
   const setPeriod = (i: number, patch: Partial<Period>) => setPeriods((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
 
+  const periodDayList = (p: Period) => (p.days?.length ? p.days : days);
+
+  const togglePeriodDay = (i: number, day: number, checked: boolean) => {
+    setPeriods((list) =>
+      list.map((period, j) => {
+        if (j !== i) return period;
+        const current = periodDayList(period);
+        const next = checked ? [...current, day].sort((a, b) => a - b) : current.filter((d) => d !== day);
+        if (!next.length) return period;
+        if (next.length === days.length && days.every((d) => next.includes(d))) {
+          const { days: _omit, ...rest } = period;
+          return rest;
+        }
+        return { ...period, days: next };
+      })
+    );
+  };
+
   const save = async () => {
     setError('');
     setMsg('');
     try {
-      const body = { name: schedule?.name || 'School day', isDefault: true, days, periods: periods.map((p, i) => ({ ...p, index: i })) };
+      const body = {
+        name: schedule?.name || 'School day',
+        isDefault: true,
+        days,
+        periods: periods.map((p, i) => {
+          const row: Period = { ...p, index: i };
+          const selected = periodDayList(p).filter((d) => days.includes(d));
+          if (!selected.length || selected.length === days.length) {
+            delete row.days;
+          } else {
+            row.days = selected;
+          }
+          return row;
+        }),
+      };
       const res = await timetableApi.saveBellSchedule(schedule?._id || null, body);
       setSchedule(res.data);
+      setPeriods(res.data.periods);
+      setDays(res.data.days);
       setMsg('Bell schedule saved');
     } catch (err) {
       setError(errorMessage(err, 'Could not save the bell schedule'));
@@ -303,27 +474,62 @@ function BellsTab() {
       {!schedule && <div className={ru.alertInfo}>No bell schedule yet. This is a typical school day; change it and save.</div>}
       {msg && <div className={ru.alertOk}>{msg}</div>}
       {error && <div className={ru.alertError}>{error}</div>}
+      <p className={ru.muted}>School week days first. Then for each period, choose which of those days it runs. Leave every day ticked for a full week, or untick Saturday on later periods for a shorter Saturday.</p>
       <div className="flex flex-wrap gap-3">
         {[1, 2, 3, 4, 5, 6, 7].map((d) => (
           <label key={d} className="flex items-center gap-1 text-sm">
-            <input type="checkbox" checked={days.includes(d)} onChange={(e) => setDays((list) => (e.target.checked ? [...list, d].sort() : list.filter((x) => x !== d)))} />
+            <input
+              type="checkbox"
+              checked={days.includes(d)}
+              onChange={(e) => {
+                const next = e.target.checked ? [...days, d].sort((a, b) => a - b) : days.filter((x) => x !== d);
+                setDays(next);
+                setPeriods((list) =>
+                  list.map((period) => {
+                    if (!period.days?.length) return period;
+                    const filtered = period.days.filter((day) => next.includes(day));
+                    if (!filtered.length || filtered.length === next.length) {
+                      const { days: _omit, ...rest } = period;
+                      return rest;
+                    }
+                    return { ...period, days: filtered };
+                  })
+                );
+              }}
+            />
             {DAY_SHORT[d]}
           </label>
         ))}
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-3">
         {periods.map((p, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2">
-            <input className={`${ru.input} mt-0 w-24`} aria-label="Period name" value={p.label || ''} onChange={(e) => setPeriod(i, { label: e.target.value })} />
-            <input type="time" className={`${ru.input} mt-0 w-32`} aria-label="Starts" value={p.start} onChange={(e) => setPeriod(i, { start: e.target.value })} />
-            <input type="time" className={`${ru.input} mt-0 w-32`} aria-label="Ends" value={p.end} onChange={(e) => setPeriod(i, { end: e.target.value })} />
-            <label className="flex items-center gap-1 text-sm">
-              <input type="checkbox" checked={Boolean(p.isBreak)} onChange={(e) => setPeriod(i, { isBreak: e.target.checked })} />
-              Break
-            </label>
-            <button type="button" className={ru.btnGhost} onClick={() => setPeriods((list) => list.filter((_, j) => j !== i))}>
-              Remove
-            </button>
+          <div key={i} className="rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+            <div className="flex flex-wrap items-center gap-2">
+              <input className={`${ru.input} mt-0 w-24`} aria-label="Period name" value={p.label || ''} onChange={(e) => setPeriod(i, { label: e.target.value })} />
+              <input type="time" className={`${ru.input} mt-0 w-32`} aria-label="Starts" value={p.start} onChange={(e) => setPeriod(i, { start: e.target.value })} />
+              <input type="time" className={`${ru.input} mt-0 w-32`} aria-label="Ends" value={p.end} onChange={(e) => setPeriod(i, { end: e.target.value })} />
+              <label className="flex items-center gap-1 text-sm">
+                <input type="checkbox" checked={Boolean(p.isBreak)} onChange={(e) => setPeriod(i, { isBreak: e.target.checked })} />
+                Break
+              </label>
+              <button type="button" className={ru.btnGhost} onClick={() => setPeriods((list) => list.filter((_, j) => j !== i))}>
+                Remove
+              </button>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <span className="text-xs font-medium uppercase tracking-wide text-gray-500">Runs on</span>
+              {days.map((d) => (
+                <label key={d} className="flex items-center gap-1 text-sm">
+                  <input
+                    type="checkbox"
+                    aria-label={`${p.label || `Period ${i + 1}`} on ${DAY_SHORT[d]}`}
+                    checked={periodDayList(p).includes(d)}
+                    onChange={(e) => togglePeriodDay(i, d, e.target.checked)}
+                  />
+                  {DAY_SHORT[d]}
+                </label>
+              ))}
+            </div>
           </div>
         ))}
       </div>
@@ -343,56 +549,99 @@ function BellsTab() {
   );
 }
 
-function GridTab({ year, classes }: { year: string; classes: ClassGroup[] }) {
+function GridTab({ year, classes, focusClassId }: { year: string; classes: ClassGroup[]; focusClassId?: string }) {
   const [classId, setClassId] = useState('');
   const [data, setData] = useState<{ schedule: BellSchedule | null; slots: Slot[] } | null>(null);
   const [subjects, setSubjects] = useState<ClassSubject[]>([]);
+  const [draft, setDraft] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const [report, setReport] = useState('');
+  const [savedMsg, setSavedMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!classId && classes[0]) setClassId(classes[0]._id);
-  }, [classes, classId]);
+    if (focusClassId && classes.some((c) => c._id === focusClassId)) setClassId(focusClassId);
+    else if (!classId && classes[0]) setClassId(classes[0]._id);
+  }, [classes, classId, focusClassId]);
 
   const load = useCallback(async () => {
     if (!classId) return;
     const [tt, subs] = await Promise.all([timetableApi.timetable(classId), timetableApi.subjects(classId)]);
     setData(tt.data);
     setSubjects(subs.data);
+    const next: Record<string, string> = {};
+    for (const slot of tt.data.slots) next[`${slot.day}|${slot.periodIndex}`] = slot.classSubjectId;
+    setDraft(next);
   }, [classId]);
   useEffect(() => {
     void load().catch((err) => setError(errorMessage(err, 'Could not load the timetable')));
   }, [load]);
 
   const slotAt = useMemo(() => {
-    const map = new Map<string, Slot>();
-    for (const s of data?.slots || []) map.set(`${s.day}|${s.periodIndex}`, s);
+    const map = new Map<string, string>();
+    for (const slot of data?.slots || []) map.set(`${slot.day}|${slot.periodIndex}`, slot.classSubjectId);
     return map;
   }, [data]);
+  const subjectOf = useMemo(() => new Map(subjects.map((subject) => [subject._id, subject])), [subjects]);
 
-  const setCell = async (day: number, periodIndex: number, classSubjectId: string) => {
-    setError('');
-    try {
-      if (classSubjectId) await timetableApi.setSlot(classId, { day, periodIndex, classSubjectId });
-      else await timetableApi.clearSlot(classId, { day, periodIndex });
-      await load();
-    } catch (err) {
-      setError(errorMessage(err, 'Could not change that period'));
+  const changes = useMemo(() => {
+    const schedule = data?.schedule;
+    if (!schedule) return [];
+    const list: { day: number; periodIndex: number; classSubjectId: string }[] = [];
+    for (const period of schedule.periods) {
+      if (period.isBreak) continue;
+      for (const day of schedule.days) {
+        if (!periodRunsOnDay(period, day, schedule.days)) continue;
+        const key = `${day}|${period.index}`;
+        const next = draft[key] || '';
+        if (next !== (slotAt.get(key) || '')) list.push({ day, periodIndex: period.index, classSubjectId: next });
+      }
     }
+    return list;
+  }, [data, draft, slotAt]);
+
+  const setCell = (day: number, periodIndex: number, classSubjectId: string) => {
+    setSavedMsg('');
+    setDraft((current) => ({ ...current, [`${day}|${periodIndex}`]: classSubjectId }));
   };
 
-  const generate = async (all: boolean) => {
+  const fillWeek = (periodIndex: number, classSubjectId: string) => {
+    const schedule = data?.schedule;
+    const days = schedule?.days || [];
+    const period = schedule?.periods.find((item) => item.index === periodIndex);
+    setSavedMsg('');
+    setDraft((current) => {
+      const next = { ...current };
+      for (const day of days) {
+        if (!periodRunsOnDay(period, day, days)) continue;
+        next[`${day}|${periodIndex}`] = classSubjectId;
+      }
+      return next;
+    });
+  };
+
+  const weekValue = (periodIndex: number) => {
+    const schedule = data?.schedule;
+    const days = schedule?.days || [];
+    const period = schedule?.periods.find((item) => item.index === periodIndex);
+    const ids = days.filter((day) => periodRunsOnDay(period, day, days)).map((day) => draft[`${day}|${periodIndex}`] || '');
+    if (!ids.length) return '';
+    return ids.every((id) => id === ids[0]) ? ids[0] : '__mixed__';
+  };
+
+  const save = async () => {
     setBusy(true);
     setError('');
-    setReport('');
+    setSavedMsg('');
     try {
-      const res = await timetableApi.generate({ academicYear: year, classGroupIds: all ? undefined : [classId] });
-      const missing = res.data.unplaced.map((u) => `${u.classLabel} ${u.subject} (${u.periodsNotPlaced})`).join(', ');
-      setReport(`Placed ${res.data.placed} periods across ${res.data.classes} classes.${missing ? ` Could not fit: ${missing}.` : ''}`);
+      for (const change of changes) {
+        if (change.classSubjectId) await timetableApi.setSlot(classId, change);
+        else await timetableApi.clearSlot(classId, { day: change.day, periodIndex: change.periodIndex });
+      }
       await load();
+      setSavedMsg('Saved. This week is what parents, students and teachers see.');
     } catch (err) {
-      setError(errorMessage(err, 'Could not build the timetable'));
+      setError(errorMessage(err, 'Could not save the timetable'));
+      await load().catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -402,71 +651,87 @@ function GridTab({ year, classes }: { year: string; classes: ClassGroup[] }) {
   const schedule = data?.schedule;
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <label className={ru.label}>
-          Class
-          <select className={ru.select} value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class">
-            {classes.map((c) => (
-              <option key={c._id} value={c._id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className={ru.btnSecondary} disabled={busy} onClick={() => void generate(false)}>
-          Build this class
-        </button>
-        <button type="button" className={ru.btnPrimary} disabled={busy} onClick={() => void generate(true)}>
-          Build all classes
-        </button>
-      </div>
-      <p className={ru.muted}>Building keeps periods you lock and never puts a teacher in two classes at once.</p>
-      {report && <div className={ru.alertInfo}>{report}</div>}
+    <div className="space-y-4">
+      <label className={ru.label}>
+        Class
+        <select className={`${ru.select} w-40`} value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class">
+          {classes.map((c) => (
+            <option key={c._id} value={c._id}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className={ru.muted}>Pick a subject for one day, or use Whole week to put the same subject on every day of that period. Nothing is stored until you save.</p>
+      {savedMsg && <div className={ru.alertOk}>{savedMsg}</div>}
       {error && <div className={ru.alertError}>{error}</div>}
       {!schedule ? (
         <div className={ru.alertInfo}>Set up the bell schedule first.</div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full border-collapse text-xs" aria-label="Weekly timetable">
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+          <table className="w-full border-collapse text-sm" aria-label="Weekly timetable">
             <thead>
-              <tr>
-                <th className="p-1 text-left text-slate-500">Period</th>
-                {schedule.days.map((d) => (
-                  <th key={d} className="p-1 text-left text-slate-500">
-                    {DAY_SHORT[d]}
-                  </th>
+              <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:bg-gray-800/60">
+                <th className="w-36 px-3 py-3">Period</th>
+                {schedule.days.map((day) => (
+                  <th key={day} className="px-2 py-3">{DAY_SHORT[day]}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {schedule.periods.map((p) => (
-                <tr key={p.index} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="whitespace-nowrap p-1 text-slate-600">
-                    {p.label || p.index + 1}
-                    <div className="text-[10px] text-slate-400">
-                      {p.start}–{p.end}
-                    </div>
-                  </td>
-                  {schedule.days.map((d) => {
-                    if (p.isBreak) return <td key={d} className="bg-slate-50 p-1 text-center text-slate-400 dark:bg-slate-800/50">{p.label || 'Break'}</td>;
-                    const slot = slotAt.get(`${d}|${p.index}`);
-                    return (
-                      <td key={d} className="p-1 align-top">
+              {schedule.periods.map((period, index) => (
+                <tr key={period.index} className="border-b border-gray-100 last:border-0 dark:border-gray-800">
+                  <td className="px-3 py-3 align-top">
+                    <div className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Period {index + 1}</div>
+                    <div className="mt-0.5 font-medium tabular-nums text-gray-800 dark:text-gray-100">{period.start}</div>
+                    <div className="text-xs tabular-nums text-gray-400">{period.end}</div>
+                    {!period.isBreak && (
+                      <label className="mt-2 block text-[11px] font-medium text-gray-500">
+                        Whole week
                         <select
-                          className="w-full rounded border border-slate-200 bg-white px-1 py-1 dark:border-slate-700 dark:bg-slate-900"
-                          aria-label={`${DAY_SHORT[d]} period ${p.label || p.index + 1}`}
-                          value={slot?.classSubjectId || ''}
-                          onChange={(e) => void setCell(d, p.index, e.target.value)}
+                          className={`${ru.select} mt-1`}
+                          aria-label={`Whole week for period ${index + 1}`}
+                          value={weekValue(period.index)}
+                          onChange={(e) => fillWeek(period.index, e.target.value === '__mixed__' ? '' : e.target.value)}
                         >
-                          <option value="">—</option>
-                          {subjects.map((s) => (
-                            <option key={s._id} value={s._id}>
-                              {s.subject}
+                          {weekValue(period.index) === '__mixed__' && <option value="__mixed__">Different days</option>}
+                          <option value="">Empty</option>
+                          {subjects.map((item) => (
+                            <option key={item._id} value={item._id}>
+                              {item.lmsCourseTitle && item.lmsCourseTitle !== item.subject ? `${item.subject} (${item.lmsCourseTitle})` : item.subject}
                             </option>
                           ))}
                         </select>
-                        {slot?.teacherName && <div className="mt-0.5 truncate text-[10px] text-slate-500">{slot.teacherName}</div>}
+                      </label>
+                    )}
+                  </td>
+                  {schedule.days.map((day) => {
+                    if (period.isBreak) {
+                      return <td key={day} className="bg-gray-50 px-2 py-3 text-center text-xs text-gray-400 dark:bg-gray-800/40">{period.label || 'Break'}</td>;
+                    }
+                    if (!periodRunsOnDay(period, day, schedule.days)) {
+                      return <td key={day} className="bg-gray-50 px-2 py-3 text-center text-xs text-gray-400 dark:bg-gray-800/40">Off</td>;
+                    }
+                    const key = `${day}|${period.index}`;
+                    const subjectId = draft[key] || '';
+                    const subject = subjectOf.get(subjectId);
+                    const dirty = subjectId !== (slotAt.get(key) || '');
+                    return (
+                      <td key={day} className="px-2 py-3 align-top">
+                        <select
+                          className={`w-full rounded-lg border px-2 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:bg-gray-900 ${dirty ? 'border-amber-300 bg-amber-50 dark:border-amber-700' : 'border-gray-200 bg-white dark:border-gray-700'}`}
+                          aria-label={`${DAY_SHORT[day]} period ${index + 1}`}
+                          value={subjectId}
+                          onChange={(e) => setCell(day, period.index, e.target.value)}
+                        >
+                          <option value="">Empty</option>
+                          {subjects.map((item) => (
+                            <option key={item._id} value={item._id}>
+                              {item.lmsCourseTitle && item.lmsCourseTitle !== item.subject ? `${item.subject} (${item.lmsCourseTitle})` : item.subject}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="mt-1 truncate text-xs text-gray-500">{subject?.teacherName || '\u00a0'}</div>
                       </td>
                     );
                   })}
@@ -476,6 +741,12 @@ function GridTab({ year, classes }: { year: string; classes: ClassGroup[] }) {
           </table>
         </div>
       )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {changes.length > 0 && <span className={ru.pillWarn}>{changes.length === 1 ? '1 unsaved change' : `${changes.length} unsaved changes`}</span>}
+        <button type="button" className={ru.btnPrimary} disabled={!changes.length || busy} onClick={() => void save()}>
+          {busy ? 'Saving…' : 'Save timetable'}
+        </button>
+      </div>
     </div>
   );
 }

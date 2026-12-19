@@ -228,6 +228,218 @@ async function decideConsent(ctx, studentId, { purpose, decision, note } = {}) {
   return doc.toObject();
 }
 
+/** Current assignment scores for a student's login. The same numbers the teacher entered. */
+async function liveGradesForLogin(tenantId, userId) {
+  if (!userId) return [];
+  const Enrollment = require('../../models/enrollment.model');
+  const Course = require('../../models/course.model');
+  const Module = require('../../models/module.model');
+  const Assignment = require('../../models/Assignment');
+  const Submission = require('../../models/Submission');
+  const enrollments = await Enrollment.find({
+    rootAccountId: tenantId,
+    studentId: userId,
+    role: 'student',
+    status: { $in: ['active', 'completed'] },
+  })
+    .select('lmsCourseId')
+    .lean();
+  const courseIds = [...new Set(enrollments.map((e) => String(e.lmsCourseId)).filter(Boolean))];
+  if (!courseIds.length) return [];
+  const courses = await Course.find({ _id: { $in: courseIds } })
+    .select('title catalog.courseCode instructor')
+    .populate('instructor', 'firstName lastName email')
+    .setOptions({ skipTenantScope: true })
+    .lean();
+  const modules = await Module.find({ course: { $in: courseIds } }).select('_id course').setOptions({ skipTenantScope: true }).lean();
+  const courseOfModule = new Map(modules.map((m) => [String(m._id), String(m.course)]));
+  const assignments = await Assignment.find({ module: { $in: modules.map((m) => m._id) } })
+    .select('title totalPoints module published')
+    .setOptions({ skipTenantScope: true })
+    .lean();
+  const submissions = await Submission.find({
+    assignment: { $in: assignments.map((a) => a._id) },
+    student: userId,
+    grade: { $ne: null },
+  })
+    .select('assignment grade')
+    .setOptions({ skipTenantScope: true })
+    .lean();
+  const scoreOf = new Map(submissions.map((s) => [String(s.assignment), s.grade]));
+  const visibleAssignments = assignments.filter((a) => a.published || scoreOf.has(String(a._id)));
+  return courses.map((course) => {
+    const teacher = course.instructor && typeof course.instructor === 'object' ? course.instructor : null;
+    return {
+      courseId: course._id,
+      title: course.title || 'Course',
+      code: course.catalog?.courseCode || '',
+      teacherId: teacher?._id || (course.instructor && typeof course.instructor !== 'object' ? course.instructor : null),
+      teacherName: teacher ? `${teacher.firstName || ''} ${teacher.lastName || ''}`.trim() : '',
+      teacherEmail: teacher?.email || '',
+      items: visibleAssignments
+        .filter((a) => courseOfModule.get(String(a.module)) === String(course._id))
+        .map((a) => ({
+          _id: a._id,
+          title: a.title,
+          score: scoreOf.has(String(a._id)) ? scoreOf.get(String(a._id)) : null,
+          total: a.totalPoints ?? null,
+        })),
+    };
+  });
+}
+
+async function childLiveGrades(ctx, studentId) {
+  const { tenantId, student } = await myChild(ctx, studentId);
+  return liveGradesForLogin(tenantId, student.userId);
+}
+
+async function childCourses(ctx, studentId) {
+  const rows = await childLiveGrades(ctx, studentId);
+  return rows.map(({ items, ...course }) => course);
+}
+
+function withoutAnswerKeys(assignment) {
+  const copy = { ...assignment };
+  if (!Array.isArray(copy.questions)) return copy;
+  copy.questions = copy.questions.map((question) => {
+    const { correctAnswer, correctAnswers, answer, answers, isCorrect, ...rest } = question || {};
+    if (Array.isArray(rest.options)) {
+      rest.options = rest.options.map((option) => {
+        const { isCorrect: optionCorrect, ...kept } = option || {};
+        return kept;
+      });
+    }
+    return rest;
+  });
+  return copy;
+}
+
+/**
+ * The grades page a student sees for one course, by login user id.
+ * Shared by the parent app and the Office student 360.
+ */
+async function courseGradesForLogin(tenantId, user, courseId) {
+  const userId = user?._id || user?.userId;
+  if (!userId) throw httpError(404, 'This student does not have a school login yet');
+  const courseOid = oid(courseId, 'course');
+  const Enrollment = require('../../models/enrollment.model');
+  const enrolled = await Enrollment.findOne({
+    rootAccountId: tenantId,
+    studentId: userId,
+    lmsCourseId: courseOid,
+    role: 'student',
+    status: { $in: ['active', 'completed'] },
+  })
+    .select('_id')
+    .lean();
+  if (!enrolled) throw httpError(404, 'Course not found');
+
+  const Course = require('../../models/course.model');
+  const Module = require('../../models/module.model');
+  const Assignment = require('../../models/Assignment');
+  const Submission = require('../../models/Submission');
+  const { studentModuleQuery, studentAssignmentListQuery } = require('../studentView/visibility.service');
+  const gradeRelease = require('../gradeRelease.service');
+  const { calculateCourseGradeForStudent, toStudentGradeApiResponse } = require('../gradeCalculation.service');
+  const gradingPolicy = require('../gradingPolicy.service');
+  const gradingPeriods = require('../gradingPeriod.service');
+
+  const course = await Course.findOne({ _id: courseOid, rootAccountId: tenantId })
+    .select('title catalog groups gradeScale gradingPeriodSettings instructor')
+    .populate('instructor', 'firstName lastName')
+    .lean();
+  if (!course) throw httpError(404, 'Course not found');
+
+  const now = new Date();
+  const modules = await Module.find({ course: courseOid, ...studentModuleQuery(true) }).select('title').sort({ createdAt: 1 }).lean();
+  const moduleIds = modules.map((m) => m._id);
+  const assignments = moduleIds.length
+    ? await Assignment.find({ module: { $in: moduleIds }, ...studentAssignmentListQuery(true, now) }).lean()
+    : [];
+  const byModule = new Map(moduleIds.map((id) => [String(id), []]));
+  for (const assignment of assignments) {
+    const bucket = byModule.get(String(assignment.module));
+    if (bucket) bucket.push(withoutAnswerKeys(assignment));
+  }
+
+  const GroupSet = require('../../models/GroupSet');
+  const courseGroupSets = await GroupSet.find({ course: courseOid }).select('_id').lean();
+  const groupAssignments = courseGroupSets.length
+    ? await Assignment.find({
+        isGroupAssignment: true,
+        groupSet: { $in: courseGroupSets.map((g) => g._id) },
+        ...studentAssignmentListQuery(true, now),
+      }).lean()
+    : [];
+
+  const individual = await Submission.find({
+    assignment: { $in: assignments.map((a) => a._id) },
+    student: userId,
+  }).populate('assignment');
+  const { loadGroupSubmissionsForStudent } = require('../gradeCalculationInputs.service');
+  const groupLean = await loadGroupSubmissionsForStudent(groupAssignments, userId);
+  const groupSubs = groupLean.length
+    ? await Submission.find({ _id: { $in: groupLean.map((s) => s._id) } }).populate('assignment')
+    : [];
+  const submissions = [...individual, ...groupSubs].map((submission) =>
+    gradeRelease.redactSubmissionForStudent(submission, submission.assignment)
+  );
+
+  const gradeResult = await calculateCourseGradeForStudent(userId, course);
+  const { resolved } = await gradingPolicy.getCourseGradingContext(course);
+  const periods = await gradingPeriods.listGradingPeriods(course._id);
+  const teacher = course.instructor && typeof course.instructor === 'object' ? course.instructor : null;
+
+  return {
+    student: { _id: userId, firstName: user.firstName, lastName: user.lastName },
+    course: {
+      _id: course._id,
+      title: course.title,
+      catalog: course.catalog,
+      groups: course.groups || [],
+      gradeScale: course.gradeScale,
+      gradingPeriodSettings: course.gradingPeriodSettings,
+      teacherName: teacher ? `${teacher.firstName || ''} ${teacher.lastName || ''}`.trim() : '',
+    },
+    modules: modules.map((m) => ({ _id: m._id, title: m.title, assignments: byModule.get(String(m._id)) || [] })),
+    groupAssignments: groupAssignments.map(withoutAnswerKeys),
+    submissions,
+    summary: toStudentGradeApiResponse(gradeResult),
+    policy: resolved,
+    gradingPeriods: periods,
+  };
+}
+
+/** The grades page a student sees for one course, for a parent linked to that child. */
+async function childCourseGrades(ctx, studentId, courseId) {
+  const { tenantId, student } = await myChild(ctx, studentId);
+  if (!student.userId) throw httpError(404, 'This student does not have a school login yet');
+  return courseGradesForLogin(
+    tenantId,
+    { _id: student.userId, firstName: student.firstName, lastName: student.lastName },
+    courseId
+  );
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+async function mailPerson(tenantId, to, subject, text) {
+  if (!to) return false;
+  try {
+    const { sendEmail } = require('../../utils/emailService');
+    const sent = await sendEmail(to, subject, `<p>${escapeHtml(text).replace(/\n/g, '<br>')}</p>`, text, { rootAccountId: tenantId });
+    return sent?.success === true;
+  } catch (err) {
+    console.warn('Parent message email not sent:', err.message);
+    return false;
+  }
+}
+
 // ——— Messages ———
 
 async function notify(userId, { title, message, link, metadata }) {
@@ -252,22 +464,50 @@ function threadView(t, viewer) {
   };
 }
 
+/** Staff replies show the person who wrote them, so a parent sees the teacher’s name. */
+async function withStaffNames(views) {
+  const ids = [...new Set(views.flatMap((t) => (t.messages || []).filter((m) => m.from === 'staff' && m.authorId).map((m) => String(m.authorId))))];
+  if (!ids.length) return views;
+  const User = require('../../models/user.model');
+  const users = await User.find({ _id: { $in: ids } }).select('firstName lastName').setOptions({ skipTenantScope: true }).lean();
+  const names = new Map(users.map((u) => [String(u._id), [u.firstName, u.lastName].filter(Boolean).join(' ')]));
+  for (const t of views) {
+    t.messages = (t.messages || []).map((m) => (m.from === 'staff' ? { ...m, authorName: names.get(String(m.authorId)) || '' } : m));
+  }
+  return views;
+}
+
 async function parentThreads(ctx, studentId) {
   const { tenantId, student } = await myChild(ctx, studentId);
   const rows = await ParentMessage.find({ rootAccountId: tenantId, studentId: student._id, parentUserId: ctx.actorId }).sort({ lastMessageAt: -1 }).limit(50).lean();
-  return rows.map((t) => threadView(t, 'parent'));
+  return withStaffNames(rows.map((t) => threadView(t, 'parent')));
 }
 
-async function parentStartThread(ctx, studentId, { subject, body } = {}) {
+async function parentStartThread(ctx, studentId, { subject, body, courseId } = {}) {
   const { tenantId, student, guardian, cls } = await myChild(ctx, studentId);
   if (!String(body || '').trim()) throw httpError(400, 'Write a message');
   const recent = await ParentMessage.countDocuments({ rootAccountId: tenantId, parentUserId: ctx.actorId, createdAt: { $gte: new Date(Date.now() - 86400000) } });
   if (recent >= 10) throw httpError(429, 'You have started many conversations today. Please reply in an existing one.');
+  let teacherId = cls?.classTeacherId || null;
+  let teacherEmail = '';
+  let teacherName = '';
+  let linkedCourseId = null;
+  if (courseId) {
+    const courses = await liveGradesForLogin(tenantId, student.userId);
+    const course = courses.find((c) => String(c.courseId) === String(courseId));
+    if (!course) throw httpError(400, "Choose one of this student's courses");
+    if (!course.teacherId) throw httpError(400, 'This course has no teacher yet');
+    teacherId = course.teacherId;
+    teacherEmail = course.teacherEmail;
+    teacherName = course.teacherName;
+    linkedCourseId = course.courseId;
+  }
   const doc = await ParentMessage.create({
     studentId: student._id,
     guardianId: guardian._id,
     parentUserId: ctx.actorId,
-    teacherId: cls?.classTeacherId || null,
+    teacherId,
+    courseId: linkedCourseId,
     subject: String(subject || '').trim() || `About ${student.firstName}`,
     messages: [{ from: 'parent', authorId: ctx.actorId, body }],
     rootAccountId: tenantId,
@@ -279,7 +519,10 @@ async function parentStartThread(ctx, studentId, { subject, body } = {}) {
     link: '/parent-messages',
     metadata: { kind: 'sis_parent_message', threadId: String(doc._id) },
   });
-  return threadView(doc.toObject(), 'parent');
+  const text = `${guardian.firstName} wrote about ${student.firstName}:\n\n${doc.subject}\n\n${String(body).trim()}`;
+  const emailed = await mailPerson(tenantId, teacherEmail, `Message from ${guardian.firstName} about ${student.firstName}`, text);
+  const [view] = await withStaffNames([threadView(doc.toObject(), 'parent')]);
+  return { ...view, emailed, teacherEmail, teacherName };
 }
 
 async function parentReply(ctx, studentId, threadId, { body } = {}) {
@@ -300,7 +543,15 @@ async function parentReply(ctx, studentId, threadId, { body } = {}) {
     link: '/parent-messages',
     metadata: { kind: 'sis_parent_message', threadId: String(doc._id) },
   });
-  return threadView(doc.toObject(), 'parent');
+  let teacherEmail = '';
+  if (doc.teacherId) {
+    const User = require('../../models/user.model');
+    const teacher = await User.findById(doc.teacherId).select('email').setOptions({ skipTenantScope: true }).lean();
+    teacherEmail = teacher?.email || '';
+    await mailPerson(tenantId, teacherEmail, `Reply from ${guardian.firstName} about ${student.firstName}`, `${doc.subject}\n\n${String(body).trim()}`);
+  }
+  const [view] = await withStaffNames([threadView(doc.toObject(), 'parent')]);
+  return view;
 }
 
 async function markParentRead(ctx, studentId, threadId) {
@@ -351,6 +602,8 @@ async function staffReply(ctx, threadId, { body } = {}) {
     link: '/parent',
     metadata: { kind: 'sis_parent_message', threadId: String(doc._id) },
   });
+  const guardian = await Guardian.findById(doc.guardianId).select('email').setOptions({ skipTenantScope: true }).lean();
+  await mailPerson(tenantOf(ctx), guardian?.email, `Reply from school: ${doc.subject}`, String(body).trim());
   return threadView(doc.toObject(), 'staff');
 }
 
@@ -460,6 +713,11 @@ module.exports = {
   childAttendance,
   childTimetable,
   childHomework,
+  liveGradesForLogin,
+  courseGradesForLogin,
+  childLiveGrades,
+  childCourses,
+  childCourseGrades,
   childLeave,
   requestLeave,
   cancelLeave,

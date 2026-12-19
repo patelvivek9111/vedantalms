@@ -77,7 +77,18 @@ exports.students = handle(async (req, ctx) => {
   const q = String(req.query.search || '').trim().slice(0, 80);
   if (q) {
     const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    filter.$or = [{ firstName: new RegExp(safe, 'i') }, { lastName: new RegExp(safe, 'i') }, { admissionNumber: new RegExp(`^${safe}`, 'i') }];
+    filter.$or = [
+      { firstName: new RegExp(safe, 'i') },
+      { middleName: new RegExp(safe, 'i') },
+      { lastName: new RegExp(safe, 'i') },
+      { admissionNumber: new RegExp(`^${safe}`, 'i') },
+    ];
+    const classMatch = q.match(/^([A-Za-z0-9]+)\s*[-/]\s*([A-Za-z0-9]+)$/);
+    if (classMatch) {
+      const level = classMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const section = classMatch[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or.push({ classLevel: new RegExp(`^${level}$`, 'i'), section: new RegExp(`^${section}$`, 'i') });
+    }
   }
   if (req.query.classLevel) filter.classLevel = String(req.query.classLevel);
   if (req.query.section) filter.section = String(req.query.section);

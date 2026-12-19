@@ -125,7 +125,7 @@ export function RegistrarCertificates() {
           <div className="flex flex-wrap gap-2">
             {isAdmin && showing.status === 'issued' && (
               <>
-                <input aria-label="Reason for cancelling" className="rounded border border-slate-300 px-2 py-1 text-sm" placeholder="Reason for cancelling" value={form.cancelReason || ''} onChange={(e) => setForm({ ...form, cancelReason: e.target.value })} />
+                <input aria-label="Reason for cancelling" className="rounded border border-gray-300 px-2 py-1 text-sm" placeholder="Reason for cancelling" value={form.cancelReason || ''} onChange={(e) => setForm({ ...form, cancelReason: e.target.value })} />
                 <button type="button" className={ru.btnDanger} onClick={() => cancel(showing)}>
                   Cancel certificate
                 </button>
@@ -217,7 +217,7 @@ export function RegistrarCertificates() {
                 </label>
               )}
             </div>
-            {type === 'tc' && <p className="text-xs text-slate-500">Issuing a TC takes the student off the roll. Subjects, attendance and promotion are filled in from the records.</p>}
+            {type === 'tc' && <p className="text-xs text-gray-500">Issuing a TC takes the student off the roll. Subjects, attendance and promotion are filled in from the records.</p>}
             {needsOverride && (
               <label className={ru.label}>
                 Reason to issue the TC with fees still due
@@ -241,11 +241,11 @@ export function RegistrarCertificates() {
       <section className={ru.card}>
         <h3 className={ru.cardTitle}>Register</h3>
         {register.length === 0 ? (
-          <p className="text-sm text-slate-500">No certificates issued yet.</p>
+          <p className="text-sm text-gray-500">No certificates issued yet.</p>
         ) : (
           <table className="mt-2 w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase text-slate-500">
+              <tr className="text-left text-xs uppercase text-gray-500">
                 <th className="py-2">Number</th>
                 <th>Certificate</th>
                 <th>Student</th>
@@ -256,7 +256,7 @@ export function RegistrarCertificates() {
             </thead>
             <tbody>
               {register.map((c) => (
-                <tr key={c._id} className="border-t border-slate-100 dark:border-slate-800">
+                <tr key={c._id} className="border-t border-gray-100 dark:border-gray-800">
                   <td className="py-1.5 font-mono text-xs">{c.number}</td>
                   <td>
                     {CERT_LABEL[c.type]}

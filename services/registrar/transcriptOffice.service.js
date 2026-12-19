@@ -182,7 +182,9 @@ async function issueWithPdf({
   ip,
   templateId,
   requestId,
+  type = 'official',
 }) {
+  const kind = type === 'unofficial' ? 'unofficial' : 'official';
   const template = await resolveTemplate(tenantId, templateId);
   const result = await transcriptIssuance.issueOfficialTranscript({
     studentId,
@@ -193,12 +195,28 @@ async function issueWithPdf({
     ip,
     templateId: template?._id,
     requestId,
+    type: kind,
   });
 
   const gpaSummary = calculateGpa(result.payload.courses, {
     gpaScale: template?.gpaScale || 'india_10',
     repeatedCoursePolicy: template?.repeatedCoursePolicy || 'highest',
   });
+
+  const defaultTitle =
+    kind === 'unofficial' ? 'Unofficial Academic Transcript' : 'Official Academic Transcript';
+  const baseTemplate = template || {
+    includes: ['gpa', 'credits', 'grading_scale_legend'],
+    layoutConfig: { title: defaultTitle, showQr: kind === 'official' },
+  };
+  const pdfTemplate = {
+    ...baseTemplate,
+    layoutConfig: {
+      ...(baseTemplate.layoutConfig || {}),
+      title: kind === 'unofficial' ? defaultTitle : baseTemplate.layoutConfig?.title || defaultTitle,
+      showQr: kind === 'official' ? baseTemplate.layoutConfig?.showQr !== false : false,
+    },
+  };
 
   const pdfBuffer = await renderOfficialTranscriptPdf({
     student: result.student,
@@ -207,11 +225,9 @@ async function issueWithPdf({
     courses: result.payload.courses,
     gpaSummary,
     transcriptHash: result.transcriptHash,
-    verifyUrl: result.verifyUrl,
-    template: template || {
-      includes: ['gpa', 'credits', 'grading_scale_legend'],
-      layoutConfig: { title: 'Official Academic Transcript', showQr: true },
-    },
+    verifyUrl: kind === 'official' ? result.verifyUrl : null,
+    template: pdfTemplate,
+    kind,
   });
 
   await academicAuditService
@@ -219,16 +235,17 @@ async function issueWithPdf({
       actorId: issuedBy._id || issuedBy,
       entityType: 'transcript_issue',
       entityId: result.log._id,
-      action: 'registrar.transcript.issued',
+      action: kind === 'unofficial' ? 'registrar.transcript.issued_unofficial' : 'registrar.transcript.issued',
       after: {
         studentId: String(studentId),
         term,
         year: Number(year),
         transcriptHash: result.transcriptHash,
+        type: kind,
       },
-      severity: 'critical',
+      severity: kind === 'official' ? 'critical' : 'info',
       rootAccountId: tenantId,
-      metadata: { studentId: String(studentId), term, year: Number(year) },
+      metadata: { studentId: String(studentId), term, year: Number(year), type: kind },
     })
     .catch(() => {});
 
@@ -355,6 +372,7 @@ async function fulfillRequest(tenantId, requestId, user, { ip } = {}) {
     ip,
     templateId: doc.templateId,
     requestId: doc._id,
+    type: doc.type === 'unofficial' ? 'unofficial' : 'official',
   });
 }
 

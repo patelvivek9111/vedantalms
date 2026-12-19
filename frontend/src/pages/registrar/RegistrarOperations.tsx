@@ -56,11 +56,11 @@ type WaitlistEntry = {
 /** The enrolment picked from the list, shown by name instead of its database ID. */
 function EnrollmentChoice({ id, rows, onClear }: { id: string; rows: EnrollmentRow[]; onClear: () => void }) {
   const row = rows.find((r) => r._id === id);
-  if (!id) return <p className="self-center text-xs text-slate-500">Pick an enrolment from the list below.</p>;
+  if (!id) return <p className="self-center text-xs text-gray-500">Pick an enrolment from the list below.</p>;
   const who = row ? `${row.studentId?.firstName || ''} ${row.studentId?.lastName || ''}`.trim() || row.studentId?.email || 'Student' : 'Chosen enrolment';
   const course = row ? `${row.lmsCourseId?.catalog?.courseCode ? `${row.lmsCourseId.catalog.courseCode} ` : ''}${row.lmsCourseId?.title || 'Course'}` : '';
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm dark:border-sky-900 dark:bg-sky-950/40">
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm dark:border-blue-900 dark:bg-blue-950/40">
       <span className="min-w-0 truncate">
         {who}
         {course ? ` · ${course}` : ''}
@@ -563,7 +563,7 @@ export function RegistrarOperations() {
                 setBulkStudentIds(next.map((x) => x._id).join(','));
               }}
             />
-            <span className="text-xs text-slate-500">Or paste many at once, one per line: student email, course code.</span>
+            <span className="text-xs text-gray-500">Or paste many at once, one per line: student email, course code.</span>
             <textarea
               className={`${ru.textarea} min-h-[100px]`}
               placeholder={'asha@school.in,MATH9A\nravi@school.in,SCI9A'}

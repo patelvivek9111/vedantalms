@@ -58,8 +58,15 @@ async function sendEmail(to, subject, html, text = null, options = {}) {
       console.log(`📧 EMAIL SERVICE: Transporter not initialized, attempting to initialize...`);
       const initialized = await initializeEmailService(rootAccountId);
       if (!initialized) {
-        console.log('❌ EMAIL SERVICE: Email service not available. Email not sent.');
-        return { success: false, error: 'Email service not configured' };
+        const { sendPlatformMail, DEFAULT_PLATFORM_FROM } = require('./contactFormMail');
+        const from = (process.env.MAIL_FROM || DEFAULT_PLATFORM_FROM).trim();
+        console.log(`📧 EMAIL SERVICE: School SMTP is not set. Sending as ${from}.`);
+        return sendPlatformMail({
+          to,
+          subject,
+          html,
+          text: text || String(html || '').replace(/<[^>]*>/g, ''),
+        });
       }
     }
 

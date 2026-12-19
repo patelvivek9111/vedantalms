@@ -118,7 +118,7 @@ describe('Government returns', () => {
     const k = reg.rows[0];
     expect(k.values.slice(4, 14)).toEqual(['KIRAN', 'MEENA RAO', 'RAVI RAO', 'M', '09/01/2011', 'GEN', 'N', 'N', '123456789012', '']);
     expect(k.values.slice(14, 19)).toEqual(['184', '085', '041', '086', '087']);
-    expect(reg.rows[1].missing).toEqual(['Father’s or guardian’s name', 'Subjects (3 of 5)']);
+    expect(reg.rows[1].missing).toEqual(['Subjects (3 of 5)']);
     expect(reg.rows[1].warnings).toEqual(['No APAAR ID']);
 
     const loc = (await o.get('/api/sis/govt/cbse?type=loc')).body.data;

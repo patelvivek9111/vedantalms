@@ -461,6 +461,23 @@ exports.updateCourse = async (req, res) => {
       updateFields.groups = assignmentGroupService.normalizeGroups(req.body.groups, course.groups || []);
     }
 
+    if (updateFields.academicTermId) {
+      const rootId = req.rootAccountId || req.user.rootAccountId;
+      const termDoc = await AcademicTerm.findOne(
+        withTenantFilter({ _id: updateFields.academicTermId }, rootId)
+      );
+      if (!termDoc) {
+        return res.status(400).json({ success: false, message: 'Invalid academicTermId for this institution' });
+      }
+      const nextSemester = {
+        ...(course.semester?.toObject?.() || course.semester || {}),
+        ...(updateFields.semester || {}),
+        term: termDoc.legacyTermLabel || termDoc.name,
+      };
+      if (termDoc.legacyYear) nextSemester.year = termDoc.legacyYear;
+      updateFields.semester = nextSemester;
+    }
+
     try {
       course = await Course.findByIdAndUpdate(
         req.params.id,
@@ -471,6 +488,20 @@ exports.updateCourse = async (req, res) => {
     } catch (err) {
       console.error('Course update error:', err);
       return res.status(400).json({ success: false, message: 'Failed to update course. Check your data.' });
+    }
+
+    // Keep Office Sections in sync when the course is tied to a registrar term.
+    if (course?.academicTermId) {
+      try {
+        await ensureOfferingAndSectionForCourse(course, {
+          sectionNumber: course.sectionNumber || '001',
+        });
+        course = await Course.findById(course._id)
+          .populate('instructor', 'firstName lastName email')
+          .populate('students', 'firstName lastName email');
+      } catch (linkErr) {
+        console.warn('Course structure link on update skipped:', linkErr.message);
+      }
     }
 
     res.json({

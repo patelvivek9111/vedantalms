@@ -44,7 +44,7 @@ function StatCard({
       <span className={ru.kpiAccent} aria-hidden />
       <div className={ru.kpiLabel}>{label}</div>
       <div className={ru.kpiValue}>{value}</div>
-      {hint ? <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</div> : null}
+      {hint ? <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</div> : null}
     </Link>
   );
 }
@@ -104,10 +104,10 @@ export function RegistrarDashboard() {
   if (loading) {
     return (
       <div className={`${ru.card} ${ru.muted}`}>
-        <div className="h-4 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+        <div className="h-4 w-40 animate-pulse rounded bg-gray-200 dark:bg-gray-700" />
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+            <div key={i} className="h-24 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
           ))}
         </div>
       </div>
@@ -184,19 +184,19 @@ export function RegistrarDashboard() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <div className="text-xs font-medium text-slate-500">Provider / schedule</div>
-                <div className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">
+                <div className="text-xs font-medium text-gray-500">Provider / schedule</div>
+                <div className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
                   {sis.provider || '—'} · {sis.schedule || 'manual'}
                 </div>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Last run</div>
-                <div className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">
+                <div className="text-xs font-medium text-gray-500">Last run</div>
+                <div className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
                   {sis.lastSyncAt ? new Date(sis.lastSyncAt).toLocaleString() : 'Never'}
                 </div>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Status</div>
+                <div className="text-xs font-medium text-gray-500">Status</div>
                 <div className="mt-1.5">
                   <StatusPill
                     ok={sis.lastSyncStatus === 'ok' || sis.lastSyncStatus === 'completed'}
@@ -207,7 +207,7 @@ export function RegistrarDashboard() {
                 </div>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Conflicts</div>
+                <div className="text-xs font-medium text-gray-500">Conflicts</div>
                 <div className="mt-1.5">
                   <StatusPill warn={(sis.openConflicts ?? 0) > 0} ok={(sis.openConflicts ?? 0) === 0}>
                     {sis.openConflicts ?? 0} open · {sis.consecutiveFailures ?? 0} fail streak
@@ -228,7 +228,7 @@ export function RegistrarDashboard() {
             </div>
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-slate-600 dark:text-slate-300">LTI AGS</span>
+                <span className="text-sm text-gray-600 dark:text-gray-300">LTI AGS</span>
                 <StatusPill ok={integrations.ltiAgs?.ready} warn={integrations.ltiAgs?.enabled}>
                   {integrations.ltiAgs?.ready
                     ? 'Ready'
@@ -238,7 +238,7 @@ export function RegistrarDashboard() {
                 </StatusPill>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-slate-600 dark:text-slate-300">ERP holds</span>
+                <span className="text-sm text-gray-600 dark:text-gray-300">ERP holds</span>
                 <StatusPill
                   ok={integrations.erpHolds?.configured}
                   warn={(integrations.erpHolds?.deadLetterCount || 0) > 0}
@@ -250,7 +250,7 @@ export function RegistrarDashboard() {
                 </StatusPill>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-slate-600 dark:text-slate-300">Board submit</span>
+                <span className="text-sm text-gray-600 dark:text-gray-300">Board submit</span>
                 <StatusPill ok={integrations.boardSubmit?.canSubmit}>
                   {integrations.boardSubmit?.canSubmit
                     ? 'Partner webhook'
@@ -282,7 +282,7 @@ export function RegistrarDashboard() {
             <Link
               key={l.to}
               to={l.to}
-              className="rounded-lg border border-slate-200/80 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:border-sky-300 hover:text-sky-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-sky-700"
+              className="rounded-lg border border-gray-200/80 bg-white px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:border-blue-300 hover:text-blue-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-blue-700"
             >
               {l.label}
             </Link>

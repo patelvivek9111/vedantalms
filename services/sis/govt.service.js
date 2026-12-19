@@ -101,6 +101,10 @@ async function parentsOf(tenantId, students) {
     if (!cur.phone && (l.isPrimary || !cur.phone)) cur.phone = who.phone || '';
     out.set(k, cur);
   }
+  // A child with only a mother on file still has a parent for the father-or-guardian column.
+  for (const cur of out.values()) {
+    if (!cur.father && !cur.guardian && cur.mother) cur.guardian = cur.mother;
+  }
   return out;
 }
 
@@ -258,7 +262,8 @@ async function apaar(ctx, { status, classLevel, section } = {}) {
   const consent = await latestConsents(tenantId, students.map((s) => s._id));
   const counts = Object.fromEntries(APAAR_STATUSES.map((s) => [s, 0]));
   const all = students.map((s) => {
-    const st = s.ids?.apaarStatus || 'not_started';
+    const stored = s.ids?.apaarStatus || 'not_started';
+    const st = stored === 'not_started' && String(s.ids?.apaarId || '').replace(/\D/g, '').length === 12 ? 'linked' : stored;
     counts[st] += 1;
     return {
       studentId: s._id,

@@ -64,7 +64,7 @@ export function FeesCollect({ canWrite, isAdmin, initialStudentId }: { canWrite:
   return (
     <div className="space-y-4">
       <div className="relative max-w-md">
-        <input aria-label="Find student" className={ru.input} placeholder="Student name or admission number" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input aria-label="Find student" className={ru.input} placeholder="Name, admission number, or class like 6-A" value={q} onChange={(e) => setQ(e.target.value)} />
         {found.length > 0 && (
           <ul className="absolute z-10 mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
             {found.map((s) => (

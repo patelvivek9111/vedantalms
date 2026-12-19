@@ -65,19 +65,13 @@ const getNavItems = (userRole: string, institutionMode?: string) => {
     ];
   }
 
-  // Add teacher-specific items
+  // Teacher dock — keep the day-to-day tools; register/marks/campus live in courses or Office.
   if (userRole === 'teacher') {
     return [
       ...baseItems,
       { label: 'Timetable', icon: Clock, to: '/my-timetable' },
-      { label: 'Register', icon: ClipboardCheck, to: '/class-register' },
-      { label: 'Marks', icon: FileText, to: '/exam-marks' },
-      ...(college ? [{ label: 'Uni marks', icon: FileText, to: '/college-marks' }] : []),
       { label: 'Welfare', icon: Shield, to: '/welfare' },
-      { label: 'Campus', icon: BookOpen, to: '/campus' },
-      { label: 'My work', icon: ClipboardCheck, to: '/my-staff' },
       { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
-      { label: 'Circulars', icon: Megaphone, to: '/circulars' },
       { label: 'Groups', icon: Users, to: '/groups' },
       { label: 'Catalog', icon: Search, to: '/catalog' },
     ];
@@ -86,6 +80,7 @@ const getNavItems = (userRole: string, institutionMode?: string) => {
   // Add Groups, Catalog, and Reports for students
   const studentItems = userRole === 'student' 
     ? [
+        { label: 'Timetable', icon: Clock, to: '/my-timetable' },
         { label: 'Report', icon: FileText, to: '/reports/transcript' },
         { label: 'Notices', icon: Megaphone, to: '/notices' },
         { label: 'Library', icon: BookOpen, to: '/my-library' },

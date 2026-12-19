@@ -48,6 +48,16 @@ router.patch(
   ctrl.updateStudentProfile
 );
 router.get(
+  '/students/:id/courses/:courseId/grades',
+  requireCapability(CAPABILITIES.VIEW_REGISTRAR_DASHBOARD),
+  ctrl.getStudentCourseGrades
+);
+router.get(
+  '/students/:id/transcript-terms',
+  requireCapability(CAPABILITIES.VIEW_REGISTRAR_DASHBOARD),
+  ctrl.listStudentTranscriptTerms
+);
+router.get(
   '/students/:id',
   requireCapability(CAPABILITIES.VIEW_REGISTRAR_DASHBOARD),
   ctrl.getStudentStub

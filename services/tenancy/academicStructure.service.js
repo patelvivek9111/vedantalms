@@ -124,22 +124,56 @@ async function ensureOfferingAndSectionForCourse(course, { sectionNumber = '001'
   });
 
   if (!section) {
-    section = await CourseSection.create({
-      offeringId: offering._id,
-      academicTermId: term._id,
-      sectionNumber,
-      instructorId: course.instructor,
-      teachingAssistantIds: course.teachingAssistants || [],
-      maxEnrollment: course.catalog?.maxStudents ?? null,
-      // Default open self-enroll; only force approval when explicitly configured.
-      enrollmentMethod:
-        course.catalog?.enrollmentMethod ||
-        (course.catalog?.requireEnrollmentApproval ? 'approval' : 'open'),
-      status: course.published ? 'published' : 'planned',
-      lmsCourseId: course._id,
-      rootAccountId,
-      accountId,
-    });
+    try {
+      section = await CourseSection.create({
+        offeringId: offering._id,
+        academicTermId: term._id,
+        sectionNumber,
+        instructorId: course.instructor,
+        teachingAssistantIds: course.teachingAssistants || [],
+        maxEnrollment: course.catalog?.maxStudents ?? null,
+        // Default open self-enroll; only force approval when explicitly configured.
+        enrollmentMethod:
+          course.catalog?.enrollmentMethod ||
+          (course.catalog?.requireEnrollmentApproval ? 'approval' : 'open'),
+        status: course.published ? 'published' : 'planned',
+        lmsCourseId: course._id,
+        rootAccountId,
+        accountId,
+      });
+    } catch (createErr) {
+      // Race / unique (offering+term+sectionNumber): adopt only an unlinked collision.
+      if (createErr?.code === 11000) {
+        section = await CourseSection.findOne(
+          withTenantFilter(
+            {
+              offeringId: offering._id,
+              academicTermId: term._id,
+              sectionNumber,
+            },
+            rootAccountId
+          )
+        );
+        if (section && !section.lmsCourseId) {
+          section.lmsCourseId = course._id;
+          await section.save();
+        } else if (
+          section &&
+          section.lmsCourseId &&
+          String(section.lmsCourseId) === String(course._id)
+        ) {
+          // already ours
+        } else {
+          throw createErr;
+        }
+      } else {
+        throw createErr;
+      }
+    }
+  } else if (String(section.academicTermId) !== String(term._id)) {
+    section.academicTermId = term._id;
+    if (course.instructor) section.instructorId = course.instructor;
+    await section.save();
   }
 
   await Course.updateOne(

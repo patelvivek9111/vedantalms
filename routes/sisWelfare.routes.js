@@ -12,6 +12,8 @@ const office = [protect, authorize('admin', 'registrar')];
 
 router.get('/welfare/me', staff, c.me);
 router.get('/welfare/students', staff, c.findStudents);
+router.get('/welfare/classes', staff, c.pickerClasses);
+router.get('/welfare/classes/:classGroupId/students', staff, c.classStudents);
 router.get('/welfare/staff', office, c.staff);
 router.put('/welfare/staff', office, c.saveStaff);
 

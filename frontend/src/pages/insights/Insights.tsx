@@ -9,7 +9,7 @@ export function Insights() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Student lists</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-50">Student lists</h2>
         <p className={ru.muted}>Pick columns and filters, see the list, and download it as a spreadsheet.</p>
       </div>
       <ReportBuilder />
@@ -35,11 +35,11 @@ function Bars({ label, items }: { label: string; items: { key: string; value: nu
       <div className="flex h-28 items-end gap-1" role="img" aria-label={label}>
         {items.map((i) => (
           <div key={i.key} title={i.text} className="flex flex-1 flex-col items-center justify-end">
-            <div className={i.value === null ? 'w-full rounded-t bg-slate-200 dark:bg-slate-700' : 'w-full rounded-t bg-sky-600/80'} style={{ height: `${i.value === null ? 4 : Math.max(4, (i.value / max) * 100)}%` }} />
+            <div className={i.value === null ? 'w-full rounded-t bg-gray-200 dark:bg-gray-700' : 'w-full rounded-t bg-blue-600/80'} style={{ height: `${i.value === null ? 4 : Math.max(4, (i.value / max) * 100)}%` }} />
           </div>
         ))}
       </div>
-      <div className="mt-1 flex gap-1 text-[10px] text-slate-500">
+      <div className="mt-1 flex gap-1 text-[10px] text-gray-500">
         {items.map((i) => (
           <span key={i.key} className="flex-1 truncate text-center">
             {i.short}
@@ -62,16 +62,15 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
       .catch((err) => setError(errorMessage(err, 'Could not load the overview')));
   }, []);
   if (error) return <p className={ru.alertError}>{error}</p>;
-  if (!o) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (!o) return <p className="text-sm text-gray-500">Loading…</p>;
   const a = o.attendance;
   const m = o.money;
   return (
     <div className="space-y-4">
       {o.students && a && (
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-3">
           <Kpi label="Students" value={o.students.enrolled} note={`${o.students.joinedThisYear} joined, ${o.students.leftThisYear} left this year`} />
           <Kpi label="Attendance today" value={a.today.percent === null ? '–' : `${a.today.percent}%`} note={`${a.today.absent} absent`} />
-          <Kpi label="Registers marked" value={`${a.today.classesMarked} of ${a.today.classesTotal}`} note={a.today.notMarked.length ? `Not yet: ${a.today.notMarked.slice(0, 6).join(', ')}${a.today.notMarked.length > 6 ? '…' : ''}` : 'All done'} />
           {o.welfare && <Kpi label="Open concerns" value={o.welfare.openConcerns} note={`${o.welfare.seriousOpen} serious · ${o.welfare.sickRoomToday} in sick room today`} />}
         </div>
       )}
@@ -97,7 +96,7 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
           <section className={ru.card}>
             <h3 className={ru.cardTitle}>Fees collected by month</h3>
             <Bars label="Collections by month" items={m.months.map((x) => ({ key: x.month, value: x.amount, text: `${x.month}: ${inr(x.amount)}`, short: x.month.slice(5) }))} />
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="mt-2 text-xs text-gray-600">
               This month by method:{' '}
               {Object.keys(m.byMode).length
                 ? Object.entries(m.byMode)
@@ -113,17 +112,17 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
             <table className="mt-2 w-full text-sm">
               <tbody>
                 {o.students.byClass.map((c) => (
-                  <tr key={c.classLevel} className="border-t border-slate-100 dark:border-slate-800">
+                  <tr key={c.classLevel} className="border-t border-gray-100 dark:border-gray-800">
                     <td className="py-1">Class {c.classLevel}</td>
                     <td className="w-2/3">
-                      <div className="h-2 rounded bg-sky-600/80" style={{ width: `${(c.count / Math.max(1, ...o.students!.byClass.map((x) => x.count))) * 100}%` }} />
+                      <div className="h-2 rounded bg-blue-600/80" style={{ width: `${(c.count / Math.max(1, ...o.students!.byClass.map((x) => x.count))) * 100}%` }} />
                     </td>
                     <td className="pl-2 text-right tabular-nums">{c.count}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="mt-2 text-xs text-gray-600">
               {Object.entries(o.students.byGender)
                 .map(([g, n]) => `${g === 'undisclosed' ? 'Not given' : g[0].toUpperCase() + g.slice(1)} ${n}`)
                 .join(' · ')}
@@ -134,7 +133,7 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
           <section className={ru.card}>
             <h3 className={ru.cardTitle}>Admissions this year</h3>
             {o.admissions.total === 0 ? (
-              <p className="mt-2 text-sm text-slate-500">No applications yet.</p>
+              <p className="mt-2 text-sm text-gray-500">No applications yet.</p>
             ) : (
               <ul className="mt-2 grid grid-cols-2 gap-1 text-sm">
                 {Object.entries(STAGE_TEXT)
@@ -320,7 +319,7 @@ export function ReportBuilder() {
                 <button type="button" className={current?._id === r._id ? ru.btnPrimary : ru.btnSecondary} onClick={() => open(r)}>
                   {r.name}
                 </button>
-                {r.shared && <span className="text-xs text-slate-500">shared by {r.createdByName || 'staff'}</span>}
+                {r.shared && <span className="text-xs text-gray-500">shared by {r.createdByName || 'staff'}</span>}
               </li>
             ))}
           </ul>
@@ -388,7 +387,7 @@ export function ReportBuilder() {
             Download spreadsheet
           </button>
         </div>
-        <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-end gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
           <label className={ru.label}>
             Report name
             <input className={ru.input} value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="e.g. Class 9 fee follow-up" />
@@ -435,14 +434,14 @@ export function ReportBuilder() {
       </section>
       {result && (
         <section className={ru.card}>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-gray-600">
             {result.count} students{result.truncated ? ' (first 5,000 shown; narrow the filters)' : ''}
             {result.columns.some((c) => c.key === 'attendancePercent' || c.key === 'daysAbsent') ? ` · attendance over the last ${result.days} days` : ''}
           </p>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase text-slate-500">
+                <tr className="text-left text-xs uppercase text-gray-500">
                   {result.columns.map((c) => (
                     <th key={c.key} className="py-1 pr-3">
                       {c.label}
@@ -452,7 +451,7 @@ export function ReportBuilder() {
               </thead>
               <tbody>
                 {result.rows.slice(0, 500).map((r, i) => (
-                  <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
+                  <tr key={i} className="border-t border-gray-100 dark:border-gray-800">
                     {result.columns.map((c) => (
                       <td key={c.key} className="py-1 pr-3">
                         {String(r[c.key] ?? '')}
@@ -463,7 +462,7 @@ export function ReportBuilder() {
               </tbody>
             </table>
           </div>
-          {result.rows.length > 500 && <p className="mt-2 text-xs text-slate-500">Showing 500 here. Download the spreadsheet for all {result.rows.length}.</p>}
+          {result.rows.length > 500 && <p className="mt-2 text-xs text-gray-500">Showing 500 here. Download the spreadsheet for all {result.rows.length}.</p>}
         </section>
       )}
     </div>

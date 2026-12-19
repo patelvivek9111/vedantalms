@@ -13,8 +13,48 @@ import { MobileAppShell } from '../common/MobileAppShell';
 import GradingPeriodSetupModal from '../grades/GradingPeriodSetupModal';
 import { fetchAcademicSettings, type AcademicSettingsResponse } from '../../services/academicApi';
 import { fetchCourseGradingPeriods } from '../../services/gradingApi';
+import api from '../../services/api';
+import type { AcademicTerm } from '../../pages/registrar/registrarApi';
 
 export type CourseScheduleType = 'single_term' | 'full_year' | 'custom';
+
+const TERM_STATUS_PRIORITY: Record<string, number> = {
+  active: 0,
+  grading: 1,
+  upcoming: 2,
+  closed: 3,
+  archived: 4,
+};
+
+function termDropdownLabel(term: AcademicTerm): string {
+  const parts = [term.name];
+  if (term.academicYearLabel) parts.push(term.academicYearLabel);
+  else if (term.legacyYear) parts.push(String(term.legacyYear));
+  if (term.status && term.status !== 'active') {
+    parts.push(`(${term.status})`);
+  }
+  return parts.join(' · ');
+}
+
+function semesterFromTerm(term: AcademicTerm): { term: string; year: string } {
+  const yearFromStart = term.startDate ? new Date(term.startDate).getFullYear() : null;
+  const yearFromLabel = term.academicYearLabel?.match(/\d{4}/)?.[0];
+  return {
+    term: term.legacyTermLabel || term.name || 'Fall',
+    year: String(term.legacyYear || yearFromStart || yearFromLabel || new Date().getFullYear()),
+  };
+}
+
+function pickDefaultTerm(terms: AcademicTerm[]): AcademicTerm | null {
+  if (!terms.length) return null;
+  const preferred = terms.find((t) => t.isDefault);
+  if (preferred) return preferred;
+  const ranked = [...terms].sort(
+    (a, b) =>
+      (TERM_STATUS_PRIORITY[a.status || ''] ?? 9) - (TERM_STATUS_PRIORITY[b.status || ''] ?? 9)
+  );
+  return ranked[0] || null;
+}
 
 interface CourseFormProps {
   mode: 'create' | 'edit';
@@ -72,6 +112,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
     allowTeacherEnrollment: false,
     scheduleType: 'single_term' as CourseScheduleType,
     academicYearLabel: '',
+    academicTermId: '',
     semesterTerm: 'Fall',
     semesterYear: new Date().getFullYear().toString()
   });
@@ -81,12 +122,8 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
     courseId: string;
     courseTitle: string;
   }>({ show: false, courseId: '', courseTitle: '' });
-  const [termOptions, setTermOptions] = useState<Array<{ value: string; label: string }>>([
-    { value: 'Fall', label: 'Fall' },
-    { value: 'Spring', label: 'Spring' },
-    { value: 'Summer', label: 'Summer' },
-    { value: 'Winter', label: 'Winter' },
-  ]);
+  const [academicTerms, setAcademicTerms] = useState<AcademicTerm[]>([]);
+  const [termsLoaded, setTermsLoaded] = useState(false);
   const [academicDefaults, setAcademicDefaults] = useState<AcademicSettingsResponse | null>(null);
 
   const [formErrors, setFormErrors] = useState({
@@ -99,7 +136,8 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
     enrollmentDeadline: '',
     startDate: '',
     endDate: '',
-    allowTeacherEnrollment: ''
+    allowTeacherEnrollment: '',
+    academicTermId: '',
   });
 
   // Draft manager
@@ -110,26 +148,60 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
   });
 
   useEffect(() => {
+    void api
+      .get<{ success: boolean; data: AcademicTerm[] }>('/academic-structure/terms')
+      .then((res) => {
+        const terms = Array.isArray(res.data?.data) ? res.data.data : [];
+        const usable = terms.filter((t) => t.status !== 'archived');
+        setAcademicTerms(usable.length ? usable : terms);
+        setTermsLoaded(true);
+        if (mode !== 'create') return;
+        setFormData((prev) => {
+          if (prev.academicTermId) return prev;
+          const picked = pickDefaultTerm(usable.length ? usable : terms);
+          if (!picked) return prev;
+          const sem = semesterFromTerm(picked);
+          return {
+            ...prev,
+            academicTermId: picked._id,
+            semesterTerm: sem.term,
+            semesterYear: sem.year,
+            academicYearLabel:
+              prev.scheduleType === 'full_year'
+                ? prev.academicYearLabel || picked.academicYearLabel || ''
+                : prev.academicYearLabel,
+            startDate:
+              prev.startDate ||
+              (picked.startDate ? new Date(picked.startDate).toISOString().slice(0, 10) : ''),
+            endDate:
+              prev.endDate ||
+              (picked.endDate ? new Date(picked.endDate).toISOString().slice(0, 10) : ''),
+          };
+        });
+      })
+      .catch(() => {
+        setAcademicTerms([]);
+        setTermsLoaded(true);
+      });
+  }, [mode]);
+
+  useEffect(() => {
     if (mode !== 'create') return;
     void fetchAcademicSettings()
       .then((res) => {
         if (!res?.success) return;
       setAcademicDefaults(res.data);
-      if (res.data.termOptions?.length) setTermOptions(res.data.termOptions);
       setFormData((prev) => ({
         ...prev,
         scheduleType: res.data.defaultScheduleType || prev.scheduleType,
-        semesterTerm:
-          res.data.institutionMode === 'school'
-            ? res.data.reportingTermSchool || 'Academic Year'
-            : res.data.institutionMode === 'college'
-              ? res.data.reportingTermCollege || 'Fall'
-              : prev.semesterTerm,
-        semesterYear: String(res.data.academicYearStart || new Date().getFullYear()),
+        semesterYear: prev.academicTermId
+          ? prev.semesterYear
+          : String(res.data.academicYearStart || new Date().getFullYear()),
         academicYearLabel:
-          res.data.defaultScheduleType === 'full_year' && res.data.academicYearStart
+          prev.academicYearLabel ||
+          (res.data.defaultScheduleType === 'full_year' && res.data.academicYearStart
             ? `${res.data.academicYearStart}–${String(res.data.academicYearStart + 1).slice(-2)}`
-            : '',
+            : ''),
         creditHours:
           res.data.institutionMode === 'school'
             ? String(res.data.defaultCreditHoursSchool ?? 0)
@@ -144,6 +216,24 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
       setFormData((prev) => ({ ...prev, ...draft }));
     }
   }, [mode, draft]);
+
+  // Keep the course's current term visible even if it was later archived.
+  useEffect(() => {
+    if (!formData.academicTermId || !termsLoaded) return;
+    if (academicTerms.some((t) => t._id === formData.academicTermId)) return;
+    void api
+      .get<{ success: boolean; data: AcademicTerm }>(
+        `/academic-structure/terms/${formData.academicTermId}`
+      )
+      .then((res) => {
+        if (res.data?.success && res.data.data) {
+          setAcademicTerms((prev) =>
+            prev.some((t) => t._id === res.data.data._id) ? prev : [...prev, res.data.data]
+          );
+        }
+      })
+      .catch(() => {});
+  }, [formData.academicTermId, termsLoaded, academicTerms]);
 
   // Auto-save draft on form changes
   useEffect(() => {
@@ -172,7 +262,10 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
           isPublic: course.catalog?.isPublic || false,
           allowTeacherEnrollment: course.catalog?.allowTeacherEnrollment || false,
           scheduleType: (course.scheduleType as CourseScheduleType) || 'single_term',
-          academicYearLabel: (course as { academicYearLabel?: string }).academicYearLabel || '',
+          academicYearLabel: course.academicYearLabel || '',
+          academicTermId: course.academicTermId
+            ? String(course.academicTermId)
+            : '',
           semesterTerm: course.semester?.term || 'Fall',
           semesterYear: course.semester?.year?.toString() || new Date().getFullYear().toString()
         });
@@ -252,25 +345,64 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
   const academicSectionTitle =
     formData.scheduleType === 'full_year'
       ? 'Academic year & reporting term'
-      : 'Academic term & year';
+      : 'Academic term';
 
   const academicSectionDescription =
     formData.scheduleType === 'full_year'
-      ? 'The reporting term is where the final year-end grade appears on the transcript.'
+      ? 'Pick the registrar term where the final year-end grade should appear on the transcript.'
       : formData.scheduleType === 'single_term'
         ? 'Used for transcript grouping and grade finalize at the end of this term.'
-        : 'Term and year for transcript grouping.';
+        : 'Registrar term for transcript grouping.';
 
   const scheduleDatesDescription =
     formData.scheduleType === 'full_year'
       ? 'Full-year course dates (e.g. August through June).'
       : 'Course start, end, and enrollment deadline.';
 
+  const termSelectOptions = academicTerms.map((t) => ({
+    value: t._id,
+    label: termDropdownLabel(t),
+  }));
+
+  const handleAcademicTermChange = (termId: string) => {
+    const term = academicTerms.find((t) => t._id === termId);
+    setFormErrors((prev) => ({ ...prev, academicTermId: '' }));
+    if (!term) {
+      setFormData((prev) => ({ ...prev, academicTermId: termId }));
+      return;
+    }
+    const sem = semesterFromTerm(term);
+    setFormData((prev) => ({
+      ...prev,
+      academicTermId: term._id,
+      semesterTerm: sem.term,
+      semesterYear: sem.year,
+      academicYearLabel:
+        prev.scheduleType === 'full_year'
+          ? term.academicYearLabel || prev.academicYearLabel
+          : prev.academicYearLabel,
+      startDate:
+        prev.startDate ||
+        (term.startDate ? new Date(term.startDate).toISOString().slice(0, 10) : ''),
+      endDate:
+        prev.endDate ||
+        (term.endDate ? new Date(term.endDate).toISOString().slice(0, 10) : ''),
+    }));
+  };
+
   const validateForm = () => {
     const isTitleValid = validateTitle(formData.title);
     const isDescriptionValid = validateDescription(formData.description);
     const areDatesValid = validateDates();
-    return isTitleValid && isDescriptionValid && areDatesValid;
+    let termValid = true;
+    if (termsLoaded && academicTerms.length > 0 && !formData.academicTermId) {
+      setFormErrors((prev) => ({
+        ...prev,
+        academicTermId: 'Select the academic term created by the registrar',
+      }));
+      termValid = false;
+    }
+    return isTitleValid && isDescriptionValid && areDatesValid && termValid;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -305,16 +437,19 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
         allowTeacherEnrollment: formData.allowTeacherEnrollment
       };
 
-      // Prepare semester data - always include it
+      // Prepare semester data - always include it (also derived from registrar term when selected)
+      const selectedTerm = academicTerms.find((t) => t._id === formData.academicTermId);
+      const fromTerm = selectedTerm ? semesterFromTerm(selectedTerm) : null;
       const semesterData = {
-        term: formData.semesterTerm || 'Fall',
-        year: parseInt(formData.semesterYear) || new Date().getFullYear()
+        term: fromTerm?.term || formData.semesterTerm || 'Fall',
+        year: parseInt(fromTerm?.year || formData.semesterYear, 10) || new Date().getFullYear(),
       };
 
       if (mode === 'create') {
         const academicYearLabel =
           formData.scheduleType === 'full_year'
             ? formData.academicYearLabel ||
+              selectedTerm?.academicYearLabel ||
               `${formData.semesterYear}–${String(Number(formData.semesterYear) + 1).slice(-2)}`
             : undefined;
         const created = await createCourse(
@@ -323,7 +458,10 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
           catalogData,
           semesterData,
           formData.scheduleType,
-          { academicYearLabel }
+          {
+            academicYearLabel,
+            academicTermId: formData.academicTermId || null,
+          }
         );
         if (created?._id && formData.scheduleType === 'full_year') {
           const periodsRes = await fetchCourseGradingPeriods(created._id);
@@ -353,7 +491,10 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
           semesterData,
           undefined,
           formData.scheduleType,
-          { academicYearLabel }
+          {
+            academicYearLabel,
+            academicTermId: formData.academicTermId || null,
+          }
         );
         navigate(`/courses/${id}`);
       }
@@ -378,6 +519,8 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
   };
 
   const handleResetForm = () => {
+    const picked = pickDefaultTerm(academicTerms);
+    const sem = picked ? semesterFromTerm(picked) : null;
     setFormData({
       title: '',
       description: '',
@@ -394,8 +537,9 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
       allowTeacherEnrollment: false,
       scheduleType: 'single_term' as CourseScheduleType,
       academicYearLabel: '',
-      semesterTerm: 'Fall',
-      semesterYear: new Date().getFullYear().toString()
+      academicTermId: picked?._id || '',
+      semesterTerm: sem?.term || 'Fall',
+      semesterYear: sem?.year || new Date().getFullYear().toString(),
     });
     setFormErrors({
       title: '',
@@ -407,7 +551,8 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
       enrollmentDeadline: '',
       startDate: '',
       endDate: '',
-      allowTeacherEnrollment: ''
+      allowTeacherEnrollment: '',
+      academicTermId: '',
     });
     if (mode === 'create') {
       clearDraft();
@@ -551,47 +696,44 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
             </div>
           </FormFieldGroup>
               
-          {/* Academic term & year */}
+          {/* Academic term (registrar-managed) */}
           <FormFieldGroup title={academicSectionTitle} description={academicSectionDescription}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {termsLoaded && academicTerms.length === 0 ? (
+              <p className="text-sm text-amber-700 dark:text-amber-300">
+                No academic terms yet. Ask the registrar to create terms (Office → Terms) before
+                assigning this course to a term.
+              </p>
+            ) : (
               <FloatingLabelSelect
-                    id="semesterTerm"
-                    name="semesterTerm"
+                id="academicTermId"
+                name="academicTermId"
                 label={isFullYear ? 'Reporting term' : 'Term'}
-                    value={formData.semesterTerm}
-                    onChange={(e) => setFormData(prev => ({ ...prev, semesterTerm: e.target.value }))}
-                options={termOptions}
-              />
-              <FloatingLabelInput
-                    id="semesterYear"
-                    name="semesterYear"
-                type="number"
-                label={isFullYear ? 'Academic year' : 'Year'}
-                required
-                min="2020"
-                max="2100"
-                    value={formData.semesterYear}
-                    onChange={handleChange}
-                    placeholder="2025"
-                  />
-            </div>
-            {isFullYear && (
-              <FloatingLabelInput
-                id="academicYearLabel"
-                name="academicYearLabel"
-                type="text"
-                label="Academic year label"
-                value={formData.academicYearLabel}
-                onChange={handleChange}
-                placeholder="2025–26"
-                helperText="Shown on transcript and report cards (e.g. 2025–26)."
+                required={academicTerms.length > 0}
+                value={formData.academicTermId}
+                onChange={(e) => handleAcademicTermChange(e.target.value)}
+                options={
+                  formData.academicTermId
+                    ? termSelectOptions
+                    : [{ value: '', label: 'Select a term…' }, ...termSelectOptions]
+                }
+                error={formErrors.academicTermId}
+                helperText="Terms are created by the registrar for this school."
               />
             )}
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              {isFullYear
-                ? 'Pick the term and year where the final year-end grade should appear on the transcript (e.g. Spring 2026).'
-                : 'Maps to Fall, Spring, Summer, or Winter on the transcript.'}
-            </p>
+            {isFullYear && (
+              <div className="mt-6">
+                <FloatingLabelInput
+                  id="academicYearLabel"
+                  name="academicYearLabel"
+                  type="text"
+                  label="Academic year label"
+                  value={formData.academicYearLabel}
+                  onChange={handleChange}
+                  placeholder="2025–26"
+                  helperText="Shown on transcript and report cards (e.g. 2025–26)."
+                />
+              </div>
+            )}
           </FormFieldGroup>
 
           {/* Catalog Information Group */}

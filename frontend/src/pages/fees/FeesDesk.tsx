@@ -134,7 +134,7 @@ function Dues({ canWrite, onOpen }: { canWrite: boolean; onOpen: (studentId: str
   }, []);
   const load = () =>
     feesApi
-      .dues({ classLevel: classLevel || undefined })
+      .dues({ classLevel: classLevel || undefined, includeUpcoming: '1' })
       .then((r) => (setData(r.data), setPicked([])))
       .catch((err) => setError(errorMessage(err, 'Could not load dues')));
   useEffect(() => {
@@ -199,7 +199,7 @@ function Dues({ canWrite, onOpen }: { canWrite: boolean; onOpen: (studentId: str
       {data && (
         <>
           <p className={ru.muted}>
-            {data.students} students owe {inr(data.total)}
+            {data.students} students still to pay {inr(data.total)}
             {data.lateFees ? ` plus ${inr(data.lateFees)} in late fees` : ''}.
           </p>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">

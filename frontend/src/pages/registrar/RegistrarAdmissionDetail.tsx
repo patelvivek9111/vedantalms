@@ -92,7 +92,7 @@ export function RegistrarAdmissionDetail() {
       </Link>
       <div className={ru.cardHead}>
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-50">{applicantName(app)}</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-50">{applicantName(app)}</h2>
           <p className={ru.muted}>
             {app.applicationNumber} · {cycle?.name} · Class {app.classLevel} · {QUOTA_LABELS[app.quota] || app.quota} ·{' '}
             {SOURCE_LABELS[app.source] || app.source}
@@ -148,7 +148,7 @@ export function RegistrarAdmissionDetail() {
           </div>
           {canEnroll && (
             <form
-              className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700"
+              className="mt-4 flex flex-wrap items-end gap-2 border-t border-gray-200 pt-4 dark:border-gray-700"
               onSubmit={async (e) => {
                 e.preventDefault();
                 const failed = await run(

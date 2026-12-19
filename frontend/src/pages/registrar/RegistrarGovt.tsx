@@ -43,11 +43,11 @@ function GapList({ rows }: { rows: ExportRow[] }) {
   const gaps = rows.filter((r) => r.missing.length || r.warnings?.length);
   if (!gaps.length) return <p className={ru.alertOk}>Every student has what the portal needs.</p>;
   return (
-    <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800" aria-label="Students with gaps">
+    <ul className="divide-y divide-gray-100 text-sm dark:divide-gray-800" aria-label="Students with gaps">
       {gaps.map((r) => (
         <li key={r.studentId} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
           <span>
-            <strong>{r.name}</strong> <span className="text-slate-500">({r.classLevel}{r.section ? `-${r.section}` : ''})</span>
+            <strong>{r.name}</strong> <span className="text-gray-500">({r.classLevel}{r.section ? `-${r.section}` : ''})</span>
             {r.missing.length > 0 && <span className="text-red-700"> · missing {r.missing.join(', ')}</span>}
             {r.warnings?.length ? <span className="text-amber-700"> · {r.warnings.join(', ')}</span> : null}
           </span>
@@ -70,7 +70,7 @@ function UdiseTab() {
       .catch((err) => setError(errorMessage(err, 'Could not load UDISE+ data')));
   }, []);
   if (error) return <p className={ru.alertError}>{error}</p>;
-  if (!data) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (!data) return <p className="text-sm text-gray-500">Loading…</p>;
   const download = () => downloadCsv(`udise-students-${data.school.udiseCode || 'school'}.csv`, toCsv(data.columns, data.rows.map((r) => r.values)));
   const enrolCsv = () =>
     downloadCsv(
@@ -87,7 +87,7 @@ function UdiseTab() {
         <div className={ru.cardHead}>
           <div>
             <h3 className={ru.cardTitle}>Student data (SDMS)</h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-gray-500">
               {data.complete} of {data.rows.length} students complete
             </p>
           </div>
@@ -95,7 +95,7 @@ function UdiseTab() {
             Download student file
           </button>
         </div>
-        <p className="mb-2 text-xs text-slate-500">
+        <p className="mb-2 text-xs text-gray-500">
           Only the last four Aadhaar digits are kept here. The portal verifies the full number with the family’s consent.
         </p>
         <GapList rows={data.rows} />
@@ -109,7 +109,7 @@ function UdiseTab() {
         </div>
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase text-slate-500">
+            <tr className="text-left text-xs uppercase text-gray-500">
               <th className="py-2">Class</th>
               <th>Total</th>
               <th>Boys</th>
@@ -122,7 +122,7 @@ function UdiseTab() {
           </thead>
           <tbody>
             {data.enrolment.map((e) => (
-              <tr key={e.classLevel} className="border-t border-slate-100 dark:border-slate-800">
+              <tr key={e.classLevel} className="border-t border-gray-100 dark:border-gray-800">
                 <td className="py-1.5">{e.classLevel}</td>
                 <td>{e.total}</td>
                 <td>{e.gender.male}</td>
@@ -176,7 +176,7 @@ function CbseTab() {
       {data && (
         <>
           {data.profileMissing.length > 0 && <p className={ru.alertError}>Add the school’s {data.profileMissing.join(' and ')} in School profile.</p>}
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-gray-600">
             {data.complete} of {data.rows.length} candidates ready. Subjects come from each student’s record (board subject codes).
           </p>
           <GapList rows={data.rows} />
@@ -235,12 +235,12 @@ function ApaarTab() {
     }
   };
 
-  if (!data) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-slate-500">Loading…</p>;
+  if (!data) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-gray-500">Loading…</p>;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {APAAR_STATUSES.map((s) => (
-          <button key={s} type="button" className={`${ru.kpi} text-left ${filter === s ? 'ring-2 ring-sky-500' : ''}`} onClick={() => setFilter(filter === s ? '' : s)} aria-pressed={filter === s}>
+          <button key={s} type="button" className={`${ru.kpi} text-left ${filter === s ? 'ring-2 ring-blue-500' : ''}`} onClick={() => setFilter(filter === s ? '' : s)} aria-pressed={filter === s}>
             <div className={ru.kpiLabel}>{APAAR_LABEL[s]}</div>
             <div className={ru.kpiValue}>{data.counts[s]}</div>
           </button>
@@ -296,7 +296,7 @@ function ApaarTab() {
         )}
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase text-slate-500">
+            <tr className="text-left text-xs uppercase text-gray-500">
               <th className="py-2">Student</th>
               <th>Class</th>
               <th>Consent</th>
@@ -307,7 +307,7 @@ function ApaarTab() {
           </thead>
           <tbody>
             {data.rows.map((r) => (
-              <tr key={r.studentId} className="border-t border-slate-100 dark:border-slate-800">
+              <tr key={r.studentId} className="border-t border-gray-100 dark:border-gray-800">
                 <td className="py-1.5 font-medium">{r.name}</td>
                 <td>
                   {r.classLevel}
@@ -316,7 +316,7 @@ function ApaarTab() {
                 <td>{r.consent ? r.consent[0].toUpperCase() + r.consent.slice(1) : '–'}</td>
                 <td title={r.note}>
                   {APAAR_LABEL[r.status]}
-                  {r.note ? <span className="block text-xs text-slate-500">{r.note}</span> : null}
+                  {r.note ? <span className="block text-xs text-gray-500">{r.note}</span> : null}
                 </td>
                 <td className="font-mono text-xs">{r.apaarId || '–'}</td>
                 <td className="text-right">
@@ -362,7 +362,7 @@ function ProfileTab() {
       .then((r) => setP(r.data))
       .catch((err) => setError(errorMessage(err, 'Could not load the school profile')));
   }, []);
-  if (!p) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-slate-500">Loading…</p>;
+  if (!p) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-gray-500">Loading…</p>;
   const onLogo = (file: File) => {
     if (file.size > 200 * 1024) {
       setError('Use a logo under 200 KB.');
@@ -385,7 +385,7 @@ function ProfileTab() {
   };
   return (
     <section className={`${ru.card} space-y-3`} aria-label="School profile">
-      <p className="text-sm text-slate-600">Used on government files and printed on certificates.</p>
+      <p className="text-sm text-gray-600">Used on government files and printed on certificates.</p>
       {error && <p className={ru.alertError}>{error}</p>}
       {notice && <p className={ru.alertOk}>{notice}</p>}
       <div className="grid gap-3 sm:grid-cols-3">

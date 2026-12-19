@@ -39,7 +39,7 @@ describe('Office home overview', () => {
     get.mockResolvedValue({ data: overview });
     render(<OverviewPanel />);
     expect(await screen.findByText('50%')).toBeTruthy();
-    expect(document.body.textContent).toContain('Not yet: 10-A');
+    expect(document.body.textContent).toContain('1 absent');
     expect(document.body.textContent).toContain('₹10,000');
     expect(document.body.textContent).toContain('Applied: 4');
     expect(document.body.textContent).toContain('6 of 10 beds');

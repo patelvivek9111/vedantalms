@@ -97,6 +97,25 @@ describe('contactFormMail Resend HTTPS path', () => {
     expect(mockCreateTransport).not.toHaveBeenCalled();
   });
 
+  it('sends account mail from donotreply@mysl8te.com when school SMTP is empty', async () => {
+    process.env.RESEND_API_KEY = 're_test_key';
+    delete process.env.MAIL_FROM;
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'msg_invite' }),
+    });
+    const { sendEmail, resetEmailTransporter } = require('../../../utils/emailService');
+    resetEmailTransporter();
+
+    const res = await sendEmail('vp4186522@gmail.com', 'Finish setting up your MySL8TE account', '<p>Set your password</p>', 'Set your password');
+
+    expect(res).toEqual({ success: true, messageId: 'msg_invite' });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.from).toBe('MySl8te <donotreply@mysl8te.com>');
+    expect(body.to).toEqual(['vp4186522@gmail.com']);
+    expect(mockCreateTransport).not.toHaveBeenCalled();
+  });
+
   it('returns SMTP_NOT_CONFIGURED when neither Resend nor SMTP is set', async () => {
     const result = await sendContactInquiry(basePayload);
     expect(result).toEqual(

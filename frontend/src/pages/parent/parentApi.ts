@@ -27,8 +27,28 @@ export type ChildAttendance = {
 export type ChildTimetable = { schedule: BellSchedule | null; slots: { day: number; periodIndex: number; subject: string; teacherName: string }[] };
 export type Homework = { _id: string; title: string; dueDate: string; subject: string };
 export type Consent = { purpose: string; decision: 'granted' | 'refused' | 'withdrawn' | null; decidedAt: string | null; method: string | null };
-export type Message = { _id: string; from: 'parent' | 'staff'; body: string; at: string };
+export type Message = { _id: string; from: 'parent' | 'staff'; body: string; at: string; authorName?: string };
 export type Thread = { _id: string; studentId: string; subject: string; lastMessageAt: string; unread: boolean; closed: boolean; messages: Message[] };
+export type ParentCourse = { courseId: string; title: string; code: string; teacherName: string; teacherEmail: string };
+export type LiveMark = { _id: string; title: string; score: number | null; total: number | null };
+export type LiveCourseMarks = ParentCourse & { items: LiveMark[] };
+export type SentThread = Thread & { emailed?: boolean; teacherEmail?: string; teacherName?: string };
+export type ParentCourseGradebook = {
+  student: { _id: string; firstName: string; lastName?: string };
+  course: { _id: string; title: string; groups?: unknown[]; gradeScale?: unknown; gradingPeriodSettings?: { allowStudentAllPeriods?: boolean; displayTotalsForAllPeriods?: boolean }; teacherName?: string };
+  modules: { _id: string; title: string; assignments: unknown[] }[];
+  groupAssignments: unknown[];
+  submissions: { _id: string; assignment?: { _id: string } | string; grade?: number; feedback?: string }[];
+  summary: {
+    currentPercent: number | null;
+    letterGrade: string | null;
+    finalPercent: number | null;
+    finalLetterGrade: string | null;
+    gradingPeriodBreakdown?: import('../../services/gradingApi').GradingPeriodBreakdownRow[] | null;
+  };
+  policy: import('../../utils/gradeUtils').ResolvedGradingPolicy | null;
+  gradingPeriods: import('../../services/gradingApi').GradingPeriod[];
+};
 
 import type { DateSheet, ReportCard } from '../registrar/examsApi';
 
@@ -48,8 +68,12 @@ export const parentApi = {
   cancelLeave: (id: string, leaveId: string) => registrarPost(`${c(id)}/leave/${leaveId}/cancel`),
   consents: (id: string) => registrarGet<{ data: Consent[] }>(`${c(id)}/consents`),
   decideConsent: (id: string, purpose: string, decision: string) => registrarPost(`${c(id)}/consents`, { purpose, decision }),
+  grades: (id: string) => registrarGet<{ data: LiveCourseMarks[] }>(`${c(id)}/grades`),
+  courses: (id: string) => registrarGet<{ data: ParentCourse[] }>(`${c(id)}/courses`),
+  courseGrades: (id: string, courseId: string) => registrarGet<{ data: ParentCourseGradebook }>(`${c(id)}/courses/${courseId}/grades`),
   threads: (id: string) => registrarGet<{ data: Thread[] }>(`${c(id)}/messages`),
-  startThread: (id: string, subject: string, body: string) => registrarPost<{ data: Thread }>(`${c(id)}/messages`, { subject, body }),
+  startThread: (id: string, subject: string, body: string, courseId: string) =>
+    registrarPost<{ data: SentThread }>(`${c(id)}/messages`, { subject, body, courseId }),
   reply: (id: string, threadId: string, body: string) => registrarPost<{ data: Thread }>(`${c(id)}/messages/${threadId}`, { body }),
   markRead: (id: string, threadId: string) => registrarPost(`${c(id)}/messages/${threadId}/read`),
   reportCard: (id: string) => registrarGet<{ data: ReportCard }>(`${c(id)}/report-card`),

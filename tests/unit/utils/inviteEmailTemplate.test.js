@@ -46,6 +46,21 @@ describe('inviteEmailTemplate', () => {
     });
     expect(mail.subject).toContain('MySL8TE');
     expect(mail.html).toContain('Accept invitation');
-    expect(mail.html).toContain('teacher');
+    expect(mail.html).toContain('Teacher');
+    expect(mail.html).toContain('https://www.mysl8te.com/login');
+  });
+
+  it('capitalizes Parent and tells them how to come back', () => {
+    const mail = buildAccountInviteEmail({
+      accountName: 'MySL8TE',
+      role: 'parent',
+      inviteUrl: 'http://localhost:3000/accept-invite?token=xyz',
+      expiresAt: new Date('2026-08-02T17:11:24.787Z'),
+    });
+    expect(mail.html).toContain('as <strong>Parent</strong>');
+    expect(mail.html).not.toContain('as <strong>parent</strong>');
+    expect(mail.html).toContain('parent portal');
+    expect(mail.html).toContain('http://localhost:3000/login');
+    expect(mail.text).toContain('as Parent');
   });
 });

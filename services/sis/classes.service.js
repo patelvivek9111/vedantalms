@@ -12,6 +12,7 @@ const TimetableSlot = require('../../models/sis/timetableSlot.model');
 const Substitution = require('../../models/sis/substitution.model');
 const StudentRecord = require('../../models/sis/studentRecord.model');
 const User = require('../../models/user.model');
+const Course = require('../../models/course.model');
 const { recordAuditEvent } = require('../academicAudit.service');
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -103,9 +104,54 @@ async function listClasses(ctx, { academicYear } = {}) {
   return classes.map((c) => ({
     ...c,
     label: c.section ? `${c.classLevel}-${c.section}` : c.classLevel,
-    studentCount: countOf[`${c.classLevel}|${c.section}`] || 0,
+    studentCount: countOf[`${c.classLevel}|${String(c.section || '').toUpperCase()}`] || 0,
     classTeacherName: c.classTeacherId ? names[String(c.classTeacherId)] || '' : '',
   }));
+}
+
+function classPairKey(classLevel, section) {
+  return `${String(classLevel || '').trim()}|${String(section || '').trim().toUpperCase()}`;
+}
+
+/** Class levels from Timetable classes and from enrolled student records, so filters never hide a class. */
+async function listClassLevels(ctx, { academicYear } = {}) {
+  const tenantId = tenantOf(ctx);
+  const classFilter = { rootAccountId: tenantId, active: { $ne: false } };
+  if (academicYear) classFilter.academicYear = String(academicYear);
+  const [fromClasses, fromStudents] = await Promise.all([
+    ClassGroup.distinct('classLevel', classFilter),
+    StudentRecord.distinct('classLevel', { rootAccountId: tenantId, status: 'enrolled' }),
+  ]);
+  return [...new Set([...fromClasses, ...fromStudents].map((x) => String(x || '').trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true })
+  );
+}
+
+/** Enrolled students whose class and section have no matching Timetable class. */
+async function listUnplacedClasses(ctx, { academicYear } = {}) {
+  const tenantId = tenantOf(ctx);
+  const classFilter = { rootAccountId: tenantId, active: { $ne: false } };
+  if (academicYear) classFilter.academicYear = String(academicYear);
+  const [classes, pairs] = await Promise.all([
+    ClassGroup.find(classFilter).select('classLevel section').lean(),
+    StudentRecord.aggregate([
+      { $match: { rootAccountId: tenantId, status: 'enrolled', classLevel: { $nin: [null, ''] } } },
+      { $group: { _id: { c: '$classLevel', s: '$section' }, n: { $sum: 1 } } },
+    ]),
+  ]);
+  const known = new Set(classes.map((c) => classPairKey(c.classLevel, c.section)));
+  return pairs
+    .map((p) => ({
+      classLevel: String(p._id.c || '').trim(),
+      section: String(p._id.s || '').trim(),
+      studentCount: p.n,
+    }))
+    .filter((p) => p.classLevel && !known.has(classPairKey(p.classLevel, p.section)))
+    .map((p) => ({
+      ...p,
+      label: p.section ? `${p.classLevel}-${p.section}` : p.classLevel,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
 }
 
 async function createClass(ctx, body = {}) {
@@ -163,6 +209,33 @@ async function updateClass(ctx, id, body = {}) {
   return doc.toObject();
 }
 
+/** Remove a class section, its subjects and timetable. Blocked while students are still in that class. */
+async function deleteClass(ctx, id) {
+  const tenantId = tenantOf(ctx);
+  const doc = await findClassOr404(tenantId, id);
+  const students = await StudentRecord.countDocuments({
+    rootAccountId: tenantId,
+    status: 'enrolled',
+    classLevel: doc.classLevel,
+    section: doc.section,
+  });
+  if (students > 0) {
+    throw httpError(409, `Move or withdraw the ${students} student${students === 1 ? '' : 's'} in this class first`, 'HAS_STUDENTS');
+  }
+  const subjectIds = await ClassSubject.find({ rootAccountId: tenantId, classGroupId: doc._id }).distinct('_id');
+  const slotIds = await TimetableSlot.find({ rootAccountId: tenantId, classGroupId: doc._id }).distinct('_id');
+  if (slotIds.length) await Substitution.deleteMany({ rootAccountId: tenantId, timetableSlotId: { $in: slotIds } });
+  await TimetableSlot.deleteMany({ rootAccountId: tenantId, classGroupId: doc._id });
+  if (subjectIds.length) await ClassSubject.deleteMany({ rootAccountId: tenantId, _id: { $in: subjectIds } });
+  await ClassGroup.deleteOne({ _id: doc._id, rootAccountId: tenantId });
+  await audit(ctx, 'sis.class', doc._id, 'sis.class.deleted', {
+    before: doc.toObject(),
+    severity: 'warning',
+    metadata: { removedSubjects: subjectIds.length, removedSlots: slotIds.length },
+  });
+  return { removed: true };
+}
+
 /** Students in a class (enrolled StudentRecords with matching class and section). */
 async function classRoster(ctx, id) {
   const tenantId = tenantOf(ctx);
@@ -187,15 +260,51 @@ async function classRoster(ctx, id) {
 
 async function listSubjects(ctx, classGroupId) {
   const tenantId = tenantOf(ctx);
-  await findClassOr404(tenantId, classGroupId);
-  const subjects = await ClassSubject.find({ rootAccountId: tenantId, classGroupId: oid(classGroupId) }).sort({ subject: 1 }).lean();
+  const cls = await findClassOr404(tenantId, classGroupId);
+  const subjects = await ClassSubject.find({ rootAccountId: tenantId, classGroupId: cls._id }).sort({ subject: 1 }).lean();
   const names = await teacherNames(subjects.map((s) => s.teacherId));
-  const placed = await TimetableSlot.aggregate([
-    { $match: { rootAccountId: tenantId, classGroupId: oid(classGroupId) } },
-    { $group: { _id: '$classSubjectId', n: { $sum: 1 } } },
-  ]);
-  const placedOf = Object.fromEntries(placed.map((p) => [String(p._id), p.n]));
-  return subjects.map((s) => ({ ...s, teacherName: s.teacherId ? names[String(s.teacherId)] || '' : '', placed: placedOf[String(s._id)] || 0 }));
+  const schedule = await scheduleForClass(tenantId, cls);
+  const periodOf = Object.fromEntries((schedule?.periods || []).map((period) => [period.index, period]));
+  const slots = await TimetableSlot.find({ rootAccountId: tenantId, classGroupId: cls._id }).select('classSubjectId day periodIndex').lean();
+  const meetingsOf = new Map();
+  for (const slot of slots) {
+    const key = String(slot.classSubjectId);
+    const period = periodOf[slot.periodIndex];
+    const list = meetingsOf.get(key) || [];
+    list.push({
+      day: slot.day,
+      periodIndex: slot.periodIndex,
+      start: period?.start || '',
+      end: period?.end || '',
+    });
+    meetingsOf.set(key, list);
+  }
+  const courseIds = subjects.map((s) => s.lmsCourseId).filter(Boolean);
+  const courses = courseIds.length
+    ? await Course.find({ _id: { $in: courseIds } }).select('title catalog.courseCode').setOptions({ skipTenantScope: true }).lean()
+    : [];
+  const courseOf = Object.fromEntries(courses.map((c) => [String(c._id), c]));
+  return subjects.map((s) => {
+    const meetings = (meetingsOf.get(String(s._id)) || []).sort((a, b) => a.day - b.day || a.periodIndex - b.periodIndex);
+    const course = s.lmsCourseId ? courseOf[String(s.lmsCourseId)] : null;
+    return {
+      ...s,
+      teacherName: s.teacherId ? names[String(s.teacherId)] || '' : '',
+      placed: meetings.length,
+      meetings,
+      lmsCourseTitle: course?.title || '',
+      lmsCourseCode: course?.catalog?.courseCode || '',
+    };
+  });
+}
+
+async function resolveLmsCourseId(tenantId, value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const id = oid(value, 'course id');
+  const course = await Course.findOne({ _id: id, rootAccountId: tenantId }).select('_id').setOptions({ skipTenantScope: true }).lean();
+  if (!course) throw httpError(404, 'Course not found');
+  return id;
 }
 
 async function createSubject(ctx, classGroupId, body = {}) {
@@ -205,8 +314,10 @@ async function createSubject(ctx, classGroupId, body = {}) {
   if (await ClassSubject.exists({ rootAccountId: tenantId, classGroupId: c._id, subject: String(body.subject || '').trim() })) {
     throw httpError(409, 'This class already has that subject', 'DUPLICATE');
   }
+  const lmsCourseId = await resolveLmsCourseId(tenantId, body.lmsCourseId);
   const doc = await ClassSubject.create({
-    ...pick(body, ['subject', 'code', 'periodsPerWeek', 'maxPerDay', 'lmsCourseId']),
+    ...pick(body, ['subject', 'code', 'periodsPerWeek', 'maxPerDay']),
+    lmsCourseId: lmsCourseId || null,
     teacherId: teacherId || null,
     classGroupId: c._id,
     rootAccountId: tenantId,
@@ -221,7 +332,8 @@ async function updateSubject(ctx, subjectId, body = {}) {
   const doc = await ClassSubject.findOne({ _id: oid(subjectId, 'subject id'), rootAccountId: tenantId });
   if (!doc) throw httpError(404, 'Subject not found');
   const before = doc.toObject();
-  doc.set(pick(body, ['subject', 'code', 'periodsPerWeek', 'maxPerDay', 'lmsCourseId']));
+  doc.set(pick(body, ['subject', 'code', 'periodsPerWeek', 'maxPerDay']));
+  if (body.lmsCourseId !== undefined) doc.lmsCourseId = await resolveLmsCourseId(tenantId, body.lmsCourseId);
   const teacherId = await assertTeacher(tenantId, body.teacherId);
   if (teacherId !== undefined && String(teacherId) !== String(doc.teacherId)) {
     // Moving the subject to another teacher moves its periods too, if the new teacher is free.
@@ -259,15 +371,53 @@ async function deleteSubject(ctx, subjectId) {
 
 // ——— Bell schedules ———
 
-function validatePeriods(periods) {
+/** Days a period runs. Empty period.days means every school day in the schedule. */
+function periodDays(schedule, period) {
+  const schoolDays = Array.isArray(schedule?.days) ? schedule.days : [];
+  if (Array.isArray(period?.days) && period.days.length) {
+    return period.days.map(Number).filter((day) => schoolDays.includes(day));
+  }
+  return schoolDays;
+}
+
+function periodRunsOnDay(schedule, period, day) {
+  if (!schedule || !period) return false;
+  return periodDays(schedule, period).includes(Number(day));
+}
+
+function validatePeriods(periods, schoolDays) {
   if (periods === undefined) return;
   if (!Array.isArray(periods)) throw httpError(400, 'Periods must be a list');
   const seen = new Set();
+  const allowed = Array.isArray(schoolDays) ? schoolDays : null;
   for (const p of periods) {
     if (seen.has(p.index)) throw httpError(400, `Period ${p.index + 1} appears twice`);
     seen.add(p.index);
     if (p.start >= p.end) throw httpError(400, `Period ${p.label || p.index + 1} must end after it starts`);
+    if (p.days !== undefined && p.days !== null) {
+      if (!Array.isArray(p.days) || p.days.some((d) => !(d >= 1 && d <= 7))) {
+        throw httpError(400, `Period ${p.label || p.index + 1} days must be numbers 1 (Monday) to 7 (Sunday)`);
+      }
+      if (allowed && p.days.length && p.days.some((d) => !allowed.includes(d))) {
+        throw httpError(400, `Period ${p.label || p.index + 1} can only use days that are in the school week`);
+      }
+    }
   }
+}
+
+function normalizePeriods(periods, schoolDays) {
+  const days = Array.isArray(schoolDays) ? schoolDays : [];
+  return (periods || []).map((period, i) => {
+    const next = { ...period, index: period.index ?? i };
+    if (!Array.isArray(next.days) || !next.days.length) {
+      delete next.days;
+      return next;
+    }
+    const filtered = [...new Set(next.days.map(Number))].filter((day) => days.includes(day)).sort((a, b) => a - b);
+    if (!filtered.length || filtered.length === days.length) delete next.days;
+    else next.days = filtered;
+    return next;
+  });
 }
 
 async function listBellSchedules(ctx) {
@@ -277,7 +427,6 @@ async function listBellSchedules(ctx) {
 
 async function saveBellSchedule(ctx, id, body = {}) {
   const tenantId = tenantOf(ctx);
-  validatePeriods(body.periods);
   if (body.days !== undefined && (!Array.isArray(body.days) || body.days.some((d) => !(d >= 1 && d <= 7)))) {
     throw httpError(400, 'Days must be numbers 1 (Monday) to 7 (Sunday)');
   }
@@ -285,15 +434,39 @@ async function saveBellSchedule(ctx, id, body = {}) {
   if (id) {
     doc = await BellSchedule.findOne({ _id: oid(id, 'schedule id'), rootAccountId: tenantId });
     if (!doc) throw httpError(404, 'Bell schedule not found');
-    doc.set(pick(body, ['name', 'days', 'periods', 'isDefault']));
   } else {
-    doc = new BellSchedule({ ...pick(body, ['name', 'days', 'periods', 'isDefault']), rootAccountId: tenantId, accountId: tenantId });
+    doc = new BellSchedule({ name: body.name || 'School day', rootAccountId: tenantId, accountId: tenantId });
     if (!(await BellSchedule.exists({ rootAccountId: tenantId }))) doc.isDefault = true;
   }
-  doc.periods = [...doc.periods].sort((a, b) => a.index - b.index);
+  if (body.name !== undefined) doc.name = body.name;
+  if (body.isDefault !== undefined) doc.isDefault = body.isDefault;
+  if (body.days !== undefined) doc.days = body.days;
+  const schoolDays = Array.isArray(doc.days) ? doc.days : [1, 2, 3, 4, 5, 6];
+  if (body.periods !== undefined) {
+    validatePeriods(body.periods, schoolDays);
+    doc.periods = normalizePeriods(body.periods, schoolDays).sort((a, b) => a.index - b.index);
+  }
   await doc.save();
   if (doc.isDefault) await BellSchedule.updateMany({ rootAccountId: tenantId, _id: { $ne: doc._id } }, { $set: { isDefault: false } });
-  await audit(ctx, 'sis.bell_schedule', doc._id, id ? 'sis.bell_schedule.updated' : 'sis.bell_schedule.created', { after: doc.toObject() });
+
+  // Drop timetable cells that no longer exist for this school day shape.
+  const schedule = doc.toObject();
+  const stale = await TimetableSlot.find({ rootAccountId: tenantId }).select('_id day periodIndex').lean();
+  const staleIds = stale
+    .filter((slot) => {
+      const period = schedule.periods.find((p) => p.index === slot.periodIndex);
+      return !periodRunsOnDay(schedule, period, slot.day);
+    })
+    .map((slot) => slot._id);
+  if (staleIds.length) {
+    await Substitution.deleteMany({ rootAccountId: tenantId, timetableSlotId: { $in: staleIds } });
+    await TimetableSlot.deleteMany({ rootAccountId: tenantId, _id: { $in: staleIds } });
+  }
+
+  await audit(ctx, 'sis.bell_schedule', doc._id, id ? 'sis.bell_schedule.updated' : 'sis.bell_schedule.created', {
+    after: doc.toObject(),
+    metadata: { clearedSlots: staleIds.length },
+  });
   return doc.toObject();
 }
 
@@ -350,6 +523,7 @@ async function setSlot(ctx, classGroupId, body = {}) {
   if (!schedule) throw httpError(400, 'Set up the bell schedule (periods and days) first', 'NO_SCHEDULE');
   const period = schedule.periods.find((p) => p.index === periodIndex);
   if (!schedule.days.includes(day) || !period) throw httpError(400, 'That day or period is not in the bell schedule');
+  if (!periodRunsOnDay(schedule, period, day)) throw httpError(400, 'That period does not run on that day');
   if (period.isBreak) throw httpError(400, 'That period is a break');
   const subject = await ClassSubject.findOne({ _id: oid(body.classSubjectId, 'subject id'), rootAccountId: tenantId, classGroupId: cls._id }).lean();
   if (!subject) throw httpError(404, 'Subject not found for this class');
@@ -459,13 +633,13 @@ async function generateTimetable(ctx, { academicYear, classGroupIds } = {}) {
       unplaced.set(String(s._id), (unplaced.get(String(s._id)) || 0) + 1);
       continue;
     }
-    const teaching = schedule.periods.filter((p) => !p.isBreak).map((p) => p.index);
     const days = [...schedule.days].sort(
       (a, b) => (subjectDay.get(`${s._id}|${a}`) || 0) - (subjectDay.get(`${s._id}|${b}`) || 0) || a - b
     );
     let spot = null;
     for (const day of days) {
       if ((subjectDay.get(`${s._id}|${day}`) || 0) >= (s.maxPerDay || 2)) continue;
+      const teaching = schedule.periods.filter((p) => !p.isBreak && periodRunsOnDay(schedule, p, day)).map((p) => p.index);
       for (const p of teaching) {
         if (classBusy.has(`${cls._id}|${day}|${p}`)) continue;
         if (s.teacherId && teacherBusy.has(`${s.teacherId}|${day}|${p}`)) continue;
@@ -606,8 +780,28 @@ async function removeSubstitute(ctx, id) {
   return { removed: true };
 }
 
-/** A teacher's own week plus any cover they have on a date. */
+/** The class timetable for the signed-in student, matched on class and section. */
+async function studentTimetable(ctx) {
+  const tenantId = tenantOf(ctx);
+  const student = await StudentRecord.findOne({ rootAccountId: tenantId, userId: oid(ctx.actorId, 'student') }).lean();
+  if (!student) return { schedule: null, slots: [] };
+  const cls = await ClassGroup.findOne({
+    rootAccountId: tenantId,
+    classLevel: student.classLevel,
+    section: student.section || '',
+    active: true,
+  }).sort({ academicYear: -1 });
+  if (!cls) return { schedule: null, slots: [] };
+  const view = await classTimetable(ctx, cls._id);
+  return { schedule: view.schedule, slots: view.slots };
+}
+
+/** A teacher's own week plus any cover they have on a date. Students get their class week. */
 async function myTimetable(ctx, { date } = {}) {
+  if (ctx.role === 'student') {
+    const view = await studentTimetable(ctx);
+    return { ...view, cover: [] };
+  }
   const tenantId = tenantOf(ctx);
   const week = await teacherTimetable(ctx, ctx.actorId);
   let cover = [];
@@ -622,11 +816,16 @@ async function myTimetable(ctx, { date } = {}) {
 
 module.exports = {
   DAY_NAMES,
+  periodDays,
+  periodRunsOnDay,
   listTeachers,
   listClasses,
+  listClassLevels,
+  listUnplacedClasses,
   createClass,
   createClassesBulk,
   updateClass,
+  deleteClass,
   classRoster,
   listSubjects,
   createSubject,
@@ -636,6 +835,7 @@ module.exports = {
   saveBellSchedule,
   classTimetable,
   teacherTimetable,
+  studentTimetable,
   setSlot,
   clearSlot,
   generateTimetable,

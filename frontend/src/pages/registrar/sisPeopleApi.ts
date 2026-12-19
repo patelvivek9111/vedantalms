@@ -77,7 +77,15 @@ export type ConsentRecord = {
   decidedAt: string;
 };
 
-export type StudentLogin = { _id: string; firstName?: string; lastName?: string; email?: string; pendingPasswordSetup?: boolean; accountStatus?: string };
+export type StudentLogin = {
+  _id: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  personalEmail?: string;
+  pendingPasswordSetup?: boolean;
+  accountStatus?: string;
+};
 
 export type StudentDetail = {
   student: StudentRecord;
@@ -117,11 +125,20 @@ export const CONSENT_METHODS: Record<string, string> = {
 };
 
 export function errorMessage(err: unknown, fallback: string) {
-  const message = (err as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
+  const data = (err as { response?: { data?: { message?: unknown; error?: unknown } } } | null)?.response?.data;
+  const message = data?.message ?? data?.error;
   return message ? String(message) : fallback;
 }
 
-export type AppAccessResult = { userId: string; email: string; created: boolean; inviteUrl: string | null; pendingSetup: boolean };
+export type AppAccessResult = {
+  userId: string;
+  email: string;
+  notifyEmail?: string;
+  created: boolean;
+  inviteUrl: string | null;
+  pendingSetup: boolean;
+  emailed?: boolean;
+};
 
 export const sisPeople = {
   grantAppAccess: (guardianId: string) => registrarPost<{ data: AppAccessResult }>(`/api/sis/guardians/${guardianId}/app-access`),
@@ -149,7 +166,10 @@ export const sisPeople = {
     });
     return res.data;
   },
-  grantLogin: (id: string, email: string) => registrarPost<{ data: AppAccessResult }>(`/api/sis/students/${id}/login`, { email }),
+  grantLogin: (id: string, email: string, notifyEmail: string) =>
+    registrarPost<{ data: AppAccessResult }>(`/api/sis/students/${id}/login`, { email, notifyEmail }),
+  resendPasswordLink: (id: string, notifyEmail: string) =>
+    registrarPost<{ data: AppAccessResult }>(`/api/sis/students/${id}/login/resend`, { notifyEmail }),
   recordConsent: (id: string, body: Record<string, unknown>) =>
     registrarPost<{ data: ConsentRecord }>(`/api/sis/students/${id}/consents`, body),
 };

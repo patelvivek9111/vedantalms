@@ -118,6 +118,21 @@ describe('Discipline incidents and merits', () => {
     expect((await o.post('/api/sis/welfare/incidents').send({ studentIds: [], category: 'late', description: 'x' })).status).toBe(400);
     expect((await o.post('/api/sis/welfare/incidents').send({ studentIds: [String(new mongoose.Types.ObjectId())], category: 'late', description: 'x' })).status).toBe(404);
   });
+
+  it('lets staff pick a class then scroll its roster; teachers only see their own classes', async () => {
+    const { cls, s } = await setup();
+    const o = as(u.office.token);
+    const officeClasses = (await o.get('/api/sis/welfare/classes')).body.data;
+    expect(officeClasses.some((c) => c.label === '9-A')).toBe(true);
+    const roster = (await o.get(`/api/sis/welfare/classes/${cls._id}/students`)).body.data;
+    expect(roster).toEqual(expect.arrayContaining([expect.objectContaining({ firstName: 'Asha', _id: String(s._id) })]));
+
+    const teacherClasses = (await as(u.teacher.token).get('/api/sis/welfare/classes')).body.data;
+    expect(teacherClasses.map((c) => c.label)).toEqual(['9-A']);
+    expect((await as(u.teacher.token).get(`/api/sis/welfare/classes/${cls._id}/students`)).body.data[0].firstName).toBe('Asha');
+    expect((await as(u.other.token).get('/api/sis/welfare/classes')).body.data).toHaveLength(0);
+    expect((await as(u.other.token).get(`/api/sis/welfare/classes/${cls._id}/students`)).status).toBe(403);
+  });
 });
 
 describe('Counselling notes', () => {

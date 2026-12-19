@@ -17,6 +17,7 @@ import {
 } from './sisPeopleApi';
 import { StudentHistory, StudentPapers, StudentPhoto, StudentSiblings } from './StudentExtras';
 import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
+import { ClassGroupFields } from './ClassGroupFields';
 
 const dateInput = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -165,12 +166,15 @@ function StudentLoginCard({ detail, recordId, onChanged }: { detail: StudentDeta
   const login = detail.login;
   const [mode, setMode] = useState<'idle' | 'new' | 'link'>('idle');
   const [email, setEmail] = useState(detail.student.contact?.email || '');
+  const [notifyEmail, setNotifyEmail] = useState(
+    login?.personalEmail && login.personalEmail !== login.email ? login.personalEmail : ''
+  );
   const [pick, setPick] = useState<AccountMatch | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ message: string; inviteUrl?: string | null } | null>(null);
+  const [result, setResult] = useState<{ message: string; inviteUrl?: string | null; emailed?: boolean } | null>(null);
 
-  const act = async (fn: () => Promise<{ message: string; inviteUrl?: string | null }>) => {
+  const act = async (fn: () => Promise<{ message: string; inviteUrl?: string | null; emailed?: boolean }>) => {
     setBusy(true);
     setError('');
     try {
@@ -197,26 +201,60 @@ function StudentLoginCard({ detail, recordId, onChanged }: { detail: StudentDeta
         <div className={`${ru.alertOk} mb-2`}>
           {result.message}
           {result.inviteUrl && (
-            <div className="mt-1 break-all text-xs">
-              Set-password link (also emailed): <code>{result.inviteUrl}</code>
-            </div>
+            <p className="mt-1 break-all text-xs">
+              Link: <code>{result.inviteUrl}</code>
+            </p>
           )}
         </div>
       )}
       {login ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>
-            {`${login.firstName || ''} ${login.lastName || ''}`.trim()} · {login.email}
-            {login.pendingPasswordSetup ? ' · has not set a password yet' : ''}
-          </span>
-          <button
-            type="button"
-            className={ru.btnGhost}
-            disabled={busy}
-            onClick={() => void act(async () => (await sisPeople.update(recordId, { userId: null }), { message: 'Login unlinked. The login itself was not deleted.' }))}
-          >
-            Unlink
-          </button>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>
+              {`${login.firstName || ''} ${login.lastName || ''}`.trim()} · {login.email}
+              {login.pendingPasswordSetup ? ' · has not set a password yet' : ''}
+            </span>
+            <button
+              type="button"
+              className={ru.btnGhost}
+              disabled={busy}
+              onClick={() => void act(async () => (await sisPeople.update(recordId, { userId: null }), { message: 'Login unlinked. The login itself was not deleted.' }))}
+            >
+              Unlink
+            </button>
+          </div>
+          {login.pendingPasswordSetup && (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act(async () => {
+                  const r = (await sisPeople.resendPasswordLink(recordId, notifyEmail)).data;
+                  const to = r.notifyEmail || notifyEmail;
+                  return {
+                    message: r.emailed
+                      ? `Sent to ${to}. They set a password, then sign in as ${r.email}.`
+                      : `Copy this link and send it to ${to}. They set a password, then sign in as ${r.email}.`,
+                    inviteUrl: r.inviteUrl,
+                    emailed: r.emailed,
+                  };
+                });
+              }}
+            >
+              <p className={ru.muted}>
+                Ask the student for an email they already open. The link goes there, so they can set a password for {login.email}.
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className={`${ru.label} min-w-[240px] flex-1`}>
+                  Email they can open
+                  <input className={ru.input} type="email" required value={notifyEmail} onChange={(e) => setNotifyEmail(e.target.value)} />
+                </label>
+                <button type="submit" className={ru.btnPrimary} disabled={busy}>
+                  {busy ? 'Sending…' : 'Send password link'}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       ) : mode === 'idle' ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -230,25 +268,43 @@ function StudentLoginCard({ detail, recordId, onChanged }: { detail: StudentDeta
         </div>
       ) : mode === 'new' ? (
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
             void act(async () => {
-              const r = (await sisPeople.grantLogin(recordId, email)).data;
-              return { message: r.created ? `Login created for ${r.email}. They get an email to set a password.` : `Linked to the existing login ${r.email}.`, inviteUrl: r.inviteUrl };
+              const r = (await sisPeople.grantLogin(recordId, email, notifyEmail)).data;
+              const sentTo = r.notifyEmail || notifyEmail;
+              const ready = r.emailed
+                ? `Sent to ${sentTo}.`
+                : `Copy this link and send it to ${sentTo}.`;
+              return {
+                message: r.created
+                  ? `Login created for ${r.email}. ${ready} They set a password, then sign in as ${r.email}.`
+                  : `Linked to the existing login ${r.email}.`,
+                inviteUrl: r.inviteUrl,
+                emailed: r.emailed,
+              };
             });
           }}
         >
-          <label className={`${ru.label} min-w-[240px] flex-1`}>
-            Student's email
+          <label className={`${ru.label} max-w-md`}>
+            Email they will sign in with
+            <span className={`${ru.muted} mb-1 block font-normal`}>This can be a new school address. It is what they type on the sign-in page.</span>
             <input className={ru.input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
-          <button type="submit" className={ru.btnPrimary} disabled={busy}>
-            {busy ? 'Saving…' : 'Create login'}
-          </button>
-          <button type="button" className={ru.btnGhost} onClick={() => setMode('idle')}>
-            Cancel
-          </button>
+          <label className={`${ru.label} max-w-md`}>
+            Email they can open
+            <span className={`${ru.muted} mb-1 block font-normal`}>Ask the student. The set-password link is sent here, not to the new school address.</span>
+            <input className={ru.input} type="email" required value={notifyEmail} onChange={(e) => setNotifyEmail(e.target.value)} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={ru.btnPrimary} disabled={busy}>
+              {busy ? 'Saving…' : 'Create login'}
+            </button>
+            <button type="button" className={ru.btnGhost} onClick={() => setMode('idle')}>
+              Cancel
+            </button>
+          </div>
         </form>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
@@ -358,7 +414,7 @@ export function RegistrarRecordDetail() {
         <div className="flex items-center gap-4">
           <StudentPhoto studentId={recordId} hasPhoto={Boolean(s.photoFileId)} onChange={() => void load()} />
           <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-50">{fullName(s)}</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-50">{fullName(s)}</h2>
           <p className={ru.muted}>
             Adm {s.admissionNumber}
             {s.classLevel ? ` · Class ${s.classLevel}${s.section ? `-${s.section}` : ''}` : ''}
@@ -406,8 +462,11 @@ export function RegistrarRecordDetail() {
             {input('bloodGroup', 'Blood group')}
             {select('status', 'Status', STATUS_LABELS)}
             {input('admissionDate', 'Admission date', { type: 'date' })}
-            {input('classLevel', 'Class or year')}
-            {input('section', 'Section')}
+            <ClassGroupFields
+              classLevel={draft.classLevel}
+              section={draft.section}
+              onChange={({ classLevel, section }) => setDraft((d) => (d ? { ...d, classLevel, section } : d))}
+            />
             {input('rollNumber', 'Roll number')}
             {input('house', 'House')}
             {input('previousSchool', 'Previous school')}
@@ -420,7 +479,7 @@ export function RegistrarRecordDetail() {
             {input('apaarId', 'APAAR ID (12 digits)', { inputMode: 'numeric', pattern: '\\d{12}' })}
             <div className={ru.label}>
               APAAR status
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
                 {cap((s.ids?.apaarStatus || 'not_started').replace('_', ' '))}
               </p>
             </div>
@@ -530,7 +589,7 @@ export function RegistrarRecordDetail() {
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
               <input
                 type="checkbox"
                 checked={guardianForm.isPrimary}
@@ -553,6 +612,20 @@ export function RegistrarRecordDetail() {
               guardian={guardian}
               busy={saving}
               onLink={(body) => run(() => sisPeople.updateLink(link._id, body), 'Guardian updated')}
+              onSave={async (body) => {
+                const ok = await run(async () => {
+                  await sisPeople.updateGuardian(guardian._id, {
+                    firstName: body.firstName,
+                    lastName: body.lastName,
+                    phone: body.phone,
+                    email: body.email,
+                  });
+                  if (body.relationship !== link.relationship) {
+                    await sisPeople.updateLink(link._id, { relationship: body.relationship });
+                  }
+                }, 'Guardian details saved');
+                return ok;
+              }}
               onRemove={() => run(() => sisPeople.removeLink(link._id), 'Guardian removed from this student')}
               onChanged={load}
             />
@@ -692,6 +765,7 @@ function GuardianCard({
   guardian,
   busy,
   onLink,
+  onSave,
   onRemove,
   onChanged,
 }: {
@@ -699,12 +773,31 @@ function GuardianCard({
   guardian: Guardian;
   busy: boolean;
   onLink: (body: Partial<GuardianLink>) => Promise<unknown>;
+  onSave: (body: { firstName: string; lastName: string; phone: string; email: string; relationship: string }) => Promise<boolean | void>;
   onRemove: () => Promise<unknown>;
   onChanged?: () => unknown;
 }) {
   const [custody, setCustody] = useState(link.custodyNote || '');
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({
+    firstName: guardian.firstName || '',
+    lastName: guardian.lastName || '',
+    phone: guardian.phone || '',
+    email: guardian.email || '',
+    relationship: link.relationship,
+  });
   const [access, setAccess] = useState<{ inviteUrl: string | null; message: string; error?: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
+  const startEdit = () => {
+    setForm({
+      firstName: guardian.firstName || '',
+      lastName: guardian.lastName || '',
+      phone: guardian.phone || '',
+      email: guardian.email || '',
+      relationship: link.relationship,
+    });
+    setEditing(true);
+  };
   const grant = async () => {
     setCopied(false);
     try {
@@ -731,31 +824,85 @@ function GuardianCard({
     }
   };
   const toggle = (key: keyof GuardianLink, label: string) => (
-    <label className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300">
+    <label className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
       <input type="checkbox" disabled={busy} checked={Boolean(link[key])} onChange={(e) => void onLink({ [key]: e.target.checked })} />
       {label}
     </label>
   );
+  const setField = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm((current) => ({ ...current, [key]: e.target.value }));
   return (
     <li className={ru.cardMuted}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <div className="font-medium text-slate-900 dark:text-slate-100">
-            {fullName(guardian)} <span className={ru.muted}>· {cap(link.relationship)}</span>
-            {link.isPrimary && <span className={`${ru.pillOk} ml-2`}>Primary</span>}
+        {editing ? (
+          <form
+            className="grid min-w-[240px] flex-1 gap-3 sm:grid-cols-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void onSave(form).then((ok) => {
+                if (ok) setEditing(false);
+              });
+            }}
+          >
+            {(
+              [
+                ['firstName', 'First name'],
+                ['lastName', 'Last name'],
+                ['phone', 'Phone'],
+                ['email', 'Email'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className={ru.label}>
+                {label}
+                <input className={ru.input} required={key === 'firstName'} type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'} value={form[key]} onChange={setField(key)} />
+              </label>
+            ))}
+            <label className={ru.label}>
+              Relationship
+              <select className={ru.select} value={form.relationship} onChange={setField('relationship')}>
+                {RELATIONSHIPS.map((r) => (
+                  <option key={r} value={r}>
+                    {cap(r)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className={`${ru.muted} sm:col-span-3`}>Name, phone, and email are shared with every student this parent is linked to. Relationship is for this student.</p>
+            <div className="flex justify-end gap-2 sm:col-span-3">
+              <button type="button" className={ru.btnGhost} disabled={busy} onClick={() => setEditing(false)}>
+                Cancel
+              </button>
+              <button type="submit" className={ru.btnPrimary} disabled={busy}>
+                Save
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div>
+            <div className="font-medium text-gray-900 dark:text-gray-100">
+              {fullName(guardian)} <span className={ru.muted}>· {cap(link.relationship)}</span>
+              {link.isPrimary && <span className={`${ru.pillOk} ml-2`}>Primary</span>}
+            </div>
+            <div className={ru.muted}>{[guardian.phone, guardian.email].filter(Boolean).join(' · ') || 'No contact details'}</div>
           </div>
-          <div className={ru.muted}>{[guardian.phone, guardian.email].filter(Boolean).join(' · ') || 'No contact details'}</div>
+        )}
+        <div className="flex shrink-0 gap-2">
+          {!editing && (
+            <button type="button" className={ru.btnSecondary} disabled={busy} onClick={startEdit}>
+              Edit
+            </button>
+          )}
+          <button
+            type="button"
+            className={ru.btnDanger}
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm(`Remove ${fullName(guardian)} from this student?`)) void onRemove();
+            }}
+          >
+            Remove
+          </button>
         </div>
-        <button
-          type="button"
-          className={ru.btnDanger}
-          disabled={busy}
-          onClick={() => {
-            if (window.confirm(`Remove ${fullName(guardian)} from this student?`)) void onRemove();
-          }}
-        >
-          Remove
-        </button>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
         {toggle('isPrimary', 'Primary contact')}

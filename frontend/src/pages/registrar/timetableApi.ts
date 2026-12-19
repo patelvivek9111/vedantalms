@@ -22,9 +22,21 @@ export type ClassSubject = {
   periodsPerWeek: number;
   maxPerDay: number;
   placed: number;
+  lmsCourseId?: string | null;
+  lmsCourseTitle?: string;
+  lmsCourseCode?: string;
+  meetings?: { day: number; periodIndex: number; start: string; end: string }[];
 };
 
-export type Period = { index: number; label?: string; start: string; end: string; isBreak?: boolean };
+export type Period = { index: number; label?: string; start: string; end: string; isBreak?: boolean; days?: number[] };
+
+/** Empty period.days means the period runs on every school day. */
+export function periodRunsOnDay(period: Period | undefined, day: number, schoolDays: number[]) {
+  if (!period) return false;
+  if (!schoolDays.includes(day)) return false;
+  if (!period.days?.length) return true;
+  return period.days.includes(day);
+}
 export type BellSchedule = { _id: string; name: string; isDefault: boolean; days: number[]; periods: Period[] };
 
 export type Slot = {
@@ -55,9 +67,16 @@ async function put<T>(path: string, body: unknown) {
 
 export const timetableApi = {
   classes: (academicYear?: string) => registrarGet<{ data: ClassGroup[] }>('/api/sis/classes', { academicYear }),
+  classLevels: (academicYear?: string) => registrarGet<{ data: string[] }>('/api/sis/class-levels', { academicYear }),
+  unplacedClasses: (academicYear?: string) =>
+    registrarGet<{ data: { classLevel: string; section: string; label: string; studentCount: number }[] }>(
+      '/api/sis/unplaced-classes',
+      { academicYear }
+    ),
   bulkClasses: (body: { academicYear: string; classLevels: string[]; sections: string[] }) =>
     registrarPost<{ data: { created: number } }>('/api/sis/classes/bulk', body),
   updateClass: (id: string, body: Record<string, unknown>) => registrarPatch(`/api/sis/classes/${id}`, body),
+  deleteClass: (id: string) => del<{ data: { removed: boolean } }>(`/api/sis/classes/${id}`),
   subjects: (classId: string) => registrarGet<{ data: ClassSubject[] }>(`/api/sis/classes/${classId}/subjects`),
   addSubject: (classId: string, body: Record<string, unknown>) => registrarPost(`/api/sis/classes/${classId}/subjects`, body),
   updateSubject: (id: string, body: Record<string, unknown>) => registrarPatch(`/api/sis/subjects/${id}`, body),

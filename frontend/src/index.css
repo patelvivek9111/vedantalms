@@ -18,13 +18,13 @@
     color: #ffffff;
   }
 
-  /* Registrar Office — subtle polish for nested forms still using raw Tailwind */
+  /* Office — same blue focus language as the teacher LMS */
   .registrar-office {
-    --ru-focus: 2px solid rgb(var(--brand-500) / 0.35);
+    --ru-focus: 2px solid rgb(37 99 235 / 0.35);
   }
 
   .registrar-office ::selection {
-    background: rgb(var(--brand-500) / 0.2);
+    background: rgb(37 99 235 / 0.18);
   }
 }
 
