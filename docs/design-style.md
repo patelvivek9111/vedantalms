@@ -1,0 +1,68 @@
+# MySl8te visual style
+
+The look introduced on the public landing page. It is opt-in: nothing changes on a page until its
+outer element has the `ms-theme` class.
+
+| What | Where |
+| --- | --- |
+| Colour tokens, font, `.ms-display`, focus rings | `frontend/src/styles/msTheme.css` |
+| Class strings for text, buttons, inputs, layout | `frontend/src/styles/ms.ts` |
+| Tailwind names (`bg-ms-page`, `text-ms-ink`, ...) | `frontend/tailwind.config.js` |
+| Reference page | `frontend/src/pages/LandingPage.tsx` |
+
+## Using it on a page
+
+```tsx
+import { ms } from '../styles/ms';
+import '../styles/msTheme.css';
+
+<div className="ms-theme bg-ms-page text-ms-ink">
+  <h1 className={ms.h2}>Gradebook</h1>
+  <button className={ms.btnPrimary}>Add assignment</button>
+</div>
+```
+
+Dark mode is handled by the tokens, so `dark:` variants are not needed for `ms-*` colours.
+
+## Colour
+
+| Token | Light | Use |
+| --- | --- | --- |
+| `page` | `#ffffff` | Main surface |
+| `sunk` | `#ecf2f2` | Second surface: side panels, alternate sections |
+| `line` | `#cfdbdc` | Table and list rules, input borders |
+| `ink` / `muted` | `#0d262e` / `#4a6067` | Text / supporting text |
+| `accent` | `#0e4e5e` | Default buttons, links, focus |
+| `field` / `field-deep` | `#0b3b48` / `#082d37` | Dark band: navigation, page opening, footer |
+| `gilt` / `gilt-soft` | `#e2bc62` / `#faf0d5` | From the emblem. The one thing to press on a dark field, or the one cell to notice |
+
+- Gilt marks one thing per view. Do not use it for text on a light surface; the contrast is too low.
+- Red, green and amber stay reserved for errors, success and warnings.
+- No gradients, glows or blurred backgrounds.
+- Signed-in pages can carry an institution's own brand colour (`--brand-*`). Before using this theme there,
+  decide whether `--ms-accent` should follow that colour.
+
+## Type
+
+- One family, Anek Latin. Headings and large numbers use its narrow cut (`.ms-display`); text uses normal width.
+- Sister fonts from the same family cover Devanagari, Gujarati and other Indian scripts if they are needed later.
+- Cinzel is only for the MYSL8TE wordmark.
+- Text is 16 to 17px, never below 15px. Sentence case; no small spaced-out capitals above headings.
+- Use `tabular-nums` wherever numbers line up in columns.
+
+## Shape and layout
+
+- Buttons and inputs use a 6px radius, sheets and dialogs 8px. No pills.
+- Group with space, a surface change or a table rule. Avoid boxed cards inside boxed cards.
+- Show real product content (a table, a code, a record) instead of an icon in a tinted square.
+- Content width is 1240px (`ms.container`).
+
+## Motion
+
+- Motion shows cause and effect, such as a mark being entered and the total changing. Text does not fade in on scroll.
+- The page must be complete without it. Respect `prefers-reduced-motion`.
+- Load GSAP on demand, as in `frontend/src/pages/landing/useLandingMotion.ts`.
+
+## Words
+
+Short, plain sentences that say what the product does. Sample data is labelled as a sample.
