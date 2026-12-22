@@ -6,6 +6,7 @@ import { ContactInquiryModal } from '../components/modals/ContactInquiryModal';
 import { ms } from '../styles/ms';
 import '../styles/msTheme.css';
 import { CourseSheet } from './landing/CourseSheet';
+import { SameOnEveryScreenSample, TeacherTodoSample } from './landing/AboutSamples';
 import { TranscriptSheet } from './landing/TranscriptSheet';
 import { useLandingMotion } from './landing/useLandingMotion';
 
@@ -276,29 +277,30 @@ const LandingPage: React.FC = () => {
         </section>
 
         {/* About */}
-        <section id="about" className={`${ms.section} scroll-mt-16`}>
-          <div className={`${ms.container} grid gap-x-16 gap-y-8 lg:grid-cols-12`}>
-            <h2 className={`${ms.h2} lg:col-span-5`}>
+        <section id="about" className={`${ms.section} scroll-mt-16 bg-ms-sunk`}>
+          <div className={ms.container}>
+            <h2 className={ms.h2}>
               About <span className="mysl8te-wordmark whitespace-nowrap text-[0.8em]">MYSL8TE</span>
             </h2>
-            <div className="lg:col-span-7">
-              <p className="text-pretty text-[clamp(22px,2.3vw,30px)] font-medium leading-[1.35]">
-                <span className="mysl8te-wordmark text-[0.88em]">MYSL8TE</span> keeps lessons, conversations, grades and
-                schedules together, and leaves teachers in control of who joins their class.
-              </p>
-              <div className="mt-12 grid gap-x-12 gap-y-8 sm:grid-cols-2">
-                <div>
-                  <h3 className={ms.h3}>To-do for teachers</h3>
-                  <p className={`${ms.body} mt-1.5`}>
-                    Work to grade and enrollment requests show up in one list, where teachers already work.
-                  </p>
-                </div>
-                <div>
-                  <h3 className={ms.h3}>Student experience</h3>
-                  <p className={`${ms.body} mt-1.5`}>
-                    The dashboard, course home, modules and discussions work the same way on a phone and a computer.
-                  </p>
-                </div>
+            <p className="mt-6 max-w-[46ch] text-pretty text-[clamp(21px,2vw,27px)] font-medium leading-[1.4]">
+              Lessons, conversations, grades and schedules stay together, and teachers stay in control of who joins
+              their class.
+            </p>
+            {/* Rows are shared, so both samples end on one line and both captions start on one line. */}
+            <div className="mt-12 grid gap-x-12 gap-y-6 sm:mt-14 lg:grid-cols-2 lg:grid-rows-[1fr_auto]">
+              <TeacherTodoSample />
+              <div className="mb-8 max-w-[46ch] lg:order-3 lg:mb-0">
+                <h3 className={ms.h3}>To-do for teachers</h3>
+                <p className={`${ms.body} mt-1.5`}>
+                  Work to grade and enrollment requests show up in one list, where teachers already work.
+                </p>
+              </div>
+              <SameOnEveryScreenSample />
+              <div className="max-w-[46ch] lg:order-4">
+                <h3 className={ms.h3}>Student experience</h3>
+                <p className={`${ms.body} mt-1.5`}>
+                  The dashboard, course home, modules and discussions work the same way on a phone and a computer.
+                </p>
               </div>
             </div>
           </div>
