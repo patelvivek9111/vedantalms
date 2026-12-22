@@ -65,6 +65,52 @@
   outline-color: rgb(var(--ms-gilt));
 }
 
+/*
+ * Colours for FloatingLabelInput and FloatingLabelPasswordInput. Their size and shape stay as they are,
+ * and an invalid field keeps its red border and message.
+ */
+.ms-theme .floating-field input {
+  color: rgb(var(--ms-ink));
+  background-color: rgb(var(--ms-page));
+}
+
+.ms-theme .floating-field input:not([aria-invalid='true']) {
+  border-color: rgb(var(--ms-line));
+}
+
+.ms-theme .floating-field input:not([aria-invalid='true']):focus {
+  border-color: rgb(var(--ms-accent));
+  --tw-ring-color: rgb(var(--ms-accent) / 0.2);
+}
+
+.ms-theme .floating-field input:not([aria-invalid='true']):-webkit-autofill {
+  -webkit-text-fill-color: rgb(var(--ms-ink));
+  caret-color: rgb(var(--ms-ink));
+  box-shadow: inset 0 0 0 1000px rgb(var(--ms-page)) !important;
+}
+
+.ms-theme .floating-field input:focus-visible {
+  outline: none;
+}
+
+.ms-theme .floating-field label {
+  color: rgb(var(--ms-muted));
+  background-color: transparent;
+}
+
+.ms-theme .floating-field input:focus + label {
+  color: rgb(var(--ms-accent));
+}
+
+.ms-theme .floating-field button {
+  color: rgb(var(--ms-muted));
+}
+
+.ms-theme .floating-field button:hover {
+  background-color: rgb(var(--ms-sunk));
+  color: rgb(var(--ms-ink));
+}
+
 /* The browser's own clear button is bright blue. */
 .ms-theme input[type='search']::-webkit-search-cancel-button {
   appearance: none;

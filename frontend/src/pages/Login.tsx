@@ -9,7 +9,9 @@ import FloatingLabelInput from '../components/common/FloatingLabelInput';
 import FloatingLabelPasswordInput from '../components/common/FloatingLabelPasswordInput';
 import { loginRedirectPath } from '../utils/loginRedirect';
 import { getImageUrl } from '../services/api';
+import { DEFAULT_BRAND_PRIMARY } from '../utils/brandPalette';
 import { API_URL } from '../config';
+import '../styles/msTheme.css';
 
 const CREDENTIALS_ERROR = 'Incorrect login details or school selected.';
 
@@ -65,7 +67,10 @@ export function Login() {
   );
   const wordmark =
     tenant?.brand?.displayName || tenant?.brand?.wordmark || tenant?.name || 'MYSL8TE';
-  const accent = tenant?.brand?.primaryColor || '#4F46E5';
+  // Every school starts with the default colour, so only a colour the school picked replaces the theme's.
+  const brandColor = tenant?.brand?.primaryColor;
+  const schoolColor =
+    brandColor && brandColor.toUpperCase() !== DEFAULT_BRAND_PRIMARY ? brandColor : undefined;
   const loginBackground = tenant?.brand?.loginBackgroundUrl
     ? getImageUrl(tenant.brand.loginBackgroundUrl)
     : '';
@@ -173,7 +178,7 @@ export function Login() {
 
   if (tenantLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500 dark:bg-slate-950">
+      <div className="ms-theme flex min-h-screen items-center justify-center bg-ms-page text-sm text-ms-muted">
         Loading…
       </div>
     );
@@ -267,7 +272,7 @@ export function Login() {
   ] as const;
 
   return (
-    <div className="relative min-h-[100svh] overflow-x-hidden bg-slate-50 dark:bg-slate-950">
+    <div className="ms-theme relative min-h-[100svh] overflow-x-hidden bg-ms-page text-ms-ink">
       {loginBackground && (
         <>
           <div
@@ -277,29 +282,11 @@ export function Login() {
           />
           {/* Scrim keeps the sign-in card readable over arbitrary institution photos. */}
           <div
-            className="pointer-events-none absolute inset-0 bg-slate-50/80 dark:bg-slate-950/85"
+            className="pointer-events-none absolute inset-0 bg-ms-page/80 dark:bg-ms-page/85"
             aria-hidden
           />
         </>
       )}
-      <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_90%_55%_at_50%_-15%,rgba(99,102,241,0.18),transparent)] dark:bg-[radial-gradient(ellipse_85%_50%_at_50%_-20%,rgba(129,140,248,0.22),transparent)]"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,rgba(148,163,184,0.06)_50%,rgba(148,163,184,0.12)_100%)] dark:bg-[linear-gradient(180deg,transparent_40%,rgba(15,23,42,0.85)_100%)]"
-        aria-hidden
-      />
-
-      <div
-        className="pointer-events-none absolute -left-32 top-1/4 h-72 w-72 rounded-full bg-indigo-400/10 blur-3xl dark:bg-indigo-500/[0.07] lg:left-0"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute -right-32 bottom-1/4 h-80 w-80 rounded-full bg-violet-400/10 blur-3xl dark:bg-violet-500/[0.06] lg:right-0"
-        aria-hidden
-      />
-
       {/*
         Mobile: top-align with stable svh (not dvh). Dynamic viewport units resize
         as the iOS keyboard settles, which reflows a centered card on every keystroke.
@@ -308,13 +295,13 @@ export function Login() {
         <div className="flex w-full max-w-6xl flex-col items-stretch justify-center gap-8 lg:flex-row lg:items-center lg:gap-10 xl:gap-14">
           {/* Left column — desktop only */}
           <aside className="order-2 hidden min-w-0 flex-1 flex-col justify-center text-left lg:order-1 lg:flex lg:pr-4 xl:pr-8">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-500">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ms-muted">
               Learning platform
             </p>
-            <h2 className="mt-4 max-w-sm text-balance text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 xl:text-[1.65rem] xl:leading-snug">
+            <h2 className="mt-4 max-w-sm text-balance text-2xl font-semibold tracking-tight text-ms-ink xl:text-[1.65rem] xl:leading-snug">
               Everything your cohort needs, without the noise.
             </h2>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-ms-muted">
               Courses, discussions, and grades live together so people spend less time hunting tabs and more time on
               the work that matters.
             </p>
@@ -322,10 +309,10 @@ export function Login() {
             <ul className="mt-10 max-w-sm space-y-5">
               {highlights.map(({ Icon, title, desc }) => (
                 <li key={title} className="flex gap-3.5">
-                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden />
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-ms-muted" aria-hidden />
                   <div>
-                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{title}</p>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{desc}</p>
+                    <p className="text-sm font-medium text-ms-ink">{title}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-ms-muted">{desc}</p>
                   </div>
                 </li>
               ))}
@@ -333,18 +320,18 @@ export function Login() {
 
             <Link
               to="/catalog"
-              className="group mt-10 inline-flex items-center gap-2 text-sm font-medium text-slate-800 transition hover:text-slate-950 dark:text-slate-200 dark:hover:text-white"
+              className="group mt-10 inline-flex items-center gap-2 text-sm font-medium text-ms-ink transition hover:text-ms-accent"
             >
-              <span className="border-b border-slate-300 transition group-hover:border-slate-800 dark:border-slate-600 dark:group-hover:border-slate-200">
+              <span className="border-b border-ms-line transition group-hover:border-ms-accent">
                 View course catalog
               </span>
-              <ArrowRight className="h-4 w-4 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-slate-200" aria-hidden />
+              <ArrowRight className="h-4 w-4 text-ms-muted transition group-hover:translate-x-0.5 group-hover:text-ms-accent" aria-hidden />
             </Link>
           </aside>
 
           {/* Center — login card */}
           <div className="order-1 w-full shrink-0 lg:order-2 lg:w-[min(100%,400px)]">
-            <div className="rounded-2xl border border-slate-200/90 bg-white/85 p-5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/75 dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)] sm:p-6">
+            <div className="rounded-2xl border border-ms-line bg-ms-page p-5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)] sm:p-6">
             <div className="flex flex-col items-center text-center">
               {/* Logo + eyes: no vertical gap under the image (avoids “dead” space + scroll) */}
               <div className="flex w-full flex-col items-center gap-0">
@@ -378,25 +365,25 @@ export function Login() {
               </div>
 
               <div
-                className="mb-2 mt-1 h-px w-full max-w-[160px] bg-gradient-to-r from-transparent via-slate-200 to-transparent dark:via-slate-600/80"
+                className="mb-2 mt-1 h-px w-full max-w-[160px] bg-gradient-to-r from-transparent via-ms-line to-transparent"
                 aria-hidden
               />
 
-              <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-50 sm:text-xl">
+              <h1 className="text-lg font-semibold tracking-tight text-ms-ink sm:text-xl">
                 Sign in
               </h1>
-              <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-slate-400">
+              <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-ms-muted">
                 {wordmark}
               </p>
               <p className="mt-1">
                 <Link
                   to="/find-school"
-                  className="text-xs font-medium text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline dark:hover:text-slate-300"
+                  className="text-xs font-medium text-ms-muted underline-offset-2 hover:text-ms-ink hover:underline"
                 >
                   Not your school? Find yours
                 </Link>
               </p>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              <p className="mt-2 text-sm leading-relaxed text-ms-muted">
                 {loginTagline || 'Welcome back.'}
               </p>
             </div>
@@ -413,13 +400,13 @@ export function Login() {
                         if (!id) return;
                         startSso(id, p.authType);
                       }}
-                      className="flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                      className="flex w-full items-center justify-center rounded-xl border border-ms-line bg-ms-page px-4 py-2.5 text-sm font-medium text-ms-ink transition hover:bg-ms-sunk"
                     >
                       Continue with {p.name || p.authType}
                     </button>
                   ))}
                   {passwordEnabled && (
-                    <p className="py-1 text-center text-xs uppercase tracking-wide text-slate-400">or</p>
+                    <p className="py-1 text-center text-xs uppercase tracking-wide text-ms-muted">or</p>
                   )}
                 </div>
               )}
@@ -463,8 +450,8 @@ export function Login() {
                 <p className="text-right text-sm">
                   <Link
                     to="/forgot-password"
-                    style={{ color: accent }}
-                    className="font-medium hover:underline"
+                    style={schoolColor ? { color: schoolColor } : undefined}
+                    className="font-medium text-ms-accent hover:underline"
                   >
                     Forgot password?
                   </Link>
@@ -487,8 +474,8 @@ export function Login() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  style={{ backgroundColor: accent }}
-                  className="mt-1 w-full rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55 sm:py-3"
+                  style={schoolColor ? { backgroundColor: schoolColor, color: '#fff' } : undefined}
+                  className="mt-1 w-full rounded-xl bg-ms-accent px-4 py-2.5 text-sm font-semibold text-ms-on-accent shadow-sm transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55 sm:py-3"
                 >
                   {isLoading ? 'Signing in…' : 'Sign in'}
                 </button>
@@ -499,12 +486,12 @@ export function Login() {
 
           {/* Right column — desktop only */}
           <aside className="order-3 hidden min-w-0 flex-1 flex-col justify-center text-left lg:flex lg:pl-4 xl:pl-8">
-            <figure className="max-w-sm border-l-2 border-slate-200 pl-5 dark:border-slate-600">
-              <blockquote className="text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
+            <figure className="max-w-sm border-l-2 border-ms-line pl-5">
+              <blockquote className="text-[15px] leading-relaxed text-ms-ink">
                 Sign in once to reach your dashboard, enrolled courses, and calendar. Fewer handoffs, clearer next steps
                 for both instructors and students.
               </blockquote>
-              <figcaption className="mt-5 text-xs leading-relaxed text-slate-500 dark:text-slate-500">
+              <figcaption className="mt-5 text-xs leading-relaxed text-ms-muted">
                 Prefer the email your school or instructor used when you were added—your roster updates automatically
                 after you access your account.
               </figcaption>

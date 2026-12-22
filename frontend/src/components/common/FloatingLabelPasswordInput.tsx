@@ -66,7 +66,8 @@ const FloatingLabelPasswordInput: React.FC<FloatingLabelPasswordInputProps> = ({
   ].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="relative">
+    // `floating-field` is the hook msTheme.css uses to recolour this field on `.ms-theme` pages.
+    <div className="floating-field relative">
       <div className="relative">
         <input
           ref={inputRef}
