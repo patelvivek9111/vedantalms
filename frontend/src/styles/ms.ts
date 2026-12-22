@@ -25,5 +25,14 @@ export const ms = {
 
   label: 'text-[15px] font-medium text-ms-ink',
   input:
-    'mt-1.5 w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent',
+    'mt-1.5 w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none',
+  /** Search box with room for a leading icon; the page's main control, so taller than `input`. */
+  searchInput:
+    'h-14 w-full rounded-md border border-ms-line bg-ms-page pl-12 pr-4 text-[18px] text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none',
+
+  /** White working surface on `bg-ms-sunk`. Split it with `border-ms-line` rules, not nested cards. */
+  sheet: 'overflow-hidden rounded-lg border border-ms-line bg-ms-page text-ms-ink',
+  /** Full-width clickable row inside a sheet. The ring is inset because the sheet clips its edges. */
+  listRow:
+    'flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-ms-sunk focus-visible:-outline-offset-2 sm:px-7',
 } as const;

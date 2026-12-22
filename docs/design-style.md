@@ -8,7 +8,7 @@ outer element has the `ms-theme` class.
 | Colour tokens, font, `.ms-display`, focus rings | `frontend/src/styles/msTheme.css` |
 | Class strings for text, buttons, inputs, layout | `frontend/src/styles/ms.ts` |
 | Tailwind names (`bg-ms-page`, `text-ms-ink`, ...) | `frontend/tailwind.config.js` |
-| Reference page | `frontend/src/pages/LandingPage.tsx` |
+| Reference pages | `frontend/src/pages/LandingPage.tsx` (public), `frontend/src/pages/FindSchool.tsx` (task page) |
 
 ## Using it on a page
 
@@ -56,6 +56,15 @@ Dark mode is handled by the tokens, so `dark:` variants are not needed for `ms-*
 - Group with space, a surface change or a table rule. Avoid boxed cards inside boxed cards.
 - Show real product content (a table, a code, a record) instead of an icon in a tinted square.
 - Content width is 1240px (`ms.container`).
+
+## Task pages
+
+For pages where people do something (find a school, sign in, open a course, hand in work), follow `FindSchool.tsx`:
+
+- A petrol band carries the navigation and the page title. The page below it is `sunk`.
+- The work sits on one white `ms.sheet`, with the main control first and its results directly under it.
+- Results are `ms.listRow` rows divided by rules, not separate cards. Long names wrap; they are not cut off.
+- Empty, loading and error messages appear where the results would be, and say what to do next.
 
 ## Motion
 
