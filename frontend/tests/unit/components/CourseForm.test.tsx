@@ -28,6 +28,11 @@ vi.mock('@/services/academicApi', () => ({
   }),
 }));
 
+// The form loads the school's academic terms; none here, so it falls back to the year fields.
+vi.mock('@/services/api', () => ({
+  default: { get: vi.fn().mockResolvedValue({ data: { success: true, data: [] } }) },
+}));
+
 vi.mock('@/services/gradingApi', () => ({
   fetchCourseGradingPeriods: vi.fn().mockResolvedValue({ success: true, data: [] }),
 }));

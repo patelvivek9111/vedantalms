@@ -22,6 +22,8 @@ const { recordAuditEvent } = require('../academicAudit.service');
 const DAY = 86400000;
 const { PAYMENT_MODES } = FeePayment;
 
+const { withTransaction } = require('../../utils/withTransaction');
+
 function httpError(status, message, code) {
   const err = new Error(message);
   err.status = status;
@@ -467,10 +469,10 @@ function lateFeeDue(d, structure, asOf) {
 
 // ——— Collecting money ———
 
-async function nextReceiptNumber(tenantId, paidOn) {
-  const settings = await FeeSettings.findOne({ rootAccountId: tenantId }).select('receiptPrefix').lean();
+async function nextReceiptNumber(tenantId, paidOn, session = null) {
+  const settings = await FeeSettings.findOne({ rootAccountId: tenantId }).select('receiptPrefix').session(session).lean();
   const fy = financialYear(paidOn);
-  const seq = await SisCounter.next(tenantId, `receipt:${fy}`);
+  const seq = await SisCounter.next(tenantId, `receipt:${fy}`, { session });
   return `${settings?.receiptPrefix || 'RCPT'}/${fy.slice(2).replace('-', '')}/${String(seq).padStart(5, '0')}`;
 }
 
@@ -522,67 +524,71 @@ async function collect(ctx, body = {}, { gateway } = {}) {
     throw httpError(400, `That is ₹${(left / 100).toFixed(2)} more than what is due on the chosen bills`, 'OVERPAYMENT');
   }
 
-  const done = [];
-  try {
-    for (const p of plan) {
-      const r = await FeeDemand.updateOne(
-        {
-          _id: p.d._id,
-          rootAccountId: tenantId,
-          status: { $in: ['open', 'partial'] },
-          $expr: { $lte: [{ $add: ['$paid', '$waived', p.principal] }, '$total'] },
-        },
-        { $inc: { paid: p.principal, lateFeePaid: p.late } }
+  // Bills, receipt number and receipt are written together: all of them or none.
+  // Without transaction support (a single local server) the undo below puts the bills back.
+  const payment = await withTransaction(async (session) => {
+    const done = [];
+    try {
+      for (const p of plan) {
+        const r = await FeeDemand.updateOne(
+          {
+            _id: p.d._id,
+            rootAccountId: tenantId,
+            status: { $in: ['open', 'partial'] },
+            $expr: { $lte: [{ $add: ['$paid', '$waived', p.principal] }, '$total'] },
+          },
+          { $inc: { paid: p.principal, lateFeePaid: p.late } },
+          { session }
+        );
+        if (!r.modifiedCount) throw httpError(409, 'These bills changed while you were entering the payment. Please check and try again.', 'CONFLICT');
+        done.push(p);
+      }
+      for (const p of done) {
+        const fresh = await FeeDemand.findOne({ _id: p.d._id, rootAccountId: tenantId }).session(session);
+        fresh.status = statusOf(fresh);
+        await fresh.save({ session });
+      }
+      const [created] = await FeePayment.create(
+        [
+          {
+            receiptNumber: await nextReceiptNumber(tenantId, paidOn, session),
+            studentId: sid,
+            paidOn,
+            mode,
+            reference: body.reference,
+            bank: body.bank,
+            payerName: body.payerName,
+            amount,
+            allocations: plan.map((p) => ({ demandId: p.d._id, label: p.d.label, amount: p.principal, lateFee: p.late, heads: splitHeads(p.d, p.principal) })),
+            collectedBy: gateway ? null : ctx.actorId,
+            gateway: gateway || {},
+            rootAccountId: tenantId,
+            accountId: tenantId,
+          },
+        ],
+        { session }
       );
-      if (!r.modifiedCount) throw httpError(409, 'These bills changed while you were entering the payment. Please check and try again.', 'CONFLICT');
-      done.push(p);
+      return created;
+    } catch (err) {
+      if (!session) await reverseAllocations(tenantId, done.map((p) => ({ demandId: p.d._id, amount: p.principal, lateFee: p.late })));
+      throw err;
     }
-  } catch (err) {
-    for (const p of done) await FeeDemand.updateOne({ _id: p.d._id, rootAccountId: tenantId }, { $inc: { paid: -p.principal, lateFeePaid: -p.late } });
-    throw err;
-  }
-  for (const p of done) {
-    const fresh = await FeeDemand.findOne({ _id: p.d._id, rootAccountId: tenantId });
-    fresh.status = statusOf(fresh);
-    await fresh.save();
-  }
-
-  let payment;
-  try {
-    payment = await FeePayment.create({
-      receiptNumber: await nextReceiptNumber(tenantId, paidOn),
-      studentId: sid,
-      paidOn,
-      mode,
-      reference: body.reference,
-      bank: body.bank,
-      payerName: body.payerName,
-      amount,
-      allocations: plan.map((p) => ({ demandId: p.d._id, label: p.d.label, amount: p.principal, lateFee: p.late, heads: splitHeads(p.d, p.principal) })),
-      collectedBy: gateway ? null : ctx.actorId,
-      gateway: gateway || {},
-      rootAccountId: tenantId,
-      accountId: tenantId,
-    });
-  } catch (err) {
-    await reverseAllocations(tenantId, plan.map((p) => ({ demandId: p.d._id, amount: p.principal, lateFee: p.late })));
-    throw err;
-  }
+  });
   await audit(ctx, tenantId, 'sis.fee_payment', payment._id, 'sis.fees.collected', { after: { receipt: payment.receiptNumber, amount, mode, studentId: String(sid) } });
   await require('../accounts/posting.service').postFeeReceipt(tenantId, payment.toObject());
   require('./webhooks.service').emit(tenantId, 'fee.payment_received', { paymentId: String(payment._id), receiptNumber: payment.receiptNumber, studentId: String(sid), admissionNumber: student.admissionNumber, amount, mode, paidOn: payment.paidOn, online: Boolean(gateway) });
   return receipt(ctx, payment._id);
 }
 
-async function reverseAllocations(tenantId, allocations) {
+async function reverseAllocations(tenantId, allocations, session = null) {
   for (const a of allocations) {
-    await FeeDemand.updateOne({ _id: a.demandId, rootAccountId: tenantId }, { $inc: { paid: -a.amount, lateFeePaid: -(a.lateFee || 0) } });
-    const d = await FeeDemand.findOne({ _id: a.demandId, rootAccountId: tenantId });
+    await FeeDemand.updateOne({ _id: a.demandId, rootAccountId: tenantId }, { $inc: { paid: -a.amount, lateFeePaid: -(a.lateFee || 0) } }, { session });
+    const d = await FeeDemand.findOne({ _id: a.demandId, rootAccountId: tenantId }).session(session);
     if (d) {
       d.paid = Math.max(0, d.paid);
       d.lateFeePaid = Math.max(0, d.lateFeePaid);
       d.status = statusOf(d);
-      await d.save();
+      await d.save({ session });
     }
   }
 }
@@ -598,13 +604,17 @@ async function voidPayment(ctx, id, { status, reason } = {}) {
   if (status === 'bounced' && !['cheque', 'dd'].includes(p.mode)) throw httpError(400, 'Only a cheque or DD can bounce');
   const sameDay = p.createdAt && Date.now() - new Date(p.createdAt).getTime() < DAY;
   if (!isAdmin(ctx) && status === 'cancelled' && !sameDay) throw httpError(403, 'Only the school admin can cancel an older receipt');
-  const claimed = await FeePayment.findOneAndUpdate(
-    { _id: p._id, rootAccountId: tenantId, status: 'valid' },
-    { $set: { status, statusReason: String(reason).slice(0, 500), statusChangedBy: ctx.actorId, statusChangedAt: new Date() } },
-    { returnDocument: 'after' }
-  );
-  if (!claimed) throw httpError(409, 'This receipt is already cancelled');
-  await reverseAllocations(tenantId, p.allocations);
+  // Cancel the receipt and give the money back to its bills together.
+  const claimed = await withTransaction(async (session) => {
+    const doc = await FeePayment.findOneAndUpdate(
+      { _id: p._id, rootAccountId: tenantId, status: 'valid' },
+      { $set: { status, statusReason: String(reason).slice(0, 500), statusChangedBy: ctx.actorId, statusChangedAt: new Date() } },
+      { returnDocument: 'after', session }
+    );
+    if (!doc) throw httpError(409, 'This receipt is already cancelled');
+    await reverseAllocations(tenantId, p.allocations, session);
+    return doc;
+  });
   await audit(ctx, tenantId, 'sis.fee_payment', p._id, status === 'bounced' ? 'sis.fees.cheque_bounced' : 'sis.fees.receipt_cancelled', {
     after: { receipt: p.receiptNumber, amount: p.amount, reason },
     severity: 'warning',

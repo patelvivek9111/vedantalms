@@ -18,6 +18,8 @@ const { summarise } = require('./attendance.service');
 
 const { HPC_LEVELS } = TermAssessment;
 
+const { withTransaction } = require('../../utils/withTransaction');
+
 function httpError(status, message, code) {
   const err = new Error(message);
   err.status = status;
@@ -59,6 +61,16 @@ async function saveSettings(ctx, body = {}) {
   const tenantId = tenantOf(ctx);
   const set = {};
   for (const k of ['format', 'scale', 'passPercent', 'compartmentSubjects', 'coScholasticAreas', 'hpcDomains', 'showRank', 'principalName', 'respectFeeHold']) if (body[k] !== undefined) set[k] = body[k];
+  if (body.divisions !== undefined) {
+    const d = body.divisions || {};
+    const n = (v) => Number(v);
+    const divisions = { distinction: n(d.distinction), first: n(d.first), second: n(d.second) };
+    if (Object.values(divisions).some((v) => !Number.isFinite(v) || v < 0 || v > 100)) throw httpError(400, 'Division marks must be between 0 and 100');
+    if (!(divisions.distinction >= divisions.first && divisions.first >= divisions.second)) {
+      throw httpError(400, 'Distinction must be at least First division, and First at least Second');
+    }
+    set.divisions = divisions;
+  }
   if (set.scale) {
     if (!Array.isArray(set.scale) || !set.scale.length) throw httpError(400, 'The grading scale needs at least one grade');
     set.scale = set.scale.map((g) => ({ min: Number(g.min), grade: String(g.grade).slice(0, 4), point: Number(g.point) || 0 })).sort((a, b) => b.min - a.min);
@@ -360,11 +372,28 @@ async function reportCard(ctx, studentId, { academicYear, forParent } = {}) {
     const hold = await fees.holdStatus(tenantId, sid);
     if (hold.onHold) throw httpError(423, 'The report card is held by the school office. Please contact the office.', 'FEE_HOLD');
   }
-  const promo = academicYear ? await PromotionRecord.findOne({ rootAccountId: tenantId, academicYear, studentId: sid }).lean() : null;
-  const year = academicYear || (await ClassGroup.findOne({ rootAccountId: tenantId, classLevel: student.classLevel, section: student.section }).sort({ academicYear: -1 }).lean())?.academicYear;
+  const visible = forParent ? 'published' : { $in: ['marks_open', 'locked', 'published'] };
+  let year = academicYear;
+  let promo = year ? await PromotionRecord.findOne({ rootAccountId: tenantId, academicYear: year, studentId: sid }).lean() : null;
+  if (!year) {
+    // The class the student is in now. Right after promotion that class may have no exams yet,
+    // so show the year just finished (with its promotion result) instead of an empty card.
+    const current = await ClassGroup.findOne({ rootAccountId: tenantId, classLevel: student.classLevel, section: String(student.section || '').toUpperCase(), active: { $ne: false } })
+      .sort({ academicYear: -1 })
+      .lean();
+    year = current?.academicYear;
+    const hasExams = year ? await Exam.exists({ rootAccountId: tenantId, academicYear: year, classLevels: student.classLevel, status: visible }) : false;
+    if (!hasExams) {
+      const last = await PromotionRecord.findOne({ rootAccountId: tenantId, studentId: sid }).sort({ academicYear: -1 }).lean();
+      if (last) {
+        year = last.academicYear;
+        promo = last;
+      }
+    }
+  }
   const classLevel = promo?.fromClass || student.classLevel;
-  const section = promo ? promo.fromSection : student.section;
-  const examFilter = { rootAccountId: tenantId, academicYear: year, classLevels: classLevel, status: forParent ? 'published' : { $in: ['marks_open', 'locked', 'published'] } };
+  const section = String((promo ? promo.fromSection : student.section) || '').toUpperCase();
+  const examFilter = { rootAccountId: tenantId, academicYear: year, classLevels: classLevel, status: visible };
   const exams = await Exam.find(examFilter).sort({ createdAt: 1 }).lean();
   const marks = await ExamMark.find({ rootAccountId: tenantId, studentId: sid, examId: { $in: exams.map((e) => e._id) } }).lean();
 
@@ -397,11 +426,27 @@ async function reportCard(ctx, studentId, { academicYear, forParent } = {}) {
   const overall = graded.length ? round1(graded.reduce((a, r) => a + r.percent, 0) / graded.length) : null;
   const failed = graded.filter((r) => !r.passed).length;
   const result = !graded.length ? null : failed === 0 ? 'pass' : failed <= settings.compartmentSubjects ? 'compartment' : 'needs_improvement';
-  const division = overall === null ? '' : overall >= 75 ? 'Distinction' : overall >= 60 ? 'First division' : overall >= 45 ? 'Second division' : overall >= settings.passPercent ? 'Third division' : '';
+  const cut = { distinction: 75, first: 60, second: 45, ...(settings.divisions || {}) };
+  const division =
+    overall === null
+      ? ''
+      : overall >= cut.distinction
+        ? 'Distinction'
+        : overall >= cut.first
+          ? 'First division'
+          : overall >= cut.second
+            ? 'Second division'
+            : overall >= settings.passPercent
+              ? 'Third division'
+              : '';
 
   const assessments = await TermAssessment.find({ rootAccountId: tenantId, academicYear: year, studentId: sid }).lean();
   const cls = await ClassGroup.findOne({ rootAccountId: tenantId, academicYear: year, classLevel, section }).lean();
-  const att = cls ? await DailyAttendance.find({ rootAccountId: tenantId, classGroupId: cls._id, period: -1, 'entries.studentId': sid }).select('entries').lean() : [];
+  // Every register of that year the student is on, so a section change mid-year keeps the days from the old section.
+  const yearClassIds = year ? await ClassGroup.find({ rootAccountId: tenantId, academicYear: year }).distinct('_id') : [];
+  const att = yearClassIds.length
+    ? await DailyAttendance.find({ rootAccountId: tenantId, classGroupId: { $in: yearClassIds }, period: -1, 'entries.studentId': sid }).select('entries').lean()
+    : [];
   const attendance = summarise(att.map((r) => r.entries.find((e) => String(e.studentId) === String(sid)).status));
 
   let rank = null;
@@ -511,23 +556,31 @@ async function promote(ctx, classGroupId, { moves = [] } = {}) {
     if (await PromotionRecord.exists({ rootAccountId: tenantId, academicYear: cls.academicYear, studentId: oid(sid) })) continue;
     const toClass = m.result === 'graduated' ? '' : m.result === 'detained' ? cls.classLevel : String(m.toClass || nextClass(cls.classLevel) || '');
     const toSection = m.result === 'graduated' ? '' : String(m.toSection ?? cls.section);
-    await PromotionRecord.create({
-      academicYear: cls.academicYear,
-      studentId: oid(sid),
-      fromClass: cls.classLevel,
-      fromSection: cls.section,
-      toClass,
-      toSection,
-      result: m.result,
-      percent: m.percent ?? null,
-      note: m.note,
-      decidedBy: ctx.actorId,
-      rootAccountId: tenantId,
-      accountId: tenantId,
-    });
-    const set = m.result === 'graduated' ? { status: 'alumni' } : { classLevel: toClass, section: toSection, rollNumber: '' };
+    const set = m.result === 'graduated' ? { status: 'alumni' } : { classLevel: toClass, section: String(toSection).toUpperCase(), rollNumber: '' };
+    // The promotion record and the move happen together, so a student is never half moved.
     // A compartment student moves up but keeps the record of the supplementary exam due.
-    await StudentRecord.updateOne({ rootAccountId: tenantId, _id: oid(sid) }, { $set: set });
+    await withTransaction(async (session) => {
+      await PromotionRecord.create(
+        [
+          {
+            academicYear: cls.academicYear,
+            studentId: oid(sid),
+            fromClass: cls.classLevel,
+            fromSection: cls.section,
+            toClass,
+            toSection: set.section ?? toSection,
+            result: m.result,
+            percent: m.percent ?? null,
+            note: m.note,
+            decidedBy: ctx.actorId,
+            rootAccountId: tenantId,
+            accountId: tenantId,
+          },
+        ],
+        { session }
+      );
+      await StudentRecord.updateOne({ rootAccountId: tenantId, _id: oid(sid) }, { $set: set }, { session });
+    });
     moved += 1;
   }
   await audit(ctx, tenantId, 'sis.class', cls._id, 'sis.exams.promoted', { after: { class: label(cls), moved } });

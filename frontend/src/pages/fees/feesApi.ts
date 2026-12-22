@@ -109,7 +109,20 @@ export const CONCESSION_TYPES: Record<string, string> = {
 
 const put = async <T,>(path: string, body: unknown) => (await axios.put(registrarUrl(path), body, { headers: registrarAuthHeaders() })).data as T;
 
+export type OnlineToCheck = {
+  _id: string;
+  orderId: string;
+  paymentId: string;
+  amount: number;
+  paidAt: string;
+  note: string;
+  student: { _id: string; name: string; admissionNumber?: string; classLabel?: string };
+};
+
 export const feesApi = {
+  onlineToCheck: () => registrarGet<{ data: OnlineToCheck[] }>('/api/fees/online-to-check'),
+  onlineRecord: (id: string) => registrarPost<{ data: { receiptId: string } }>(`/api/fees/online-to-check/${id}/record`),
+  onlineRefunded: (id: string, note: string) => registrarPost<{ data: { status: string } }>(`/api/fees/online-to-check/${id}/refunded`, { note }),
   summary: (params: { from?: string; to?: string } = {}) => registrarGet<{ data: Summary }>('/api/fees/summary', params),
   gateway: () => registrarGet<{ data: { online: boolean } }>('/api/fees/gateway'),
   students: (search: string) => registrarGet<{ data: StudentLite[] }>('/api/fees/students', { search, limit: 10 }),

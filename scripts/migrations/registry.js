@@ -5,4 +5,5 @@ module.exports = [
   require('./migrations/004-backfill-inbox-unread-counts'),
   require('./migrations/005-sync-planner-indexes'),
   require('./migrations/006-p2-scale-indexes'),
+  require('./migrations/007-uppercase-student-sections'),
 ];
