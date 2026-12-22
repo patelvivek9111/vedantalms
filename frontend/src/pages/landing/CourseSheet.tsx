@@ -42,7 +42,7 @@ export function CourseSheet() {
               return (
                 <li
                   key={item.title}
-                  className="grid grid-cols-[1fr_auto] items-stretch border-b border-ms-line/70 last:border-0 sm:grid-cols-[1fr_9rem_11rem]"
+                  className="grid grid-cols-[1fr_auto] items-stretch border-b border-ms-line/70 last:border-0 sm:grid-cols-[1fr_11rem_11rem]"
                 >
                   <span className="py-3 pl-5 pr-3 font-medium sm:pl-7">
                     {item.title}
