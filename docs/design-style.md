@@ -8,7 +8,7 @@ outer element has the `ms-theme` class.
 | Colour tokens, font, `.ms-display`, focus rings | `frontend/src/styles/msTheme.css` |
 | Class strings for text, buttons, inputs, layout | `frontend/src/styles/ms.ts` |
 | Tailwind names (`bg-ms-page`, `text-ms-ink`, ...) | `frontend/tailwind.config.js` |
-| Reference page | `frontend/src/pages/LandingPage.tsx` |
+| Reference pages | `frontend/src/pages/LandingPage.tsx` (public), `frontend/src/pages/FindSchool.tsx` (task page) |
 
 ## Using it on a page
 
@@ -33,7 +33,7 @@ Dark mode is handled by the tokens, so `dark:` variants are not needed for `ms-*
 | `line` | `#cfdbdc` | Table and list rules, input borders |
 | `ink` / `muted` | `#0d262e` / `#4a6067` | Text / supporting text |
 | `accent` | `#0e4e5e` | Default buttons, links, focus |
-| `field` / `field-deep` | `#0b3b48` / `#082d37` | Dark band: navigation, page opening, footer |
+| `field` / `field-deep` | `#0b3b48` / `#082d37` | Public landing page only: navigation, page opening, footer |
 | `gilt` / `gilt-soft` | `#e2bc62` / `#faf0d5` | From the emblem. The one thing to press on a dark field, or the one cell to notice |
 
 - Gilt marks one thing per view. Do not use it for text on a light surface; the contrast is too low.
@@ -56,6 +56,16 @@ Dark mode is handled by the tokens, so `dark:` variants are not needed for `ms-*
 - Group with space, a surface change or a table rule. Avoid boxed cards inside boxed cards.
 - Show real product content (a table, a code, a record) instead of an icon in a tinted square.
 - Content width is 1240px (`ms.container`).
+
+## Task pages
+
+For pages where people do something (find a school, sign in, open a course, hand in work), follow `FindSchool.tsx`:
+
+- One plain `page` background from top to bottom: white in light mode, dark in dark mode, following the mode the person chose.
+  No coloured band; that belongs to the public landing page. A `line` rule separates the navigation from the page.
+- The work sits on one outlined `ms.sheet`, with the main control first and its results directly under it.
+- Results are `ms.listRow` rows divided by rules, not separate cards. Long names wrap; they are not cut off.
+- Empty, loading and error messages appear where the results would be, and say what to do next.
 
 ## Motion
 
