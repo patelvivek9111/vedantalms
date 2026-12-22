@@ -25,6 +25,12 @@ const reportCardSettingsSchema = new mongoose.Schema(
     compartmentSubjects: { type: Number, default: 2, min: 0, max: 5 },
     coScholasticAreas: { type: [String], default: CO_SCHOLASTIC_AREAS },
     hpcDomains: { type: [String], default: HPC_DOMAINS },
+    /** Division cut-offs (%) for state-board style cards. Third division runs from the pass mark. */
+    divisions: {
+      distinction: { type: Number, default: 75, min: 0, max: 100 },
+      first: { type: Number, default: 60, min: 0, max: 100 },
+      second: { type: Number, default: 45, min: 0, max: 100 },
+    },
     showRank: { type: Boolean, default: false },
     principalName: { type: String, default: '', maxlength: 120 },
     /** Hold report cards from parents while a fee hold is on. */

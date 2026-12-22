@@ -264,4 +264,74 @@ describe('Fees', () => {
       global.fetch = realFetch;
     }
   });
+  it('never loses an online payment that arrives after the bills were paid at the counter', async () => {
+    const { asha, structure, tuition } = await setup();
+    const a = as(u.acct.token);
+    await a.post(`/api/fees/structures/${structure._id}/apply`);
+    const p = as(u.parent.token);
+    const bills = (await p.get(`/api/parent/children/${asha._id}/fees`)).body.data.bills;
+    process.env.RAZORPAY_KEY_ID = 'rzp_test_x';
+    process.env.RAZORPAY_KEY_SECRET = 'secret';
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'hook';
+    const realFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 'order_late' }) });
+    try {
+      const order = await p.post(`/api/parent/children/${asha._id}/fees/orders`).send({ demandIds: [bills[0]._id] });
+      expect(order.status).toBe(201);
+      // Meanwhile the same bill is paid in cash at the counter.
+      const cash = await a.post('/api/fees/payments').send({ studentId: asha._id, amount: order.body.data.amount, mode: 'cash', demandIds: [bills[0]._id] });
+      expect(cash.status).toBe(201);
+
+      const sig = crypto.createHmac('sha256', 'secret').update('order_late|pay_late').digest('hex');
+      const verify = await p.post('/api/parent/fees/verify').send({ orderId: 'order_late', paymentId: 'pay_late', signature: sig });
+      expect(verify.status).toBe(200);
+      expect(verify.body.data.needsOffice).toBe(true);
+      expect(verify.body.data.message).toMatch(/school office will confirm/);
+      // The webhook for the same payment is answered with 200 so the gateway stops retrying.
+      const raw = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_late', order_id: 'order_late' } } } });
+      const hookSig = crypto.createHmac('sha256', 'hook').update(raw).digest('hex');
+      const hook = await request(app).post('/api/public/payments/razorpay/webhook').set('Content-Type', 'application/json').set('x-razorpay-signature', hookSig).send(raw);
+      expect(hook.status).toBe(200);
+      expect(await models.feePayment.countDocuments({ 'gateway.paymentId': 'pay_late' })).toBe(0);
+
+      // The fees desk lists it.
+      const list = (await as(u.office.token).get('/api/fees/online-to-check')).body.data;
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({ paymentId: 'pay_late', amount: order.body.data.amount });
+      expect(list[0].student.name).toBe('Asha');
+      // Office staff can look but not act; parents cannot see it at all.
+      expect((await as(u.office.token).post(`/api/fees/online-to-check/${list[0]._id}/record`)).status).toBe(403);
+      expect((await p.get('/api/fees/online-to-check')).status).toBe(403);
+
+      // Nothing big enough is due yet, and "refunded" needs a note.
+      expect((await a.post(`/api/fees/online-to-check/${list[0]._id}/record`)).body.code).toBe('NOTHING_DUE');
+      expect((await a.post(`/api/fees/online-to-check/${list[0]._id}/refunded`).send({ note: ' ' })).status).toBe(400);
+
+      // After the next bill is raised the money goes on it, with one receipt.
+      expect((await a.post('/api/fees/charges').send({ studentId: asha._id, feeHeadId: tuition._id, amount: 300000, label: 'Books' })).status).toBe(201);
+      const recorded = await a.post(`/api/fees/online-to-check/${list[0]._id}/record`);
+      expect(recorded.status).toBe(200);
+      expect(recorded.body.data.receiptId).toBeTruthy();
+      expect(await models.feePayment.countDocuments({ 'gateway.paymentId': 'pay_late' })).toBe(1);
+      expect((await a.get('/api/fees/online-to-check')).body.data).toHaveLength(0);
+      expect((await models.feeOrder.findOne({ orderId: 'order_late' }).lean()).status).toBe('paid');
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
+
+  it('marks an online payment refunded with a note', async () => {
+    const { asha, structure } = await setup();
+    const a = as(u.acct.token);
+    await a.post(`/api/fees/structures/${structure._id}/apply`);
+    const order = await models.feeOrder.create({
+      provider: 'razorpay', orderId: 'order_r', studentId: asha._id, amount: 5000, startedBy: u.parent.user._id,
+      status: 'needs_office', paymentId: 'pay_r', paidAt: new Date(), rootAccountId: rootA._id, accountId: rootA._id,
+    });
+    const done = await a.post(`/api/fees/online-to-check/${order._id}/refunded`).send({ note: 'Refund rfnd_123' });
+    expect(done.status).toBe(200);
+    expect(done.body.data.status).toBe('refunded');
+    expect((await a.post(`/api/fees/online-to-check/${order._id}/refunded`).send({ note: 'again' })).status).toBe(409);
+    expect((await a.get('/api/fees/online-to-check')).body.data).toHaveLength(0);
+  });
 });

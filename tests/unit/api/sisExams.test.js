@@ -187,4 +187,35 @@ describe('Exams and report cards', () => {
     expect((await o.post(`/api/sis/exams/${fe._id}/status`).send({ status: 'marks_open' })).status).toBe(404);
     expect((await as(u.maths.token).get(`/api/sis/exams/${fe._id}/marks/${maths._id}`)).status).toBe(404);
   });
+  it('shows last year’s card right after promotion, counts attendance from every section, and uses the school’s division marks', async () => {
+    const { cls, maths, asha, half } = await setup();
+    const t = { rootAccountId: rootA._id, accountId: rootA._id };
+    const o = as(u.office.token);
+    await o.post(`/api/sis/exams/${half._id}/status`).send({ status: 'marks_open' });
+    await as(u.maths.token).put(`/api/sis/exams/${half._id}/marks/${maths._id}`).send(sheet([{ studentId: asha._id, marks: { theory: 50, internal: 15 } }]));
+    // Asha was in 9-B for part of the year.
+    const DailyAttendance = require('../../../models/sis/dailyAttendance.model');
+    const nineB = await models.classGroup.create({ ...t, academicYear: YEAR, classLevel: '9', section: 'B' });
+    await DailyAttendance.create({ ...t, classGroupId: nineB._id, academicYear: YEAR, date: new Date('2027-07-01'), entries: [{ studentId: asha._id, status: 'absent' }], markedBy: u.office.user._id });
+    await DailyAttendance.create({ ...t, classGroupId: cls._id, academicYear: YEAR, date: new Date('2027-08-01'), entries: [{ studentId: asha._id, status: 'present' }], markedBy: u.office.user._id });
+
+    const set = await o.put('/api/sis/exam-settings').send({ format: 'state', divisions: { distinction: 80, first: 64, second: 50 } });
+    expect(set.status).toBe(200);
+    expect((await o.put('/api/sis/exam-settings').send({ divisions: { distinction: 40, first: 64, second: 50 } })).status).toBe(400);
+
+    let rc = (await o.get(`/api/sis/students/${asha._id}/report-card?academicYear=${YEAR}`)).body.data;
+    expect(rc.attendance.daysCounted).toBe(2);
+    expect(rc.attendance.counts).toMatchObject({ present: 1, absent: 1 });
+    expect(rc.overall.percent).toBe(65);
+    expect(rc.overall.division).toBe('First division');
+
+    // Promote to 10-A; next year's 10-A exists but has no exams yet.
+    await o.post(`/api/sis/classes/${cls._id}/promotion`).send({ moves: [{ studentId: asha._id, result: 'promoted', toClass: '10' }] });
+    await models.classGroup.create({ ...t, academicYear: '2028-29', classLevel: '10', section: 'A' });
+    rc = (await o.get(`/api/sis/students/${asha._id}/report-card`)).body.data;
+    expect(rc.academicYear).toBe(YEAR);
+    expect(rc.student.classLevel).toBe('9');
+    expect(rc.promotion).toMatchObject({ result: 'promoted', toClass: '10' });
+    expect(rc.rows).toHaveLength(1);
+  });
 });

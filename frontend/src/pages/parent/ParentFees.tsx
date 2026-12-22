@@ -56,8 +56,16 @@ export function ParentFees({ id, childName }: { id: string; childName: string })
         description: `Fees for ${childName}`,
         handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           try {
-            await registrarPost('/api/parent/fees/verify', { orderId: resp.razorpay_order_id, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature });
-            setNotice('Payment received. Thank you. Your receipt is below.');
+            const done = await registrarPost<{ data: { needsOffice?: boolean; message?: string } }>('/api/parent/fees/verify', {
+              orderId: resp.razorpay_order_id,
+              paymentId: resp.razorpay_payment_id,
+              signature: resp.razorpay_signature,
+            });
+            setNotice(
+              done.data?.needsOffice
+                ? done.data.message || 'We have received your payment. The school office will confirm it and the receipt will appear here soon.'
+                : 'Payment received. Thank you. Your receipt is below.'
+            );
           } catch (err) {
             setNotice('');
             setError(errorMessage(err, 'We received your payment but could not confirm it yet. It will show here shortly; please do not pay again.'));

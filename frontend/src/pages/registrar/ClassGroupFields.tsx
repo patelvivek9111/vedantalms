@@ -41,7 +41,7 @@ export function ClassGroupFields({
   useEffect(() => {
     timetableApi
       .classes(year)
-      .then((r) => setClasses(r.data || []))
+      .then((r) => setClasses(Array.isArray(r?.data) ? r.data : []))
       .catch((err) => setError(errorMessage(err, 'Could not load classes')));
   }, [year]);
 
@@ -102,7 +102,7 @@ export function ClassLevelFilter({
   useEffect(() => {
     timetableApi
       .classLevels(currentAcademicYear())
-      .then((r) => setLevels(r.data || []))
+      .then((r) => setLevels(Array.isArray(r?.data) ? r.data : []))
       .catch(() => setLevels([]));
   }, []);
 

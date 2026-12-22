@@ -586,6 +586,32 @@ function SettingsTab() {
           Compartment allowed in up to
           <input className={ru.input} inputMode="numeric" value={s.compartmentSubjects} onChange={(e) => setS({ ...s, compartmentSubjects: Number(e.target.value) || 0 })} />
         </label>
+        {s.format === 'state' && (
+          <>
+            {(
+              [
+                ['distinction', 'Distinction from (%)', 75],
+                ['first', 'First division from (%)', 60],
+                ['second', 'Second division from (%)', 45],
+              ] as const
+            ).map(([key, text, fallback]) => (
+              <label key={key} className={ru.label}>
+                {text}
+                <input
+                  className={ru.input}
+                  inputMode="numeric"
+                  value={s.divisions?.[key] ?? fallback}
+                  onChange={(e) =>
+                    setS({
+                      ...s,
+                      divisions: { distinction: 75, first: 60, second: 45, ...(s.divisions || {}), [key]: Number(e.target.value) || 0 },
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </>
+        )}
         <label className={ru.label}>
           Principal’s name
           <input className={ru.input} value={s.principalName} onChange={(e) => setS({ ...s, principalName: e.target.value })} />

@@ -70,33 +70,155 @@ async function startOrder(ctx, studentId, { demandIds } = {}) {
   return { provider: PROVIDER, keyId: process.env.RAZORPAY_KEY_ID, orderId: order.id, amount, currency: 'INR' };
 }
 
-/** Record a captured payment once. Used by the checkout callback and by the webhook. */
+/** The receipt for this gateway payment, if one was already made (by the checkout callback or the webhook). */
+async function existingReceipt(tenantId, paymentId) {
+  return FeePayment.findOne({ rootAccountId: tenantId, 'gateway.paymentId': paymentId }).select('_id').lean();
+}
+
+async function markPaid(order, paymentId, receiptId) {
+  await FeeOrder.updateOne({ _id: order._id }, { $set: { status: 'paid', paymentId, feePaymentId: receiptId, paidAt: order.paidAt || new Date() } }).setOptions({ skipTenantScope: true });
+}
+
+/**
+ * Record a captured payment once. Used by the checkout callback, the webhook and the Office.
+ * It never loses money: if the payment cannot go on any bill, the order is kept as
+ * "needs_office" so the fees desk lists it, and the parent is told the office will confirm it.
+ */
 async function recordPaid(orderId, paymentId, actorCtx) {
   const order = await FeeOrder.findOne({ provider: PROVIDER, orderId }).setOptions({ skipTenantScope: true });
   if (!order) throw httpError(404, 'Payment not found');
   if (order.status === 'paid') return { receiptId: order.feePaymentId, alreadyRecorded: true };
+  if (order.status === 'refunded') return { receiptId: null, refunded: true };
   const tenantId = order.rootAccountId;
-  const existing = await FeePayment.findOne({ rootAccountId: tenantId, 'gateway.paymentId': paymentId }).lean();
-  if (existing) return { receiptId: existing._id, alreadyRecorded: true };
+  const existing = await existingReceipt(tenantId, paymentId);
+  if (existing) {
+    await markPaid(order, paymentId, existing._id);
+    return { receiptId: existing._id, alreadyRecorded: true };
+  }
   const ctx = { tenantId, actorId: actorCtx?.actorId || order.startedBy, user: { role: 'admin' }, ip: actorCtx?.ip, requestId: actorCtx?.requestId };
-  let receipt;
-  try {
-    receipt = await fees.collect(ctx, { studentId: order.studentId, amount: order.amount, mode: 'online', reference: paymentId, demandIds: order.demandIds }, { gateway: { provider: PROVIDER, orderId, paymentId } });
-  } catch (err) {
-    // Bills changed since the order (paid at the counter meanwhile): put the money on the oldest dues instead.
-    if (err.code !== 'OVERPAYMENT' && err.code !== 'CONFLICT') throw err;
-    receipt = await fees.collect(ctx, { studentId: order.studentId, amount: order.amount, mode: 'online', reference: paymentId }, { gateway: { provider: PROVIDER, orderId, paymentId } }).catch((e) => {
-      if (e.code === 11000) return null;
-      throw httpError(409, 'Payment received but it is more than what is due. The school office will adjust it.', 'NEEDS_OFFICE');
-    });
+  const base = { studentId: order.studentId, amount: order.amount, mode: 'online', reference: paymentId, paidOn: order.paidAt ? new Date(order.paidAt).toISOString() : undefined };
+  const opts = { gateway: { provider: PROVIDER, orderId, paymentId } };
+  const attempts = order.demandIds?.length ? [{ ...base, demandIds: order.demandIds }, base] : [base];
+  let receipt = null;
+  let lastErr = null;
+  for (const body of attempts) {
+    try {
+      receipt = await fees.collect(ctx, body, opts);
+      break;
+    } catch (err) {
+      // The other path (callback or webhook) recorded it at the same moment.
+      if (err.code === 11000) {
+        const other = await existingReceipt(tenantId, paymentId);
+        if (other) {
+          await markPaid(order, paymentId, other._id);
+          return { receiptId: other._id, alreadyRecorded: true };
+        }
+      }
+      // Bills changed since the order (paid at the counter meanwhile): try the oldest dues instead.
+      if (!['OVERPAYMENT', 'CONFLICT'].includes(err.code) && err.code !== 11000) throw err;
+      lastErr = err;
+    }
   }
   if (receipt) {
-    order.status = 'paid';
-    order.paymentId = paymentId;
-    order.feePaymentId = receipt._id;
-    await order.save();
+    await markPaid(order, paymentId, receipt._id);
+    return { receiptId: receipt._id };
   }
-  return { receiptId: receipt?._id || null };
+  const again = await existingReceipt(tenantId, paymentId);
+  if (again) {
+    await markPaid(order, paymentId, again._id);
+    return { receiptId: again._id, alreadyRecorded: true };
+  }
+  await FeeOrder.updateOne(
+    { _id: order._id, status: { $in: ['created', 'failed', 'needs_office'] } },
+    {
+      $set: {
+        status: 'needs_office',
+        paymentId,
+        paidAt: order.paidAt || new Date(),
+        officeNote: lastErr?.code === 'OVERPAYMENT' ? 'Paid online after the bills were already paid. Record it on another bill or refund it.' : 'The bills changed while this was being paid. Please check.',
+      },
+    }
+  ).setOptions({ skipTenantScope: true });
+  return {
+    receiptId: null,
+    needsOffice: true,
+    message: 'We have received your payment. The school office will confirm it and the receipt will appear here soon.',
+  };
+}
+
+// ——— Office: online payments that need a person ———
+
+function tenantOid(ctx) {
+  if (!ctx.tenantId) throw httpError(400, 'Institution context required');
+  return new mongoose.Types.ObjectId(String(ctx.tenantId));
+}
+
+/** Online payments the gateway took that are not on any receipt yet. */
+async function needsOffice(ctx) {
+  const tenantId = tenantOid(ctx);
+  const StudentRecord = require('../../models/sis/studentRecord.model');
+  const orders = await FeeOrder.find({ rootAccountId: tenantId, status: 'needs_office' }).sort({ paidAt: 1 }).limit(200).lean();
+  const students = await StudentRecord.find({ rootAccountId: tenantId, _id: { $in: orders.map((o) => o.studentId) } })
+    .select('firstName lastName admissionNumber classLevel section')
+    .lean();
+  const byId = new Map(students.map((s) => [String(s._id), s]));
+  return orders.map((o) => {
+    const s = byId.get(String(o.studentId));
+    return {
+      _id: o._id,
+      orderId: o.orderId,
+      paymentId: o.paymentId,
+      amount: o.amount,
+      paidAt: o.paidAt || o.updatedAt,
+      note: o.officeNote,
+      student: s
+        ? { _id: s._id, name: [s.firstName, s.lastName].filter(Boolean).join(' '), admissionNumber: s.admissionNumber, classLabel: s.section ? `${s.classLevel}-${s.section}` : s.classLevel }
+        : { _id: o.studentId, name: 'Student not found' },
+    };
+  });
+}
+
+async function needsOfficeOrder(ctx, id) {
+  const tenantId = tenantOid(ctx);
+  if (!mongoose.Types.ObjectId.isValid(String(id || ''))) throw httpError(400, 'Invalid payment');
+  const order = await FeeOrder.findOne({ _id: id, rootAccountId: tenantId });
+  if (!order) throw httpError(404, 'Payment not found');
+  if (order.status !== 'needs_office') throw httpError(409, 'This payment has already been sorted out');
+  return { tenantId, order };
+}
+
+/** Try again to put the money on the student's dues (for example after a new bill was raised). */
+async function retryNeedsOffice(ctx, id) {
+  const { order } = await needsOfficeOrder(ctx, id);
+  const out = await recordPaid(order.orderId, order.paymentId, ctx);
+  if (out.needsOffice) throw httpError(409, 'There is still nothing due for this student to put it on. Add the bill first, or mark it refunded.', 'NOTHING_DUE');
+  await FeeOrder.updateOne({ _id: order._id }, { $set: { resolvedBy: ctx.actorId, resolvedAt: new Date() } }).setOptions({ skipTenantScope: true });
+  return out;
+}
+
+/** The Office refunded the money from the gateway dashboard. */
+async function markRefunded(ctx, id, { note } = {}) {
+  const { tenantId, order } = await needsOfficeOrder(ctx, id);
+  const text = String(note || '').trim();
+  if (!text) throw httpError(400, 'Write a short note, for example the refund reference');
+  order.status = 'refunded';
+  order.officeNote = text.slice(0, 500);
+  order.resolvedBy = ctx.actorId;
+  order.resolvedAt = new Date();
+  await order.save();
+  const { recordAuditEvent } = require('../academicAudit.service');
+  await recordAuditEvent({
+    actorId: ctx.actorId,
+    rootAccountId: tenantId,
+    entityType: 'sis.fee_order',
+    entityId: order._id,
+    action: 'sis.fees.online_refunded',
+    after: { orderId: order.orderId, paymentId: order.paymentId, amount: order.amount, note: order.officeNote },
+    severity: 'warning',
+    ip: ctx.ip,
+    requestId: ctx.requestId,
+  }).catch(() => {});
+  return { _id: order._id, status: order.status };
 }
 
 async function verifyCheckout(ctx, { orderId, paymentId, signature } = {}) {
@@ -116,4 +238,4 @@ async function webhook(rawBody, signature) {
   return recordPaid(payment.order_id, payment.id, null);
 }
 
-module.exports = { enabled, startOrder, verifyCheckout, webhook, checkoutSignatureOk, webhookSignatureOk };
+module.exports = { enabled, startOrder, verifyCheckout, webhook, checkoutSignatureOk, webhookSignatureOk, recordPaid, needsOffice, retryNeedsOffice, markRefunded };
