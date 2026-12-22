@@ -1,19 +1,19 @@
 import React from 'react';
 
-/** Sample transcript. Science matches Meera's total in GradeSheet. */
+/** Sample transcript. Subjects taught in both schools and colleges, with no class level. */
 const COURSES = [
-  { title: 'Science', credits: 4, grade: 90 },
+  { title: 'Computer Science', credits: 4, grade: 90 },
   { title: 'Mathematics', credits: 4, grade: 84 },
   { title: 'English', credits: 3, grade: 88 },
-  { title: 'Social Science', credits: 3, grade: 86 },
-  { title: 'Hindi', credits: 3, grade: 81 },
+  { title: 'Economics', credits: 3, grade: 86 },
+  { title: 'Environmental Studies', credits: 3, grade: 81 },
 ] as const;
 
 export function TranscriptSheet() {
   return (
     <figure data-sheet className="bg-ms-page px-6 py-7 text-ms-ink sm:px-10 sm:py-10">
       <p className="ms-display text-[34px]">Transcript</p>
-      <p className="mt-2 text-[17px] text-ms-muted">Meera Joshi, Class 9</p>
+      <p className="mt-2 text-[17px] text-ms-muted">Meera Joshi</p>
       <table className="mt-8 w-full border-collapse text-[17px]">
         <thead>
           <tr className="border-b-2 border-ms-ink text-[15px] text-ms-muted">

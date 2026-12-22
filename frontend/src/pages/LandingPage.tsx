@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { ContactInquiryModal } from '../components/modals/ContactInquiryModal';
 import { ms } from '../styles/ms';
 import '../styles/msTheme.css';
-import { GradeSheet } from './landing/GradeSheet';
+import { CourseSheet } from './landing/CourseSheet';
 import { TranscriptSheet } from './landing/TranscriptSheet';
 import { useLandingMotion } from './landing/useLandingMotion';
 
@@ -173,10 +173,10 @@ const LandingPage: React.FC = () => {
         <section className="ms-field bg-ms-field pt-10 text-ms-on-field sm:pt-14">
           <div className={ms.container}>
             <div className="grid gap-x-12 gap-y-7 lg:grid-cols-[1fr_340px] lg:items-end">
-              <h1 className={ms.h1}>Courses, grades and the school office in one place</h1>
+              <h1 className={ms.h1}>Courses, grades and student records in one place</h1>
               <div>
                 <p className="text-[18px] leading-[1.5] text-ms-on-field-muted">
-                  Teachers run their classes, students see where they stand, and the registrar keeps the records.
+                  For schools and colleges. Teachers run their courses, students see where they stand, and the registrar keeps the records.
                 </p>
                 <button type="button" onClick={openContact} className={`${ms.btnGilt} mt-6`}>
                   Contact
@@ -184,7 +184,7 @@ const LandingPage: React.FC = () => {
               </div>
             </div>
             <div className="-mx-5 mt-10 sm:mx-0 sm:mt-14">
-              <GradeSheet />
+              <CourseSheet />
             </div>
           </div>
         </section>

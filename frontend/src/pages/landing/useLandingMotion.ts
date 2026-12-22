@@ -18,11 +18,11 @@ export function useLandingMotion(root: RefObject<HTMLElement>) {
         gsap.registerPlugin(ScrollTrigger);
 
         const ctx = gsap.context(() => {
-          // A teacher enters one mark; the total and the student's page follow.
+          // A student hands in one assignment; the teacher's counts follow.
           gsap
             .timeline({ delay: 0.9, defaults: { duration: 0.35, ease: 'power2.out', stagger: 0.28 } })
-            .fromTo('[data-grade="before"]', { opacity: 1 }, { opacity: 0, immediateRender: true }, 0)
-            .fromTo('[data-grade="after"]', { opacity: 0, y: 8 }, { opacity: 1, y: 0, immediateRender: true }, 0.1);
+            .fromTo('[data-swap="before"]', { opacity: 1 }, { opacity: 0, immediateRender: true }, 0)
+            .fromTo('[data-swap="after"]', { opacity: 0, y: 8 }, { opacity: 1, y: 0, immediateRender: true }, 0.1);
 
           gsap.from('[data-code-char]', {
             yPercent: 60,

@@ -59,10 +59,11 @@ Dark mode is handled by the tokens, so `dark:` variants are not needed for `ms-*
 
 ## Motion
 
-- Motion shows cause and effect, such as a mark being entered and the total changing. Text does not fade in on scroll.
+- Motion shows cause and effect, such as an assignment being submitted and the teacher's count changing. Text does not fade in on scroll.
 - The page must be complete without it. Respect `prefers-reduced-motion`.
 - Load GSAP on demand, as in `frontend/src/pages/landing/useLandingMotion.ts`.
 
 ## Words
 
 Short, plain sentences that say what the product does. Sample data is labelled as a sample.
+MySl8te serves schools and colleges: avoid class levels, year names and other wording that fits only one.
