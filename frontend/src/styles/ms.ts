@@ -26,16 +26,6 @@ export const ms = {
   label: 'text-[15px] font-medium text-ms-ink',
   input:
     'mt-1.5 w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none',
-  /** Add to `input` when its value is invalid. */
-  inputError: '!border-red-600 focus:!ring-red-600 dark:!border-red-400 dark:focus:!ring-red-400',
-  /** Message directly under an invalid input. */
-  fieldError: 'mt-1.5 text-[15px] font-medium text-red-700 dark:text-red-300',
-  /** Error for the whole form, placed just above its main button. */
-  alertError:
-    'rounded-md border border-red-300 bg-red-50 px-4 py-3 text-[16px] font-medium text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200',
-  /** The explicit padding also opts out of the wide phone padding index.css gives plain links. */
-  link: 'rounded-sm px-0 py-2 text-[15px] font-semibold text-ms-accent underline-offset-4 hover:underline',
-
   /** Search box with room for a leading icon; the page's main control, so taller than `input`. */
   searchInput:
     'h-14 w-full rounded-md border border-ms-line bg-ms-page pl-12 pr-4 text-[18px] text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none',

@@ -8,7 +8,21 @@ outer element has the `ms-theme` class.
 | Colour tokens, font, `.ms-display`, focus rings | `frontend/src/styles/msTheme.css` |
 | Class strings for text, buttons, inputs, layout | `frontend/src/styles/ms.ts` |
 | Tailwind names (`bg-ms-page`, `text-ms-ink`, ...) | `frontend/tailwind.config.js` |
-| Reference pages | `frontend/src/pages/LandingPage.tsx` (public), `frontend/src/pages/FindSchool.tsx` (task page), `frontend/src/pages/Login.tsx` (form) |
+| Reference pages | `frontend/src/pages/LandingPage.tsx` (public), `frontend/src/pages/FindSchool.tsx` (task page) |
+
+## Existing pages: recolour, do not redesign
+
+When an existing page moves to this style, change three things only:
+
+1. The background: plain white in light mode, dark in dark mode. Remove gradients and glows.
+2. The font.
+3. The colour of elements such as text boxes, buttons, links, icons and lines.
+
+Everything else stays: layout, columns, content, wording, images, animations, sizes and corner shapes. Do not remove, move or reword
+anything unless that was asked for. `frontend/src/pages/Login.tsx` is the example to follow. The type, shape, layout and word rules
+below are for new pages, or for a page someone asked to have redesigned.
+
+`FloatingLabelInput` and `FloatingLabelPasswordInput` pick up the colours on their own inside `.ms-theme`.
 
 ## Using it on a page
 
@@ -59,15 +73,13 @@ Dark mode is handled by the tokens, so `dark:` variants are not needed for `ms-*
 
 ## Task pages
 
-For pages where people do something (find a school, sign in, open a course, hand in work), follow `FindSchool.tsx`:
+For new pages where people do something, follow `FindSchool.tsx`:
 
 - One plain `page` background from top to bottom: white in light mode, dark in dark mode, following the mode the person chose.
   No coloured band; that belongs to the public landing page. A `line` rule separates the navigation from the page.
 - The work sits on one outlined `ms.sheet`, with the main control first and its results directly under it.
 - Results are `ms.listRow` rows divided by rules, not separate cards. Long names wrap; they are not cut off.
 - Empty, loading and error messages appear where the results would be, and say what to do next.
-- Forms put a visible label above each input, `ms.fieldError` under an invalid one, and `ms.alertError` just above the main button.
-- On the sign-in page, a school's own logo, button colour and background photo still apply when the school has set them.
 
 ## Motion
 

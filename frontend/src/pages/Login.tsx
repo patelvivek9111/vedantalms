@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { Eye, EyeOff } from 'lucide-react';
+import { BookOpen, MessageCircle, Award, ArrowRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTenant } from '../contexts/TenantContext';
+import { InteractiveEyes } from '../components/common/InteractiveEyes';
+import FloatingLabelInput from '../components/common/FloatingLabelInput';
+import FloatingLabelPasswordInput from '../components/common/FloatingLabelPasswordInput';
 import { loginRedirectPath } from '../utils/loginRedirect';
 import { getImageUrl } from '../services/api';
 import { DEFAULT_BRAND_PRIMARY } from '../utils/brandPalette';
 import { API_URL } from '../config';
-import { ms } from '../styles/ms';
 import '../styles/msTheme.css';
 
 const CREDENTIALS_ERROR = 'Incorrect login details or school selected.';
@@ -45,17 +47,24 @@ export function Login() {
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [failedLogo, setFailedLogo] = useState('');
+  const [isTouchUi, setIsTouchUi] = useState(false);
+  const emailInputRef = useRef<HTMLInputElement>(null);
   const errorAlertRef = useRef<HTMLDivElement>(null);
   const { login, loginWithToken, user } = useAuth();
   const { tenant, loading: tenantLoading } = useTenant();
+  const logoFallbackUsed = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = loginRedirectPath(location.state, user?.role);
 
   const brandLogo = tenant?.brand?.logoUrl;
-  const logoSrc = brandLogo ? getImageUrl(brandLogo) : '';
+  const primaryLogo = brandLogo
+    ? getImageUrl(brandLogo)
+    : `${import.meta.env.BASE_URL}assets/MySl8te_logo.png`;
+  const fallbackLogo = `${import.meta.env.BASE_URL}assets/MySl8te_logo.png`;
+  const [logoSrc, setLogoSrc] = useState(
+    `${import.meta.env.BASE_URL}assets/MySl8te_logo.png`
+  );
   const wordmark =
     tenant?.brand?.displayName || tenant?.brand?.wordmark || tenant?.name || 'MYSL8TE';
   // Every school starts with the default colour, so only a colour the school picked replaces the theme's.
@@ -117,8 +126,20 @@ export function Login() {
     window.location.href = `${apiBase}${path}?returnTo=${encodeURIComponent(redirectTo)}`;
   };
 
+  useEffect(() => {
+    setLogoSrc(primaryLogo);
+  }, [primaryLogo]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(pointer: coarse)');
+    const sync = () => setIsTouchUi(mq.matches || 'ontouchstart' in window);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
   // iOS Safari scrolls the document to keep the caret visible; pin scroll while typing
-  // so keyboard chrome cannot nudge the page on each keystroke.
+  // so InteractiveEyes / keyboard chrome cannot nudge the page on each keystroke.
   useEffect(() => {
     if (!isEmailFocused && !isPasswordFocused) return;
     const lockedY = window.scrollY;
@@ -155,35 +176,10 @@ export function Login() {
     errorAlertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [error]);
 
-  const header = (
-    <header className="relative border-b border-ms-line bg-ms-page">
-      <div className={`${ms.container} flex items-center justify-between gap-4 py-4`}>
-        <Link to="/" className="flex min-h-10 items-center gap-3 rounded-md py-1 pr-2" aria-label="MySl8te home">
-          <img
-            src={`${import.meta.env.BASE_URL}assets/Vedanta_logo.png`}
-            alt=""
-            className="block h-10 w-auto max-w-[3rem] shrink-0 object-contain"
-            width={200}
-            height={64}
-            decoding="async"
-          />
-          <span className="mysl8te-wordmark text-[18px] sm:text-[20px]">MYSL8TE</span>
-        </Link>
-        <Link to="/catalog" className={ms.btnSecondary}>
-          <span className="sm:hidden">Catalog</span>
-          <span className="hidden sm:inline">Course catalog</span>
-        </Link>
-      </div>
-    </header>
-  );
-
   if (tenantLoading) {
     return (
-      <div className="ms-theme min-h-[100svh] bg-ms-page text-ms-ink">
-        {header}
-        <p role="status" className={`${ms.body} px-5 pt-16 text-center`}>
-          Loading…
-        </p>
+      <div className="ms-theme flex min-h-screen items-center justify-center bg-ms-page text-sm text-ms-muted">
+        Loading…
       </div>
     );
   }
@@ -257,8 +253,25 @@ export function Login() {
     }
   };
 
+  const highlights = [
+    {
+      Icon: BookOpen,
+      title: 'Structured courses',
+      desc: 'Modules, pages, and media organized so learners always know what’s next.',
+    },
+    {
+      Icon: MessageCircle,
+      title: 'Course discussions',
+      desc: 'Threads tied to each class—no lost links or side channels.',
+    },
+    {
+      Icon: Award,
+      title: 'Built-in grading',
+      desc: 'Assignments and gradebook views for instructors and students.',
+    },
+  ] as const;
+
   return (
-    // svh, not dvh: dynamic units resize as the iOS keyboard settles and would shift the form while typing.
     <div className="ms-theme relative min-h-[100svh] overflow-x-hidden bg-ms-page text-ms-ink">
       {loginBackground && (
         <>
@@ -267,160 +280,224 @@ export function Login() {
             style={{ backgroundImage: `url(${loginBackground})` }}
             aria-hidden
           />
-          {/* Scrim keeps the heading readable over arbitrary institution photos. */}
-          <div className="pointer-events-none absolute inset-0 bg-ms-page/85" aria-hidden />
+          {/* Scrim keeps the sign-in card readable over arbitrary institution photos. */}
+          <div
+            className="pointer-events-none absolute inset-0 bg-ms-page/80 dark:bg-ms-page/85"
+            aria-hidden
+          />
         </>
       )}
-      {header}
+      {/*
+        Mobile: top-align with stable svh (not dvh). Dynamic viewport units resize
+        as the iOS keyboard settles, which reflows a centered card on every keystroke.
+      */}
+      <div className="relative flex min-h-[100svh] items-start justify-center px-4 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-5 lg:items-center lg:py-6">
+        <div className="flex w-full max-w-6xl flex-col items-stretch justify-center gap-8 lg:flex-row lg:items-center lg:gap-10 xl:gap-14">
+          {/* Left column — desktop only */}
+          <aside className="order-2 hidden min-w-0 flex-1 flex-col justify-center text-left lg:order-1 lg:flex lg:pr-4 xl:pr-8">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ms-muted">
+              Learning platform
+            </p>
+            <h2 className="mt-4 max-w-sm text-balance text-2xl font-semibold tracking-tight text-ms-ink xl:text-[1.65rem] xl:leading-snug">
+              Everything your cohort needs, without the noise.
+            </h2>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-ms-muted">
+              Courses, discussions, and grades live together so people spend less time hunting tabs and more time on
+              the work that matters.
+            </p>
 
-      <div className="relative mx-auto w-full max-w-[520px] px-5 pb-16 pt-8 sm:px-8 sm:pt-14">
-        {logoSrc && failedLogo !== logoSrc && (
-          <img
-            src={logoSrc}
-            alt={wordmark}
-            className="mb-6 block h-16 w-auto max-w-full object-contain object-left"
-            decoding="async"
-            onError={() => setFailedLogo(logoSrc)}
-          />
-        )}
-        <h1 className={ms.h2}>Sign in</h1>
-        <p className={`${ms.lead} mt-3 break-words`}>Use your {wordmark} account.</p>
-        {loginTagline && <p className={`${ms.body} mt-1 break-words`}>{loginTagline}</p>}
-
-        <div className={`${ms.sheet} mt-8`}>
-          <form className="space-y-5 p-5 sm:p-7" onSubmit={handleSubmit} noValidate>
-            {ssoProviders.length > 0 && (
-              <div className="space-y-3">
-                {ssoProviders.map((p) => (
-                  <button
-                    key={String((p as { _id?: string })._id || p.authType + p.name)}
-                    type="button"
-                    onClick={() => {
-                      const id = (p as { _id?: string })._id;
-                      if (!id) return;
-                      startSso(id, p.authType);
-                    }}
-                    className={`${ms.btnSecondary} w-full`}
-                  >
-                    Continue with {p.name || p.authType}
-                  </button>
-                ))}
-                {passwordEnabled && (
-                  <p className={`${ms.small} pt-1 text-center`}>or use your email and password</p>
-                )}
-              </div>
-            )}
-
-            {passwordEnabled && (
-              <>
-                <div>
-                  <label htmlFor="email-address" className={ms.label}>
-                    Email address
-                  </label>
-                  <input
-                    id="email-address"
-                    name="email"
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    enterKeyHint="next"
-                    required
-                    value={email}
-                    onChange={handleEmailChange}
-                    onFocus={() => {
-                      setIsEmailFocused(true);
-                      setIsPasswordFocused(false);
-                    }}
-                    onBlur={handleEmailBlur}
-                    aria-invalid={!!emailError}
-                    aria-describedby={emailError ? 'email-address-error' : undefined}
-                    className={`${ms.input} ${emailError ? ms.inputError : ''}`}
-                  />
-                  {emailError && (
-                    <p id="email-address-error" role="alert" className={ms.fieldError}>
-                      {emailError}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="password" className={ms.label}>
-                    Password
-                  </label>
-                  <div className="relative mt-1.5">
-                    <input
-                      id="password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      enterKeyHint="done"
-                      required
-                      value={password}
-                      onChange={handlePasswordChange}
-                      onFocus={() => {
-                        setIsPasswordFocused(true);
-                        setIsEmailFocused(false);
-                      }}
-                      onBlur={handlePasswordBlur}
-                      aria-invalid={!!passwordError}
-                      aria-describedby={passwordError ? 'password-error' : undefined}
-                      className={`${ms.input} !mt-0 pr-12 ${passwordError ? ms.inputError : ''}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-ms-muted transition-colors hover:text-ms-ink"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      tabIndex={-1}
-                    >
-                      {showPassword ? (
-                        <EyeOff className="h-5 w-5" aria-hidden />
-                      ) : (
-                        <Eye className="h-5 w-5" aria-hidden />
-                      )}
-                    </button>
+            <ul className="mt-10 max-w-sm space-y-5">
+              {highlights.map(({ Icon, title, desc }) => (
+                <li key={title} className="flex gap-3.5">
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-ms-muted" aria-hidden />
+                  <div>
+                    <p className="text-sm font-medium text-ms-ink">{title}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-ms-muted">{desc}</p>
                   </div>
-                  {passwordError && (
-                    <p id="password-error" role="alert" className={ms.fieldError}>
-                      {passwordError}
-                    </p>
-                  )}
-                  <p className="mt-3">
-                    <Link to="/forgot-password" className={ms.link}>
-                      Forgot password?
-                    </Link>
-                  </p>
-                </div>
-              </>
-            )}
+                </li>
+              ))}
+            </ul>
 
-            {error && (
-              <div ref={errorAlertRef} role="alert" aria-live="assertive" className={ms.alertError}>
-                {error}
-              </div>
-            )}
-
-            {passwordEnabled && (
-              <button
-                type="submit"
-                disabled={isLoading}
-                style={schoolColor ? { backgroundColor: schoolColor, color: '#fff' } : undefined}
-                className={`${ms.btnPrimary} w-full`}
-              >
-                {isLoading ? 'Signing in…' : 'Sign in'}
-              </button>
-            )}
-          </form>
-
-          <p className={`${ms.small} border-t border-ms-line px-5 py-4 sm:px-7`}>
-            Not your school?{' '}
-            <Link to="/find-school" className={ms.link}>
-              Find yours
+            <Link
+              to="/catalog"
+              className="group mt-10 inline-flex items-center gap-2 text-sm font-medium text-ms-ink transition hover:text-ms-accent"
+            >
+              <span className="border-b border-ms-line transition group-hover:border-ms-accent">
+                View course catalog
+              </span>
+              <ArrowRight className="h-4 w-4 text-ms-muted transition group-hover:translate-x-0.5 group-hover:text-ms-accent" aria-hidden />
             </Link>
-          </p>
-        </div>
+          </aside>
 
-        <p className={`${ms.small} mt-5`}>Use the email address your school or college has for you.</p>
+          {/* Center — login card */}
+          <div className="order-1 w-full shrink-0 lg:order-2 lg:w-[min(100%,400px)]">
+            <div className="rounded-2xl border border-ms-line bg-ms-page p-5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)] sm:p-6">
+            <div className="flex flex-col items-center text-center">
+              {/* Logo + eyes: no vertical gap under the image (avoids “dead” space + scroll) */}
+              <div className="flex w-full flex-col items-center gap-0">
+                <div className="w-full px-1 leading-none">
+                  <img
+                    src={logoSrc}
+                    alt="MySl8te"
+                    width={640}
+                    height={240}
+                    className="mx-auto block h-36 w-auto max-w-full object-contain object-center sm:h-44 md:h-52"
+                    decoding="async"
+                    onError={() => {
+                      if (logoFallbackUsed.current) return;
+                      logoFallbackUsed.current = true;
+                      setLogoSrc(fallbackLogo);
+                    }}
+                  />
+                </div>
+                <div className="-mt-1 flex w-full justify-center sm:-mt-1.5">
+                  <div className="origin-center scale-[0.72] opacity-[0.95] sm:scale-[0.76]">
+                    <InteractiveEyes
+                      isPasswordFocused={isTouchUi ? false : isPasswordFocused}
+                      isUsernameFocused={isTouchUi ? false : isEmailFocused}
+                      usernameValue={isTouchUi ? '' : email}
+                      passwordValue={isTouchUi ? '' : password}
+                      hasError={!!error}
+                      isLoading={isLoading}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="mb-2 mt-1 h-px w-full max-w-[160px] bg-gradient-to-r from-transparent via-ms-line to-transparent"
+                aria-hidden
+              />
+
+              <h1 className="text-lg font-semibold tracking-tight text-ms-ink sm:text-xl">
+                Sign in
+              </h1>
+              <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-ms-muted">
+                {wordmark}
+              </p>
+              <p className="mt-1">
+                <Link
+                  to="/find-school"
+                  className="text-xs font-medium text-ms-muted underline-offset-2 hover:text-ms-ink hover:underline"
+                >
+                  Not your school? Find yours
+                </Link>
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-ms-muted">
+                {loginTagline || 'Welcome back.'}
+              </p>
+            </div>
+
+            <form className="mt-4 space-y-3 sm:mt-5" onSubmit={handleSubmit} noValidate>
+              {ssoProviders.length > 0 && (
+                <div className="space-y-2">
+                  {ssoProviders.map((p) => (
+                    <button
+                      key={String((p as { _id?: string })._id || p.authType + p.name)}
+                      type="button"
+                      onClick={() => {
+                        const id = (p as { _id?: string })._id;
+                        if (!id) return;
+                        startSso(id, p.authType);
+                      }}
+                      className="flex w-full items-center justify-center rounded-xl border border-ms-line bg-ms-page px-4 py-2.5 text-sm font-medium text-ms-ink transition hover:bg-ms-sunk"
+                    >
+                      Continue with {p.name || p.authType}
+                    </button>
+                  ))}
+                  {passwordEnabled && (
+                    <p className="py-1 text-center text-xs uppercase tracking-wide text-ms-muted">or</p>
+                  )}
+                </div>
+              )}
+
+              {passwordEnabled && (
+              <div className="space-y-3">
+                <FloatingLabelInput
+                  ref={emailInputRef}
+                  id="email-address"
+                  name="email"
+                  type="email"
+                  label="Email address"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={handleEmailChange}
+                  onFocus={() => {
+                    setIsEmailFocused(true);
+                    setIsPasswordFocused(false);
+                  }}
+                  onBlur={handleEmailBlur}
+                  error={emailError}
+                  enterKeyHint="next"
+                />
+                <FloatingLabelPasswordInput
+                  id="password"
+                  name="password"
+                  label="Password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={handlePasswordChange}
+                  onFocus={() => {
+                    setIsPasswordFocused(true);
+                    setIsEmailFocused(false);
+                  }}
+                  onBlur={handlePasswordBlur}
+                  error={passwordError}
+                  enterKeyHint="done"
+                />
+                <p className="text-right text-sm">
+                  <Link
+                    to="/forgot-password"
+                    style={schoolColor ? { color: schoolColor } : undefined}
+                    className="font-medium text-ms-accent hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </p>
+              </div>
+              )}
+
+              {error && (
+                <div
+                  ref={errorAlertRef}
+                  role="alert"
+                  aria-live="assertive"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-100"
+                >
+                  {error}
+                </div>
+              )}
+
+              {passwordEnabled && (
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  style={schoolColor ? { backgroundColor: schoolColor, color: '#fff' } : undefined}
+                  className="mt-1 w-full rounded-xl bg-ms-accent px-4 py-2.5 text-sm font-semibold text-ms-on-accent shadow-sm transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55 sm:py-3"
+                >
+                  {isLoading ? 'Signing in…' : 'Sign in'}
+                </button>
+              )}
+            </form>
+            </div>
+          </div>
+
+          {/* Right column — desktop only */}
+          <aside className="order-3 hidden min-w-0 flex-1 flex-col justify-center text-left lg:flex lg:pl-4 xl:pl-8">
+            <figure className="max-w-sm border-l-2 border-ms-line pl-5">
+              <blockquote className="text-[15px] leading-relaxed text-ms-ink">
+                Sign in once to reach your dashboard, enrolled courses, and calendar. Fewer handoffs, clearer next steps
+                for both instructors and students.
+              </blockquote>
+              <figcaption className="mt-5 text-xs leading-relaxed text-ms-muted">
+                Prefer the email your school or instructor used when you were added—your roster updates automatically
+                after you access your account.
+              </figcaption>
+            </figure>
+          </aside>
+        </div>
       </div>
     </div>
   );
