@@ -1,0 +1,70 @@
+/*
+ * MySl8te visual theme. Everything is scoped to `.ms-theme`, so a page only changes when it opts in.
+ * Colours are bare RGB channels, exposed to Tailwind as `ms-*` (see tailwind.config.js).
+ * Usage guide: docs/design-style.md
+ */
+@import '@fontsource-variable/anek-latin/wdth.css';
+
+.ms-theme {
+  --ms-page: 255 255 255;
+  --ms-sunk: 236 242 242;
+  --ms-line: 207 219 220;
+  --ms-ink: 13 38 46;
+  --ms-muted: 74 96 103;
+  --ms-accent: 14 78 94;
+  --ms-accent-hover: 9 58 71;
+  --ms-on-accent: 255 255 255;
+
+  /* The dark band behind openings, closings and navigation. Same in light and dark mode. */
+  --ms-field: 11 59 72;
+  --ms-field-deep: 8 45 55;
+  --ms-on-field: 255 255 255;
+  --ms-on-field-muted: 183 209 214;
+  --ms-field-line: 47 94 107;
+
+  /* Taken from the emblem. Marks the one thing to look at or press. */
+  --ms-gilt: 226 188 98;
+  --ms-gilt-hover: 238 205 128;
+  --ms-gilt-soft: 250 240 213;
+
+  font-family: 'Anek Latin Variable', 'Segoe UI', system-ui, sans-serif;
+  font-stretch: 100%;
+}
+
+.dark .ms-theme {
+  --ms-page: 9 24 29;
+  --ms-sunk: 15 36 43;
+  --ms-line: 38 66 75;
+  --ms-ink: 232 241 242;
+  --ms-muted: 157 182 188;
+  --ms-accent: 134 196 209;
+  --ms-accent-hover: 170 217 227;
+  --ms-on-accent: 9 24 29;
+  --ms-gilt-soft: 62 54 28;
+}
+
+/* Headings and big numbers use the narrower cut of the same family. */
+.ms-theme .ms-display {
+  font-stretch: 84%;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.ms-theme .mysl8te-wordmark.mysl8te-wordmark {
+  color: inherit;
+}
+
+.ms-theme :focus-visible {
+  outline: 2px solid rgb(var(--ms-accent));
+  outline-offset: 3px;
+}
+
+.ms-theme .ms-field :focus-visible {
+  outline-color: rgb(var(--ms-gilt));
+}
+
+.ms-theme ::selection {
+  background: rgb(var(--ms-gilt) / 0.45);
+}

@@ -9,6 +9,16 @@ const brandScale = (prefix) =>
     return acc;
   }, {});
 
+/** MySl8te theme colours; only resolve inside `.ms-theme` (src/styles/msTheme.css). */
+const msColors = [
+  'page', 'sunk', 'line', 'ink', 'muted', 'accent', 'accent-hover', 'on-accent',
+  'field', 'field-deep', 'field-line', 'on-field', 'on-field-muted',
+  'gilt', 'gilt-hover', 'gilt-soft',
+].reduce((acc, name) => {
+  acc[name] = `rgb(var(--ms-${name}) / <alpha-value>)`;
+  return acc;
+}, {});
+
 const primaryScale = brandScale('brand');
 const secondaryScale = brandScale('brand-secondary');
 
@@ -56,6 +66,7 @@ export default {
         'qw-celebrate-bg': 'qw-celebrate-bg 2s ease-in-out infinite',
       },
       colors: {
+        ms: msColors,
         // Institution branding (Theme Editor) — resolved at runtime from AccountBrand.
         brand: {
           ...primaryScale,

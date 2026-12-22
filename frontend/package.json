@@ -21,6 +21,7 @@
     "test:files": "vitest run tests/unit/files"
   },
   "dependencies": {
+    "@fontsource-variable/anek-latin": "^5.3.1",
     "@fontsource/cinzel": "^5.2.8",
     "@hello-pangea/dnd": "^18.0.1",
     "@reduxjs/toolkit": "^2.8.2",
@@ -39,6 +40,7 @@
     "docx-preview": "^0.3.7",
     "dompurify": "^3.4.12",
     "exceljs": "^4.4.0",
+    "gsap": "^3.15.1",
     "html5-qrcode": "^2.3.8",
     "i18next": "^25.7.3",
     "i18next-browser-languagedetector": "^8.2.0",

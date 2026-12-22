@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { X } from 'lucide-react';
 import { API_URL } from '../../config';
+import { ms } from '../../styles/ms';
 
 export type ContactInquiryModalProps = {
   open: boolean;
@@ -96,9 +97,6 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
 
   if (!open) return null;
 
-  const inputClass =
-    'mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none ring-indigo-500/0 transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500';
-
   return (
     <div
       className="fixed inset-0 z-[100] flex items-end justify-center p-4 sm:items-center"
@@ -108,28 +106,28 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
       }}
     >
       <div
-        className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-ms-field-deep/70"
         aria-hidden
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-[1] max-h-[min(92vh,720px)] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-950 sm:p-8"
+        className="relative z-[1] max-h-[min(92vh,720px)] w-full max-w-lg overflow-y-auto rounded-lg bg-ms-page p-6 text-ms-ink sm:p-8"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id={titleId} className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+            <h2 id={titleId} className="ms-display text-[34px]">
               Contact us
             </h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-2 text-[16px] text-ms-muted">
               Tell us about your organization and how we can help.
             </p>
           </div>
           <button
             type="button"
-            className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-md p-2 text-ms-muted transition-colors hover:bg-ms-sunk hover:text-ms-ink"
             aria-label="Close"
             onClick={() => onOpenChange(false)}
           >
@@ -138,12 +136,12 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
         </div>
 
         {sent ? (
-          <div className="mt-8 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-5 text-sm text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-100">
+          <div className="mt-8 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-5 text-[16px] text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-100">
             <p className="font-medium">Thank you — your message was sent.</p>
             <p className="mt-2 text-emerald-800/90 dark:text-emerald-200/90">We will get back to you as soon as we can.</p>
             <button
               type="button"
-              className="mt-5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              className={`${ms.btnPrimary} mt-5`}
               onClick={() => onOpenChange(false)}
             >
               Close
@@ -152,13 +150,13 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
         ) : (
           <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
             <div>
-              <label htmlFor="contact-name" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="contact-name" className={ms.label}>
                 Full name
               </label>
               <input
                 id="contact-name"
                 name="name"
-                className={inputClass}
+                className={ms.input}
                 autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -167,14 +165,14 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
               />
             </div>
             <div>
-              <label htmlFor="contact-email" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="contact-email" className={ms.label}>
                 Work email
               </label>
               <input
                 id="contact-email"
                 name="email"
                 type="email"
-                className={inputClass}
+                className={ms.input}
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -183,13 +181,13 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
               />
             </div>
             <div>
-              <label htmlFor="contact-title" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="contact-title" className={ms.label}>
                 Your job title
               </label>
               <input
                 id="contact-title"
                 name="jobTitle"
-                className={inputClass}
+                className={ms.input}
                 autoComplete="organization-title"
                 value={jobTitle}
                 onChange={(e) => setJobTitle(e.target.value)}
@@ -198,13 +196,13 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
               />
             </div>
             <div>
-              <label htmlFor="contact-org" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="contact-org" className={ms.label}>
                 School / College name
               </label>
               <input
                 id="contact-org"
                 name="organization"
-                className={inputClass}
+                className={ms.input}
                 autoComplete="organization"
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
@@ -213,13 +211,13 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
               />
             </div>
             <div>
-              <label htmlFor="contact-users" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="contact-users" className={ms.label}>
                 How many users are you looking to serve?
               </label>
               <input
                 id="contact-users"
                 name="userCount"
-                className={inputClass}
+                className={ms.input}
                 placeholder="e.g. 50 students, 200 staff, 10–25 classrooms"
                 value={userCount}
                 onChange={(e) => setUserCount(e.target.value)}
@@ -228,13 +226,13 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
               />
             </div>
             <div>
-              <label htmlFor="contact-extra" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="contact-extra" className={ms.label}>
                 Anything else we should know?
               </label>
               <textarea
                 id="contact-extra"
                 name="extra"
-                className={`${inputClass} min-h-[100px] resize-y`}
+                className={`${ms.input} min-h-[100px] resize-y`}
                 value={extra}
                 onChange={(e) => setExtra(e.target.value)}
                 maxLength={5000}
@@ -243,7 +241,7 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
             </div>
 
             {error ? (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200" role="alert">
+              <p className="rounded-md bg-red-50 px-3 py-2 text-[16px] text-red-800 dark:bg-red-950/50 dark:text-red-200" role="alert">
                 {error}
               </p>
             ) : null}
@@ -251,7 +249,7 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
             <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                className={ms.btnSecondary}
                 onClick={() => onOpenChange(false)}
               >
                 Cancel
@@ -259,7 +257,7 @@ export function ContactInquiryModal({ open, onOpenChange }: ContactInquiryModalP
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                className={ms.btnPrimary}
               >
                 {submitting ? 'Sending…' : 'Send'}
               </button>
