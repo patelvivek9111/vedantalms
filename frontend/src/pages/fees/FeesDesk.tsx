@@ -3,7 +3,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ru } from '../registrar/registrarUi';
 import { downloadCsv } from '../registrar/registrarApi';
 import { errorMessage } from '../registrar/sisPeopleApi';
-import { DuesRow, MODES, Payment, Receipt, Summary, classOf, dateIn, feesApi, inr, nameOf, saveBlob } from './feesApi';
+import { DuesRow, MODES, OnlineToCheck, Payment, Receipt, Summary, classOf, dateIn, feesApi, inr, nameOf, saveBlob } from './feesApi';
 import { FeesCollect } from './FeesCollect';
 import { FeesSetup } from './FeesSetup';
 import { ReceiptView } from './ReceiptView';
@@ -51,7 +51,7 @@ export function FeesDesk({ standalone = false }: { standalone?: boolean }) {
           </button>
         ))}
       </div>
-      {tab === 'overview' && <Overview />}
+      {tab === 'overview' && <Overview canWrite={canWrite} />}
       {tab === 'collect' && <FeesCollect key={openStudent || 'none'} canWrite={canWrite} isAdmin={isAdmin} initialStudentId={openStudent} />}
       {tab === 'dues' && <Dues canWrite={canWrite} onOpen={(id) => (setOpenStudent(id), setTab('collect'))} />}
       {tab === 'receipts' && <ReceiptsList canWrite={canWrite} />}
@@ -61,7 +61,110 @@ export function FeesDesk({ standalone = false }: { standalone?: boolean }) {
   );
 }
 
-function Overview() {
+/**
+ * Online payments the gateway took but that are not on a receipt (the bills were paid at the counter
+ * before the online payment arrived). Shown only when there are some, with two plain choices.
+ */
+function OnlineToCheckCard({ canWrite }: { canWrite: boolean }) {
+  const [rows, setRows] = useState<OnlineToCheck[]>([]);
+  const [busy, setBusy] = useState('');
+  const [refunding, setRefunding] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [ok, setOk] = useState('');
+  const load = () =>
+    feesApi
+      .onlineToCheck()
+      .then((r) => setRows(r.data))
+      .catch(() => setRows([]));
+  useEffect(() => {
+    void load();
+  }, []);
+  if (!rows.length && !ok) return null;
+
+  const record = async (row: OnlineToCheck) => {
+    setBusy(row._id);
+    setError('');
+    setOk('');
+    try {
+      await feesApi.onlineRecord(row._id);
+      setOk(`${inr(row.amount)} from ${row.student.name} is now on a receipt.`);
+      await load();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not record it'));
+    } finally {
+      setBusy('');
+    }
+  };
+  const refunded = async (row: OnlineToCheck) => {
+    setBusy(row._id);
+    setError('');
+    setOk('');
+    try {
+      await feesApi.onlineRefunded(row._id, note);
+      setOk(`Marked ${inr(row.amount)} for ${row.student.name} as refunded.`);
+      setRefunding('');
+      setNote('');
+      await load();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not save it'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <div className={ru.card}>
+      <div className={ru.cardTitle}>Online payments to check{rows.length ? ` (${rows.length})` : ''}</div>
+      <p className={`${ru.muted} mt-1 text-sm`}>
+        A parent paid online, but those bills had already been paid. Add the next bill and press “Put on a bill”, or refund it from the payment gateway and mark it refunded.
+      </p>
+      {error && <div className={`${ru.alertError} mt-2`}>{error}</div>}
+      {ok && <div className={`${ru.alertOk} mt-2`}>{ok}</div>}
+      <ul className={`${ru.list} mt-2`}>
+        {rows.map((row) => (
+          <li key={row._id} className="space-y-2 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <strong>{inr(row.amount)}</strong> from {row.student.name}
+                {row.student.classLabel ? ` (${row.student.classLabel})` : ''}
+                <div className={`${ru.muted} text-xs`}>
+                  Paid {new Date(row.paidAt).toLocaleDateString()} · Payment {row.paymentId}
+                </div>
+              </div>
+              {canWrite && (
+                <div className="flex gap-2">
+                  <button className={ru.btnPrimary} disabled={busy === row._id} onClick={() => void record(row)}>
+                    Put on a bill
+                  </button>
+                  <button className={ru.btnSecondary} disabled={busy === row._id} onClick={() => (setRefunding(refunding === row._id ? '' : row._id), setNote(''))}>
+                    Refunded
+                  </button>
+                </div>
+              )}
+            </div>
+            {refunding === row._id && (
+              <div className="flex flex-wrap gap-2">
+                <input
+                  className={`${ru.input} flex-1`}
+                  placeholder="Refund reference or a short note"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  aria-label="Refund note"
+                />
+                <button className={ru.btnPrimary} disabled={!note.trim() || busy === row._id} onClick={() => void refunded(row)}>
+                  Save
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Overview({ canWrite }: { canWrite: boolean }) {
   const [data, setData] = useState<Summary | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
   const [error, setError] = useState('');
@@ -80,6 +183,7 @@ function Overview() {
   const max = Math.max(1, ...data.byDay.map((d) => d.amount));
   return (
     <div className="space-y-4">
+      <OnlineToCheckCard canWrite={canWrite} />
       <div className="grid gap-3 sm:grid-cols-3">
         <div className={ru.kpi}>
           <div className={ru.kpiLabel}>Collected, last 30 days</div>

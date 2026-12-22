@@ -34,6 +34,8 @@ function routes(access: Access, extra: Record<string, unknown> = {}) {
     if (path in extra) return { data: extra[path] };
     if (path === '/api/sis/welfare/me') return { data: access };
     if (path === '/api/sis/welfare/students') return { data: [asha] };
+    if (path === '/api/sis/welfare/classes') return { data: [{ _id: 'c9a', label: '9-A', academicYear: '2026-27' }] };
+    if (path === '/api/sis/welfare/classes/c9a/students') return { data: [asha] };
     if (path === '/api/sis/welfare/incidents') return { data: [incident()] };
     return { data: [] };
   });
@@ -55,9 +57,8 @@ describe('Conduct', () => {
     expect(screen.queryByRole('tab', { name: 'Counselling' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Sick room' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Report or praise' }));
-    fireEvent.change(screen.getByLabelText('Add a student'), { target: { value: 'Asha' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Asha Rao · S-1/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Choose a student/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Asha Rao/ }));
     fireEvent.change(screen.getByLabelText('What happened'), { target: { value: 'bullying' } });
     fireEvent.change(screen.getByLabelText('Details *'), { target: { value: 'Name-calling in class' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -111,9 +112,8 @@ describe('Counselling', () => {
     routes(admin, { '/api/sis/welfare/counselling': { access: 'admin', followUps: [], students: [] }, '/api/sis/welfare/students/s1/counselling': { student: asha, access: 'admin', notes } });
     render(<Welfare />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Counselling' }));
-    fireEvent.change(await screen.findByLabelText('Open a student'), { target: { value: 'Asha' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Asha Rao · S-1/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Choose a student/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Asha Rao/ }));
     expect(await screen.findByText('Private to the counsellor.')).toBeTruthy();
     expect(screen.getByText('Disclosed a worry')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'New note' })).toBeNull();
@@ -144,9 +144,8 @@ describe('Sick room', () => {
     post.mockResolvedValue({ data: { _id: 'v1', parentNotifiedAt: '2026-12-15T00:00:00Z' } });
     render(<Welfare />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Sick room' }));
-    fireEvent.change(await screen.findByLabelText('Student in the sick room'), { target: { value: 'Asha' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Asha Rao · S-1/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Choose a student/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Asha Rao/ }));
     expect(await screen.findByText('Allergies: Peanuts')).toBeTruthy();
     expect(screen.getByRole('link', { name: '9800000000' }).getAttribute('href')).toBe('tel:9800000000');
     fireEvent.change(screen.getByLabelText('Complaint *'), { target: { value: 'Fever' } });

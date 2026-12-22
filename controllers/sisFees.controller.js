@@ -56,6 +56,9 @@ exports.setHold = handle((req, ctx) => fees.setHold(ctx, req.params.studentId, r
 exports.remind = handle((req, ctx) => fees.sendReminders(ctx, req.body));
 exports.summary = handle((req, ctx) => fees.summary(ctx, req.query));
 exports.gatewayStatus = handle(() => ({ online: gateway.enabled() }));
+exports.onlineToCheck = handle((req, ctx) => gateway.needsOffice(ctx));
+exports.onlineRetry = handle((req, ctx) => gateway.retryNeedsOffice(ctx, req.params.id));
+exports.onlineRefunded = handle((req, ctx) => gateway.markRefunded(ctx, req.params.id, req.body));
 
 exports.tally = async (req, res) => {
   try {

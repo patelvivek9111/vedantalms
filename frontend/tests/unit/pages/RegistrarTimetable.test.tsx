@@ -11,12 +11,11 @@ vi.mock('@/pages/registrar/registrarApi', () => ({
 vi.mock('axios', () => ({ default: { put: vi.fn().mockResolvedValue({ data: {} }), delete: vi.fn().mockResolvedValue({ data: {} }) } }));
 
 import axios from 'axios';
-import { registrarGet, registrarPost } from '@/pages/registrar/registrarApi';
+import { registrarGet } from '@/pages/registrar/registrarApi';
 import { RegistrarTimetable } from '@/pages/registrar/RegistrarTimetable';
 import { currentAcademicYear } from '@/pages/registrar/timetableApi';
 
 const get = registrarGet as unknown as ReturnType<typeof vi.fn>;
-const post = registrarPost as unknown as ReturnType<typeof vi.fn>;
 const put = (axios as unknown as { put: ReturnType<typeof vi.fn> }).put;
 
 const cls = { _id: 'c1', academicYear: '2027-28', classLevel: '6', section: 'A', label: '6-A', studentCount: 30 };
@@ -44,18 +43,19 @@ describe('Office timetable', () => {
     expect(screen.getByText(/30 students/)).toBeTruthy();
   });
 
-  it('shows the grid with breaks, sets a period and builds all classes', async () => {
-    post.mockResolvedValue({ data: { classes: 1, placed: 9, unplaced: [{ classLabel: '6-A', subject: 'Maths', periodsNotPlaced: 1 }] } });
+  it('shows the grid with breaks and saves a period when asked', async () => {
     render(<RegistrarTimetable />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Timetable' }));
     const grid = await screen.findByRole('table', { name: 'Weekly timetable' });
-    expect(within(grid).getAllByText('Break')).toHaveLength(3);
+    // One break cell per school day.
+    expect(within(grid).getAllByText('Break')).toHaveLength(2);
     expect((within(grid).getByLabelText('Mon period 1') as HTMLSelectElement).value).toBe('s1');
 
     fireEvent.change(within(grid).getByLabelText('Tue period 1'), { target: { value: 's1' } });
+    // Changes are kept as a draft until the Office presses Save timetable.
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save timetable' }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/api/sis/classes/c1/timetable', { day: 2, periodIndex: 0, classSubjectId: 's1' }, expect.anything()));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Build all classes' }));
-    expect(await screen.findByText(/Placed 9 periods across 1 classes. Could not fit: 6-A Maths \(1\)/)).toBeTruthy();
   });
 });

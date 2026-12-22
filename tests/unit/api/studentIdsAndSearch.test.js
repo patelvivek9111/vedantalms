@@ -144,6 +144,13 @@ describe('Student logins', () => {
     const again = await as(u.admin.token).post(`/api/sis/students/${rec._id}/login/resend`).send({ notifyEmail: 'neel.other@example.com' });
     expect(again.status).toBe(201);
     expect(sendEmail.mock.calls.at(-1)[0]).toBe('neel.other@example.com');
+    // Who sent a set-password link, and to which inbox, is on the record.
+    const SystemAuditEvent = require('../../../models/systemAuditEvent.model');
+    const ev = await SystemAuditEvent.findOne({ entityId: rec._id, action: 'sis.student.password_link_resent' }).lean();
+    expect(ev).toBeTruthy();
+    expect(ev.before.sentTo).toBe('neel.home@example.com');
+    expect(ev.after.sentTo).toBe('neel.other@example.com');
+    expect(ev.severity).toBe('warning');
   });
 
   it('is office-only', async () => {

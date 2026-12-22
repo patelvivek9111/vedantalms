@@ -156,9 +156,9 @@ function ClassesTab({
                     setMsg('');
                     void timetableApi
                       .deleteClass(c._id)
-                      .then(async () => {
+                      .then(async (r) => {
                         if (openId === c._id) setOpenId('');
-                        setMsg(`Class ${c.label} deleted`);
+                        setMsg(r.data?.archived ? r.data.message || `Class ${c.label} was archived, so its records are kept` : `Class ${c.label} deleted`);
                         await reload();
                       })
                       .catch((err) => setError(errorMessage(err, 'Could not delete that class')));

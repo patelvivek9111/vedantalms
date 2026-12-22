@@ -11,11 +11,11 @@ const sisCounterSchema = new mongoose.Schema(
 );
 sisCounterSchema.index({ rootAccountId: 1, key: 1 }, { unique: true });
 
-sisCounterSchema.statics.next = async function next(rootAccountId, key) {
+sisCounterSchema.statics.next = async function next(rootAccountId, key, { session = null } = {}) {
   const doc = await this.findOneAndUpdate(
     { rootAccountId, key },
     { $inc: { seq: 1 } },
-    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, session }
   ).setOptions({ skipTenantScope: true });
   return doc.seq;
 };

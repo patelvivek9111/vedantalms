@@ -151,8 +151,11 @@ function normaliseIds(update) {
   delete update.ids.aadhaar;
   if (raw) update.ids.aadhaarLast4 = raw.slice(-4);
   const apaar = String(update.ids.apaarId || '').replace(/\D/g, '');
+  if (update.ids.apaarId !== undefined) update.ids.apaarId = apaar;
   if (apaar.length === 12 && (!update.ids.apaarStatus || update.ids.apaarStatus === 'not_started')) {
+    // Typing the ID from the portal is the same as marking it linked on the APAAR screen.
     update.ids.apaarStatus = 'linked';
+    update.ids.apaarUpdatedAt = new Date();
   }
 }
 
@@ -277,6 +280,15 @@ async function assertAdmissionNumberFree(tenantId, admissionNumber, exceptId = n
   }
 }
 
+/** One APAAR ID belongs to one student, so a typo that copies someone else's ID is caught. */
+async function assertApaarFree(tenantId, ids, exceptId = null) {
+  const apaar = String(ids?.apaarId || '').replace(/\D/g, '');
+  if (apaar.length !== 12) return;
+  const filter = { rootAccountId: tenantId, 'ids.apaarId': apaar };
+  if (exceptId) filter._id = { $ne: exceptId };
+  if (await StudentRecord.exists(filter)) throw httpError(409, 'Another student already has that APAAR ID. Please check the number.', 'DUPLICATE_APAAR');
+}
+
 const hook = (tenantId, event, s) => require('./webhooks.service').emit(tenantId, event, { studentId: String(s._id), admissionNumber: s.admissionNumber, classLevel: s.classLevel, section: s.section, status: s.status });
 
 /** The school's next free admission number (ADM-0001, ADM-0002, …), shared with Admissions. */
@@ -369,11 +381,18 @@ async function resendStudentPasswordLink(ctx, studentId, body = {}) {
   const user = await User.findOne({ _id: record.userId, rootAccountId: tenantId }).setOptions({ skipTenantScope: true });
   if (!user || user.role !== 'student') throw httpError(404, 'Login not found');
   if (!user.pendingPasswordSetup) throw httpError(409, 'This student has already set a password', 'PASSWORD_ALREADY_SET');
+  const previousInbox = cleanEmail(user.personalEmail || user.email);
   const sent = await sendStudentPasswordLink({
     tenantId,
     actorId: ctx.actorId,
     user,
     notifyEmail: body.notifyEmail || user.personalEmail || user.email,
+  });
+  // A set-password link opens the student's account, so record who sent it and where.
+  await audit(ctx, 'sis.student', record._id, 'sis.student.password_link_resent', {
+    before: { sentTo: previousInbox },
+    after: { sentTo: sent.notifyEmail, emailed: sent.emailed },
+    severity: sent.notifyEmail !== previousInbox ? 'warning' : 'info',
   });
   return { userId: user._id, email: user.email, pendingSetup: true, ...sent };
 }
@@ -400,6 +419,7 @@ async function createStudent(ctx, body = {}) {
   // Left blank, the student gets the school's next admission number.
   if (!String(fields.admissionNumber || '').trim()) fields.admissionNumber = await nextAdmissionNumber(tenantId);
   normaliseIds(fields);
+  await assertApaarFree(tenantId, fields.ids);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);
   let doc;
   try {
@@ -473,6 +493,7 @@ async function updateStudent(ctx, studentId, body = {}) {
   if (body.admissionNumber !== undefined) await assertAdmissionNumberFree(tenantId, body.admissionNumber, student._id);
   const fields = pickFields(body, STUDENT_FIELDS, student);
   normaliseIds(fields);
+  if (body.ids?.apaarId !== undefined) await assertApaarFree(tenantId, fields.ids, student._id);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);
   if (userId !== undefined) fields.userId = userId;
   student.set({ ...fields, updatedBy: ctx.actorId });

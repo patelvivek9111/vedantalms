@@ -95,9 +95,9 @@ describe('Office attendance', () => {
     await screen.findByText('55%');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Month register' }));
-    const table = await screen.findByRole('table', { name: 'Month register' });
-    expect(within(table).getByText('A')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    // The month register is now a calendar; the CSV still has every day and student.
+    expect(await screen.findByRole('grid', { name: 'Month attendance calendar' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
     expect(downloadCsv).toHaveBeenCalledWith('attendance-7-A-2027-07.csv', expect.stringContaining('"Bilal"'));
   });
 
