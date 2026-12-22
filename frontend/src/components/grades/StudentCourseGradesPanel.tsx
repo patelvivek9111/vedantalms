@@ -65,7 +65,14 @@ export function StudentCourseGradesPanel({
           modules={data.modules}
           user={{ _id: data.student._id, firstName: data.student.firstName, lastName: data.student.lastName || '', role: 'student' }}
           gradingPeriods={data.gradingPeriods || []}
-          gradingPeriodSettings={data.course.gradingPeriodSettings}
+          gradingPeriodSettings={
+            data.course.gradingPeriodSettings
+              ? {
+                  allowStudentAllPeriods: Boolean(data.course.gradingPeriodSettings.allowStudentAllPeriods),
+                  displayTotalsForAllPeriods: Boolean(data.course.gradingPeriodSettings.displayTotalsForAllPeriods),
+                }
+              : undefined
+          }
           studentGroupAssignments={data.groupAssignments || []}
           studentDiscussions={[]}
           gradebookData={{ grades }}

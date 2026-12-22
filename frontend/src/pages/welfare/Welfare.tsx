@@ -112,11 +112,13 @@ export function StudentPicker({ label = 'Student', onPick }: { label?: string; o
         let rows: PickerClass[] = [];
         try {
           rows = (await welfareApi.pickerClasses()).data;
+          if (!Array.isArray(rows)) throw new Error('Unexpected classes answer');
         } catch {
           // Fallback when the welfare classes route is not available yet.
           rows = (await attendanceApi.myClasses()).data.map((c) => ({ _id: c._id, label: c.label, academicYear: c.academicYear }));
         }
         if (cancelled) return;
+        if (!Array.isArray(rows)) rows = [];
         setClasses(rows);
         if (rows.length === 1) setClassId(rows[0]._id);
       } catch (err) {
