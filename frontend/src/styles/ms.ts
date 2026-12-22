@@ -30,7 +30,7 @@ export const ms = {
   searchInput:
     'h-14 w-full rounded-md border border-ms-line bg-ms-page pl-12 pr-4 text-[18px] text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none',
 
-  /** White working surface on `bg-ms-sunk`. Split it with `border-ms-line` rules, not nested cards. */
+  /** Outlined working surface on `bg-ms-page`. Split it with `border-ms-line` rules, not nested cards. */
   sheet: 'overflow-hidden rounded-lg border border-ms-line bg-ms-page text-ms-ink',
   /** Full-width clickable row inside a sheet. The ring is inset because the sheet clips its edges. */
   listRow:

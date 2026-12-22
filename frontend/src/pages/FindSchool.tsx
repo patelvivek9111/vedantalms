@@ -75,8 +75,8 @@ const FindSchool: React.FC = () => {
   const typedLength = query.trim().length;
 
   return (
-    <div className="ms-theme flex min-h-dvh flex-1 flex-col bg-ms-sunk text-ms-ink">
-      <header className="ms-field bg-ms-field text-ms-on-field">
+    <div className="ms-theme flex min-h-dvh flex-1 flex-col bg-ms-page text-ms-ink">
+      <header className="border-b border-ms-line">
         <div className={`${ms.container} flex items-center justify-between gap-4 py-4`}>
           <Link to="/" className="flex min-h-10 items-center gap-3 rounded-md py-1 pr-2" aria-label="MySl8te home">
             <img
@@ -95,7 +95,7 @@ const FindSchool: React.FC = () => {
                 ? `/login?account=${encodeURIComponent(getStoredInstitutionCode()!)}`
                 : '/login'
             }
-            className={ms.btnOnField}
+            className={ms.btnSecondary}
           >
             <span className="sm:hidden">Sign in</span>
             <span className="hidden sm:inline">Back to sign in</span>
@@ -103,17 +103,10 @@ const FindSchool: React.FC = () => {
         </div>
       </header>
 
-      {/* The band runs on behind the top of the sheet. */}
-      <div className="ms-field bg-ms-field pb-28 pt-8 text-ms-on-field sm:pb-32 sm:pt-14">
-        <div className="mx-auto w-full max-w-[720px] px-5 sm:px-8">
-          <h1 className={ms.h2}>Find your school</h1>
-          <p className="mt-3 text-[18px] leading-[1.5] text-ms-on-field-muted">
-            Search for your school or college to open its sign-in page.
-          </p>
-        </div>
-      </div>
+      <div className="mx-auto w-full max-w-[720px] px-5 pb-16 pt-10 sm:px-8 sm:pt-16">
+        <h1 className={ms.h2}>Find your school</h1>
+        <p className={`${ms.lead} mb-8 mt-3`}>Search for your school or college to open its sign-in page.</p>
 
-      <div className="mx-auto -mt-20 w-full max-w-[720px] px-5 pb-16 sm:px-8">
         <div className={ms.sheet}>
           <div className="p-5 sm:p-7">
             <label htmlFor="school-search" className={ms.label}>

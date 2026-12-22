@@ -33,7 +33,7 @@ Dark mode is handled by the tokens, so `dark:` variants are not needed for `ms-*
 | `line` | `#cfdbdc` | Table and list rules, input borders |
 | `ink` / `muted` | `#0d262e` / `#4a6067` | Text / supporting text |
 | `accent` | `#0e4e5e` | Default buttons, links, focus |
-| `field` / `field-deep` | `#0b3b48` / `#082d37` | Dark band: navigation, page opening, footer |
+| `field` / `field-deep` | `#0b3b48` / `#082d37` | Public landing page only: navigation, page opening, footer |
 | `gilt` / `gilt-soft` | `#e2bc62` / `#faf0d5` | From the emblem. The one thing to press on a dark field, or the one cell to notice |
 
 - Gilt marks one thing per view. Do not use it for text on a light surface; the contrast is too low.
@@ -61,8 +61,9 @@ Dark mode is handled by the tokens, so `dark:` variants are not needed for `ms-*
 
 For pages where people do something (find a school, sign in, open a course, hand in work), follow `FindSchool.tsx`:
 
-- A petrol band carries the navigation and the page title. The page below it is `sunk`.
-- The work sits on one white `ms.sheet`, with the main control first and its results directly under it.
+- One plain `page` background from top to bottom: white in light mode, dark in dark mode, following the mode the person chose.
+  No coloured band; that belongs to the public landing page. A `line` rule separates the navigation from the page.
+- The work sits on one outlined `ms.sheet`, with the main control first and its results directly under it.
 - Results are `ms.listRow` rows divided by rules, not separate cards. Long names wrap; they are not cut off.
 - Empty, loading and error messages appear where the results would be, and say what to do next.
 
