@@ -40,30 +40,29 @@ export const useStudentSubmissions = ({
         setStudentSubmissions(submissionsData); // Save full submissions for use in table
         submissionsData.forEach((submission: any) => {
           if (submission.assignment && submission._id) {
-            // For group assignments, treat as submitted for all group members
-            if (submission.assignment.isGroupAssignment && submission.group && submission.group.members) {
-              if (submission.group.members.some((m: any) => m.toString() === String(studentId) || m._id?.toString() === String(studentId))) {
-                newSubmissionMap[`${String(studentId)}_${String(submission.assignment._id)}`] = submission._id;
-                // Check for individual member grades first
-                if (submission.useIndividualGrades && submission.memberGrades) {
-                  const memberGrade = submission.memberGrades.find(
-                    (mg: any) => mg.student && (mg.student.toString() === String(studentId) || mg.student._id?.toString() === String(studentId))
-                  );
-                  if (memberGrade && typeof memberGrade.grade === 'number') {
-                    newGrades[String(studentId)][String(submission.assignment._id)] = memberGrade.grade;
-                  } else if (typeof submission.grade === 'number') {
-                    newGrades[String(studentId)][String(submission.assignment._id)] = submission.grade;
-                  }
-                } else if (typeof submission.grade === 'number') {
-                  // Use group grade for all members
-                  newGrades[String(studentId)][String(submission.assignment._id)] = submission.grade;
-                }
+            const assignmentId = String(submission.assignment._id || submission.assignment);
+            const submissionStudentId = submission.student?._id || submission.student;
+            // The course submissions endpoint already returns only this student's work,
+            // including a group submission filed by a teammate. Group is often just an id,
+            // so do not require populated members before showing the grade.
+            const isOwnSubmission =
+              submission.assignment.isGroupAssignment ||
+              (submissionStudentId && String(submissionStudentId) === String(studentId));
+            if (!isOwnSubmission) return;
+
+            newSubmissionMap[`${String(studentId)}_${assignmentId}`] = submission._id;
+            if (submission.assignment.isGroupAssignment && submission.useIndividualGrades && submission.memberGrades) {
+              const memberGrade = submission.memberGrades.find((mg: any) => {
+                const memberId = mg.student?._id || mg.student;
+                return memberId && String(memberId) === String(studentId);
+              });
+              if (memberGrade && typeof memberGrade.grade === 'number') {
+                newGrades[String(studentId)][assignmentId] = memberGrade.grade;
+              } else if (typeof submission.grade === 'number') {
+                newGrades[String(studentId)][assignmentId] = submission.grade;
               }
-            } else if (submission.student && (submission.student.toString() === String(studentId) || submission.student._id?.toString() === String(studentId))) {
-              newSubmissionMap[`${String(studentId)}_${String(submission.assignment._id)}`] = submission._id;
-              if (typeof submission.grade === 'number') {
-                newGrades[String(studentId)][String(submission.assignment._id)] = submission.grade;
-              }
+            } else if (typeof submission.grade === 'number') {
+              newGrades[String(studentId)][assignmentId] = submission.grade;
             }
           }
         });

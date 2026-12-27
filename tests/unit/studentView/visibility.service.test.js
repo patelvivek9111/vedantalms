@@ -47,7 +47,10 @@ describe('studentView visibility.service (Phase 3)', () => {
       const now = new Date('2026-06-01T00:00:00.000Z');
       expect(studentAssignmentListQuery(true, now)).toEqual({
         published: true,
-        availableFrom: { $lte: now },
+        $or: [
+          { availableFrom: null },
+          { availableFrom: { $lte: now } },
+        ],
       });
       expect(studentAssignmentListQuery(false, now)).toEqual({});
     });

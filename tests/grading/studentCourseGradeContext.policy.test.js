@@ -102,6 +102,31 @@ describe('studentCourseGradeData.service (Phase 8 batching)', () => {
     expect(subs).toHaveLength(2);
   });
 
+  it('loadGroupSubmissionsForStudent accepts populated groupSet refs', async () => {
+    const gsId = new mongoose.Types.ObjectId();
+    const groupId = new mongoose.Types.ObjectId();
+    const assignmentId = new mongoose.Types.ObjectId();
+    const studentId = new mongoose.Types.ObjectId();
+
+    Group.find.mockReturnValue(chainLean([{ _id: groupId, groupSet: gsId }]));
+    Submission.find.mockReturnValue(
+      chainLean([{ assignment: assignmentId, group: groupId, _id: 'sub1', grade: 26 }])
+    );
+
+    const subs = await loadGroupSubmissionsForStudent(
+      [{ _id: assignmentId, groupSet: { _id: gsId, name: 'Project teams' } }],
+      studentId
+    );
+
+    expect(Group.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupSet: { $in: [gsId] },
+      })
+    );
+    expect(subs).toHaveLength(1);
+    expect(subs[0].grade).toBe(26);
+  });
+
   it('buildStudentCourseGradeContext batches discussion reply checks', async () => {
     const courseId = new mongoose.Types.ObjectId();
     const studentId = new mongoose.Types.ObjectId();

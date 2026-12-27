@@ -886,16 +886,16 @@ exports.getStudentSubmissionsForCourse = async (req, res) => {
     const individualSubmissions = await Submission.find({
       assignment: { $in: assignmentIds },
       student: req.user._id
-    }).populate('assignment');
+    }).populate('assignment').populate('group', 'members');
 
     // Batch group membership + group submissions (2 queries instead of 2×N).
     const { loadGroupSubmissionsForStudent } = require('../services/gradeCalculationInputs.service');
     const groupSubsLean = await loadGroupSubmissionsForStudent(groupAssignments, req.user._id);
     const groupSubmissions =
       groupSubsLean.length > 0
-        ? await Submission.find({ _id: { $in: groupSubsLean.map((s) => s._id) } }).populate(
-            'assignment'
-          )
+        ? await Submission.find({ _id: { $in: groupSubsLean.map((s) => s._id) } })
+            .populate('assignment')
+            .populate('group', 'members')
         : [];
 
     // Combine and return all submissions with student-facing grade release rules applied.

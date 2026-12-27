@@ -208,7 +208,10 @@ describe('Student View read-path gates (Phase 3)', () => {
         expect.objectContaining({
           module: 'm1',
           published: true,
-          availableFrom: expect.objectContaining({ $lte: expect.any(Date) }),
+          $or: expect.arrayContaining([
+            { availableFrom: null },
+            { availableFrom: { $lte: expect.any(Date) } },
+          ]),
         })
       );
     });

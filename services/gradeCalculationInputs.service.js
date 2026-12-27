@@ -24,6 +24,17 @@ function normalizeStudentId(id) {
   return String(id);
 }
 
+/** Accept a raw id or a populated ref. Populated docs stringify to a non-id. */
+function normalizeRefId(value) {
+  if (!value) return null;
+  if (typeof value === 'object') {
+    if (value._id) return String(value._id);
+    if (typeof value.toHexString === 'function') return value.toHexString();
+  }
+  const id = String(value);
+  return mongoose.Types.ObjectId.isValid(id) && id.length === 24 ? id : null;
+}
+
 function submissionVisibleForStudent(submission, assignment) {
   if (!submission) return null;
   return gradeReleaseService.resolveStudentGradeVisibility(submission, assignment).scoreVisible
@@ -117,7 +128,7 @@ async function loadGroupSubmissionsForStudent(groupAssignments, studentId) {
   if (!groupAssignments.length) return [];
 
   const groupSetIds = [
-    ...new Set(groupAssignments.map((a) => a.groupSet).filter(Boolean).map(String)),
+    ...new Set(groupAssignments.map((a) => normalizeRefId(a.groupSet)).filter(Boolean)),
   ].map((id) => new mongoose.Types.ObjectId(id));
 
   const groups = await Group.find({
@@ -127,7 +138,7 @@ async function loadGroupSubmissionsForStudent(groupAssignments, studentId) {
     .select('_id groupSet')
     .lean();
 
-  const groupBySet = new Map(groups.map((g) => [String(g.groupSet), g]));
+  const groupBySet = new Map(groups.map((g) => [normalizeRefId(g.groupSet), g]));
   const groupIds = groups.map((g) => g._id);
   const groupAssignmentIds = groupAssignments.map((a) => a._id);
 
@@ -145,7 +156,7 @@ async function loadGroupSubmissionsForStudent(groupAssignments, studentId) {
 
   const groupSubmissions = [];
   for (const groupAssignment of groupAssignments) {
-    const group = groupBySet.get(String(groupAssignment.groupSet));
+    const group = groupBySet.get(normalizeRefId(groupAssignment.groupSet));
     if (!group) continue;
     const submission = subByAssignmentGroup.get(
       `${String(groupAssignment._id)}:${String(group._id)}`
@@ -164,7 +175,7 @@ async function loadGroupSubmissionsForStudents(groupAssignments, studentIds) {
   if (!groupAssignments.length || !studentIds.length) return result;
 
   const groupSetIds = [
-    ...new Set(groupAssignments.map((a) => a.groupSet).filter(Boolean).map(String)),
+    ...new Set(groupAssignments.map((a) => normalizeRefId(a.groupSet)).filter(Boolean)),
   ].map((id) => new mongoose.Types.ObjectId(id));
   const studentOids = studentIds
     .map((id) => normalizeStudentId(id))
@@ -194,7 +205,7 @@ async function loadGroupSubmissionsForStudents(groupAssignments, studentIds) {
   for (const group of groups) {
     const memberIds = (group.members || []).map((m) => normalizeStudentId(m));
     for (const groupAssignment of groupAssignments) {
-      if (String(groupAssignment.groupSet) !== String(group.groupSet)) continue;
+      if (normalizeRefId(groupAssignment.groupSet) !== normalizeRefId(group.groupSet)) continue;
       const submission = subByAssignmentGroup.get(
         `${String(groupAssignment._id)}:${String(group._id)}`
       );

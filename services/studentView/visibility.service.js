@@ -27,7 +27,15 @@ function studentModuleQuery(isStudent) {
  */
 function studentAssignmentListQuery(isStudent, now = new Date()) {
   if (!isStudent) return {};
-  return { published: true, availableFrom: { $lte: now } };
+  // Older assignments can be published with no availableFrom. Treat a missing
+  // date as already available so graded work still appears on student grades.
+  return {
+    published: true,
+    $or: [
+      { availableFrom: null },
+      { availableFrom: { $lte: now } },
+    ],
+  };
 }
 
 /** Page list query fragment under a published module. */

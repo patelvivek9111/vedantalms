@@ -116,6 +116,11 @@ function submissionBelongsToStudent(submission: any, studentId: string): boolean
       (m: any) => String(m?._id || m) === sid
     );
   }
+  // Student course submissions are already scoped to this viewer. A teammate's
+  // group submission may arrive with group as an id and student set to the submitter.
+  if (submission.assignment?.isGroupAssignment && submission.group) {
+    return true;
+  }
   if (Array.isArray(submission.memberGrades)) {
     return submission.memberGrades.some(
       (m: any) => String(m.student?._id || m.student) === sid
