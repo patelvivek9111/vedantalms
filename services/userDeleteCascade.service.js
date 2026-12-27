@@ -24,6 +24,7 @@ const AccountUser = require('../models/accountUser.model');
 const Pseudonym = require('../models/pseudonym.model');
 const AccountInvite = require('../models/accountInvite.model');
 const PendingStudentRoster = require('../models/pendingStudentRoster.model');
+const SupportRequest = require('../models/support/supportRequest.model');
 const { recordAuditEvent } = require('./academicAudit.service');
 
 function deletedCount(result) {
@@ -125,6 +126,10 @@ async function deleteUserAndRelatedData(userId, { actorId = null } = {}) {
   );
   summary.deleted.zohoConnections = deletedCount(
     await ZohoMeetingConnection.deleteMany({ user: userObjectId })
+  );
+
+  summary.deleted.supportRequests = deletedCount(
+    await SupportRequest.deleteMany({ requester: userObjectId })
   );
 
   summary.deleted.fileAssets = deletedCount(
