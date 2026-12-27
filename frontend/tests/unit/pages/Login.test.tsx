@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AxiosError } from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,6 +65,40 @@ describe('Login', () => {
     fill();
     submit();
     expect(await screen.findByText('Incorrect login details or school selected.')).toBeInTheDocument();
+  });
+
+  it('lets the eyes follow the email text while that field is focused', async () => {
+    renderPage();
+    const field = email();
+    field.focus();
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'studentname' } });
+
+    await waitFor(() => {
+      const pupil = document.querySelector('svg[viewBox="0 0 140 80"] circle');
+      expect(pupil).toBeTruthy();
+      expect(Number(pupil?.getAttribute('cx'))).not.toBe(0);
+    });
+  });
+
+  it('closes the eyes for a hidden password and opens them when the password is shown', async () => {
+    renderPage();
+    const field = password();
+    field.focus();
+    fireEvent.focus(field);
+
+    const pupils = () => [...document.querySelectorAll('svg[viewBox="0 0 140 80"] circle')];
+    await waitFor(() => {
+      expect(pupils()).toHaveLength(2);
+      expect(pupils()[0]).toHaveStyle({ opacity: '0' });
+      expect(pupils()[1]).toHaveStyle({ opacity: '0' });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    await waitFor(() => {
+      expect(pupils()[0]).toHaveStyle({ opacity: '1' });
+      expect(pupils()[1]).toHaveStyle({ opacity: '1' });
+    });
   });
 
   it('shows and hides the password', () => {

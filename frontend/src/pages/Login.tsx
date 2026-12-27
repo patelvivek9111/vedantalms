@@ -11,6 +11,7 @@ import { loginRedirectPath } from '../utils/loginRedirect';
 import { getImageUrl } from '../services/api';
 import { DEFAULT_BRAND_PRIMARY } from '../utils/brandPalette';
 import { API_URL } from '../config';
+import { readKeyboardInset, scrollDeltaToRevealField } from '../utils/loginKeyboard';
 import '../styles/msTheme.css';
 
 const CREDENTIALS_ERROR = 'Incorrect login details or school selected.';
@@ -47,7 +48,7 @@ export function Login() {
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
-  const [isTouchUi, setIsTouchUi] = useState(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const errorAlertRef = useRef<HTMLDivElement>(null);
   const { login, loginWithToken, user } = useAuth();
@@ -130,34 +131,47 @@ export function Login() {
     setLogoSrc(primaryLogo);
   }, [primaryLogo]);
 
+  // iPhone keeps the layout height when the keyboard opens, so the page needs
+  // extra space below the form before the password field can scroll above the keypad.
   useEffect(() => {
-    const mq = window.matchMedia('(pointer: coarse)');
-    const sync = () => setIsTouchUi(mq.matches || 'ontouchstart' in window);
-    sync();
-    mq.addEventListener?.('change', sync);
-    return () => mq.removeEventListener?.('change', sync);
+    const viewport = window.visualViewport;
+    const syncInset = () => {
+      setKeyboardInset(readKeyboardInset(window.innerHeight, viewport));
+    };
+    syncInset();
+    viewport?.addEventListener('resize', syncInset);
+    viewport?.addEventListener('scroll', syncInset);
+    window.addEventListener('resize', syncInset);
+    return () => {
+      viewport?.removeEventListener('resize', syncInset);
+      viewport?.removeEventListener('scroll', syncInset);
+      window.removeEventListener('resize', syncInset);
+    };
   }, []);
 
-  // iOS Safari scrolls the document to keep the caret visible; pin scroll while typing
-  // so InteractiveEyes / keyboard chrome cannot nudge the page on each keystroke.
   useEffect(() => {
     if (!isEmailFocused && !isPasswordFocused) return;
-    const lockedY = window.scrollY;
-    const lockScroll = () => {
-      if (window.scrollY !== lockedY) {
-        window.scrollTo(0, lockedY);
+
+    const revealFocusedField = () => {
+      const field = document.getElementById(isPasswordFocused ? 'password' : 'email-address');
+      if (!field) return;
+      const viewport = window.visualViewport;
+      const visibleTop = viewport?.offsetTop ?? 0;
+      const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const rect = field.getBoundingClientRect();
+      const delta = scrollDeltaToRevealField(rect.top, rect.bottom, visibleTop, visibleBottom);
+      if (delta !== 0) {
+        window.scrollBy({ top: delta, behavior: 'smooth' });
       }
     };
-    window.addEventListener('scroll', lockScroll, { passive: true });
-    const vv = window.visualViewport;
-    vv?.addEventListener('resize', lockScroll);
-    vv?.addEventListener('scroll', lockScroll);
+
+    const timer = window.setTimeout(revealFocusedField, 320);
+    window.visualViewport?.addEventListener('resize', revealFocusedField);
     return () => {
-      window.removeEventListener('scroll', lockScroll);
-      vv?.removeEventListener('resize', lockScroll);
-      vv?.removeEventListener('scroll', lockScroll);
+      window.clearTimeout(timer);
+      window.visualViewport?.removeEventListener('resize', revealFocusedField);
     };
-  }, [isEmailFocused, isPasswordFocused]);
+  }, [isEmailFocused, isPasswordFocused, keyboardInset]);
 
   useEffect(() => {
     if (user) {
@@ -272,7 +286,10 @@ export function Login() {
   ] as const;
 
   return (
-    <div className="ms-theme relative min-h-[100svh] overflow-x-hidden bg-ms-page text-ms-ink">
+    <div
+      className="ms-theme relative min-h-[100svh] overflow-x-hidden bg-ms-page text-ms-ink"
+      style={keyboardInset ? { paddingBottom: keyboardInset } : undefined}
+    >
       {loginBackground && (
         <>
           <div
@@ -353,10 +370,10 @@ export function Login() {
                 <div className="-mt-1 flex w-full justify-center sm:-mt-1.5">
                   <div className="origin-center scale-[0.72] opacity-[0.95] sm:scale-[0.76]">
                     <InteractiveEyes
-                      isPasswordFocused={isTouchUi ? false : isPasswordFocused}
-                      isUsernameFocused={isTouchUi ? false : isEmailFocused}
-                      usernameValue={isTouchUi ? '' : email}
-                      passwordValue={isTouchUi ? '' : password}
+                      isPasswordFocused={isPasswordFocused}
+                      isUsernameFocused={isEmailFocused}
+                      usernameValue={email}
+                      passwordValue={password}
                       hasError={!!error}
                       isLoading={isLoading}
                     />

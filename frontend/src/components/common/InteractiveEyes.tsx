@@ -9,11 +9,25 @@ interface InteractiveEyesProps {
   isLoading?: boolean;
 }
 
+/** Email inputs report a null selection. Fall back to the end of the text only then. */
+function caretIndex(input: HTMLInputElement): number {
+  const textLength = input.value.length;
+  let cursorPosition: number | null = null;
+  try {
+    cursorPosition = input.selectionEnd ?? input.selectionStart;
+  } catch {
+    cursorPosition = null;
+  }
+  if (cursorPosition == null) {
+    cursorPosition = textLength;
+  }
+  return Math.max(0, Math.min(cursorPosition, textLength));
+}
+
 export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
   isPasswordFocused,
   isUsernameFocused,
   usernameValue,
-  passwordValue,
   hasError = false,
   isLoading = false,
 }) => {
@@ -24,7 +38,6 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
   const [winkingEye, setWinkingEye] = useState<'left' | 'right' | null>(null);
   const [isSurprised, setIsSurprised] = useState(false);
   const [isConfused, setIsConfused] = useState(false);
-  const [isSquinting, setIsSquinting] = useState(false);
   const [isLookingAtSubmit, setIsLookingAtSubmit] = useState(false);
   const [isLookingAtShowPassword, setIsLookingAtShowPassword] = useState(false);
   const [isLoadingAnimation, setIsLoadingAnimation] = useState(false);
@@ -139,13 +152,7 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
         
         // Get cursor position in input
         const textLength = usernameInput.value.length;
-        let cursorPosition = usernameInput.selectionEnd ?? usernameInput.selectionStart ?? textLength;
-        
-        if ((cursorPosition === 0 || cursorPosition === null) && textLength > 0) {
-          cursorPosition = textLength;
-        }
-        
-        cursorPosition = Math.max(0, Math.min(cursorPosition, textLength));
+        const cursorPosition = caretIndex(usernameInput);
         
         // Get computed style to match input font exactly
         const computedStyle = window.getComputedStyle(usernameInput);
@@ -212,6 +219,7 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
     events.forEach(event => {
       usernameInput.addEventListener(event, updateEyePosition);
     });
+    document.addEventListener('selectionchange', updateEyePosition);
     
     // Initial position
     updateEyePosition();
@@ -221,6 +229,7 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
       events.forEach(event => {
         usernameInput.removeEventListener(event, updateEyePosition);
       });
+      document.removeEventListener('selectionchange', updateEyePosition);
       if (document.body.contains(measureSpan)) {
         document.body.removeChild(measureSpan);
       }
@@ -252,10 +261,10 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
     const updateEyePosition = () => {
       if (!passwordInput) return;
       
-      // Update eye position as soon as peeking starts (in sync with pupil)
-      const currentPeek = peekAnimationRef.current;
+      // Follow the password text while the password is visible, or while an eye is peeking.
+      const passwordVisible = passwordInput.type === 'text';
       
-      if (!currentPeek.isPeeking) {
+      if (!passwordVisible && !peekAnimation.isPeeking) {
         return;
       }
       
@@ -263,34 +272,15 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
       requestAnimationFrame(() => {
         if (!passwordInput) return;
         
-        // Double-check peek state (it might have changed)
-        const currentPeek = peekAnimationRef.current;
+        const passwordVisible = passwordInput.type === 'text';
         
-        if (!currentPeek.isPeeking) {
+        if (!passwordVisible && !peekAnimation.isPeeking) {
           return;
         }
         
-        const eyeOpenAmount = 0.05 + (0.5 - 0.05) * currentPeek.progress;
-        // Only update eye position when eye is fully open (50% open)
-        // This keeps the pupil and eye position in sync - both appear after eye is fully open
-        const minEyeOpenForTracking = 0.5;
-        if (eyeOpenAmount < minEyeOpenForTracking) {
-          return; // Don't update position until eye is fully open
-        }
-        
         // Get cursor position in input
-        // Use selectionEnd as it's more reliable for cursor position
-        // selectionStart can be 0 even when cursor is at the end
         const textLength = passwordInput.value.length;
-        let cursorPosition = passwordInput.selectionEnd ?? passwordInput.selectionStart ?? textLength;
-        
-        // If both are 0 or null and there's text, assume cursor is at the end (most common when typing)
-        if ((cursorPosition === 0 || cursorPosition === null) && textLength > 0) {
-          cursorPosition = textLength;
-        }
-        
-        // Ensure cursor position is within valid range
-        cursorPosition = Math.max(0, Math.min(cursorPosition, textLength));
+        const cursorPosition = caretIndex(passwordInput);
         
         // Get computed style to match input font exactly
         const computedStyle = window.getComputedStyle(passwordInput);
@@ -305,9 +295,9 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
         measureSpan.style.whiteSpace = 'pre';
         
         // Calculate actual pixel position of cursor
-        // For password fields, use dots (•) to measure since text is hidden
-        const maskedText = '•'.repeat(textLength);
-        const textBeforeCursor = maskedText.substring(0, cursorPosition);
+        // Hidden passwords are measured as dots. A shown password uses the real text.
+        const visibleText = passwordInput.type === 'text' ? passwordInput.value : '•'.repeat(textLength);
+        const textBeforeCursor = visibleText.substring(0, cursorPosition);
         let textWidth = 0;
         if (textBeforeCursor.length > 0) {
           measureSpan.textContent = textBeforeCursor;
@@ -365,6 +355,7 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
     events.forEach(event => {
       passwordInput.addEventListener(event, updateEyePosition);
     });
+    document.addEventListener('selectionchange', updateEyePosition);
     
     updateEyePosition();
 
@@ -372,11 +363,12 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
       events.forEach(event => {
         passwordInput.removeEventListener(event, updateEyePosition);
       });
+      document.removeEventListener('selectionchange', updateEyePosition);
       if (document.body.contains(measureSpan)) {
         document.body.removeChild(measureSpan);
       }
     };
-  }, [isPasswordFocused]);
+  }, [isPasswordFocused, isPasswordShown, peekAnimation.isPeeking]);
 
   // Blink animation (only when not typing password) - random intervals for natural look with double-blink
   useEffect(() => {
@@ -452,17 +444,6 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
   useEffect(() => {
     peekAnimationRef.current = peekAnimation;
   }, [peekAnimation]);
-
-  // Password validation - squint when password is too short/weak
-  useEffect(() => {
-    if (!isPasswordFocused || passwordValue.length === 0) {
-      setIsSquinting(false);
-      return;
-    }
-    
-    // Squint if password is less than 6 characters
-    setIsSquinting(passwordValue.length < 6);
-  }, [passwordValue, isPasswordFocused]);
 
   // Error reaction - confused look when error occurs
   useEffect(() => {
@@ -563,22 +544,10 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
       const isShown = passwordInput.type === 'text';
       if (isShown !== isPasswordShown) {
         setIsPasswordShown(isShown);
-        if (isShown) {
-          // Password just became visible - show magnifying glass after eyes widen
-          setIsSurprised(true); // Keep eyes wide
-          setTimeout(() => {
-            setShowMagnifyingGlass(true);
-            // Close right eye, magnify left eye
-            setIsWinking(true);
-            setWinkingEye('right');
-          }, 300); // Wait for eyes to widen first
-        } else {
-          // Password hidden - hide magnifying glass
-          setShowMagnifyingGlass(false);
-          setIsWinking(false);
-          setWinkingEye(null);
-          setIsSurprised(false);
-        }
+        setShowMagnifyingGlass(false);
+        setIsWinking(false);
+        setWinkingEye(null);
+        setIsSurprised(false);
       }
     };
 
@@ -687,8 +656,8 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
 
   // Password peek animation - one eye opens halfway (no magnifying glass)
   useEffect(() => {
-    if (!isPasswordFocused) {
-      // Reset peek animation when password field loses focus
+    if (!isPasswordFocused || isPasswordShown) {
+      // Reset peek animation when password field loses focus or the password is shown
       setPeekAnimation({ isPeeking: false, eye: 'left', progress: 0 });
       peekCountRef.current = 0;
       if (peekIntervalRef.current) {
@@ -698,70 +667,34 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
       return;
     }
     
-    // Start peek animation loop (3 times)
+    // Peek a few times. The lid itself eases open and closed in CSS.
     peekCountRef.current = 0;
-    let animationFrameId: number | null = null;
     let isActive = true;
+    const openMs = 420;
+    const holdMs = 520;
+    const closeMs = 420;
     
     const startPeek = () => {
-      // Check if still focused and haven't exceeded peek count
       if (!isPasswordFocusedRef.current || peekCountRef.current >= 3 || !isActive) {
         setPeekAnimation({ isPeeking: false, eye: 'left', progress: 0 });
         return;
       }
-      
-      // Always use left eye for peeking
-      const eye = 'left';
-      
-      // Animate eye opening halfway
-      const duration = 1000; // 1 second
-      const startTime = Date.now();
-      
-      const animate = () => {
-        if (!isActive || !isPasswordFocusedRef.current) {
-          setPeekAnimation({ isPeeking: false, eye, progress: 0 });
-          return;
-        }
 
-        const elapsed = Date.now() - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        
-        // Ease in-out for smooth animation
-        const easedProgress = progress < 0.5
-          ? 2 * progress * progress
-          : 1 - Math.pow(-2 * progress + 2, 2) / 2;
-        
-        setPeekAnimation({
-          isPeeking: true,
-          eye,
-          progress: easedProgress,
-        });
+      setPeekAnimation({ isPeeking: true, eye: 'left', progress: 1 });
 
-        if (progress < 1 && isActive && isPasswordFocusedRef.current) {
-          animationFrameId = requestAnimationFrame(animate);
-        } else {
-          // Close eye after peek
-          if (isActive && isPasswordFocusedRef.current) {
-            setTimeout(() => {
-              if (!isActive || !isPasswordFocusedRef.current) return;
-              
-              setPeekAnimation({ isPeeking: false, eye, progress: 0 });
-              peekCountRef.current++;
-              
-              // Wait 1 second before next peek
-              if (peekCountRef.current < 3 && isPasswordFocusedRef.current && isActive) {
-                peekIntervalRef.current = setTimeout(startPeek, 1000);
-              }
-            }, 300); // Show peek for 300ms
-          }
+      peekIntervalRef.current = setTimeout(() => {
+        if (!isActive || !isPasswordFocusedRef.current) return;
+
+        setPeekAnimation({ isPeeking: false, eye: 'left', progress: 0 });
+        peekCountRef.current++;
+
+        if (peekCountRef.current < 3 && isPasswordFocusedRef.current && isActive) {
+          peekIntervalRef.current = setTimeout(startPeek, closeMs + 700);
         }
-      };
-      
-      animationFrameId = requestAnimationFrame(animate);
+      }, openMs + holdMs);
     };
 
-    // Start first peek after 1 second
-    peekIntervalRef.current = setTimeout(startPeek, 1000);
+    peekIntervalRef.current = setTimeout(startPeek, 700);
 
     return () => {
       isActive = false;
@@ -769,12 +702,9 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
         clearTimeout(peekIntervalRef.current);
         peekIntervalRef.current = null;
       }
-      if (animationFrameId !== null) {
-        cancelAnimationFrame(animationFrameId);
-      }
       setPeekAnimation({ isPeeking: false, eye: 'left', progress: 0 });
     };
-  }, [isPasswordFocused]);
+  }, [isPasswordFocused, isPasswordShown]);
 
   const eyeRadius = 20;
   const pupilRadius = 8;
@@ -808,20 +738,13 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
       return eyeRadius * 2 * 1.2; // 20% wider
     }
     
-    // Squinting - eyes narrow
-    if (isSquinting && isPasswordFocused && !showMagnifyingGlass) {
-      return eyeRadius * 2 * 0.3; // Narrower
-    }
-    
     // Confused - eyes cross (left looks right, right looks left)
     // Height stays normal but position changes
     
-    if (isPasswordFocused && !showMagnifyingGlass) {
+    if (isPasswordFocused && !isPasswordShown && !showMagnifyingGlass) {
       if (peekAnimation.isPeeking && peekAnimation.eye === (isLeft ? 'left' : 'right')) {
-        // Peeking eye opens halfway
-        const eyeOpenAmount = 0.05 + (0.5 - 0.05) * peekAnimation.progress;
-        const height = eyeRadius * 2 * eyeOpenAmount;
-        return height;
+        // Peeking eye opens halfway. CSS eases the lid to this height and back.
+        return eyeRadius * 2 * 0.5;
       }
       // Both eyes closed
       return eyeRadius * 2 * 0.05; // Almost closed
@@ -893,32 +816,17 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2.5"
-                  className="text-gray-800 dark:text-gray-200 transition-all ease-in-out"
+                  className="text-gray-800 dark:text-gray-200 ease-in-out"
                   style={{ 
-                    transitionDuration: isBlinking ? '100ms' : '300ms',
+                    transitionProperty: 'ry',
+                    transitionDuration: isBlinking ? '100ms' : '420ms',
                     transitionTimingFunction: 'ease-in-out'
                   }}
                 />
-                 {/* Show pupil - for password peek, wait until eye is fully open */}
-                 {(() => {
-                   const eyeOpenAmount = isPasswordFocused && peekAnimation.isPeeking && peekAnimation.eye === 'left'
-                     ? 0.05 + (0.5 - 0.05) * peekAnimation.progress
-                     : 1;
-                   
-                   const minEyeOpenForPupil = 0.5;
-                   const shouldShow = (!isPasswordFocused && !isBlinking && !isWinking) || (peekAnimation.isPeeking && peekAnimation.eye === 'left' && eyeOpenAmount >= minEyeOpenForPupil);
-                   
-                   const opacity = isBlinking 
-                     ? 0
-                     : (isPasswordFocused && peekAnimation.isPeeking && peekAnimation.eye === 'left' 
-                       ? eyeOpenAmount >= minEyeOpenForPupil ? 1 : 0
-                       : 1);
-                   
-                   if (!shouldShow || opacity <= 0) {
-                     return null;
-                   }
-                   
+                 {!isBlinking && !isWinking && (() => {
                    const pupilPos = getPupilPosition(true);
+                   const hiddenPassword = isPasswordFocused && !isPasswordShown;
+                   const opacity = hiddenPassword && !(peekAnimation.isPeeking && peekAnimation.eye === 'left') ? 0 : 1;
                    
                    return (
                      <circle
@@ -926,10 +834,11 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
                        cy={pupilPos.y}
                        r={pupilRadius}
                        fill="currentColor"
-                       className="text-gray-800 dark:text-gray-200 transition-all ease-out"
+                       className="text-gray-800 dark:text-gray-200 ease-out"
                        style={{ 
                          opacity,
-                         transitionDuration: isBlinking ? '50ms' : '300ms'
+                         transitionProperty: 'opacity, cx, cy',
+                         transitionDuration: '280ms'
                        }}
                      />
                    );
@@ -1014,23 +923,27 @@ export const InteractiveEyes: React.FC<InteractiveEyesProps> = ({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2.5"
-                className="text-gray-800 dark:text-gray-200 transition-all ease-in-out"
+                className="text-gray-800 dark:text-gray-200 ease-in-out"
                 style={{ 
-                  transitionDuration: (isBlinking || isWinking) ? '100ms' : '300ms',
+                  transitionProperty: 'ry',
+                  transitionDuration: (isBlinking || isWinking) ? '100ms' : '420ms',
                   transitionTimingFunction: 'ease-in-out'
                 }}
               />
-              {!isPasswordFocused && !isBlinking && !isWinking && (() => {
+              {!isBlinking && !isWinking && (() => {
                 const pupilPos = getPupilPosition(false);
+                const opacity = isPasswordFocused && !isPasswordShown ? 0 : 1;
                 return (
                   <circle
                     cx={pupilPos.x}
                     cy={pupilPos.y}
                     r={pupilRadius}
                     fill="currentColor"
-                    className="text-gray-800 dark:text-gray-200 transition-all ease-out"
+                    className="text-gray-800 dark:text-gray-200 ease-out"
                     style={{ 
-                      transitionDuration: (isBlinking || isWinking) ? '50ms' : '300ms'
+                      opacity,
+                      transitionProperty: 'opacity, cx, cy',
+                      transitionDuration: '280ms'
                     }}
                   />
                 );
