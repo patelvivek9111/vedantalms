@@ -8,6 +8,7 @@ interface GroupMobileNavigationProps {
   groupName: string;
   groupsInSet: { _id: string; name: string }[];
   groupId: string;
+  canSwitchGroup: boolean;
   showGroupDropdown: boolean;
   setShowGroupDropdown: (open: boolean) => void;
   isMobileMenuOpen: boolean;
@@ -20,6 +21,7 @@ const GroupMobileNavigation: React.FC<GroupMobileNavigationProps> = ({
   groupName,
   groupsInSet,
   groupId,
+  canSwitchGroup,
   showGroupDropdown,
   setShowGroupDropdown,
   isMobileMenuOpen,
@@ -33,20 +35,26 @@ const GroupMobileNavigation: React.FC<GroupMobileNavigationProps> = ({
     <nav className="fixed top-0 left-0 right-0 z-[150] border-b border-gray-200 bg-white shadow-sm safe-area-inset-top dark:border-gray-700 dark:bg-gray-800">
       <div className="relative flex items-center justify-between gap-2 px-4 py-3">
         <div className="relative min-w-0 max-w-[60%] flex-1">
-          <button
-            type="button"
-            onClick={() => setShowGroupDropdown(!showGroupDropdown)}
-            className="flex w-full items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-left transition-colors hover:bg-gray-100 touch-manipulation dark:border-gray-600 dark:bg-gray-700 dark:hover:bg-gray-600"
-            aria-label="Select group"
-          >
-            <span className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+          {canSwitchGroup ? (
+            <button
+              type="button"
+              onClick={() => setShowGroupDropdown(!showGroupDropdown)}
+              className="flex w-full items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-left transition-colors hover:bg-gray-100 touch-manipulation dark:border-gray-600 dark:bg-gray-700 dark:hover:bg-gray-600"
+              aria-label="Select group"
+            >
+              <span className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                {groupSetName} / {groupName}
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-gray-500 transition-transform dark:text-gray-400 ${showGroupDropdown ? 'rotate-180' : ''}`}
+              />
+            </button>
+          ) : (
+            <p className="truncate px-1 py-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
               {groupSetName} / {groupName}
-            </span>
-            <ChevronDown
-              className={`h-4 w-4 shrink-0 text-gray-500 transition-transform dark:text-gray-400 ${showGroupDropdown ? 'rotate-180' : ''}`}
-            />
-          </button>
-          {showGroupDropdown && (
+            </p>
+          )}
+          {canSwitchGroup && showGroupDropdown && (
             <>
               <div
                 className="fixed inset-0 z-[151] bg-black/50"

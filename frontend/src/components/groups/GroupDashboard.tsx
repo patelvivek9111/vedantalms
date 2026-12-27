@@ -94,9 +94,14 @@ export default function GroupDashboard() {
     fetchGroup();
   }, [groupId]);
 
+  const canSwitchGroup = isInstructor || isAdmin;
+
   useEffect(() => {
     async function fetchGroupsInSet() {
-      if (!groupSetId) return;
+      if (!groupSetId || !canSwitchGroup) {
+        setGroupsInSet([]);
+        return;
+      }
       try {
         const token = getMemoryAuthToken();
         const res = await axios.get(`${API_URL}/api/groups/sets/${groupSetId}/groups`, {
@@ -108,7 +113,7 @@ export default function GroupDashboard() {
       }
     }
     fetchGroupsInSet();
-  }, [groupSetId]);
+  }, [groupSetId, canSwitchGroup]);
 
   useEffect(() => {
     if (!groupSetId || groupSetId.length !== 24) {
@@ -207,6 +212,7 @@ export default function GroupDashboard() {
         groupName={groupName}
         groupsInSet={groupsInSet}
         groupId={groupId || ''}
+        canSwitchGroup={canSwitchGroup}
         showGroupDropdown={showGroupDropdown}
         setShowGroupDropdown={setShowGroupDropdown}
         isMobileMenuOpen={isMobileMenuOpen}
@@ -241,7 +247,7 @@ export default function GroupDashboard() {
           groupName={groupName}
           groupsInSet={groupsInSet}
           tabs={tabs}
-          canSwitchGroup={isInstructor || isAdmin}
+          canSwitchGroup={canSwitchGroup}
         />
 
         <div className={`w-full flex-1 overflow-visible lg:overflow-auto ${isMobileMenuOpen ? 'overflow-hidden lg:overflow-auto' : ''}`}>
