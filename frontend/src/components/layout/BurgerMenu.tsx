@@ -644,6 +644,7 @@ export const BurgerMenu: React.FC<BurgerMenuProps> = ({
                 onClick={() => {
                   setShowBurgerMenu(false);
                   setBurgerMenuSection(null);
+                  navigate('/help');
                 }}
                 className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors flex items-center gap-3 touch-manipulation"
               >

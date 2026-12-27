@@ -15,7 +15,8 @@ import {
   Search,
   FileText,
   Clock,
-  MessageSquare
+  MessageSquare,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCourse } from '../../contexts/CourseContext';
@@ -26,12 +27,15 @@ import { NavCountBadge } from '../common/NavCountBadge';
 import { performLogout } from '../../utils/authLogout';
 import '../../styles/msTheme.css';
 
+const HELP = { label: 'Help', icon: HelpCircle, to: '/help' };
+
 const getNavItems = (userRole: string) => {
   // Platform boss — tenants only, not school LMS / registrar
   if (userRole === 'platform_admin') {
     return [
       { label: 'Account', icon: User, to: '/account' },
       { label: 'Institutions', icon: Database, to: '/admin/institutions' },
+      HELP,
     ];
   }
 
@@ -49,6 +53,7 @@ const getNavItems = (userRole: string) => {
       { label: 'Account', icon: User, to: '/account' },
       { label: 'Office', icon: FileText, to: '/registrar' },
       { label: 'Inbox', icon: Inbox, to: '/inbox' },
+      HELP,
     ];
   }
 
@@ -60,6 +65,7 @@ const getNavItems = (userRole: string) => {
       { label: 'Office', icon: FileText, to: '/registrar' },
       { label: 'Settings', icon: Settings, to: '/admin/settings' },
       { label: 'Security', icon: Shield, to: '/admin/security' },
+      HELP,
     ];
   }
 
@@ -72,6 +78,7 @@ const getNavItems = (userRole: string) => {
       { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
       { label: 'Groups', icon: Users, to: '/groups' },
       { label: 'Catalog', icon: Search, to: '/catalog' },
+      HELP,
     ];
   }
 
@@ -81,7 +88,7 @@ const getNavItems = (userRole: string) => {
         { label: 'Timetable', icon: Clock, to: '/my-timetable' },
       ]
     : [];
-  return [...baseItems, { label: 'Groups', icon: Users, to: '/groups' }, { label: 'Catalog', icon: Search, to: '/catalog' }, ...studentItems];
+  return [...baseItems, { label: 'Groups', icon: Users, to: '/groups' }, { label: 'Catalog', icon: Search, to: '/catalog' }, ...studentItems, HELP];
 };
 
 /** Tile in the bottom dock. The focus ring is inset because the dock clips its edges. */
@@ -333,6 +340,7 @@ export default function GlobalSidebar() {
           const isActive =
             (label === 'Courses' && (location.pathname.startsWith('/courses') || location.pathname === '/teacher/courses') && !location.pathname.startsWith('/admin/courses')) ||
             (label === 'Office' && location.pathname.startsWith('/registrar')) ||
+            (label === 'Help' && location.pathname.startsWith('/help/')) ||
             (label === 'Account' && (location.pathname === '/account' || location.pathname === '/reports/transcript' || location.pathname === '/my-library')) ||
             (location.pathname === to && label !== 'Courses' && label !== 'Office' && label !== 'Account');
           

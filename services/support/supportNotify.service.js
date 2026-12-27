@@ -67,7 +67,7 @@ async function tellDesk(request, { title, eventKey, actorId = null }) {
   await notifyUsers(ids, {
     title,
     message: `Request ${request.number}: ${request.subject}`,
-    link: `/help/requests/${request._id}`,
+    link: `/help/desk/${request._id}`,
     eventKey,
   });
   if (request.level === 'platform') {
@@ -75,7 +75,7 @@ async function tellDesk(request, { title, eventKey, actorId = null }) {
       (process.env.SUPPORT_RECIPIENT || process.env.CONTACT_INQUIRY_RECIPIENT || DEFAULT_RECIPIENT).trim(),
       `${title} (${request.number})`,
       `${title}. Request number ${request.number}.`,
-      requestLink(request._id),
+      `${frontendBase()}/help/desk/${request._id}`,
       'Open the request'
     );
   }

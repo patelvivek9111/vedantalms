@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 vi.mock('@/pages/registrar/registrarApi', () => ({
@@ -50,7 +51,7 @@ beforeEach(() => {
 
 describe('Parent app', () => {
   it('greets the parent, shows each child and today’s attendance', async () => {
-    render(<ParentHome />);
+    render(<ParentHome />, { wrapper: MemoryRouter });
     await screen.findByText('Hello, Meera');
     expect(screen.getByText('Today: Absent')).toBeInTheDocument();
     fireEvent.click(await screen.findByText('Diwali holidays'));
@@ -63,7 +64,7 @@ describe('Parent app', () => {
   });
 
   it('sends a leave request, a message and a consent for the chosen child', async () => {
-    render(<ParentHome />);
+    render(<ParentHome />, { wrapper: MemoryRouter });
     await screen.findByText('Hello, Meera');
     fireEvent.click(screen.getByRole('tab', { name: 'Leave' }));
     fireEvent.change(await screen.findByLabelText('Reason'), { target: { value: 'Fever' } });
@@ -87,7 +88,7 @@ describe('Parent app', () => {
 
   it('explains when the login is not linked yet', async () => {
     get.mockRejectedValueOnce({ response: { data: { message: 'Your login is not linked to a child yet. Please contact the school office.' } } });
-    render(<ParentHome />);
+    render(<ParentHome />, { wrapper: MemoryRouter });
     await screen.findByText(/not linked to a child yet/);
   });
 });

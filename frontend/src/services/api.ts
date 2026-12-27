@@ -47,7 +47,7 @@ function isSessionBootstrapRequest(url: string | undefined): boolean {
 
 function isPublicAppPath(): boolean {
   const path = window.location.pathname.replace(/\/$/, '') || '/';
-  return PUBLIC_APP_PATHS.has(path);
+  return PUBLIC_APP_PATHS.has(path) || path === '/help' || path.startsWith('/help/');
 }
 
 export const normalizeApiInstancePath = (url: string | undefined, baseURL: string | undefined): string | undefined => {

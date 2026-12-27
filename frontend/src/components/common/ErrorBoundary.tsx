@@ -89,7 +89,10 @@ class ErrorBoundary extends Component<Props, State> {
             </h1>
             
             <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 mb-4 sm:mb-6">
-              We're sorry, but something unexpected happened. Please try refreshing the page or contact support if the problem persists.
+              We're sorry, but something unexpected happened. Please try refreshing the page or{' '}
+              {/* A full page load, because this screen stays up while the app moves between pages. */}
+              <a href="/help/contact" className="px-0 underline underline-offset-4">contact support</a>{' '}
+              if the problem persists.
             </p>
 
             {this.state.error && detailsAllowed() && (

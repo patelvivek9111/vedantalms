@@ -19,12 +19,16 @@ export function sessionHomePath(role: string | undefined | null): string {
   return homePathForRole(role);
 }
 
+/** Help pages are open to everyone, signed in or not. */
+export const isHelpPath = (pathname: string): boolean => pathname === '/help' || pathname.startsWith('/help/');
+
 /** Paths a platform_admin may use (tenant boss — not school LMS). */
 export function isPlatformAdminAllowedPath(pathname: string): boolean {
   return (
     pathname.startsWith('/admin/institutions') ||
     pathname.startsWith('/account') ||
     pathname === '/login' ||
+    isHelpPath(pathname) ||
     pathname === '/privacy' ||
     pathname === '/terms' ||
     pathname.startsWith('/forgot-password') ||
@@ -39,6 +43,7 @@ export function isParentAllowedPath(pathname: string): boolean {
     pathname.startsWith('/parent/') ||
     pathname.startsWith('/account') ||
     pathname === '/login' ||
+    isHelpPath(pathname) ||
     pathname === '/privacy' ||
     pathname === '/terms' ||
     pathname.startsWith('/verify/') ||
@@ -55,6 +60,7 @@ export function isAccountantAllowedPath(pathname: string): boolean {
     pathname.startsWith('/fees/') ||
     pathname.startsWith('/account') ||
     pathname === '/login' ||
+    isHelpPath(pathname) ||
     pathname === '/privacy' ||
     pathname === '/terms' ||
     pathname.startsWith('/verify/') ||

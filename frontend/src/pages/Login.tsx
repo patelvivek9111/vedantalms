@@ -498,6 +498,12 @@ export function Login() {
                 </button>
               )}
             </form>
+            <p className="mt-4 text-center text-sm text-ms-muted">
+              Cannot sign in?{' '}
+              <Link to="/help?for=all" style={schoolColor ? { color: schoolColor } : undefined} className="px-0 font-medium text-ms-accent hover:underline">
+                Get help
+              </Link>
+            </p>
             </div>
           </div>
 
