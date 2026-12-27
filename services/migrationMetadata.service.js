@@ -22,7 +22,7 @@ async function recordMigrationRun(name, summary, { apply = false, rollbackAvaila
   return MigrationMetadata.findOneAndUpdate(
     { name },
     { $set: payload },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
 }
 

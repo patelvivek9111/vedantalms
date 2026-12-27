@@ -70,7 +70,7 @@ async function executeJob(jobDoc) {
       const updated = await AsyncJob.findByIdAndUpdate(
         jobDoc._id,
         { status: 'completed', result },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
       return updated;
     } catch (error) {
@@ -173,7 +173,7 @@ async function requeueExistingJob(jobId) {
   const fresh = await AsyncJob.findByIdAndUpdate(
     jobId,
     { status: 'pending', error: undefined, failedAt: undefined },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (shouldRunInline()) {

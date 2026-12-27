@@ -1,212 +1,221 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { getMemoryAuthToken, authFetchInit } from '../utils/authToken';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import { Archive, ArchiveRestore, Copy, Edit, Plus, Search, Trash2 } from 'lucide-react';
 import { API_URL } from '../config';
-import { useAuth } from '../contexts/AuthContext';
+import { getMemoryAuthToken } from '../utils/authToken';
 import { useCourse } from '../contexts/CourseContext';
-import { getImageUrl } from '../services/api';
-import { 
-  BookOpen, 
-  Search, 
-  Edit, 
-  Trash2, 
-  Eye,
-  EyeOff,
-  Users,
-  TrendingUp,
-  User,
-  Plus,
-  ChevronDown,
-  Copy,
-  Archive,
-  ArchiveRestore,
-} from 'lucide-react';
-import CourseCopyModal from '../components/course/CourseCopyModal';
 import { archiveCourse, restoreCourse } from '../services/courseOpsApi';
-import { BurgerMenu } from '../components/layout/BurgerMenu';
-import DataTable, { Column } from '../components/common/DataTable';
-import ConfirmationModal from '../components/common/ConfirmationModal';
 import { attachClassAveragesToCourses } from '../services/gradeAveragesService';
+import { BurgerMenu } from '../components/layout/BurgerMenu';
+import BaseModal from '../components/common/BaseModal';
+import ConfirmationModal from '../components/common/ConfirmationModal';
+import DataTable, { Column } from '../components/common/DataTable';
+import MobileTopNav from '../components/common/MobileTopNav';
+import CourseCopyModal from '../components/course/CourseCopyModal';
+import { ms } from '../styles/ms';
+import '../styles/msTheme.css';
+import { usePhoneDevice } from '../utils/adminPhoneAccess';
+
+type CourseStatus = 'active' | 'draft' | 'archived';
+type CourseAction = 'edit' | 'copy' | 'archive' | 'restore' | 'delete';
 
 interface Course {
   _id: string;
   title: string;
   description: string;
-  instructor: any;
   published: boolean;
-  students?: any[];
-  enrollmentCount?: number;
+  enrollmentCount: number;
   classAverage?: number;
-  catalog?: {
-    courseCode?: string;
-  };
-  createdAt: string;
+  catalog?: { courseCode?: string };
   updatedAt: string;
-  status: 'active' | 'draft' | 'archived';
+  status: CourseStatus;
+}
+
+/** A course is a draft exactly when it is unpublished, so one label covers both. */
+const STATUS: Record<CourseStatus, { label: string; mark: string }> = {
+  active: { label: 'Published', mark: 'bg-emerald-600 dark:bg-emerald-400' },
+  draft: { label: 'Draft', mark: 'border-2 border-amber-600 dark:border-amber-400' },
+  archived: { label: 'Archived', mark: 'bg-ms-muted' },
+};
+const STATUS_ORDER: CourseStatus[] = ['active', 'draft', 'archived'];
+
+const PAGE = 'mx-auto w-full max-w-[1440px] px-4 pb-8 pt-[88px] sm:px-6 lg:px-10 lg:pt-10';
+const ICON_BUTTON =
+  'inline-flex h-10 w-10 items-center justify-center rounded-md !p-0 text-ms-muted transition-colors hover:bg-ms-line/60 hover:text-ms-ink';
+
+const authHeaders = () => ({ Authorization: `Bearer ${getMemoryAuthToken()}` });
+
+const errorMessage = (error: unknown, fallback: string) =>
+  (error as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
+
+const plural = (count: number) => `${count} course${count === 1 ? '' : 's'}`;
+
+const toCourse = (course: any): Course => ({
+  _id: course._id,
+  title: course.title,
+  description: course.description || '',
+  published: course.published || false,
+  enrollmentCount: course.students?.length || 0,
+  classAverage: course.classAverage,
+  catalog: course.catalog,
+  updatedAt: course.updatedAt,
+  status: course.operationalStatus === 'archived' ? 'archived' : course.published ? 'active' : 'draft',
+});
+
+const courseName = (course: Course) => course.catalog?.courseCode || course.title;
+
+const formatAverage = (course: Course) =>
+  course.classAverage == null ? '—' : `${course.classAverage.toFixed(1)}%`;
+
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+function StatusLabel({ status }: { status: CourseStatus }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-[15px] text-ms-ink">
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-[3px] ${STATUS[status].mark}`} aria-hidden />
+      {STATUS[status].label}
+    </span>
+  );
+}
+
+function CourseNameLink({ course }: { course: Course }) {
+  const code = course.catalog?.courseCode;
+  return (
+    <>
+      <Link
+        to={`/courses/${course._id}`}
+        onClick={(event) => event.stopPropagation()}
+        className="break-words !p-0 text-[17px] font-semibold leading-snug text-ms-ink underline-offset-4 hover:text-ms-accent hover:underline"
+      >
+        {courseName(course)}
+      </Link>
+      {code && code !== course.title && (
+        <span className="mt-0.5 block break-words text-[15px] leading-snug text-ms-muted">{course.title}</span>
+      )}
+    </>
+  );
+}
+
+function CourseActions({
+  course,
+  onAction,
+}: {
+  course: Course;
+  onAction: (action: CourseAction, course: Course) => void;
+}) {
+  const actions = [
+    { id: 'edit' as const, label: 'Edit', icon: Edit },
+    { id: 'copy' as const, label: 'Copy', icon: Copy },
+    course.status === 'archived'
+      ? { id: 'restore' as const, label: 'Restore', icon: ArchiveRestore }
+      : { id: 'archive' as const, label: 'Archive', icon: Archive },
+    { id: 'delete' as const, label: 'Delete', icon: Trash2 },
+  ];
+  return (
+    <div className="-ml-2.5 flex" onClick={(event) => event.stopPropagation()}>
+      {actions.map(({ id, label, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => onAction(id, course)}
+          title={label}
+          aria-label={`${label} ${courseName(course)}`}
+          className={`${ICON_BUTTON} ${id === 'delete' ? 'hover:!text-red-700 dark:hover:!text-red-400' : ''}`}
+        >
+          <Icon className="h-[18px] w-[18px]" aria-hidden />
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function TeacherCourseOversight() {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const isPhone = usePhoneDevice();
   const { deleteCourse: deleteCourseInContext } = useCourse();
   const [courses, setCourses] = useState<Course[]>([]);
-  const [filteredCourses, setFilteredCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [publishedFilter, setPublishedFilter] = useState<string>('all');
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
-  const [showCourseModal, setShowCourseModal] = useState(false);
-  const [editFormData, setEditFormData] = useState({
-    title: '',
-    description: '',
-    status: 'active' as 'active' | 'draft' | 'archived'
-  });
-  const [saving, setSaving] = useState(false);
-  const [showBurgerMenu, setShowBurgerMenu] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<CourseStatus | 'all'>('all');
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
   const [bulkActionLoading, setBulkActionLoading] = useState(false);
-  // Confirmation modal state
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showBurgerMenu, setShowBurgerMenu] = useState(false);
+
+  const [courseToEdit, setCourseToEdit] = useState<Course | null>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editFormData, setEditFormData] = useState({ title: '', description: '', published: false });
+  const [saving, setSaving] = useState(false);
   const [courseToDelete, setCourseToDelete] = useState<Course | null>(null);
   const [courseToCopy, setCourseToCopy] = useState<Course | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<Course | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<Course | null>(null);
 
-  const mapTeacherCourseRow = (course: any): Course => {
-    let status: 'active' | 'draft' | 'archived' = 'active';
-    if (course.operationalStatus === 'archived') {
-      status = 'archived';
-    } else if (!course.published) {
-      status = 'draft';
-    }
-
-    return {
-      _id: course._id,
-      title: course.title,
-      description: course.description || '',
-      instructor: course.instructor,
-      published: course.published || false,
-      students: course.students || [],
-      enrollmentCount: course.students?.length || 0,
-      classAverage: course.classAverage,
-      catalog: course.catalog,
-      createdAt: course.createdAt,
-      updatedAt: course.updatedAt,
-      status,
-    };
-  };
-
-  useEffect(() => {
-    const fetchCourses = async () => {
-      try {
-        const token = getMemoryAuthToken();
-        const headers = { Authorization: `Bearer ${token}` };
-        
-        // Fetch teacher's courses - the API already filters by instructor
-        const response = await axios.get(`${API_URL}/api/courses`, { headers });
-        
-        if (response.data) {
-          // Process courses to add stats
-          const coursesData = response.data.data || response.data;
-          const coursesArray = Array.isArray(coursesData) ? coursesData : [];
-          const withAverages = await attachClassAveragesToCourses(coursesArray, headers);
-          const coursesWithStats = withAverages.map(mapTeacherCourseRow);
-          
-          setCourses(coursesWithStats);
-          setFilteredCourses(coursesWithStats);
-        }
-      } catch (error) {
-        } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchCourses();
+  const refreshCourses = useCallback(async () => {
+    const headers = authHeaders();
+    // The API already limits the list to this teacher's courses.
+    const response = await axios.get(`${API_URL}/api/courses`, { headers });
+    const list = response.data?.data || response.data;
+    const withAverages = await attachClassAveragesToCourses(Array.isArray(list) ? list : [], headers);
+    setCourses(withAverages.map(toCourse));
   }, []);
 
-  // Filter courses based on search and filters
+  const loadCourses = useCallback(async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    try {
+      await refreshCourses();
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [refreshCourses]);
+
   useEffect(() => {
-    let filtered = courses;
+    void loadCourses();
+  }, [loadCourses]);
 
-    // Apply search filter
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
-      filtered = filtered.filter(course =>
-        course.title.toLowerCase().includes(searchLower) ||
-        course.catalog?.courseCode?.toLowerCase().includes(searchLower) ||
-        (course.description && course.description.toLowerCase().includes(searchLower))
-      );
-    }
+  const searchedCourses = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return courses;
+    return courses.filter((course) =>
+      [course.title, course.catalog?.courseCode, course.description].some((text) =>
+        text?.toLowerCase().includes(term)
+      )
+    );
+  }, [courses, searchTerm]);
 
-    // Apply status filter
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(course => course.status === statusFilter);
-    }
+  const visibleCourses = useMemo(
+    () =>
+      statusFilter === 'all'
+        ? searchedCourses
+        : searchedCourses.filter((course) => course.status === statusFilter),
+    [searchedCourses, statusFilter]
+  );
 
-    // Apply published filter
-    if (publishedFilter !== 'all') {
-      const isPublished = publishedFilter === 'published';
-      filtered = filtered.filter(course => course.published === isPublished);
-    }
+  const statusFilters = [
+    { id: 'all' as const, label: 'All', count: searchedCourses.length },
+    ...STATUS_ORDER.map((id) => ({
+      id,
+      label: STATUS[id].label,
+      count: searchedCourses.filter((course) => course.status === id).length,
+    })),
+  ];
 
-    setFilteredCourses(filtered);
-  }, [courses, searchTerm, statusFilter, publishedFilter]);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'active':
-        return 'border border-emerald-200/90 bg-emerald-50/90 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200';
-      case 'draft':
-        return 'border border-amber-200/90 bg-amber-50/90 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200';
-      case 'archived':
-        return 'border border-gray-200 bg-gray-100 text-gray-800 dark:border-gray-600 dark:bg-gray-800/80 dark:text-gray-300';
-      default:
-        return 'border border-gray-200 bg-gray-100 text-gray-800 dark:border-gray-600 dark:bg-gray-800/80 dark:text-gray-300';
-    }
-  };
-
-  const getPublishedColor = (published: boolean) => {
-    return published
-      ? 'border border-sky-200/90 bg-sky-50/90 text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-200'
-      : 'border border-orange-200/90 bg-orange-50/90 text-orange-900 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-200';
-  };
-
-  /** Grade band colors: informative, not “alarm red” for normal ranges */
-  const getAverageColor = (average: number | undefined | null) => {
-    if (average === undefined || average === null) {
-      return 'text-gray-400 dark:text-gray-500';
-    }
-    if (average >= 90) return 'text-emerald-700 dark:text-emerald-300';
-    if (average >= 80) return 'text-teal-700 dark:text-teal-300';
-    if (average >= 70) return 'text-slate-700 dark:text-slate-300';
-    if (average >= 60) return 'text-amber-700 dark:text-amber-300';
-    return 'text-slate-600 dark:text-slate-400';
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString();
-  };
-
-  const handleCourseAction = (action: string, course: Course) => {
+  const handleCourseAction = useCallback((action: CourseAction, course: Course) => {
     switch (action) {
       case 'edit':
-        setSelectedCourse(course);
+        setCourseToEdit(course);
         setEditFormData({
           title: course.title,
           description: course.description,
-          status: course.status
+          published: course.published,
         });
-        setShowCourseModal(true);
-        break;
-      case 'view':
-        navigate(`/courses/${course._id}`);
-        break;
-      case 'delete':
-        setCourseToDelete(course);
-        setShowDeleteConfirm(true);
+        setShowEditModal(true);
         break;
       case 'copy':
         setCourseToCopy(course);
@@ -217,8 +226,11 @@ export function TeacherCourseOversight() {
       case 'restore':
         setRestoreTarget(course);
         break;
+      case 'delete':
+        setCourseToDelete(course);
+        break;
     }
-  };
+  }, []);
 
   const applyArchive = async () => {
     if (!archiveTarget) return;
@@ -228,9 +240,8 @@ export function TeacherCourseOversight() {
         prev.map((c) => (c._id === archiveTarget._id ? { ...c, status: 'archived' as const } : c))
       );
       toast.success('Course archived. Content is read-only for students.');
-    } catch (error: unknown) {
-      const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg || 'Failed to archive course');
+    } catch (error) {
+      toast.error(errorMessage(error, 'Failed to archive course'));
     } finally {
       setArchiveTarget(null);
     }
@@ -246,40 +257,26 @@ export function TeacherCourseOversight() {
         )
       );
       toast.success('Course restored.');
-    } catch (error: unknown) {
-      const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg || 'Failed to restore course');
+    } catch (error) {
+      toast.error(errorMessage(error, 'Failed to restore course'));
     } finally {
       setRestoreTarget(null);
     }
   };
 
-  const handleSaveCourse = async () => {
-    if (!selectedCourse) return;
+  const handleSaveCourse = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!courseToEdit) return;
 
     setSaving(true);
     try {
-      const token = getMemoryAuthToken();
-      const headers = { Authorization: `Bearer ${token}` };
-
-      await axios.put(`${API_URL}/api/courses/${selectedCourse._id}`, {
-        title: editFormData.title,
-        description: editFormData.description,
-        published: editFormData.status === 'active'
-      }, { headers });
-
-      // Refresh courses list
-      const response = await axios.get(`${API_URL}/api/courses`, { headers });
-      if (response.data) {
-        const coursesData = response.data.data || response.data;
-        setCourses(coursesData);
-        setFilteredCourses(coursesData);
-      }
-
-      setShowCourseModal(false);
-      setSelectedCourse(null);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to update course');
+      await axios.put(`${API_URL}/api/courses/${courseToEdit._id}`, editFormData, {
+        headers: authHeaders(),
+      });
+      await refreshCourses();
+      setShowEditModal(false);
+    } catch (error) {
+      toast.error(errorMessage(error, 'Failed to update course'));
     } finally {
       setSaving(false);
     }
@@ -288,528 +285,360 @@ export function TeacherCourseOversight() {
   const handleDeleteCourse = async (courseId: string) => {
     try {
       await deleteCourseInContext(courseId);
-
       setCourses((prev) => prev.filter((c) => c._id !== courseId));
-      setFilteredCourses((prev) => prev.filter((c) => c._id !== courseId));
+      setSelectedCourseIds((prev) => prev.filter((id) => id !== courseId));
       toast.success('Course deleted successfully');
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to delete course');
+    } catch (error) {
+      toast.error(errorMessage(error, 'Failed to delete course'));
     }
   };
 
-  // Bulk action handlers
-  const handleBulkPublish = async () => {
-    if (selectedCourseIds.length === 0) {
-      toast.warn('Please select at least one course');
-      return;
-    }
-
+  const handleBulkPublish = async (published: boolean) => {
+    const verb = published ? 'publish' : 'unpublish';
     setBulkActionLoading(true);
-    const token = getMemoryAuthToken();
-    const headers = { Authorization: `Bearer ${token}` };
-
-    let successCount = 0;
-    let failCount = 0;
-
     try {
-      await Promise.all(selectedCourseIds.map(async (id) => {
-        try {
-          await axios.patch(`${API_URL}/api/courses/${id}/publish`, { published: true }, { headers });
-          successCount++;
-        } catch (error) {
-          failCount++;
-        }
-      }));
+      const results = await Promise.allSettled(
+        selectedCourseIds.map((id) =>
+          axios.patch(`${API_URL}/api/courses/${id}/publish`, { published }, { headers: authHeaders() })
+        )
+      );
+      const done = results.filter((result) => result.status === 'fulfilled').length;
+      const failed = results.length - done;
 
-      if (successCount > 0) {
-        // Refresh courses
-        const response = await axios.get(`${API_URL}/api/courses`, { headers });
-        if (response.data) {
-          const coursesData = response.data.data || response.data;
-          const coursesArray = Array.isArray(coursesData) ? coursesData : [];
-          const withAverages = await attachClassAveragesToCourses(coursesArray, headers);
-          const coursesWithStats = withAverages.map(mapTeacherCourseRow);
-          setCourses(coursesWithStats);
-          setFilteredCourses(coursesWithStats);
-        }
-        toast.success(`Successfully published ${successCount} course${successCount !== 1 ? 's' : ''}`);
-      }
-      if (failCount > 0) {
-        toast.error(`Failed to publish ${failCount} course${failCount !== 1 ? 's' : ''}`);
+      if (failed > 0) toast.error(`Failed to ${verb} ${plural(failed)}`);
+      if (done > 0) {
+        toast.success(`Successfully ${verb}ed ${plural(done)}`);
+        await refreshCourses();
       }
       setSelectedCourseIds([]);
-    } catch (error) {
-      toast.error('Error during bulk publish operation');
+    } catch {
+      toast.error("The list didn't refresh. Reload the page to see the latest.");
     } finally {
       setBulkActionLoading(false);
     }
   };
 
-  const handleBulkUnpublish = async () => {
-    if (selectedCourseIds.length === 0) {
-      toast.warn('Please select at least one course');
-      return;
-    }
+  const columns = useMemo<Column<Course>[]>(
+    () => [
+      {
+        key: 'title',
+        label: 'Course',
+        sortable: true,
+        render: (course) => <CourseNameLink course={course} />,
+        className: 'w-[38%] min-w-[240px] !whitespace-normal',
+        sortFn: (a, b) => courseName(a).localeCompare(courseName(b)),
+      },
+      {
+        key: 'status',
+        label: 'Status',
+        sortable: true,
+        render: (course) => <StatusLabel status={course.status} />,
+        sortFn: (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status),
+      },
+      {
+        key: 'enrollmentCount',
+        label: 'Students',
+        sortable: true,
+        className: 'tabular-nums',
+        sortFn: (a, b) => a.enrollmentCount - b.enrollmentCount,
+      },
+      {
+        key: 'classAverage',
+        label: 'Class average',
+        sortable: true,
+        render: formatAverage,
+        className: 'tabular-nums',
+        sortFn: (a, b) => (a.classAverage ?? -1) - (b.classAverage ?? -1),
+      },
+      {
+        key: 'updatedAt',
+        label: 'Updated',
+        sortable: true,
+        render: (course) => <span className="text-ms-muted">{formatDate(course.updatedAt)}</span>,
+        className: 'tabular-nums',
+        sortFn: (a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime(),
+      },
+      {
+        key: 'actions',
+        label: 'Actions',
+        render: (course) => <CourseActions course={course} onAction={handleCourseAction} />,
+      },
+    ],
+    [handleCourseAction]
+  );
 
-    setBulkActionLoading(true);
-    const token = getMemoryAuthToken();
-    const headers = { Authorization: `Bearer ${token}` };
-
-    let successCount = 0;
-    let failCount = 0;
-
-    try {
-      await Promise.all(selectedCourseIds.map(async (id) => {
-        try {
-          await axios.patch(`${API_URL}/api/courses/${id}/publish`, { published: false }, { headers });
-          successCount++;
-        } catch (error) {
-          failCount++;
-        }
-      }));
-
-      if (successCount > 0) {
-        // Refresh courses
-        const response = await axios.get(`${API_URL}/api/courses`, { headers });
-        if (response.data) {
-          const coursesData = response.data.data || response.data;
-          const coursesArray = Array.isArray(coursesData) ? coursesData : [];
-          const withAverages = await attachClassAveragesToCourses(coursesArray, headers);
-          const coursesWithStats = withAverages.map(mapTeacherCourseRow);
-          setCourses(coursesWithStats);
-          setFilteredCourses(coursesWithStats);
-        }
-        toast.success(`Successfully unpublished ${successCount} course${successCount !== 1 ? 's' : ''}`);
-      }
-      if (failCount > 0) {
-        toast.error(`Failed to unpublish ${failCount} course${failCount !== 1 ? 's' : ''}`);
-      }
-      setSelectedCourseIds([]);
-    } catch (error) {
-      toast.error('Error during bulk unpublish operation');
-    } finally {
-      setBulkActionLoading(false);
-    }
-  };
-
-  // Define columns for courses table
-  const teacherCourseColumns = useMemo<Column<Course>[]>(() => [
-    {
-      key: 'title',
-      label: 'Course',
-      sortable: true,
-      render: (course) => (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            navigate(`/courses/${course._id}`);
-          }}
-          className="text-left text-sm font-semibold text-gray-900 underline decoration-transparent underline-offset-2 transition-colors hover:text-blue-600 hover:decoration-blue-600/40 dark:text-gray-100 dark:hover:text-blue-400 dark:hover:decoration-blue-400/40"
-        >
-          {course.catalog?.courseCode || course.title}
-        </button>
-      ),
-      className: 'whitespace-nowrap',
-      sortFn: (a, b) => {
-        const aTitle = a.catalog?.courseCode || a.title;
-        const bTitle = b.catalog?.courseCode || b.title;
-        return aTitle.localeCompare(bTitle);
-      }
-    },
-    {
-      key: 'status',
-      label: 'Status',
-      sortable: true,
-      render: (course) => (
-        <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium capitalize ${getStatusColor(course.status)}`}>
-          {course.status}
-        </span>
-      ),
-      className: 'whitespace-nowrap',
-      sortFn: (a, b) => {
-        const statusOrder = ['active', 'draft', 'archived'];
-        return statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status);
-      }
-    },
-    {
-      key: 'published',
-      label: 'Published',
-      sortable: true,
-      render: (course) => (
-        <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${getPublishedColor(course.published)}`}>
-          {course.published ? 'Published' : 'Unpublished'}
-        </span>
-      ),
-      className: 'whitespace-nowrap',
-      sortFn: (a, b) => (a.published ? 1 : 0) - (b.published ? 1 : 0)
-    },
-    {
-      key: 'enrollmentCount',
-      label: 'Enrollment',
-      sortable: true,
-      render: (course) => (
-        <div className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-          <Users className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" aria-hidden />
-          <span className="text-sm tabular-nums font-medium">{course.enrollmentCount || 0}</span>
-        </div>
-      ),
-      className: 'whitespace-nowrap',
-      sortFn: (a, b) => (a.enrollmentCount || 0) - (b.enrollmentCount || 0)
-    },
-    {
-      key: 'classAverage',
-      label: 'Average',
-      sortable: true,
-      render: (course) => (
-        <div className="flex items-center gap-2">
-          <TrendingUp className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" aria-hidden />
-          <span className={`text-sm tabular-nums font-medium ${getAverageColor(course.classAverage)}`}>
-            {course.classAverage !== undefined && course.classAverage !== null 
-              ? `${course.classAverage.toFixed(1)}%` 
-              : '—'}
-          </span>
-        </div>
-      ),
-      className: 'whitespace-nowrap',
-      sortFn: (a, b) => {
-        const aAvg = a.classAverage ?? -1;
-        const bAvg = b.classAverage ?? -1;
-        return aAvg - bAvg;
-      }
-    },
-    {
-      key: 'updatedAt',
-      label: 'Updated',
-      sortable: true,
-      render: (course) => formatDate(course.updatedAt),
-      className: 'whitespace-nowrap text-gray-500 dark:text-gray-400',
-      sortFn: (a, b) => {
-        return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
-      }
-    },
-    {
-      key: 'actions',
-      label: 'Actions',
-      sortable: false,
-      render: (course) => (
-        <div
-          className="inline-flex items-center gap-0.5 rounded-lg border border-gray-200/90 bg-gray-50/80 p-0.5 dark:border-gray-600 dark:bg-gray-800/50"
-          onClick={(e) => e.stopPropagation()}
-          role="group"
-          aria-label="Course actions"
-        >
-          <button
-            type="button"
-            onClick={() => handleCourseAction('edit', course)}
-            className="rounded-md p-1.5 text-gray-600 transition-colors hover:bg-white hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-100"
-            title="Edit course"
-          >
-            <Edit className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleCourseAction('view', course)}
-            className="rounded-md p-1.5 text-gray-600 transition-colors hover:bg-white hover:text-blue-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-blue-400"
-            title="Open course"
-          >
-            <Eye className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleCourseAction('copy', course)}
-            className="rounded-md p-1.5 text-gray-600 transition-colors hover:bg-white hover:text-indigo-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-indigo-400"
-            title="Copy course"
-          >
-            <Copy className="h-4 w-4" />
-          </button>
-          {course.status === 'archived' ? (
-            <button
-              type="button"
-              onClick={() => handleCourseAction('restore', course)}
-              className="rounded-md p-1.5 text-gray-600 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40"
-              title="Restore course"
-            >
-              <ArchiveRestore className="h-4 w-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleCourseAction('archive', course)}
-              className="rounded-md p-1.5 text-gray-600 transition-colors hover:bg-amber-50 hover:text-amber-700 dark:hover:bg-amber-950/40"
-              title="Archive course"
-            >
-              <Archive className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => handleCourseAction('delete', course)}
-            className="rounded-md p-1.5 text-gray-600 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-gray-400 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-            title="Delete course"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      ),
-      className: 'whitespace-nowrap'
-    }
-  ], [navigate, handleCourseAction]);
-
-  if (loading) {
+  const renderMobileCard = (course: Course) => {
+    const selected = selectedCourseIds.includes(course._id);
     return (
-      <div className="flex min-h-[40vh] items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div className="h-9 w-9 animate-spin rounded-full border-2 border-gray-200 border-t-blue-600 dark:border-gray-700 dark:border-t-blue-400" />
-      </div>
-    );
-  }
-
-  const tableShellClass =
-    'overflow-auto max-h-[600px] rounded-2xl border border-gray-200/90 bg-white shadow-sm ring-1 ring-black/[0.03] dark:border-gray-700 dark:bg-gray-950/50 dark:shadow-none dark:ring-white/[0.04]';
-
-  return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Top Navigation Bar (Mobile Only) */}
-      <nav className="lg:hidden fixed top-0 left-0 right-0 z-[150] bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
-        <div className="relative flex items-center justify-between px-4 py-3">
-          <button
-            onClick={() => setShowBurgerMenu(!showBurgerMenu)}
-            className="text-gray-700 dark:text-gray-300 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors touch-manipulation"
-            aria-label="Open account menu"
-          >
-            <User className="w-6 h-6" />
-          </button>
-          <h1 className="text-lg font-semibold text-gray-800 dark:text-gray-100">My Courses</h1>
-          <div className="w-10"></div> {/* Spacer for centering */}
-          
-          {/* Burger Menu */}
-          <BurgerMenu
-            showBurgerMenu={showBurgerMenu}
-            setShowBurgerMenu={setShowBurgerMenu}
+      <div className={`${ms.sheet} px-4 pb-1.5 pt-4`}>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <CourseNameLink course={course} />
+          </div>
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() =>
+              setSelectedCourseIds((prev) =>
+                selected ? prev.filter((id) => id !== course._id) : [...prev, course._id]
+              )
+            }
+            aria-label={`Select ${courseName(course)}`}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--ms-accent))]"
           />
         </div>
-      </nav>
-      
-      
-      <div className="mx-auto max-w-7xl space-y-5 p-3 pt-20 sm:space-y-6 sm:p-4 lg:p-6 lg:pt-4">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="hidden text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-100 lg:block sm:text-3xl">
-              My Courses
-            </h1>
-            <p className="mt-1 hidden max-w-xl text-sm leading-relaxed text-gray-500 dark:text-gray-400 lg:block">
-              Manage and monitor your courses
-            </p>
-            <p className="mt-1 text-sm leading-relaxed text-gray-500 dark:text-gray-400 lg:hidden">
-              Manage and monitor your courses
-            </p>
-          </div>
-          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-stretch">
-            <div className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200/90 bg-white px-4 py-2.5 text-sm shadow-sm dark:border-gray-700 dark:bg-gray-900/40 sm:w-auto sm:justify-center">
-              <BookOpen className="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden />
-              <span className="text-sm leading-none">
-                <span className="tabular-nums font-semibold text-gray-900 dark:text-gray-100">{courses.length}</span>
-                <span className="font-medium text-gray-500 dark:text-gray-400"> courses</span>
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/courses/create')}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold leading-none text-white shadow-sm transition-colors hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 sm:w-auto"
-            >
-              <Plus className="h-4 w-4 shrink-0" aria-hidden />
-              Create course
-            </button>
-          </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] tabular-nums text-ms-muted">
+          <StatusLabel status={course.status} />
+          <span>
+            {course.enrollmentCount} {course.enrollmentCount === 1 ? 'student' : 'students'}
+          </span>
+          {course.classAverage != null && <span>{formatAverage(course)} average</span>}
         </div>
-
-      {/* Filters */}
-      <div className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900/50 dark:shadow-none">
-        <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800 sm:px-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Search & filters</h2>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">Title, code, or description</p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-12 sm:gap-3 sm:p-3 md:p-4">
-          <div className="min-w-0 sm:col-span-6">
-            <label htmlFor="teacher-courses-search" className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Search
-            </label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
-              <input
-                id="teacher-courses-search"
-                type="text"
-                placeholder="Search…"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="h-9 w-full rounded-lg border border-gray-200 bg-white pl-9 pr-2.5 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
-              />
-            </div>
-          </div>
-          <div className="min-w-0 sm:col-span-3">
-            <label htmlFor="teacher-courses-status" className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Status
-            </label>
-            <div className="relative">
-              <select
-                id="teacher-courses-status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-9 w-full min-w-0 cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white px-2.5 pr-9 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
-              >
-                <option value="all">All status</option>
-                <option value="active">Active</option>
-                <option value="draft">Draft</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" aria-hidden />
-            </div>
-          </div>
-          <div className="min-w-0 sm:col-span-3">
-            <label htmlFor="teacher-courses-published" className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Visibility
-            </label>
-            <div className="relative">
-              <select
-                id="teacher-courses-published"
-                value={publishedFilter}
-                onChange={(e) => setPublishedFilter(e.target.value)}
-                className="h-9 w-full min-w-0 cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white px-2.5 pr-9 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
-              >
-                <option value="all">All</option>
-                <option value="published">Published</option>
-                <option value="unpublished">Unpublished</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" aria-hidden />
-            </div>
-          </div>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <CourseActions course={course} onAction={handleCourseAction} />
+          <span className="text-[15px] text-ms-muted">{formatDate(course.updatedAt)}</span>
         </div>
       </div>
+    );
+  };
 
-      {/* Courses Table */}
+  const renderCourses = () => {
+    if (loading) {
+      return (
+        <div className={`${ms.sheet} divide-y divide-ms-line`} role="status" aria-label="Loading courses">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="flex animate-pulse items-center gap-8 px-6 py-5">
+              <span className="h-5 w-1/3 rounded bg-ms-sunk" />
+              <span className="h-5 w-24 rounded bg-ms-sunk" />
+              <span className="hidden h-5 w-16 rounded bg-ms-sunk sm:block" />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (loadFailed) {
+      return (
+        <div className="rounded-lg bg-ms-sunk px-6 py-8 sm:px-8" role="alert">
+          <h2 className={ms.h3}>Your courses didn't load</h2>
+          <p className={`${ms.body} mt-1`}>Check your connection, then try again.</p>
+          <button type="button" onClick={() => void loadCourses()} className={`${ms.btnPrimary} mt-5`}>
+            Try again
+          </button>
+        </div>
+      );
+    }
+
+    if (courses.length === 0) {
+      return (
+        <div className="rounded-lg bg-ms-sunk px-6 py-8 sm:px-8">
+          <h2 className={ms.h3}>You haven't created any courses yet</h2>
+          <p className={`${ms.body} mt-1`}>A new course starts as a draft. Students see it once you publish it.</p>
+          {!isPhone && (
+          <Link to="/courses/create" className={`${ms.btnPrimary} mt-5`}>
+            Create course
+          </Link>
+          )}
+        </div>
+      );
+    }
+
+    return (
       <DataTable<Course>
-        data={filteredCourses}
-        columns={teacherCourseColumns}
-        tableClassName="[&_th]:py-3 [&_th]:text-[11px] [&_th]:font-semibold [&_th]:tracking-wider [&_td]:py-3.5"
+        data={visibleCourses}
+        columns={columns}
         keyExtractor={(course) => course._id}
-        emptyMessage={
-          searchTerm || statusFilter !== 'all' || publishedFilter !== 'all'
-                      ? 'No courses match your filters'
-            : 'You haven\'t created any courses yet. Click "Create Course" to get started.'
+        tableClassName="ms-table"
+        tableContainerClassName="hidden overflow-auto rounded-lg border border-ms-line lg:block"
+        emptyStateComponent={
+          <div className="rounded-lg bg-ms-sunk px-6 py-8 sm:px-8">
+            <p className={ms.h3}>No courses match</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm('');
+                setStatusFilter('all');
+              }}
+              className={`${ms.btnSecondary} mt-4`}
+            >
+              Show all courses
+            </button>
+          </div>
         }
         pageSize={25}
-        selectable={true}
+        renderMobileCard={renderMobileCard}
+        selectable
         selectedKeys={selectedCourseIds}
         onSelectionChange={setSelectedCourseIds}
-        virtualScrolling={true}
+        virtualScrolling
         virtualScrollingThreshold={100}
         virtualScrollingHeight={600}
-        estimatedRowHeight={56}
-        tableContainerClassName={tableShellClass}
-        bulkActionsClassName="rounded-xl border border-blue-200/80 bg-blue-50/90 dark:border-blue-800/50 dark:bg-blue-950/30"
+        estimatedRowHeight={72}
+        bulkActionsClassName="!border-ms-line !bg-ms-sunk [&_span]:!text-[16px] [&_span]:!text-ms-ink [&>div:first-child>button]:!text-[15px] [&>div:first-child>button]:!text-ms-accent"
         bulkActions={
           <>
             <button
               type="button"
-              onClick={handleBulkPublish}
+              onClick={() => void handleBulkPublish(true)}
               disabled={bulkActionLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200/90 bg-white px-3 py-2 text-xs font-medium text-emerald-800 shadow-sm transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800/60 dark:bg-gray-900 dark:text-emerald-200 dark:hover:bg-emerald-950/40 sm:text-sm"
+              className={ms.btnPrimary}
             >
-              <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden />
               Publish
             </button>
             <button
               type="button"
-              onClick={handleBulkUnpublish}
+              onClick={() => void handleBulkPublish(false)}
               disabled={bulkActionLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200/90 bg-white px-3 py-2 text-xs font-medium text-amber-900 shadow-sm transition-colors hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-800/60 dark:bg-gray-900 dark:text-amber-200 dark:hover:bg-amber-950/40 sm:text-sm"
+              className={`${ms.btnSecondary} bg-ms-page disabled:cursor-not-allowed disabled:opacity-60`}
             >
-              <EyeOff className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden />
               Unpublish
             </button>
           </>
         }
-        onRowClick={(course, e) => {
-          // Don't navigate if clicking on buttons
-          const target = e.target as HTMLElement;
-          if (target.tagName === 'BUTTON' || target.closest('button')) {
-            return;
-          }
-          navigate(`/courses/${course._id}`);
-        }}
+        onRowClick={(course) => navigate(`/courses/${course._id}`)}
       />
+    );
+  };
 
-      {/* Edit Course Modal */}
-      {showCourseModal && selectedCourse && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Edit Course</h2>
+  return (
+    <div className="ms-theme ms-app ms-app-page flex-1 bg-ms-page text-ms-ink">
+      <MobileTopNav
+        title="My courses"
+        leftAction="user"
+        onLeftActionClick={() => setShowBurgerMenu(true)}
+      />
+      <BurgerMenu showBurgerMenu={showBurgerMenu} setShowBurgerMenu={setShowBurgerMenu} />
+
+      <div className={PAGE}>
+        <header className="mb-6 flex items-end justify-between gap-5 lg:mb-8">
+          <h1 className="ms-display hidden text-[44px] lg:block">My courses</h1>
+          {!isPhone && (
+          <Link to="/courses/create" className={`${ms.btnPrimary} w-full gap-2 sm:w-auto`}>
+            <Plus className="h-[18px] w-[18px] shrink-0" aria-hidden />
+            Create course
+          </Link>
+          )}
+        </header>
+
+        {courses.length > 0 && (
+          <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+            <div className="relative w-full lg:max-w-[440px]">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ms-muted"
+                aria-hidden
+              />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search by title, code or description"
+                aria-label="Search courses"
+                className={`${ms.input} !mt-0 !pl-11`}
+              />
             </div>
-            <div className="p-6 space-y-4">
-              <div>
-                <label htmlFor="teacherEditCourseTitle" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Course Title</label>
-                <input
-                  id="teacherEditCourseTitle"
-                  name="title"
-                  type="text"
-                  value={editFormData.title}
-                  onChange={(e) => setEditFormData({ ...editFormData, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label htmlFor="teacherEditCourseDescription" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Description</label>
-                <textarea
-                  id="teacherEditCourseDescription"
-                  name="description"
-                  value={editFormData.description}
-                  onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
-                  rows={4}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label htmlFor="teacherEditCourseStatus" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Status</label>
-                <select
-                  id="teacherEditCourseStatus"
-                  name="status"
-                  value={editFormData.status}
-                  onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value as 'active' | 'draft' })}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent"
-                >
-                  <option value="active">Active</option>
-                  <option value="draft">Draft</option>
-                </select>
-              </div>
-            </div>
-            <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end gap-3">
-              <button
-                onClick={() => {
-                  setShowCourseModal(false);
-                  setSelectedCourse(null);
-                }}
-                className="px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-md text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveCourse}
-                disabled={saving}
-                className="px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50"
-              >
-                {saving ? 'Saving...' : 'Save Changes'}
-              </button>
+            <div
+              role="group"
+              aria-label="Filter by status"
+              className="-mx-1 flex gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
+            >
+              {statusFilters.map(({ id, label, count }) => {
+                const active = statusFilter === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setStatusFilter(id)}
+                    className={`shrink-0 rounded-md px-3 py-2.5 text-[16px] font-medium leading-none transition-colors ${
+                      active ? 'bg-ms-accent text-ms-on-accent' : 'text-ms-muted hover:bg-ms-sunk hover:text-ms-ink'
+                    }`}
+                  >
+                    {label} <span className="ml-1 font-normal tabular-nums">{count}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {renderCourses()}
+      </div>
+
+      <BaseModal
+        isOpen={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        title="Edit course"
+        size="xl"
+        ariaLabelledBy="edit-course-title"
+        overlayClassName="ms-theme ms-app"
+        className="!bg-ms-page"
+        headerClassName="!border-ms-line"
+        closeOnOverlayClick={!saving}
+        closeOnEscape={!saving}
+      >
+        <form onSubmit={handleSaveCourse} className="space-y-5">
+          <div>
+            <label htmlFor="teacherEditCourseTitle" className={ms.label}>
+              Title
+            </label>
+            <input
+              id="teacherEditCourseTitle"
+              type="text"
+              required
+              value={editFormData.title}
+              onChange={(event) => setEditFormData({ ...editFormData, title: event.target.value })}
+              className={ms.input}
+            />
+          </div>
+          <div>
+            <label htmlFor="teacherEditCourseDescription" className={ms.label}>
+              Description
+            </label>
+            <textarea
+              id="teacherEditCourseDescription"
+              rows={4}
+              value={editFormData.description}
+              onChange={(event) => setEditFormData({ ...editFormData, description: event.target.value })}
+              className={ms.input}
+            />
+          </div>
+          {courseToEdit?.status !== 'archived' && (
+            <div>
+              <label htmlFor="teacherEditCourseStatus" className={ms.label}>
+                Status
+              </label>
+              <select
+                id="teacherEditCourseStatus"
+                value={editFormData.published ? 'published' : 'draft'}
+                onChange={(event) =>
+                  setEditFormData({ ...editFormData, published: event.target.value === 'published' })
+                }
+                className={ms.input}
+              >
+                <option value="published">Published</option>
+                <option value="draft">Draft</option>
+              </select>
+            </div>
+          )}
+          <div className="flex justify-end gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setShowEditModal(false)}
+              disabled={saving}
+              className={ms.btnSecondary}
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={saving} className={ms.btnPrimary}>
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
+          </div>
+        </form>
+      </BaseModal>
 
       {courseToCopy && (
         <CourseCopyModal
-          open={!!courseToCopy}
+          open
           courseId={courseToCopy._id}
           sourceTitle={courseToCopy.title}
           onClose={() => setCourseToCopy(null)}
@@ -841,28 +670,19 @@ export function TeacherCourseOversight() {
         cancelText="Cancel"
       />
 
-      {/* Delete Course Confirmation Modal */}
       <ConfirmationModal
-        isOpen={showDeleteConfirm}
-        onClose={() => {
-          setShowDeleteConfirm(false);
+        isOpen={!!courseToDelete}
+        onClose={() => setCourseToDelete(null)}
+        onConfirm={() => {
+          if (courseToDelete) void handleDeleteCourse(courseToDelete._id);
           setCourseToDelete(null);
         }}
-        onConfirm={() => {
-          if (courseToDelete) {
-            handleDeleteCourse(courseToDelete._id);
-            setShowDeleteConfirm(false);
-            setCourseToDelete(null);
-          }
-        }}
-        title="Delete Course"
+        title="Delete course"
         message={`Are you sure you want to delete "${courseToDelete?.title}"? This action cannot be undone.`}
         confirmText="Delete"
         cancelText="Cancel"
         variant="danger"
       />
-      </div>
     </div>
   );
 }
-

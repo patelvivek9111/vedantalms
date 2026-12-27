@@ -1,4 +1,5 @@
 import React from 'react';
+import '../../styles/msTheme.css';
 
 interface FormFieldGroupProps {
   title?: string;
@@ -15,17 +16,17 @@ const FormFieldGroup: React.FC<FormFieldGroupProps> = ({
 }) => {
   return (
     <section
-      className={`overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}
+      className={`ms-theme ms-app overflow-hidden rounded-lg border border-ms-line bg-ms-page text-ms-ink ${className}`}
     >
       {(title || description) && (
-        <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:px-6">
+        <div className="border-b border-ms-line px-5 py-4 sm:px-6">
           {title && (
-            <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg">
+            <h3 className="text-[18px] font-semibold leading-snug text-ms-ink">
               {title}
             </h3>
           )}
           {description && (
-            <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-[15px] leading-snug text-ms-muted">
               {description}
             </p>
           )}

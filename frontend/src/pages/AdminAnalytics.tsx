@@ -1,20 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { getMemoryAuthToken, authFetchInit } from '../utils/authToken';
-import { 
-  BarChart3, 
-  TrendingUp, 
-  Users, 
-  BookOpen, 
-  Activity, 
-  Calendar,
-  Download,
-  Filter,
-  Eye,
-  EyeOff
-} from 'lucide-react';
+import { getAuthHeaders } from '../utils/authToken';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { MobileAppShell } from '../components/common/MobileAppShell';
+import { ms } from '../styles/ms';
+import '../styles/msTheme.css';
 
 interface AnalyticsData {
   userGrowth: { month: string; users: number }[];
@@ -24,50 +14,98 @@ interface AnalyticsData {
   recentActivity: { type: string; description: string; timestamp: string }[];
 }
 
+function Figure({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return (
+    <div className="min-w-0 px-4 py-4 sm:px-6">
+      <p className="text-[15px] text-ms-muted">{label}</p>
+      <p className="ms-display mt-1 text-[36px] tabular-nums leading-none text-ms-ink">{value}</p>
+      <p className="mt-2 text-[15px] text-ms-muted">{detail}</p>
+    </div>
+  );
+}
+
+function Bars({ rows, unit }: { rows: { label: string; name?: string; value: number }[]; unit: string }) {
+  const max = Math.max(...rows.map((row) => row.value), 1);
+  return (
+    <div>
+      <div className="flex h-56 items-end gap-2" role="img" aria-label={`${unit} by period`}>
+        {rows.map((row) => (
+          <div key={row.label} className="flex min-w-0 flex-1 flex-col items-center justify-end">
+            <span className="mb-1 text-[15px] tabular-nums text-ms-ink">{row.value}</span>
+            <div
+              className={`w-full max-w-[48px] rounded-t-md ${row.value > 0 ? 'bg-ms-accent' : 'bg-ms-line'}`}
+              style={{ height: `${row.value > 0 ? Math.max((row.value / max) * 148, 8) : 2}px` }}
+            />
+            <span className="mt-2 text-[15px] text-ms-muted">{row.label}</span>
+          </div>
+        ))}
+      </div>
+      <table className="sr-only">
+        <caption>{unit}</caption>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label}>
+              <th scope="row">{row.name || row.label}</th>
+              <td>{row.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function AdminAnalytics() {
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData>({
     userGrowth: [],
     courseEngagement: [],
     systemUsage: [],
     topCourses: [],
-    recentActivity: []
+    recentActivity: [],
   });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [timeRange, setTimeRange] = useState('30d');
-  const [selectedMetric, setSelectedMetric] = useState('users');
+  const [selectedMetric, setSelectedMetric] = useState<'users' | 'activity'>('users');
 
   useEffect(() => {
     const fetchAnalytics = async () => {
       try {
-        const token = getMemoryAuthToken();
-        const headers = { Authorization: `Bearer ${token}` };
-        
-        const response = await axios.get(`${API_URL}/api/admin/analytics?timeRange=${timeRange}`, { headers });
-        
+        const headers = getAuthHeaders();
+        const response = await axios.get(`${API_URL}/api/admin/analytics?timeRange=${timeRange}`, {
+          headers,
+          withCredentials: true,
+        });
+
         if (response.data.success) {
-          // Fetch storage data from stats endpoint
-          const statsResponse = await axios.get(`${API_URL}/api/admin/stats`, { headers });
+          const statsResponse = await axios.get(`${API_URL}/api/admin/stats`, {
+            headers,
+            withCredentials: true,
+          });
           const storageUsed = statsResponse.data.success ? statsResponse.data.data.storageUsed : 0;
-          
-          // Add storage data to systemUsage
+
           const systemUsage = response.data.data?.systemUsage;
           const systemUsageWithStorage = Array.isArray(systemUsage)
-            ? systemUsage.map((usage: any) => ({
+            ? systemUsage.map((usage: { date: string; activeUsers: number }) => ({
                 ...usage,
-                storageUsed: storageUsed
+                storageUsed,
               }))
             : [];
-          
+
           setAnalyticsData({
             userGrowth: response.data.data.userGrowth || [],
             courseEngagement: response.data.data.courseEngagement || [],
             systemUsage: systemUsageWithStorage || [],
             topCourses: response.data.data.topCourses || [],
-            recentActivity: response.data.data.recentActivity || []
+            recentActivity: response.data.data.recentActivity || [],
           });
+          setLoadError('');
+        } else {
+          setLoadError('Analytics could not be loaded. Refresh the page to try again.');
         }
-      } catch (error) {
-        } finally {
+      } catch {
+        setLoadError('Analytics could not be loaded. Refresh the page to try again.');
+      } finally {
         setLoading(false);
       }
     };
@@ -83,10 +121,16 @@ export function AdminAnalytics() {
     const rows: string[][] = [['Section', 'Label', 'Metric', 'Value']];
     analyticsData.userGrowth.forEach((m) => rows.push(['User Growth', m.month, 'Users', String(m.users)]));
     analyticsData.courseEngagement.forEach((c) =>
-      rows.push(['Course Engagement', c.course, 'Students', String(c.students)], ['Course Engagement', c.course, 'Assignments', String(c.assignments)])
+      rows.push(
+        ['Course Engagement', c.course, 'Students', String(c.students)],
+        ['Course Engagement', c.course, 'Assignments', String(c.assignments)]
+      )
     );
     analyticsData.topCourses.forEach((c) =>
-      rows.push(['Top Courses', c.name, 'Enrollment', String(c.enrollment)], ['Top Courses', c.name, 'Completion', String(c.completion)])
+      rows.push(
+        ['Top Courses', c.name, 'Enrollment', String(c.enrollment)],
+        ['Top Courses', c.name, 'Completion', String(c.completion)]
+      )
     );
     analyticsData.systemUsage.forEach((u) =>
       rows.push(['System Usage', new Date(u.date).toLocaleDateString(), 'Active Users', String(u.activeUsers)])
@@ -103,29 +147,31 @@ export function AdminAnalytics() {
     URL.revokeObjectURL(url);
   };
 
-  const getMetricColor = (metric: string) => {
-    switch (metric) {
-      case 'users': return 'text-blue-600';
-      case 'courses': return 'text-green-600';
-      case 'activity': return 'text-purple-600';
-      default: return 'text-gray-600';
-    }
-  };
-
-  const getMetricIcon = (metric: string) => {
-    switch (metric) {
-      case 'users': return <Users className="w-5 h-5" />;
-      case 'courses': return <BookOpen className="w-5 h-5" />;
-      case 'activity': return <Activity className="w-5 h-5" />;
-      default: return <BarChart3 className="w-5 h-5" />;
-    }
-  };
+  const newUsers = analyticsData.userGrowth.reduce((sum, month) => sum + month.users, 0);
+  const latestUsage = analyticsData.systemUsage[analyticsData.systemUsage.length - 1];
+  const storageUsed = analyticsData.systemUsage[0]?.storageUsed || 0;
+  const usageStart = analyticsData.systemUsage[0]?.date;
+  const usageEnd = analyticsData.systemUsage[analyticsData.systemUsage.length - 1]?.date;
+  const usageRange =
+    usageStart && usageEnd
+      ? `${new Date(`${usageStart}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} to ${new Date(`${usageEnd}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+      : 'Each of the last 7 days.';
+  const chartRows =
+    selectedMetric === 'activity'
+      ? analyticsData.systemUsage.map((usage) => ({
+          label: String(new Date(`${usage.date}T00:00:00`).getDate()),
+          name: new Date(`${usage.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          value: usage.activeUsers,
+        }))
+      : analyticsData.userGrowth.map((month) => ({ label: month.month, value: month.users }));
 
   if (loading) {
     return (
       <MobileAppShell title="Analytics" backButtonPath="/dashboard">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 dark:border-blue-400"></div>
+        <div className="ms-theme ms-app ms-app-page min-h-screen bg-ms-page px-4 pt-[88px] text-ms-ink lg:px-10 lg:pt-10">
+          <p role="status" className="text-[16px] text-ms-muted">
+            Loading analytics…
+          </p>
         </div>
       </MobileAppShell>
     );
@@ -133,279 +179,208 @@ export function AdminAnalytics() {
 
   return (
     <MobileAppShell title="Analytics" backButtonPath="/dashboard">
-    <div className="p-3 sm:p-4 lg:p-6 space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0">
-        <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100">Analytics Dashboard</h1>
-          <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">System performance and user engagement insights</p>
-        </div>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:space-x-4 w-full sm:w-auto">
-          <select
-            value={timeRange}
-            onChange={(e) => setTimeRange(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent text-sm"
-          >
-            <option value="7d">Last 7 days</option>
-            <option value="30d">Last 30 days</option>
-            <option value="90d">Last 90 days</option>
-            <option value="1y">Last year</option>
-          </select>
-          <button
-            type="button"
-            onClick={handleExportReport}
-            className="w-full sm:w-auto flex items-center justify-center space-x-2 px-3 sm:px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors text-sm sm:text-base"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export Report</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Key Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400">Total Users</p>
-              <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{analyticsData.userGrowth.reduce((sum, m) => sum + m.users, 0)}</p>
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Total registered</p>
-            </div>
-            <div className="p-2 sm:p-3 bg-blue-100 dark:bg-blue-900/50 rounded-lg">
-              <Users className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 dark:text-blue-400" />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400">Active Courses</p>
-              <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{analyticsData.courseEngagement.length}</p>
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Published courses</p>
-            </div>
-            <div className="p-2 sm:p-3 bg-green-100 dark:bg-green-900/50 rounded-lg">
-              <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 text-green-600 dark:text-green-400" />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400">Daily Active Users</p>
-              <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
-                {analyticsData.systemUsage.length > 0 
-                  ? analyticsData.systemUsage[analyticsData.systemUsage.length - 1].activeUsers 
-                  : 0}
+      <div className="ms-theme ms-app ms-app-page min-h-screen bg-ms-page text-ms-ink">
+        <div className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-[88px] sm:px-6 lg:px-10 lg:pt-10">
+          <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-[68ch]">
+              <h1 className="ms-display hidden text-[44px] leading-none text-ms-ink lg:block">Analytics Dashboard</h1>
+              <p className="text-[17px] text-ms-muted lg:mt-3">
+                New accounts, course activity, and who signed in.
               </p>
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Today</p>
             </div>
-            <div className="p-2 sm:p-3 bg-purple-100 dark:bg-purple-900/50 rounded-lg">
-              <Activity className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600 dark:text-purple-400" />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400">Storage Used</p>
-              <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
-                {analyticsData.systemUsage.length > 0 
-                  ? `${analyticsData.systemUsage[0]?.storageUsed || 0} GB`
-                  : '0 GB'}
-              </p>
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Total used</p>
-            </div>
-            <div className="p-2 sm:p-3 bg-orange-100 dark:bg-orange-900/50 rounded-lg">
-              <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6 text-orange-600 dark:text-orange-400" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Charts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* User Growth Chart */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">User Growth</h3>
-            <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={() => setSelectedMetric('users')}
-                aria-label="Users metric"
-                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 ${selectedMetric === 'users' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500'}`}
-              >
-                <Users className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedMetric('courses')}
-                aria-label="Courses metric"
-                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 ${selectedMetric === 'courses' ? 'bg-green-100 text-green-600 dark:bg-green-900/50 dark:text-green-400' : 'text-gray-400 dark:text-gray-500'}`}
-              >
-                <BookOpen className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedMetric('activity')}
-                aria-label="Activity metric"
-                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 ${selectedMetric === 'activity' ? 'bg-purple-100 text-purple-600 dark:bg-purple-900/50 dark:text-purple-400' : 'text-gray-400 dark:text-gray-500'}`}
-              >
-                <Activity className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-          <div className="space-y-2 sm:hidden">
-            {analyticsData.userGrowth.length > 0 ? (
-              analyticsData.userGrowth.map((data, index) => (
-                <div
-                  key={index}
-                  className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700"
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div>
+                <label htmlFor="analyticsPeriod" className={ms.label}>
+                  Period
+                </label>
+                <select
+                  id="analyticsPeriod"
+                  value={timeRange}
+                  onChange={(e) => setTimeRange(e.target.value)}
+                  className={`${ms.input} h-11 sm:w-44`}
                 >
-                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{data.month}</span>
-                  <span className="text-sm text-gray-600 dark:text-gray-400">{data.users} users</span>
-                </div>
-              ))
-            ) : (
-              <div className="py-8 text-center text-gray-500 dark:text-gray-400">No data available</div>
-            )}
-          </div>
-          <div className="hidden h-64 items-end justify-between space-x-2 sm:flex">
-            {analyticsData.userGrowth.length > 0 ? (
-              analyticsData.userGrowth.map((data, index) => {
-                const maxUsers = Math.max(...analyticsData.userGrowth.map(d => d.users), 1);
-                return (
-                  <div key={index} className="flex flex-1 flex-col items-center">
-                    <div 
-                      className="w-full rounded-t bg-blue-200 dark:bg-blue-900/50"
-                      style={{ height: `${(data.users / maxUsers) * 200}px` }}
-                    ></div>
-                    <span className="mt-2 text-xs text-gray-500 dark:text-gray-400">{data.month}</span>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="w-full py-8 text-center text-gray-500 dark:text-gray-400">No data available</div>
-            )}
-          </div>
-        </div>
+                  <option value="7d">Last 7 days</option>
+                  <option value="30d">Last 30 days</option>
+                  <option value="90d">Last 90 days</option>
+                  <option value="1y">Last year</option>
+                </select>
+              </div>
+              <button type="button" onClick={handleExportReport} className={`${ms.btnPrimary} h-11`}>
+                Export Report
+              </button>
+            </div>
+          </header>
 
-        {/* Course Engagement */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Course Engagement</h3>
-          <div className="space-y-4">
-            {analyticsData.courseEngagement.length > 0 ? (
-              analyticsData.courseEngagement.map((course, index) => {
-                const maxStudents = Math.max(...analyticsData.courseEngagement.map(c => c.students), 1);
-                return (
-                  <div key={index} className="flex flex-col gap-2 rounded-lg border border-gray-100 p-3 sm:flex-row sm:items-center sm:justify-between sm:border-0 sm:p-0 dark:border-gray-700">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{course.course}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{course.students} students</p>
-                    </div>
-                    <div className="flex items-center justify-between gap-4 sm:justify-end">
-                      <div className="text-right">
-                        <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{course.assignments}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">assignments</p>
-                      </div>
-                      <div className="h-2 w-16 rounded-full bg-gray-200 dark:bg-gray-700">
-                        <div 
-                          className="h-2 rounded-full bg-blue-600 dark:bg-blue-500"
-                          style={{ width: `${(course.students / maxStudents) * 100}%` }}
-                        ></div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="text-center text-gray-500 dark:text-gray-400 py-4">No course engagement data</div>
-            )}
-          </div>
-        </div>
-      </div>
+          {loadError && (
+            <p role="alert" className="mt-6 text-[16px] text-red-700">
+              {loadError}
+            </p>
+          )}
 
-      {/* System Usage and Top Courses */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* System Usage */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">System Usage</h3>
-          <div className="space-y-4">
-            {analyticsData.systemUsage.length > 0 ? (
-              analyticsData.systemUsage.map((usage, index) => (
-                <div key={index} className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{usage.activeUsers} active users</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{usage.storageUsed || 0} GB used</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{new Date(usage.date).toLocaleDateString()}</p>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="text-center text-gray-500 dark:text-gray-400 py-4">No system usage data</div>
-            )}
-          </div>
-        </div>
+          <section className={`${ms.sheet} mt-8`} aria-label="Overview">
+            <div className="grid grid-cols-2 lg:grid-cols-4">
+              <Figure label="New users" value={String(newUsers)} detail="Joined in the last 6 months" />
+              <Figure
+                label="Courses listed"
+                value={String(analyticsData.courseEngagement.length)}
+                detail="Published courses in the list"
+              />
+              <Figure
+                label="Active today"
+                value={String(latestUsage?.activeUsers ?? 0)}
+                detail="Signed in or joined today"
+              />
+              <Figure label="Storage used" value={`${storageUsed} GB`} detail="Files stored for this school" />
+            </div>
+          </section>
 
-        {/* Top Courses */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Top Courses</h3>
-          <div className="space-y-4">
-            {analyticsData.topCourses.length > 0 ? (
-              analyticsData.topCourses.map((course, index) => (
-                <div key={index} className="flex flex-col gap-2 rounded-lg border border-gray-100 p-3 sm:flex-row sm:items-center sm:justify-between sm:border-0 sm:p-0 dark:border-gray-700">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{course.name}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{course.enrollment} enrolled</p>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 sm:justify-end">
-                    <div className="text-right">
-                      <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{course.completion}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">completed</p>
-                    </div>
-                    <div className="ml-0 h-2 w-16 rounded-full bg-gray-200 sm:ml-4 dark:bg-gray-700">
-                      <div 
-                        className="h-2 rounded-full bg-green-600 dark:bg-green-500"
-                        style={{ width: course.enrollment > 0 ? `${(course.completion / course.enrollment) * 100}%` : '0%' }}
-                      ></div>
-                    </div>
-                  </div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            <section className={ms.sheet} aria-labelledby="analytics-chart">
+              <div className="flex flex-col gap-3 border-b border-ms-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 id="analytics-chart" className="text-[21px] font-semibold text-ms-ink">
+                    {selectedMetric === 'activity' ? 'Active users' : 'New users'}
+                  </h2>
+                  <p className="mt-1 text-[15px] text-ms-muted">
+                    {selectedMetric === 'activity' ? usageRange : 'Each of the last 6 months.'}
+                  </p>
                 </div>
-              ))
-            ) : (
-              <div className="text-center text-gray-500 dark:text-gray-400 py-4">No course data</div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Activity */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Recent Activity</h3>
-        <div className="space-y-3">
-          {analyticsData.recentActivity.length > 0 ? (
-            analyticsData.recentActivity.map((activity, index) => (
-              <div key={index} className="flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
-                <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg">
-                  <Activity className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{activity.description}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{activity.timestamp}</p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMetric('users')}
+                    aria-pressed={selectedMetric === 'users'}
+                    className={selectedMetric === 'users' ? `${ms.btnPrimary} h-10 px-4` : `${ms.btnSecondary} h-10 px-4`}
+                  >
+                    New users
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMetric('activity')}
+                    aria-pressed={selectedMetric === 'activity'}
+                    className={
+                      selectedMetric === 'activity' ? `${ms.btnPrimary} h-10 px-4` : `${ms.btnSecondary} h-10 px-4`
+                    }
+                  >
+                    Active users
+                  </button>
                 </div>
               </div>
-            ))
-          ) : (
-            <div className="text-center text-gray-500 dark:text-gray-400 py-4">No recent activity</div>
-          )}
+              <div className="px-5 py-5">
+                {chartRows.length > 0 ? (
+                  <Bars rows={chartRows} unit={selectedMetric === 'activity' ? 'Active users' : 'New users'} />
+                ) : (
+                  <p className="py-8 text-[16px] text-ms-muted">No figures for this view yet.</p>
+                )}
+              </div>
+            </section>
+
+            <section className={ms.sheet} aria-labelledby="course-engagement">
+              <div className="border-b border-ms-line px-5 py-4">
+                <h2 id="course-engagement" className="text-[21px] font-semibold text-ms-ink">
+                  Course engagement
+                </h2>
+                <p className="mt-1 text-[15px] text-ms-muted">Students and assignments in each published course.</p>
+              </div>
+              {analyticsData.courseEngagement.length > 0 ? (
+                <ul className="divide-y divide-ms-line">
+                  {analyticsData.courseEngagement.map((course, index) => (
+                    <li key={`${course.course}-${index}`} className="flex items-start justify-between gap-4 px-5 py-3">
+                      <div className="min-w-0">
+                        <p className="text-[16px] font-medium text-ms-ink">{course.course}</p>
+                        <p className="text-[15px] text-ms-muted">
+                          {course.students} {course.students === 1 ? 'student' : 'students'}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-[15px] tabular-nums text-ms-ink">
+                        {course.assignments} {course.assignments === 1 ? 'assignment' : 'assignments'}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-5 py-8 text-[16px] text-ms-muted">No published courses to compare.</p>
+              )}
+            </section>
+          </div>
+
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            <section className={ms.sheet} aria-labelledby="system-usage">
+              <div className="border-b border-ms-line px-5 py-4">
+                <h2 id="system-usage" className="text-[21px] font-semibold text-ms-ink">
+                  System usage
+                </h2>
+                <p className="mt-1 text-[15px] text-ms-muted">People who signed in or joined, by day.</p>
+              </div>
+              {analyticsData.systemUsage.length > 0 ? (
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="border-b border-ms-line text-[15px] text-ms-muted">
+                      <th className="px-5 py-3 font-medium">Date</th>
+                      <th className="px-5 py-3 text-right font-medium">Active users</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {analyticsData.systemUsage.map((usage) => (
+                      <tr key={usage.date} className="border-b border-ms-line last:border-b-0">
+                        <td className="px-5 py-3 text-[16px] text-ms-ink">
+                          {new Date(`${usage.date}T00:00:00`).toLocaleDateString()}
+                        </td>
+                        <td className="px-5 py-3 text-right text-[16px] tabular-nums text-ms-ink">{usage.activeUsers}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="px-5 py-8 text-[16px] text-ms-muted">No daily usage yet.</p>
+              )}
+            </section>
+
+            <section className={ms.sheet} aria-labelledby="top-courses">
+              <div className="border-b border-ms-line px-5 py-4">
+                <h2 id="top-courses" className="text-[21px] font-semibold text-ms-ink">
+                  Top courses
+                </h2>
+                <p className="mt-1 text-[15px] text-ms-muted">Published courses with the most students.</p>
+              </div>
+              {analyticsData.topCourses.length > 0 ? (
+                <ul className="divide-y divide-ms-line">
+                  {analyticsData.topCourses.map((course, index) => (
+                    <li key={`${course.name}-${index}`} className="flex items-baseline justify-between gap-4 px-5 py-3">
+                      <p className="min-w-0 text-[16px] font-medium text-ms-ink">{course.name}</p>
+                      <p className="shrink-0 text-[15px] tabular-nums text-ms-ink">
+                        {course.enrollment} enrolled
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-5 py-8 text-[16px] text-ms-muted">No published courses yet.</p>
+              )}
+            </section>
+          </div>
+
+          <section className={`${ms.sheet} mt-6`} aria-labelledby="recent-activity">
+            <div className="border-b border-ms-line px-5 py-4">
+              <h2 id="recent-activity" className="text-[21px] font-semibold text-ms-ink">
+                Recent activity
+              </h2>
+            </div>
+            {analyticsData.recentActivity.length > 0 ? (
+              <ul className="divide-y divide-ms-line">
+                {analyticsData.recentActivity.map((activity, index) => (
+                  <li key={`${activity.type}-${index}`} className="px-5 py-3">
+                    <p className="text-[16px] text-ms-ink">{activity.description}</p>
+                    <p className="text-[15px] text-ms-muted">{activity.timestamp}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-5 py-8 text-[16px] text-ms-muted">No recent activity.</p>
+            )}
+          </section>
         </div>
       </div>
-    </div>
     </MobileAppShell>
   );
-} 
+}

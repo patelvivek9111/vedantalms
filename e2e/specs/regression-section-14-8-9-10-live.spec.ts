@@ -286,7 +286,7 @@ test.describe.serial('§14.10 Catalog & transcript', () => {
     await loginViaForm(page, student.email, student.password);
     await page.goto('/catalog');
     await page.locator('#catalog-search').fill('DEMO-MATH');
-    await expect(page.getByText(/mathematics|grade 8|DEMO-MATH/i).first()).toBeVisible({
+    await expect(page.getByRole('list', { name: 'Courses' }).getByText(/mathematics|grade 8|DEMO-MATH/i).first()).toBeVisible({
       timeout: 15_000,
     });
   });

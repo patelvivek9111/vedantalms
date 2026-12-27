@@ -3,6 +3,10 @@ import { useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
 import { Calendar, Clock, ExternalLink, Link, Plus, Save, Unlink, X } from 'lucide-react';
+import '../../styles/msTheme.css';
+
+const MEETING_FIELD =
+  'w-full rounded-md border border-ms-line bg-ms-page p-2.5 text-[16px] text-ms-ink outline-none placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent';
 
 interface GroupMeeting {
   _id: string;
@@ -274,20 +278,20 @@ const GroupMeetings: React.FC = () => {
         {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
 
         {showForm && canManage ? (
-          <form onSubmit={submitForm} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 space-y-3">
-            <input className="w-full border rounded p-2 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700" placeholder="Meeting title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} required />
-            <textarea className="w-full border rounded p-2 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700" placeholder="Description (optional)" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={3} />
+          <form onSubmit={submitForm} className="ms-theme ms-app space-y-3 rounded-lg border border-ms-line bg-ms-page p-4 text-ms-ink">
+            <input className={MEETING_FIELD} placeholder="Meeting title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} required />
+            <textarea className={MEETING_FIELD} placeholder="Description (optional)" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={3} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input type="datetime-local" className="w-full border rounded p-2 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700" value={form.startTime} onChange={(e) => setForm((f) => ({ ...f, startTime: e.target.value }))} required />
-              <input type="number" min={1} max={1440} className="w-full border rounded p-2 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700" value={form.durationMinutes} onChange={(e) => setForm((f) => ({ ...f, durationMinutes: Number(e.target.value) }))} required />
+              <input type="datetime-local" className={MEETING_FIELD} value={form.startTime} onChange={(e) => setForm((f) => ({ ...f, startTime: e.target.value }))} required />
+              <input type="number" min={1} max={1440} className={MEETING_FIELD} value={form.durationMinutes} onChange={(e) => setForm((f) => ({ ...f, durationMinutes: Number(e.target.value) }))} required />
             </div>
-            <input type="url" className="w-full border rounded p-2 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700" placeholder="Zoho join URL" value={form.joinUrl} onChange={(e) => setForm((f) => ({ ...f, joinUrl: e.target.value }))} required />
-            <input type="url" className="w-full border rounded p-2 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700" placeholder="Recording URL (optional)" value={form.recordingUrl} onChange={(e) => setForm((f) => ({ ...f, recordingUrl: e.target.value }))} />
+            <input type="url" className={MEETING_FIELD} placeholder="Zoho join URL" value={form.joinUrl} onChange={(e) => setForm((f) => ({ ...f, joinUrl: e.target.value }))} required />
+            <input type="url" className={MEETING_FIELD} placeholder="Recording URL (optional)" value={form.recordingUrl} onChange={(e) => setForm((f) => ({ ...f, recordingUrl: e.target.value }))} />
             <div className="flex items-center gap-2">
-              <button disabled={submitting} className="px-3 py-2 rounded bg-blue-600 text-white text-sm inline-flex items-center gap-1">
+              <button disabled={submitting} className="inline-flex items-center gap-1 rounded-md bg-ms-accent px-3 py-2 text-[16px] font-semibold text-ms-on-accent hover:bg-ms-accent-hover disabled:opacity-70">
                 <Save className="h-4 w-4" /> {submitting ? 'Saving...' : editingId ? 'Update Meeting' : 'Create Meeting'}
               </button>
-              <button type="button" onClick={resetForm} className="px-3 py-2 rounded bg-gray-100 dark:bg-gray-700 text-sm inline-flex items-center gap-1">
+              <button type="button" onClick={resetForm} className="inline-flex items-center gap-1 rounded-md border border-ms-line px-3 py-2 text-[16px] font-medium text-ms-ink hover:bg-ms-sunk">
                 <X className="h-4 w-4" /> Cancel
               </button>
             </div>

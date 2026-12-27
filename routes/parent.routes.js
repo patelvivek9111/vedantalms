@@ -21,6 +21,8 @@ router.post('/fees/verify', fees.parentVerify);
 const exams = require('../controllers/sisExams.controller');
 router.get('/children/:studentId/report-card', exams.parentReportCard);
 router.get('/children/:studentId/conduct', welfare.parentConduct);
+router.post('/children/:studentId/conduct/:incidentId/acknowledge', welfare.parentAcknowledge);
+router.get('/children/:studentId/conduct/:incidentId/files/:fileId', welfare.parentIncidentFile);
 router.get('/children/:studentId/transport', transport.parentTransport);
 router.get('/children/:studentId/campus', campus.parentCampus);
 router.post('/children/:studentId/out-pass', campus.parentLeave);

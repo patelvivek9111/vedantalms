@@ -7,6 +7,7 @@ import { ModuleProvider } from '../../contexts/ModuleContext';
 import { getGroupSetAnnouncements } from '../../services/announcementService';
 import AnnouncementList from '../announcements/AnnouncementList';
 import { FileText } from 'lucide-react';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 // Detect mobile device
 const useMobileDevice = () => {
@@ -32,6 +33,7 @@ interface GroupPagesProps {
 
 const GroupPages: React.FC<GroupPagesProps> = ({ groupSetId, groupId, isInstructor }) => {
   const navigate = useNavigate();
+  const isPhone = usePhoneDevice();
   const [pages, setPages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -116,7 +118,7 @@ const GroupPages: React.FC<GroupPagesProps> = ({ groupSetId, groupId, isInstruct
               </p>
             )}
         </div>
-        {isInstructor && (
+        {isInstructor && !isPhone && (
           <button
             onClick={() => setShowCreate(true)}
               className={`${isMobileDevice ? 'w-full px-4 py-2.5 text-sm' : 'w-full sm:w-auto px-4 py-2 text-sm sm:text-base'} bg-gradient-to-r from-blue-600 to-blue-500 dark:from-blue-500 dark:to-blue-600 text-white rounded-lg hover:from-blue-700 hover:to-blue-600 dark:hover:from-blue-600 dark:hover:to-blue-700 transition-all flex items-center justify-center gap-2 font-semibold shadow-md hover:shadow-lg active:scale-95 touch-manipulation`}

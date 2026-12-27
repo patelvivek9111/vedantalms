@@ -113,10 +113,10 @@ export function CollegeMarkSheet({ examId, courseCode }: { examId: string; cours
                     <td className="py-1.5 text-slate-500">{x.student.admissionNumber}</td>
                     <td className="font-medium">{n}</td>
                     <td>
-                      <input aria-label={`Internal for ${n}`} inputMode="decimal" className="w-16 rounded border border-slate-300 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={r.internal} disabled={!sheet.editable || r.absent} onChange={(e) => set(x.student._id, { internal: e.target.value })} />
+                      <input aria-label={`Internal for ${n}`} inputMode="decimal" className="min-h-[44px] w-20 rounded-md border border-slate-300 px-3 py-2 text-[16px] dark:border-slate-600 dark:bg-slate-900" value={r.internal} disabled={!sheet.editable || r.absent} onChange={(e) => set(x.student._id, { internal: e.target.value })} />
                     </td>
                     <td>
-                      <input aria-label={`External for ${n}`} inputMode="decimal" className="w-16 rounded border border-slate-300 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={r.external} disabled={!sheet.editable || r.absent} onChange={(e) => set(x.student._id, { external: e.target.value })} />
+                      <input aria-label={`External for ${n}`} inputMode="decimal" className="min-h-[44px] w-20 rounded-md border border-slate-300 px-3 py-2 text-[16px] dark:border-slate-600 dark:bg-slate-900" value={r.external} disabled={!sheet.editable || r.absent} onChange={(e) => set(x.student._id, { external: e.target.value })} />
                     </td>
                     <td>
                       <input type="checkbox" aria-label={`Absent: ${n}`} checked={r.absent} disabled={!sheet.editable} onChange={(e) => set(x.student._id, { absent: e.target.checked })} />

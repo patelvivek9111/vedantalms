@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import AssignmentList from '../assignments/AssignmentList';
 import { SectionDividerHeading } from '../common/SectionDividerHeading';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 export interface AssignmentsSectionProps {
   modules: any[];
@@ -31,6 +32,7 @@ const AssignmentsSection: React.FC<AssignmentsSectionProps> = ({
   onGradingPeriodsChanged,
 }) => {
   const navigate = useNavigate();
+  const isPhone = usePhoneDevice();
 
   // Gather all assignments from all modules
   const allAssignments = modules.flatMap((module: any) => module.assignments || []);
@@ -80,7 +82,7 @@ const AssignmentsSection: React.FC<AssignmentsSectionProps> = ({
 
   return (
     <div className="space-y-4">
-      {(isInstructor || isAdmin) && (
+      {(isInstructor || isAdmin) && !isPhone && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-gray-500 dark:text-gray-400">Create and manage assignments and discussions for this course</p>
           {modules.length > 0 ? (

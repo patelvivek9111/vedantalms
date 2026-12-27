@@ -112,3 +112,41 @@ describe('RichTextEditor', () => {
   });
 });
 
+describe('RichTextEditor visual fallback', () => {
+  const mockOnChange = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('VITE_TINYMCE_API_KEY', '');
+    window.localStorage.removeItem('lms:e2e:plain-editor');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    window.localStorage.removeItem('lms:e2e:plain-editor');
+  });
+
+  it('shows formatted writing instead of HTML tags', () => {
+    const { getByRole, queryByText } = render(
+      <RichTextEditor
+        content="<p>You have worked with <strong>whole numbers</strong>.</p>"
+        onChange={mockOnChange}
+      />
+    );
+
+    const editor = getByRole('textbox', { name: 'Discussion rich text editor' });
+    expect(editor).toHaveTextContent('You have worked with whole numbers.');
+    expect(queryByText(/<p>/)).not.toBeInTheDocument();
+    expect(editor.querySelector('strong')).toHaveTextContent('whole numbers');
+  });
+
+  it('keeps the plain textarea when the test flag is set', () => {
+    window.localStorage.setItem('lms:e2e:plain-editor', '1');
+    const { getByRole } = render(
+      <RichTextEditor content="<p>Saved page</p>" onChange={mockOnChange} />
+    );
+
+    expect(getByRole('textbox', { name: 'Discussion rich text editor' })).toHaveValue('<p>Saved page</p>');
+  });
+});
+

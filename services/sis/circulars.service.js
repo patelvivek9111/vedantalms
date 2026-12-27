@@ -214,7 +214,7 @@ async function deliverOne(tenantId, circular, d, schoolName) {
           title: circular.title,
           message: circular.body.slice(0, 280),
           priority: circular.category === 'urgent' ? 'high' : 'medium',
-          link: d.group === 'parents' ? '/parent' : '/notices',
+          link: d.group === 'parents' ? '/parent' : `/inbox?folder=notices&n=${circular._id}`,
           metadata: { kind: 'sis_circular', circularId: String(circular._id) },
           dedupeKey: `sis-circular:${circular._id}:${d.userId}`,
         });

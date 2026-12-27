@@ -91,7 +91,7 @@ router.get('/available/browse', protect, async (req, res) => {
       )
     )
       .populate('instructor', 'firstName lastName')
-      .select('title description instructor catalog published students enrollmentRequests waitlist operationalStatus')
+      .select('title description instructor catalog published students enrollmentRequests waitlist operationalStatus defaultColor')
       .lean();
 
     const userId = req.user?._id || req.user?.id;

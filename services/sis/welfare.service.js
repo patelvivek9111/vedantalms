@@ -5,8 +5,11 @@
  *
  * Who sees what:
  * - Incidents: any teacher reports; a teacher sees what they reported and incidents about
- *   students in classes they teach; the Office and the school admin see and decide all.
- *   Only the school admin can suspend. Parents see an incident only once it is shared.
+ *   students in classes they teach. Every report goes straight to the parents, who acknowledge
+ *   it, which closes it. The Office and the school admin get serious concerns only (and what
+ *   they reported themselves): those also need an action from them. Only the admin can suspend.
+ *   If a parent never answers, the admin can close a serious concern by giving a reason.
+ *   A minor or major concern with no parent login to wait for is closed by whoever reported it.
  * - Counselling notes: only counsellors named by the school admin read the text. The admin
  *   sees that notes exist and reads the text only when shared or marked safeguarding.
  *   Every read of note text is audited.
@@ -26,6 +29,7 @@ const GuardianLink = require('../../models/sis/guardianLink.model');
 const SchoolProfile = require('../../models/sis/schoolProfile.model');
 const User = require('../../models/user.model');
 const LoginActivity = require('../../models/loginActivity.model');
+const FileAsset = require('../../models/fileAsset.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
 
@@ -251,21 +255,71 @@ const INCIDENT_EDIT = ['category', 'severity', 'place', 'description', 'date'];
 const INCIDENT_DECIDE = ['action', 'actionNote', 'suspensionDays', 'status', 'shareWithParent'];
 
 async function incidentScope(ctx, tenantId) {
-  if (isOffice(ctx)) return {};
+  if (isOffice(ctx)) return { $or: [{ kind: 'concern', severity: 'serious' }, { reportedBy: oid(ctx.actorId) }] };
   if (role(ctx) !== 'teacher') throw httpError(403, 'Not allowed');
   const { studentIds } = await myClassStudents(ctx, tenantId);
   return { $or: [{ reportedBy: oid(ctx.actorId) }, { studentIds: { $in: studentIds } }] };
 }
 
-async function withNames(tenantId, incidents) {
+/** Students with a parent who has finished setting up a login and gets school messages. */
+async function studentsWithParentLogin(tenantId, studentIds) {
+  const links = await GuardianLink.find({ rootAccountId: tenantId, studentId: { $in: studentIds }, receivesCommunication: { $ne: false }, canViewRecords: { $ne: false } })
+    .select('studentId guardianId')
+    .lean();
+  const guardians = await Guardian.find({ rootAccountId: tenantId, _id: { $in: links.map((l) => l.guardianId) }, userId: { $ne: null } }).select('userId').lean();
+  const ready = await User.find({ _id: { $in: guardians.map((g) => g.userId) }, pendingPasswordSetup: { $ne: true } })
+    .select('_id')
+    .setOptions({ skipTenantScope: true })
+    .lean();
+  const readyUsers = new Set(ids(ready.map((x) => x._id)));
+  const readyGuardians = new Set(ids(guardians.filter((g) => readyUsers.has(String(g.userId))).map((g) => g._id)));
+  return new Set(ids(links.filter((l) => readyGuardians.has(String(l.guardianId))).map((l) => l.studentId)));
+}
+
+/** Per student: has a parent acknowledged, are we waiting for one, or is there no login to wait for? */
+function parentStates(incident, withLogin) {
+  if (!incident.shareWithParent) return [];
+  return incident.studentIds.map((id) => {
+    const ack = (incident.acknowledgements || []).find((a) => String(a.studentId) === String(id));
+    if (ack) return { studentId: id, state: 'acknowledged', at: ack.at };
+    return { studentId: id, state: withLogin.has(String(id)) ? 'waiting' : 'no_account', at: null };
+  });
+}
+
+/** Close an incident once every student's parent has acknowledged it and nothing is left for the Office. */
+async function closeIfSettled(tenantId, incidentId, resolvedBy = null) {
+  const inc = await Incident.findOne({ rootAccountId: tenantId, _id: incidentId }).lean();
+  if (!inc || inc.status !== 'open' || !inc.shareWithParent) return;
+  const acknowledged = new Set((inc.acknowledgements || []).map((a) => String(a.studentId)));
+  if (!inc.studentIds.every((id) => acknowledged.has(String(id)))) return;
+  if (inc.kind === 'concern' && inc.severity === 'serious' && inc.action === 'none') return;
+  await Incident.updateOne({ rootAccountId: tenantId, _id: inc._id, status: 'open' }, { $set: { status: 'resolved', resolvedBy, resolvedAt: new Date() } });
+}
+
+/** What the person who made the report may still do with it, without asking the Office. */
+function reporterCan(ctx, incident, withLogin) {
+  const mine = String(incident.reportedBy) === String(ctx.actorId);
+  const waiting = parentStates(incident, withLogin).some((p) => p.state === 'waiting');
+  return {
+    canShare: mine && !incident.shareWithParent,
+    canClose: mine && incident.shareWithParent && incident.status === 'open' && incident.kind === 'concern' && !isSerious(incident) && !waiting,
+  };
+}
+
+const isSerious = (i) => i.kind === 'concern' && i.severity === 'serious';
+
+async function withNames(ctx, tenantId, incidents) {
+  const withLogin = await studentsWithParentLogin(tenantId, incidents.flatMap((i) => i.studentIds));
   const sMap = await studentsIn(tenantId, incidents.flatMap((i) => i.studentIds));
   const users = await User.find({ _id: { $in: incidents.flatMap((i) => [i.reportedBy, i.resolvedBy].filter(Boolean)) } })
     .select('firstName lastName')
     .setOptions({ skipTenantScope: true })
     .lean();
   const uMap = new Map(users.map((u) => [String(u._id), name(u)]));
-  return incidents.map((i) => ({
+  return incidents.map(({ acknowledgements, ...i }) => ({
     ...i,
+    parents: parentStates({ ...i, acknowledgements }, withLogin),
+    ...reporterCan(ctx, { ...i, acknowledgements }, withLogin),
     students: i.studentIds.map((id) => sMap.get(String(id))).filter(Boolean),
     reportedByName: uMap.get(String(i.reportedBy)) || '',
     resolvedByName: i.resolvedBy ? uMap.get(String(i.resolvedBy)) || '' : '',
@@ -282,33 +336,99 @@ async function listIncidents(ctx, { studentId, status, kind, from, to, limit } =
   const t = parseDate(to, 'to date');
   if (f || t) filter.date = { ...(f ? { $gte: f } : {}), ...(t ? { $lte: new Date(t.getTime() + DAY - 1) } : {}) };
   const rows = await Incident.find(filter).sort({ date: -1, _id: -1 }).limit(Math.min(Number(limit) || 200, 500)).lean();
-  return withNames(tenantId, rows);
+  return withNames(ctx, tenantId, rows);
 }
 
-async function createIncident(ctx, body = {}) {
+const ATTACHMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+const ATTACHMENT_MAX_COUNT = 5;
+const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+function checkAttachments(files) {
+  if (files.length > ATTACHMENT_MAX_COUNT) throw httpError(400, `Attach at most ${ATTACHMENT_MAX_COUNT} files`);
+  for (const f of files) {
+    if (!ATTACHMENT_TYPES.includes(String(f.mimetype || '').toLowerCase())) throw httpError(400, 'Attach photos (JPG or PNG), PDF or Word files');
+    if ((f.size || f.buffer?.length || 0) > ATTACHMENT_MAX_BYTES) throw httpError(400, 'Each file can be at most 10 MB');
+  }
+}
+
+/** Private to the uploader in the general file store; everyone else goes through incidentFile below. */
+async function storeAttachments(ctx, files) {
+  const { createFileAsset } = require('../fileAsset.service');
+  const stored = [];
+  try {
+    for (const file of files) {
+      stored.push(await createFileAsset({ file, uploadedBy: ctx.user, category: 'system', visibility: 'private', accessScope: { ownerOnly: true }, skipLifecycleCheck: true, metadata: { ip: ctx.ip, requestId: ctx.requestId, purpose: 'sis.incident' } }));
+    }
+  } catch (err) {
+    await removeAttachments(ctx, stored);
+    throw err;
+  }
+  return stored;
+}
+
+async function removeAttachments(ctx, assets) {
+  const { deleteFileAsset } = require('../fileAsset.service');
+  for (const a of assets) await deleteFileAsset(String(a._id), ctx.user, { ip: ctx.ip, requestId: ctx.requestId }).catch((err) => console.error('Welfare file clean-up failed:', err.message));
+}
+
+async function attachmentAsset(ctx, tenantId, incident, fileId) {
+  const wanted = String(oid(fileId, 'file'));
+  if (!incident || !(incident.attachments || []).some((a) => String(a.fileAssetId) === wanted)) throw httpError(404, 'File not found');
+  const asset = await FileAsset.findOne({ _id: wanted, rootAccountId: tenantId, isDeleted: { $ne: true } }).lean();
+  if (!asset) throw httpError(404, 'File not found');
+  await audit(ctx, tenantId, 'sis.incident', incident._id, 'sis.incidents.file_viewed', { fileAssetId: wanted });
+  return asset;
+}
+
+/** A file on a report, for staff who may see that report. */
+async function incidentFile(ctx, id, fileId) {
+  const tenantId = tenantOf(ctx);
+  const inc = await Incident.findOne({ rootAccountId: tenantId, _id: oid(id, 'incident'), ...(await incidentScope(ctx, tenantId)) }).lean();
+  return attachmentAsset(ctx, tenantId, inc, fileId);
+}
+
+/** A file on a report about the parent's own child. */
+async function parentIncidentFile(ctx, studentId, incidentId, fileId) {
+  const { myChild } = require('./parentApp.service');
+  const { tenantId, student } = await myChild(ctx, studentId);
+  const inc = await Incident.findOne({ rootAccountId: tenantId, _id: oid(incidentId, 'incident'), studentIds: student._id, shareWithParent: true }).lean();
+  return attachmentAsset(ctx, tenantId, inc, fileId);
+}
+
+async function createIncident(ctx, body = {}, files = []) {
   if (!isStaff(ctx)) throw httpError(403, 'Not allowed');
   const tenantId = tenantOf(ctx);
   const studentIds = [...new Set((Array.isArray(body.studentIds) ? body.studentIds : []).map(String))].map((x) => oid(x, 'student'));
   if (!studentIds.length) throw httpError(400, 'Choose at least one student');
+  checkAttachments(files);
   const found = await StudentRecord.countDocuments({ rootAccountId: tenantId, _id: { $in: studentIds } });
   if (found !== studentIds.length) throw httpError(404, 'Student not found');
   const doc = { rootAccountId: tenantId, accountId: tenantId, kind: body.kind === 'merit' ? 'merit' : 'concern', studentIds, reportedBy: ctx.actorId, date: parseDate(body.date, 'date') || new Date() };
   for (const k of INCIDENT_EDIT) if (body[k] !== undefined && k !== 'date') doc[k] = body[k];
   if (isOffice(ctx)) for (const k of INCIDENT_DECIDE) if (body[k] !== undefined) doc[k] = body[k];
+  doc.shareWithParent = true;
   if (doc.kind === 'merit') {
     doc.severity = 'minor';
     doc.action = 'none';
   }
   if ((doc.action === 'suspension' || doc.suspensionDays > 0) && !isAdmin(ctx)) throw httpError(403, 'Only the school admin can suspend a student', 'ADMIN_ONLY');
+  if (doc.status === 'resolved' && doc.kind === 'concern' && doc.severity === 'serious') throw httpError(409, 'A serious concern cannot be reported as already closed', 'SERIOUS_OPEN');
   if (doc.status === 'resolved') Object.assign(doc, { resolvedBy: ctx.actorId, resolvedAt: new Date() });
-  const created = await Incident.create(doc);
-  await audit(ctx, tenantId, 'sis.incident', created._id, `sis.incidents.${created.kind}_reported`, { students: ids(studentIds), category: created.category, severity: created.severity }, created.severity === 'serious' ? 'warning' : 'info');
-  if (created.shareWithParent) await shareIncident(tenantId, created);
+  // Checked before any file is stored, so a rejected report leaves nothing behind.
+  await new Incident(doc).validate();
+  const assets = await storeAttachments(ctx, files);
+  doc.attachments = assets.map((a) => ({ fileAssetId: a._id, name: a.originalName.slice(0, 255), size: a.size, mimeType: a.mimeType }));
+  const created = await Incident.create(doc).catch(async (err) => {
+    await removeAttachments(ctx, assets);
+    throw err;
+  });
+  await audit(ctx, tenantId, 'sis.incident', created._id, `sis.incidents.${created.kind}_reported`, { students: ids(studentIds), category: created.category, severity: created.severity, files: assets.length }, created.severity === 'serious' ? 'warning' : 'info');
+  await shareIncident(tenantId, created);
   if (created.kind === 'concern' && created.severity === 'serious') {
     const admins = await User.find({ rootAccountId: tenantId, role: 'admin' }).select('_id').setOptions({ skipTenantScope: true }).lean();
     await notifyUsers(admins.map((a) => a._id).filter((a) => String(a) !== String(ctx.actorId)), { title: 'Serious incident reported', message: `A serious ${created.category.replace(/_/g, ' ')} incident needs your attention.`, link: '/registrar/welfare' });
   }
-  return (await withNames(tenantId, [created.toObject()]))[0];
+  return (await withNames(ctx, tenantId, [created.toObject()]))[0];
 }
 
 async function shareIncident(tenantId, incident) {
@@ -316,7 +436,7 @@ async function shareIncident(tenantId, incident) {
   const merit = incident.kind === 'merit';
   await notifyGuardians(tenantId, incident.studentIds, {
     title: merit ? 'Well done!' : 'A note from school',
-    message: merit ? `Your child was recognised for ${incident.category.replace(/_/g, ' ')}.` : 'The school has shared a conduct note about your child. Please open the app to read it.',
+    message: merit ? `Your child was recognised for ${incident.category.replace(/_/g, ' ')}. Please open the app to read and acknowledge it.` : 'The school has shared a conduct note about your child. Please open the app to read and acknowledge it.',
     link: '/parent',
   });
   await Incident.updateOne({ _id: incident._id, rootAccountId: tenantId }, { $set: { parentNotifiedAt: new Date() } });
@@ -328,8 +448,12 @@ async function updateIncident(ctx, id, body = {}) {
   if (!inc) throw httpError(404, 'Incident not found');
   const before = inc.toObject();
   const mine = String(inc.reportedBy) === String(ctx.actorId);
-  const decides = INCIDENT_DECIDE.some((k) => body[k] !== undefined);
-  if (decides && !isOffice(ctx)) throw httpError(403, 'Only the Office or the school admin decides the action', 'OFFICE_ONLY');
+  if (body.shareWithParent === false) throw httpError(400, 'Reports always go to parents', 'ALWAYS_SHARED');
+  const decides = INCIDENT_DECIDE.filter((k) => body[k] !== undefined);
+  const sends = decides.length === 1 && decides[0] === 'shareWithParent';
+  const closes = body.status === 'resolved' && before.status !== 'resolved';
+  const reporterCloses = closes && decides.length === 1 && !isSerious(before);
+  if (decides.length && !isOffice(ctx) && !(mine && (sends || reporterCloses))) throw httpError(403, 'Only the Office or the school admin decides the action', 'OFFICE_ONLY');
   const edits = INCIDENT_EDIT.some((k) => body[k] !== undefined);
   if (edits && !(isOffice(ctx) || (mine && inc.status === 'open'))) throw httpError(403, 'Only the reporter can edit an open incident', 'NOT_YOURS');
   for (const k of INCIDENT_EDIT) if (body[k] !== undefined) inc[k] = k === 'date' ? parseDate(body[k], 'date') : body[k];
@@ -337,12 +461,22 @@ async function updateIncident(ctx, id, body = {}) {
   if ((inc.action === 'suspension' || inc.suspensionDays > 0) && (before.action !== inc.action || before.suspensionDays !== inc.suspensionDays) && !isAdmin(ctx)) {
     throw httpError(403, 'Only the school admin can suspend a student', 'ADMIN_ONLY');
   }
+  if (closes) {
+    if (isSerious(inc) && inc.action === 'none') throw httpError(409, 'Choose an action before closing a serious concern', 'ACTION_REQUIRED');
+    const waiting = parentStates(before, await studentsWithParentLogin(tenantId, before.studentIds)).some((p) => p.state === 'waiting');
+    const reason = typeof body.closeReason === 'string' ? body.closeReason.trim() : '';
+    if (waiting && !(isAdmin(ctx) && isSerious(before) && isSerious(inc) && reason)) throw httpError(409, 'A parent still has to acknowledge this report', 'PARENT_PENDING');
+    if (waiting) inc.closeReason = reason;
+    if (!isSerious(inc) && !before.shareWithParent) throw httpError(409, 'Send this report to the parents first', 'NOT_SHARED');
+  }
   if (inc.status === 'resolved' && before.status !== 'resolved') Object.assign(inc, { resolvedBy: ctx.actorId, resolvedAt: new Date() });
-  if (inc.status === 'open' && before.status === 'resolved') Object.assign(inc, { resolvedBy: null, resolvedAt: null });
+  if (inc.status === 'open' && before.status === 'resolved') Object.assign(inc, { resolvedBy: null, resolvedAt: null, closeReason: '' });
   await inc.save();
-  await audit(ctx, tenantId, 'sis.incident', inc._id, 'sis.incidents.updated', { from: { status: before.status, action: before.action, shared: before.shareWithParent }, to: { status: inc.status, action: inc.action, shared: inc.shareWithParent } });
+  await audit(ctx, tenantId, 'sis.incident', inc._id, 'sis.incidents.updated', { from: { status: before.status, action: before.action, shared: before.shareWithParent }, to: { status: inc.status, action: inc.action, shared: inc.shareWithParent }, ...(closes && inc.closeReason ? { closedWithoutParent: inc.closeReason } : {}) });
   if (inc.shareWithParent && !before.shareWithParent) await shareIncident(tenantId, inc);
-  return (await withNames(tenantId, [inc.toObject()]))[0];
+  // An action was the last thing a serious concern was waiting for. Not when someone is reopening it.
+  if (body.action !== undefined && body.status !== 'open') await closeIfSettled(tenantId, inc._id, ctx.actorId);
+  return (await withNames(ctx, tenantId, [await Incident.findOne({ rootAccountId: tenantId, _id: inc._id }).lean()]))[0];
 }
 
 /** Counts for one student: merits and concerns this year, open items. */
@@ -356,7 +490,7 @@ async function conductSummary(ctx, studentId) {
     concerns: rows.filter((r) => r.kind === 'concern').length,
     open: rows.filter((r) => r.status === 'open').length,
     serious: rows.filter((r) => r.kind === 'concern' && r.severity === 'serious').length,
-    incidents: await withNames(tenantId, rows),
+    incidents: await withNames(ctx, tenantId, rows),
   };
 }
 
@@ -559,9 +693,23 @@ async function parentConduct(ctx, studentId) {
   const incidents = await Incident.find({ rootAccountId: tenantId, studentIds: student._id, shareWithParent: true }).sort({ date: -1 }).limit(100).lean();
   const visits = await HealthVisit.find({ rootAccountId: tenantId, studentId: student._id }).sort({ at: -1 }).limit(50).lean();
   return {
-    incidents: incidents.map((i) => ({ _id: i._id, kind: i.kind, date: i.date, category: i.category, severity: i.severity, description: i.description, action: i.action, actionNote: i.actionNote, suspensionDays: i.suspensionDays, status: i.status })),
+    incidents: incidents.map((i) => ({ _id: i._id, acknowledgedAt: (i.acknowledgements || []).find((a) => String(a.studentId) === String(student._id))?.at || null, kind: i.kind, date: i.date, category: i.category, severity: i.severity, description: i.description, attachments: i.attachments || [], action: i.action, actionNote: i.actionNote, suspensionDays: i.suspensionDays, status: i.status })),
     visits: visits.map((v) => ({ _id: v._id, at: v.at, complaint: v.complaint, treatment: v.treatment, medicineGiven: v.medicineGiven, outcome: v.outcome, temperatureC: v.temperatureC })),
   };
+}
+
+/** A parent confirms they have read a report about their child. The first parent's answer counts. */
+async function parentAcknowledge(ctx, studentId, incidentId) {
+  const { myChild } = require('./parentApp.service');
+  const { tenantId, student, guardian } = await myChild(ctx, studentId);
+  const mine = { rootAccountId: tenantId, _id: oid(incidentId, 'incident'), studentIds: student._id, shareWithParent: true };
+  if (!(await Incident.exists(mine))) throw httpError(404, 'Report not found');
+  const at = new Date();
+  const saved = await Incident.updateOne({ ...mine, 'acknowledgements.studentId': { $ne: student._id } }, { $push: { acknowledgements: { studentId: student._id, guardianId: guardian._id, at } } });
+  if (saved.modifiedCount) await audit(ctx, tenantId, 'sis.incident', mine._id, 'sis.incidents.parent_acknowledged', { studentId: String(student._id), guardianId: String(guardian._id) });
+  await closeIfSettled(tenantId, mine._id);
+  const inc = await Incident.findOne(mine).lean();
+  return { _id: inc._id, status: inc.status, acknowledgedAt: inc.acknowledgements.find((a) => String(a.studentId) === String(student._id))?.at || at };
 }
 
 // ——— Early warning ———
@@ -684,7 +832,7 @@ async function earlyWarning(ctx, { classGroupId, days } = {}) {
     attendanceStats(tenantId, classes.map((c) => c._id), since),
     failingSubjects(tenantId, sids),
     lmsStats(tenantId, students, since),
-    Incident.find({ rootAccountId: tenantId, kind: 'concern', studentIds: { $in: sids }, date: { $gte: since } }).select('studentIds severity').lean(),
+    Incident.find({ rootAccountId: tenantId, kind: 'concern', studentIds: { $in: sids }, date: { $gte: since }, ...(isOffice(ctx) ? { severity: 'serious' } : {}) }).select('studentIds severity').lean(),
   ]);
   const conduct = new Map();
   for (const i of concerns) {
@@ -710,7 +858,7 @@ async function earlyWarning(ctx, { classGroupId, days } = {}) {
     if (l && l.missed >= THRESHOLDS.missedWork) flags.push({ code: 'missed_work', level: l.missed >= THRESHOLDS.missedWork * 2 ? 'high' : 'watch', text: `Missed ${l.missed} of ${l.due} online assignments` });
     if (l && s.userId && (l.daysSinceLogin === null || l.daysSinceLogin >= THRESHOLDS.noLoginDays)) flags.push({ code: 'no_login', level: 'watch', text: l.daysSinceLogin === null ? 'Has never signed in to the LMS' : `Not signed in for ${l.daysSinceLogin} days` });
     const c = conduct.get(k);
-    if (c && (c.count >= THRESHOLDS.concerns || c.serious)) flags.push({ code: 'conduct', level: c.serious ? 'high' : 'watch', text: `${c.count} conduct concern${c.count === 1 ? '' : 's'}${c.serious ? `, ${c.serious} serious` : ''}` });
+    if (c && (c.count >= THRESHOLDS.concerns || c.serious)) flags.push({ code: 'conduct', level: c.serious ? 'high' : 'watch', text: isOffice(ctx) ? `${c.serious} serious conduct concern${c.serious === 1 ? '' : 's'}` : `${c.count} conduct concern${c.count === 1 ? '' : 's'}${c.serious ? `, ${c.serious} serious` : ''}` });
     if (!flags.length) continue;
     const high = flags.filter((x) => x.level === 'high').length;
     const cls = classOf.get(`${s.classLevel}|${s.section}`);
@@ -737,6 +885,8 @@ module.exports = {
   saveWelfareStaff,
   listIncidents,
   createIncident,
+  incidentFile,
+  parentIncidentFile,
   updateIncident,
   conductSummary,
   listNotes,
@@ -747,6 +897,7 @@ module.exports = {
   healthCard,
   recordVisit,
   parentConduct,
+  parentAcknowledge,
   earlyWarning,
   THRESHOLDS,
 };

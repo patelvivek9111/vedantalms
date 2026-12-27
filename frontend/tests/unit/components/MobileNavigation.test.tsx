@@ -219,15 +219,13 @@ describe('MobileNavigation', () => {
 
     // Find all buttons and locate the one in the dropdown menu with active styling
     const allButtons = screen.getAllByRole('button');
-    // The dropdown menu button should have bg-blue-50 class and contain CS101
-    const courseButton = allButtons.find(btn => 
-      btn.classList.contains('bg-blue-50') && btn.textContent?.includes('CS101')
+    const courseButton = allButtons.find(btn =>
+      btn.classList.contains('bg-ms-sunk') && btn.textContent?.includes('CS101')
     );
-    
-    // Check if the course button in dropdown has active/selected styling
+
     expect(courseButton).toBeDefined();
     if (courseButton) {
-      expect(courseButton).toHaveClass('bg-blue-50');
+      expect(courseButton).toHaveClass('bg-ms-sunk');
     }
   });
 

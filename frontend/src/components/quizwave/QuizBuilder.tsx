@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Save } from 'lucide-react';
 import { quizwaveService, Quiz, QuizQuestion, CreateQuizData } from '../../services/quizwaveService';
+import '../../styles/msTheme.css';
+
+const QUIZ_FIELD =
+  'w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent';
 
 interface QuizBuilderProps {
   courseId: string;
@@ -182,17 +186,17 @@ const QuizBuilder: React.FC<QuizBuilderProps> = ({ courseId, quiz, onClose }) =>
   };
 
   return (
-    <div className="p-2 sm:p-4 lg:p-6 bg-gray-50 dark:bg-gray-900 min-h-screen overflow-x-hidden">
+    <div className="ms-theme ms-app min-h-screen overflow-x-hidden bg-ms-page p-2 text-ms-ink sm:p-4 lg:p-6">
       <div className="max-w-4xl mx-auto">
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-3 sm:p-4 lg:p-6 overflow-x-hidden">
+        <div className="overflow-x-hidden rounded-lg border border-ms-line bg-ms-page p-3 sm:p-4 lg:p-6">
           <div className="flex justify-between items-center mb-4 sm:mb-6">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
+            <h2 className="ms-display text-[28px] sm:text-[32px]">
               {quiz ? 'Edit Quiz' : 'Create New Quiz'}
             </h2>
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-[44px] min-w-[44px] flex-shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+              className="inline-flex min-h-[44px] min-w-[44px] flex-shrink-0 items-center justify-center rounded-md text-ms-muted transition-colors hover:bg-ms-sunk hover:text-ms-ink"
               aria-label="Close quiz builder"
             >
               <X className="h-5 w-5 sm:h-6 sm:w-6" />
@@ -201,52 +205,52 @@ const QuizBuilder: React.FC<QuizBuilderProps> = ({ courseId, quiz, onClose }) =>
 
           {/* Basic Info */}
           <div className="mb-4 sm:mb-6">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="mb-2 block text-[15px] font-medium text-ms-ink">
               Quiz Title *
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 sm:px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm sm:text-base"
+              className={QUIZ_FIELD}
               placeholder="Enter quiz title"
             />
           </div>
 
           <div className="mb-4 sm:mb-6">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="mb-2 block text-[15px] font-medium text-ms-ink">
               Description
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 sm:px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm sm:text-base"
+              className={QUIZ_FIELD}
               rows={3}
               placeholder="Enter quiz description (optional)"
             />
           </div>
 
           {/* Settings */}
-          <div className="mb-4 sm:mb-6 p-3 sm:p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-            <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">Settings</h3>
+          <div className="mb-4 border-t border-ms-line pt-4 sm:mb-6">
+            <h3 className="mb-3 text-[18px] font-semibold text-ms-ink">Settings</h3>
             <div className="space-y-2">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={settings.showLeaderboard}
                   onChange={(e) => setSettings({ ...settings, showLeaderboard: e.target.checked })}
-                  className="rounded"
+                  className="rounded border-ms-line text-ms-accent"
                 />
-                <span className="text-sm text-gray-700 dark:text-gray-300">Show leaderboard</span>
+                <span className="text-[16px] text-ms-ink">Show leaderboard</span>
               </label>
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={settings.showCorrectAnswer}
                   onChange={(e) => setSettings({ ...settings, showCorrectAnswer: e.target.checked })}
-                  className="rounded"
+                  className="rounded border-ms-line text-ms-accent"
                 />
-                <span className="text-sm text-gray-700 dark:text-gray-300">Show correct answer after each question</span>
+                <span className="text-[16px] text-ms-ink">Show correct answer after each question</span>
               </label>
             </div>
           </div>
@@ -254,20 +258,20 @@ const QuizBuilder: React.FC<QuizBuilderProps> = ({ courseId, quiz, onClose }) =>
           {/* Questions */}
           <div className="mb-4 sm:mb-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-2 mb-4">
-              <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <h3 className="text-[18px] font-semibold text-ms-ink">
                 Questions ({questions.length})
               </h3>
               <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                 <button
                   onClick={() => addQuestion('multiple-choice')}
-                  className="flex-1 sm:flex-none bg-blue-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 text-xs sm:text-sm"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-md border border-ms-line px-3 py-2 text-[16px] font-medium text-ms-ink transition-colors hover:bg-ms-sunk sm:flex-none sm:px-4"
                 >
                   <Plus className="w-3 h-3 sm:w-4 sm:h-4" />
                   Multiple Choice
                 </button>
                 <button
                   onClick={() => addQuestion('true-false')}
-                  className="flex-1 sm:flex-none bg-green-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2 text-xs sm:text-sm"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-md border border-ms-line px-3 py-2 text-[16px] font-medium text-ms-ink transition-colors hover:bg-ms-sunk sm:flex-none sm:px-4"
                 >
                   <Plus className="w-3 h-3 sm:w-4 sm:h-4" />
                   True/False
@@ -276,7 +280,7 @@ const QuizBuilder: React.FC<QuizBuilderProps> = ({ courseId, quiz, onClose }) =>
             </div>
 
             {questions.length === 0 ? (
-              <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+              <div className="py-8 text-center text-[16px] text-ms-muted">
                 No questions yet. Add your first question above.
               </div>
             ) : (
@@ -284,30 +288,30 @@ const QuizBuilder: React.FC<QuizBuilderProps> = ({ courseId, quiz, onClose }) =>
                 {questions.map((question, qIndex) => (
                   <div
                     key={qIndex}
-                    className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 sm:p-4 bg-gray-50 dark:bg-gray-700"
+                    className="border-t border-ms-line pt-4"
                   >
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
-                      <span className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <span className="text-[15px] font-medium text-ms-ink">
                         Question {qIndex + 1} ({question.questionType})
                       </span>
                       <div className="flex gap-2">
                         <button
                           onClick={() => moveQuestion(qIndex, 'up')}
                           disabled={qIndex === 0}
-                          className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
+                          className="text-ms-muted hover:text-ms-ink disabled:opacity-50"
                         >
                           <ArrowUp className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => moveQuestion(qIndex, 'down')}
                           disabled={qIndex === questions.length - 1}
-                          className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
+                          className="text-ms-muted hover:text-ms-ink disabled:opacity-50"
                         >
                           <ArrowDown className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => removeQuestion(qIndex)}
-                          className="text-red-500 hover:text-red-700"
+                          className="text-red-700 hover:text-red-800"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -318,12 +322,12 @@ const QuizBuilder: React.FC<QuizBuilderProps> = ({ courseId, quiz, onClose }) =>
                       type="text"
                       value={question.questionText}
                       onChange={(e) => updateQuestion(qIndex, { questionText: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 mb-3 text-sm sm:text-base"
+                      className={`${QUIZ_FIELD} mb-3`}
                       placeholder="Enter question text"
                     />
 
                     <div className="mb-3">
-                      <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
+                      <label className="mb-1 block text-[15px] text-ms-muted">
                         Time Limit (seconds)
                       </label>
                       <input
@@ -332,35 +336,35 @@ const QuizBuilder: React.FC<QuizBuilderProps> = ({ courseId, quiz, onClose }) =>
                         max="300"
                         value={question.timeLimit}
                         onChange={(e) => updateQuestion(qIndex, { timeLimit: parseInt(e.target.value) || 30 })}
-                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm sm:text-base"
+                        className={QUIZ_FIELD}
                       />
                     </div>
 
                     <div className="space-y-2 overflow-x-hidden">
-                      <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      <label className="mb-2 block text-[15px] font-medium text-ms-ink">
                         Options (click to mark correct answer)
                       </label>
                       {question.options.map((option, oIndex) => (
                         <div key={oIndex} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                           <button
                             onClick={() => setCorrectAnswer(qIndex, oIndex)}
-                            className={`flex-1 min-w-0 px-3 py-2 rounded-lg border-2 transition-colors ${
+                            className={`flex-1 min-w-0 rounded-md border px-3 py-2 transition-colors ${
                               option.isCorrect
-                                ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                                : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800'
+                                ? 'border-ms-accent bg-ms-sunk'
+                                : 'border-ms-line bg-ms-page'
                             }`}
                           >
                             <input
                               type="text"
                               value={option.text}
                               onChange={(e) => updateOption(qIndex, oIndex, e.target.value)}
-                              className="w-full bg-transparent text-gray-900 dark:text-gray-100 outline-none text-sm sm:text-base"
+                              className="w-full bg-transparent text-[16px] text-ms-ink outline-none"
                               placeholder={`Option ${oIndex + 1}`}
                               onClick={(e) => e.stopPropagation()}
                             />
                           </button>
                           {option.isCorrect && (
-                            <span className="text-green-600 dark:text-green-400 font-medium text-xs sm:text-sm flex-shrink-0 text-center sm:text-left">
+                            <span className="flex-shrink-0 text-center text-[15px] font-medium text-ms-accent sm:text-left">
                               ✓ Correct
                             </span>
                           )}
@@ -377,14 +381,14 @@ const QuizBuilder: React.FC<QuizBuilderProps> = ({ courseId, quiz, onClose }) =>
           <div className="flex flex-col sm:flex-row justify-end gap-2 sm:gap-3">
             <button
               onClick={onClose}
-              className="w-full sm:w-auto px-4 sm:px-6 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm sm:text-base"
+              className="w-full rounded-md border border-ms-line px-4 py-2.5 text-[16px] font-medium text-ms-ink hover:bg-ms-sunk sm:w-auto sm:px-6"
             >
               Cancel
             </button>
             <button
               onClick={handleSave}
               disabled={saving}
-              className="w-full sm:w-auto px-4 sm:px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-sm sm:text-base"
+              className="flex w-full items-center justify-center gap-2 rounded-md bg-ms-accent px-4 py-2.5 text-[16px] font-semibold text-ms-on-accent transition-colors hover:bg-ms-accent-hover disabled:opacity-50 sm:w-auto sm:px-6"
             >
               <Save className="w-3 h-3 sm:w-4 sm:h-4" />
               {saving ? 'Saving...' : 'Save Quiz'}

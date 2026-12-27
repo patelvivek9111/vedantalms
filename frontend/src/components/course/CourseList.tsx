@@ -4,11 +4,13 @@ import { useCourse } from '../../contexts/CourseContext';
 import { useAuth } from '../../contexts/AuthContext';
 import ConfirmationModal from '../common/ConfirmationModal';
 import PullToRefresh from '../common/PullToRefresh';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 const CourseList: React.FC = () => {
   const { courses, loading, error, deleteCourse, getCourses } = useCourse();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const isPhone = usePhoneDevice();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [courseToDelete, setCourseToDelete] = useState<string | null>(null);
 
@@ -81,7 +83,7 @@ const CourseList: React.FC = () => {
             <h2 className="text-xl text-gray-600 dark:text-gray-400 mb-4">
               {isTeacherOrAdmin ? 'No courses available' : 'No published courses available'}
             </h2>
-            {isTeacherOrAdmin && (
+            {isTeacherOrAdmin && !isPhone && (
               <Link
                 to="/courses/create"
                 className="bg-blue-500 dark:bg-blue-600 hover:bg-blue-600 dark:hover:bg-blue-700 text-white px-6 py-3 rounded-md transition-colors"

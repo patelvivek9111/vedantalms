@@ -118,13 +118,13 @@ const FileAuditTimeline: React.FC<{ fileAssetId: string | null; refreshKey?: num
     };
   }, [fileAssetId, refreshKey, attempt]);
 
-  if (!fileAssetId) return <p className="text-sm text-gray-500">Select a file to view audit history.</p>;
+  if (!fileAssetId) return <p className="text-[16px] text-ms-muted">Select a file to view audit history.</p>;
   if (loading) return <LoadingInline label="Loading audit timeline…" />;
   if (error) return <ErrorBanner message={error} onRetry={() => setAttempt((n) => n + 1)} />;
-  if (!events.length) return <p className="text-sm text-gray-500">No audit events recorded.</p>;
+  if (!events.length) return <p className="text-[16px] text-ms-muted">No audit events recorded.</p>;
 
   return (
-    <ul className="space-y-2 max-h-64 overflow-y-auto text-xs" aria-label="File audit timeline">
+    <ul className="max-h-64 space-y-3 overflow-y-auto text-[15px]" aria-label="File audit timeline">
       {events.map((event, index) => {
         const suspicious = eventIsSuspicious(event);
         const who = actorLabel(event);
@@ -133,14 +133,14 @@ const FileAuditTimeline: React.FC<{ fileAssetId: string | null; refreshKey?: num
         return (
           <li
             key={event._id || index}
-            className={`border-l-2 pl-2 py-1 ${suspicious ? 'border-red-500' : 'border-indigo-400'}`}
+            className={`border-l-2 py-1 pl-3 ${suspicious ? 'border-red-500' : 'border-ms-accent'}`}
           >
-            <span className="font-medium text-gray-800 dark:text-gray-200">{event.action}</span>
-            {event.severity && <span className="ml-2 text-gray-500">({event.severity})</span>}
-            {suspicious && <span className="ml-2 text-red-600 dark:text-red-400">Suspicious</span>}
-            {who && <div className="text-gray-600 dark:text-gray-300">{who}</div>}
-            {reason && <div className="text-gray-600 dark:text-gray-300">{reason}</div>}
-            {when && <div className="text-gray-500">{when}</div>}
+            <span className="font-medium text-ms-ink">{event.action}</span>
+            {event.severity && <span className="ml-2 text-ms-muted">({event.severity})</span>}
+            {suspicious && <span className="ml-2 text-red-700">Suspicious</span>}
+            {who && <div className="text-ms-muted">{who}</div>}
+            {reason && <div className="text-ms-muted">{reason}</div>}
+            {when && <div className="text-ms-muted">{when}</div>}
           </li>
         );
       })}

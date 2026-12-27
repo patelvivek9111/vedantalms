@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { getMemoryAuthToken, authFetchInit } from '../utils/authToken';
-import { ChevronDown } from 'lucide-react';
+import { getAuthHeaders } from '../utils/authToken';
 import { useAuth } from '../contexts/AuthContext';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { API_URL } from '../config';
-import DataTable, { Column } from '../components/common/DataTable';
-import { MobileAppShell } from '../components/common/MobileAppShell';
+import MobileTopNav from '../components/common/MobileTopNav';
 import { FORM_ERROR } from '../components/common/formStyles';
 import { downloadReportCard } from '../services/academicApi';
 import {
@@ -15,42 +14,8 @@ import {
   calculateOverallGPA,
   getIndianGradePoints,
 } from '../utils/transcriptGpa';
-
-const panelClass =
-  'overflow-hidden rounded-lg border border-gray-200/90 bg-white dark:border-gray-700 dark:bg-gray-800';
-const panelHeaderClass =
-  'border-b border-gray-100 px-3 py-2.5 dark:border-gray-700/60 sm:px-4 sm:py-3';
-
-/** Match InboxToolbar control sizing */
-const CONTROL =
-  'h-10 rounded-lg border border-gray-200 transition-colors dark:border-gray-700';
-const CONTROL_TEXT =
-  'text-[10px] font-medium text-gray-600 sm:text-[11px] dark:text-gray-300';
-const DESKTOP_CONTROL_TEXT = 'lg:text-xs lg:font-medium lg:text-gray-600 dark:lg:text-gray-300';
-const CONTROL_FOCUS =
-  'focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 dark:focus:border-blue-500 dark:focus:ring-blue-900/40';
-
-function StatCard({
-  label,
-  value,
-  sublabel,
-  valueClassName = 'text-gray-900 dark:text-gray-100',
-  className = '',
-}: {
-  label: string;
-  value: string | number;
-  sublabel?: string;
-  valueClassName?: string;
-  className?: string;
-}) {
-  return (
-    <div className={`rounded-lg border border-gray-200/80 bg-gray-50/80 p-2.5 dark:border-gray-700/60 dark:bg-gray-900/40 sm:p-3 ${className}`}>
-      <p className="text-[10px] font-medium text-gray-500 dark:text-gray-400 sm:text-[11px]">{label}</p>
-      <p className={`mt-0.5 text-base font-bold tabular-nums sm:text-lg ${valueClassName}`}>{value}</p>
-      {sublabel && <p className="mt-0.5 text-[10px] text-gray-400 dark:text-gray-500">{sublabel}</p>}
-    </div>
-  );
-}
+import { ms } from '../styles/ms';
+import '../styles/msTheme.css';
 
 interface GradingPeriodBreakdownRow {
   periodId: string;
@@ -88,6 +53,18 @@ interface AllCoursesData {
   totalCredits: number;
 }
 
+const periodValue = (term: string, year: number) => `${term}-${year}`;
+
+function Figure({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+  return (
+    <div className="min-w-0 px-5 py-4 sm:px-6">
+      <p className="text-[15px] text-ms-muted">{label}</p>
+      <p className="ms-display mt-1 text-[32px] tabular-nums leading-none text-ms-ink">{value}</p>
+      {hint && <p className="mt-2 text-[15px] text-ms-muted">{hint}</p>}
+    </div>
+  );
+}
+
 const Transcript: React.FC = () => {
   const { user } = useAuth();
   const [selectedSemester, setSelectedSemester] = useState<{ term: string; year: number } | null>(null);
@@ -106,24 +83,22 @@ const Transcript: React.FC = () => {
     const match = availableSemesters.find(
       (s) => s.term === selectedSemester.term && s.year === selectedSemester.year
     );
-    return match?.label || `${selectedSemester.term} ${selectedSemester.year}`;
+    return (match?.label || `${selectedSemester.term} ${selectedSemester.year}`).trim();
   }, [selectedSemester, availableSemesters]);
 
   const hasCreditBearingCourses = (courses: CourseGrade[]) =>
     courses.some((c) => (c.creditHours ?? 0) > 0);
 
-  // Fetch available semesters
   useEffect(() => {
     const fetchSemesters = async () => {
       try {
-        const token = getMemoryAuthToken();
         const response = await axios.get(`${API_URL}/api/reports/semesters`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          headers: getAuthHeaders(),
+          withCredentials: true,
         });
-        
+
         if (response.data.success) {
-          const semesters = response.data.data;
-          setAvailableSemesters(semesters);
+          setAvailableSemesters(response.data.data);
         }
       } catch (err: any) {
         setError(err.response?.data?.message || 'Failed to load semesters');
@@ -133,17 +108,23 @@ const Transcript: React.FC = () => {
     fetchSemesters();
   }, []);
 
+  useEffect(() => {
+    if (selectedSemester || availableSemesters.length === 0) return;
+    const latest = availableSemesters[0];
+    setSelectedSemester({ term: latest.term, year: latest.year });
+  }, [availableSemesters, selectedSemester]);
+
   const fetchTranscript = async (semester: { term: string; year: number }) => {
     setLoading(true);
     setError('');
     try {
-      const token = getMemoryAuthToken();
       const response = await axios.get(`${API_URL}/api/reports/transcript`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        headers: getAuthHeaders(),
+        withCredentials: true,
         params: {
           term: semester.term,
-          year: semester.year
-        }
+          year: semester.year,
+        },
       });
 
       if (response.data.success) {
@@ -156,50 +137,50 @@ const Transcript: React.FC = () => {
     }
   };
 
-  // Fetch transcript when semester is selected
   useEffect(() => {
-    if (selectedSemester) {
-      fetchTranscript(selectedSemester);
-    }
+    if (!selectedSemester) return;
+    setTranscriptData(null);
+    setLoading(true);
+    fetchTranscript(selectedSemester);
   }, [selectedSemester]);
 
   const fetchAllCourses = async () => {
     if (availableSemesters.length === 0) return;
-    
+
     setLoadingAllCourses(true);
     try {
-      const token = getMemoryAuthToken();
       const allCourses: CourseGrade[] = [];
-      
-      // Fetch courses from all semesters
+
       for (const semester of availableSemesters) {
         try {
           const response = await axios.get(`${API_URL}/api/reports/transcript`, {
-            headers: { 'Authorization': `Bearer ${token}` },
+            headers: getAuthHeaders(),
+            withCredentials: true,
             params: {
               term: semester.term,
-              year: semester.year
-            }
+              year: semester.year,
+            },
           });
-          
+
           if (response.data.success && response.data.data.courses) {
             allCourses.push(...response.data.data.courses);
           }
         } catch (err) {
-          }
+          // One period failing should not hide the others.
+        }
       }
-      
+
       setAllCoursesData({
         courses: allCourses,
-        totalCredits: allCourses.reduce((sum, course) => sum + (course.creditHours || 0), 0)
+        totalCredits: allCourses.reduce((sum, course) => sum + (course.creditHours || 0), 0),
       });
     } catch (err: any) {
-      } finally {
+      // Overall figures stay hidden if the combined load fails.
+    } finally {
       setLoadingAllCourses(false);
     }
   };
 
-  // Fetch all courses for CGPA calculation
   useEffect(() => {
     if (availableSemesters.length > 0) {
       fetchAllCourses();
@@ -213,292 +194,213 @@ const Transcript: React.FC = () => {
     return gpa.toFixed(2);
   };
 
-  // Define columns for transcript table
-  const transcriptColumns = useMemo<Column<CourseGrade>[]>(() => [
-    {
-      key: 'courseCode',
-      label: 'Course Code',
-      sortable: true,
-      render: (course) => course.courseCode || 'N/A',
-      className: 'whitespace-nowrap'
-    },
-    {
-      key: 'courseTitle',
-      label: 'Course Title',
-      sortable: true,
-      render: (course) => (
-        <div>
-          <div>{course.courseTitle}</div>
-          {course.academicYearLabel && (
-            <div className="text-xs text-gray-500">{course.academicYearLabel}</div>
-          )}
-        </div>
-      ),
-      className: ''
-    },
-    {
-      key: 'periodGrades',
-      label: 'Period grades',
-      render: (course) => {
-        const rows = course.gradingPeriodBreakdown || [];
-        if (!rows.length) return <span className="text-gray-400">—</span>;
-        return (
-          <div className="space-y-0.5 text-xs text-gray-600 dark:text-gray-400">
-            {rows.map((r) => (
-              <div key={r.periodId}>
-                {r.periodName}: {r.currentPercent != null ? `${r.currentPercent.toFixed(1)}%` : '—'}{' '}
-                {r.letterGrade ? `(${r.letterGrade})` : ''}
-              </div>
-            ))}
-          </div>
-        );
-      },
-    },
-    {
-      key: 'creditHours',
-      label: 'Credits',
-      sortable: true,
-      render: (course) => course.creditHours || 0,
-      className: 'whitespace-nowrap text-gray-500 dark:text-gray-400',
-      sortFn: (a, b) => (a.creditHours || 0) - (b.creditHours || 0)
-    },
-    {
-      key: 'finalGrade',
-      label: 'Grade',
-      sortable: true,
-      render: (course) => `${course.finalGrade.toFixed(2)}%`,
-      className: 'whitespace-nowrap text-gray-500 dark:text-gray-400',
-      sortFn: (a, b) => a.finalGrade - b.finalGrade
-    },
-    {
-      key: 'letterGrade',
-      label: 'Letter Grade',
-      sortable: true,
-      render: (course) => (
-        <span className="font-medium">{course.letterGrade}</span>
-      ),
-      className: 'whitespace-nowrap',
-      sortFn: (a, b) => {
-        const gradeOrder = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F'];
-        return gradeOrder.indexOf(a.letterGrade) - gradeOrder.indexOf(b.letterGrade);
-      }
-    },
-    {
-      key: 'gradePoints',
-      label: 'Grade Points',
-      sortable: true,
-      render: (course) => getIndianGradePoints(course.letterGrade).toFixed(1),
-      className: 'whitespace-nowrap text-gray-500 dark:text-gray-400',
-      sortFn: (a, b) => {
-        return getIndianGradePoints(a.letterGrade) - getIndianGradePoints(b.letterGrade);
-      }
-    }
-  ], []);
-
-  const renderCourseMobileCard = (course: CourseGrade) => (
-    <div className={`${panelClass} p-3`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-medium text-gray-500 dark:text-gray-400">
-            {course.courseCode || 'N/A'}
-          </p>
-          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-gray-900 dark:text-gray-100 sm:text-xs">
-            {course.courseTitle}
-          </p>
-        </div>
-        <span className="shrink-0 text-[11px] font-bold text-blue-600 dark:text-blue-400 sm:text-xs">
-          {course.letterGrade}
-        </span>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1">
-        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-          {course.creditHours || 0} credits
-        </span>
-        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-          {course.finalGrade.toFixed(2)}%
-        </span>
-        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-          {getIndianGradePoints(course.letterGrade).toFixed(1)} pts
-        </span>
-      </div>
-      {(course.gradingPeriodBreakdown || []).length > 0 && (
-        <div className="mt-2 space-y-0.5 border-t border-gray-100 pt-2 dark:border-gray-700">
-          {course.gradingPeriodBreakdown!.map((r) => (
-            <p key={r.periodId} className="text-[10px] text-gray-500 dark:text-gray-400">
-              {r.periodName}: {r.currentPercent != null ? `${r.currentPercent.toFixed(1)}%` : '—'}
-            </p>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  const semesterCredits = transcriptData
+    ? transcriptData.courses.reduce((sum, course) => sum + (course.creditHours || 0), 0)
+    : 0;
 
   return (
-    <MobileAppShell title="Transcript" backButtonPath="/dashboard">
-      <div className="mx-auto w-full max-w-5xl space-y-2 px-4 py-3 sm:space-y-4 lg:p-6">
-        <div className="space-y-1">
-          <h1 className="hidden text-2xl font-bold text-gray-900 dark:text-gray-100 lg:block">
-            Unofficial Transcript
-          </h1>
+    <div className="ms-theme ms-app ms-app-page flex min-h-full flex-1 flex-col bg-ms-page text-ms-ink">
+      <MobileTopNav title="Transcript" backButtonPath="/account" />
+
+      <div className="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-[88px] sm:px-6 lg:px-10 lg:pt-10">
+        <header className="max-w-[68ch]">
+          <Link to="/account" className="mb-3 hidden text-[15px] text-ms-muted hover:text-ms-ink lg:inline-block">Account</Link>
+          <h1 className="ms-display text-[36px] leading-none text-ms-ink lg:text-[44px]">Unofficial Transcript</h1>
           {user && (
-            <>
-              <p className="text-[11px] font-semibold text-gray-900 dark:text-gray-100 sm:text-xs">
-                {user.firstName} {user.lastName}
-              </p>
-              <p className="text-[10px] text-gray-500 dark:text-gray-400 sm:text-[11px]">{user.email}</p>
-            </>
+            <p className="mt-3 text-[17px] text-ms-ink">
+              {user.firstName} {user.lastName}
+              <span className="text-ms-muted"> · {user.email}</span>
+            </p>
           )}
-          <p className="pt-0.5 text-[10px] leading-relaxed text-gray-500 dark:text-gray-400 sm:text-[11px]">
+          <p className={`${ms.body} mt-2`}>
             Unofficial copy for your records. Official grades appear after your institution posts and finalizes the term.
           </p>
-        </div>
+        </header>
 
-        <div className="relative">
-          <label htmlFor="transcript-semester-select" className="sr-only">
-            Select Semester
-          </label>
-          <select
-            id="transcript-semester-select"
-            value={selectedSemester ? `${selectedSemester.term}::${selectedSemester.year}` : ''}
-            onChange={(e) => {
-              const [term, year] = e.target.value.split('::');
-              if (term && year) setSelectedSemester({ term, year: parseInt(year, 10) });
-            }}
-            className={`compact-control ${CONTROL} ${CONTROL_TEXT} ${DESKTOP_CONTROL_TEXT} ${CONTROL_FOCUS} w-full cursor-pointer appearance-none bg-white px-3 pr-9 dark:bg-gray-800`}
-          >
-            <option value="">Select reporting period</option>
-            {availableSemesters.map((semester, index) => (
-              <option key={index} value={`${semester.term}::${semester.year}`}>
-                {semester.label || `${semester.term} ${semester.year}`}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            size={14}
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-            aria-hidden
-          />
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1 sm:max-w-md">
+            <label htmlFor="transcript-semester-select" className={ms.label}>
+              Reporting period
+            </label>
+            <select
+              id="transcript-semester-select"
+              value={selectedSemester ? periodValue(selectedSemester.term, selectedSemester.year) : ''}
+              onChange={(e) => {
+                const [term, year] = e.target.value.split('-');
+                if (term && year) setSelectedSemester({ term, year: parseInt(year, 10) });
+                else setSelectedSemester(null);
+              }}
+              className={ms.input}
+            >
+              <option value="">Select reporting period</option>
+              {availableSemesters.map((semester) => (
+                <option key={periodValue(semester.term, semester.year)} value={periodValue(semester.term, semester.year)}>
+                  {semester.label || `${semester.term} ${semester.year}`}
+                </option>
+              ))}
+            </select>
+          </div>
+          {selectedSemester && (
+            <button
+              type="button"
+              disabled={reportCardLoading}
+              onClick={async () => {
+                setReportCardLoading(true);
+                try {
+                  await downloadReportCard(selectedSemester.term, selectedSemester.year);
+                } catch {
+                  setError('Could not download report card.');
+                } finally {
+                  setReportCardLoading(false);
+                }
+              }}
+              className={ms.btnSecondary}
+            >
+              {reportCardLoading ? 'Preparing…' : 'Download report card'}
+            </button>
+          )}
         </div>
-
-        {selectedSemester && (
-          <button
-            type="button"
-            disabled={reportCardLoading}
-            onClick={async () => {
-              setReportCardLoading(true);
-              try {
-                await downloadReportCard(selectedSemester.term, selectedSemester.year);
-              } catch {
-                setError('Could not download report card.');
-              } finally {
-                setReportCardLoading(false);
-              }
-            }}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
-          >
-            {reportCardLoading ? 'Preparing…' : 'Download report card (Excel)'}
-          </button>
-        )}
 
         {error && (
-          <div className={FORM_ERROR}>
+          <div className={`${FORM_ERROR} mt-5`} role="alert">
             <p>{error}</p>
           </div>
         )}
 
-        {allCoursesData && allCoursesData.courses.length > 0 && (
-          <div className={panelClass}>
-            <div className={panelHeaderClass}>
-              <h2 className="text-[11px] font-semibold text-gray-900 dark:text-gray-100 sm:text-xs">
-                Overall Academic Performance
-              </h2>
-            </div>
-            <div className="grid grid-cols-2 gap-2 p-2.5 sm:grid-cols-3 sm:gap-3 sm:p-3">
-              <StatCard
-                label="CGPA"
-                value={formatGPA(calculateCGPA(allCoursesData.courses), allCoursesData.courses)}
-                sublabel="10-point scale"
-                valueClassName="text-blue-600 dark:text-blue-400"
-              />
-              <StatCard
-                label="Overall GPA"
-                value={formatGPA(calculateOverallGPA(allCoursesData.courses), allCoursesData.courses)}
-                sublabel="4-point scale"
-                valueClassName="text-blue-600 dark:text-blue-400"
-              />
-              <StatCard
-                label="Total Credits"
-                value={allCoursesData.totalCredits}
-                valueClassName="text-gray-900 dark:text-gray-100"
-                className="col-span-2 sm:col-span-1"
-              />
-            </div>
-          </div>
+        {loadingAllCourses && !allCoursesData && (
+          <p role="status" className="mt-8 text-[16px] text-ms-muted">
+            Loading overall grades…
+          </p>
         )}
 
-        {!selectedSemester && (
-          <div className={`${panelClass} py-8 text-center`}>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 sm:text-xs">
-              Select a semester to view your transcript
-            </p>
-          </div>
+        {allCoursesData && allCoursesData.courses.length > 0 && (
+          <section className={`${ms.sheet} mt-8`} aria-labelledby="transcript-overall">
+            <h2 id="transcript-overall" className="border-b border-ms-line px-5 py-4 text-[21px] font-semibold sm:px-6">
+              Overall academic performance
+            </h2>
+            <div className="grid grid-cols-1 divide-y divide-ms-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <Figure
+                label="CGPA"
+                value={formatGPA(calculateCGPA(allCoursesData.courses), allCoursesData.courses)}
+                hint="10-point scale"
+              />
+              <Figure
+                label="Overall GPA"
+                value={formatGPA(calculateOverallGPA(allCoursesData.courses), allCoursesData.courses)}
+                hint="4-point scale"
+              />
+              <Figure label="Total credits" value={allCoursesData.totalCredits} />
+            </div>
+          </section>
+        )}
+
+        {!selectedSemester && availableSemesters.length === 0 && !error && (
+          <p className={`${ms.body} mt-8`}>No reporting periods yet. Courses show here after you are enrolled.</p>
         )}
 
         {loading && (
-          <div className={`${panelClass} py-8 text-center`}>
-            <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent dark:border-blue-400" />
-            <p className="mt-2.5 text-[11px] text-gray-500 dark:text-gray-400 sm:text-xs">Loading transcript…</p>
-          </div>
+          <p role="status" className="mt-8 text-[16px] text-ms-muted">
+            Loading transcript…
+          </p>
         )}
 
         {!loading && transcriptData && selectedSemester && (
-          <>
-            <div className={panelClass}>
-              <div className={panelHeaderClass}>
-                <h2 className="text-[11px] font-semibold text-gray-900 dark:text-gray-100 sm:text-xs">
-                  {selectedSemesterLabel}
-                </h2>
-              </div>
-              <div className="grid grid-cols-2 gap-2 p-2.5 sm:grid-cols-3 sm:gap-3 sm:p-3">
-                <StatCard
-                  label="SGPA"
-                  value={formatGPA(calculateSGPA(transcriptData.courses), transcriptData.courses)}
-                  sublabel="10-point scale"
-                  valueClassName="text-blue-600 dark:text-blue-400"
-                />
-                <StatCard
-                  label="Semester GPA"
-                  value={formatGPA(calculateSemesterGPA(transcriptData.courses), transcriptData.courses)}
-                  sublabel="4-point scale"
-                  valueClassName="text-blue-600 dark:text-blue-400"
-                />
-                <StatCard
-                  label="Semester Credits"
-                  value={transcriptData.courses.reduce((sum, course) => sum + (course.creditHours || 0), 0)}
-                  valueClassName="text-gray-900 dark:text-gray-100"
-                  className="col-span-2 sm:col-span-1"
-                />
-              </div>
+          <section className={`${ms.sheet} mt-6`} aria-labelledby="transcript-period">
+            <div className="border-b border-ms-line px-5 py-4 sm:px-6">
+              <h2 id="transcript-period" className="text-[21px] font-semibold">
+                {selectedSemesterLabel}
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 divide-y divide-ms-line border-b border-ms-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <Figure
+                label="SGPA"
+                value={formatGPA(calculateSGPA(transcriptData.courses), transcriptData.courses)}
+                hint="10-point scale"
+              />
+              <Figure
+                label="Semester GPA"
+                value={formatGPA(calculateSemesterGPA(transcriptData.courses), transcriptData.courses)}
+                hint="4-point scale"
+              />
+              <Figure label="Semester credits" value={semesterCredits} />
             </div>
 
             {transcriptData.courses.length === 0 ? (
-              <div className={`${panelClass} py-8 text-center text-[11px] text-gray-500 dark:text-gray-400 sm:text-xs`}>
-                No courses found for {selectedSemesterLabel}
-              </div>
+              <p className="px-5 py-8 text-[16px] text-ms-muted sm:px-6">No courses found for {selectedSemesterLabel}.</p>
             ) : (
-              <DataTable<CourseGrade>
-                data={transcriptData.courses}
-                columns={transcriptColumns}
-                keyExtractor={(course) => course.courseId}
-                emptyMessage={`No courses found for ${selectedSemester.term} ${selectedSemester.year}`}
-                pageSize={25}
-                renderMobileCard={renderCourseMobileCard}
-              />
+              <>
+                <div className="hidden overflow-x-auto lg:block">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="border-b border-ms-line text-[15px] text-ms-muted">
+                        <th className="px-5 py-3 font-medium sm:px-6">Course</th>
+                        <th className="px-4 py-3 font-medium">Credits</th>
+                        <th className="px-4 py-3 font-medium">Grade</th>
+                        <th className="px-4 py-3 font-medium">Letter</th>
+                        <th className="px-5 py-3 font-medium sm:px-6">Grade points</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {transcriptData.courses.map((course) => (
+                        <tr key={course.courseId} className="border-b border-ms-line last:border-b-0">
+                          <td className="px-5 py-4 align-top sm:px-6">
+                            <p className="text-[16px] font-medium text-ms-ink">{course.courseTitle}</p>
+                            {(course.courseCode && course.courseCode !== course.courseTitle) || course.academicYearLabel ? (
+                              <p className="mt-0.5 text-[15px] text-ms-muted">
+                                {[course.courseCode !== course.courseTitle ? course.courseCode : null, course.academicYearLabel]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </p>
+                            ) : null}
+                            {(course.gradingPeriodBreakdown || []).map((row) => (
+                              <p key={row.periodId} className="mt-1 text-[15px] text-ms-muted">
+                                {row.periodName}: {row.currentPercent != null ? `${row.currentPercent.toFixed(1)}%` : '—'}
+                                {row.letterGrade ? ` (${row.letterGrade})` : ''}
+                              </p>
+                            ))}
+                          </td>
+                          <td className="px-4 py-4 align-top text-[16px] tabular-nums">{course.creditHours || 0}</td>
+                          <td className="px-4 py-4 align-top text-[16px] tabular-nums">{course.finalGrade.toFixed(2)}%</td>
+                          <td className="px-4 py-4 align-top text-[16px] font-medium">{course.letterGrade}</td>
+                          <td className="px-5 py-4 align-top text-[16px] tabular-nums sm:px-6">
+                            {getIndianGradePoints(course.letterGrade).toFixed(1)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <ul className="divide-y divide-ms-line lg:hidden">
+                  {transcriptData.courses.map((course) => (
+                    <li key={course.courseId} className="px-5 py-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[16px] font-medium text-ms-ink">{course.courseTitle}</p>
+                          {course.courseCode && course.courseCode !== course.courseTitle && (
+                            <p className="mt-0.5 text-[15px] text-ms-muted">{course.courseCode}</p>
+                          )}
+                        </div>
+                        <p className="shrink-0 text-[16px] font-semibold tabular-nums">{course.letterGrade}</p>
+                      </div>
+                      <p className="mt-2 text-[15px] text-ms-muted">
+                        {course.creditHours || 0} credits · {course.finalGrade.toFixed(2)}% ·{' '}
+                        {getIndianGradePoints(course.letterGrade).toFixed(1)} grade points
+                      </p>
+                      {(course.gradingPeriodBreakdown || []).map((row) => (
+                        <p key={row.periodId} className="mt-1 text-[15px] text-ms-muted">
+                          {row.periodName}: {row.currentPercent != null ? `${row.currentPercent.toFixed(1)}%` : '—'}
+                        </p>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
-          </>
+          </section>
         )}
       </div>
-    </MobileAppShell>
+    </div>
   );
 };
 

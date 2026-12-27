@@ -103,7 +103,7 @@ async function saveSettings(ctx, body = {}) {
   }
   if (body.tds?.enabled !== undefined) set['tds.enabled'] = Boolean(body.tds.enabled);
   for (const part of ['employer', 'bank']) if (body[part]) for (const [k, v] of Object.entries(body[part])) if (['pfCode', 'esiCode', 'tan', 'pan', 'debitAccount', 'ifsc', 'name'].includes(k)) set[`${part}.${k}`] = String(v || '').trim();
-  const out = await PayrollSettings.findOneAndUpdate({ rootAccountId: tenantId, _id: cur._id }, { $set: set }, { new: true, runValidators: true }).lean();
+  const out = await PayrollSettings.findOneAndUpdate({ rootAccountId: tenantId, _id: cur._id }, { $set: set }, { returnDocument: 'after', runValidators: true }).lean();
   await audit(ctx, tenantId, 'payroll.settings', cur._id, 'payroll.settings.updated', { fields: Object.keys(set) }, 'warning');
   return out;
 }
@@ -183,7 +183,7 @@ async function saveStructure(ctx, body = {}) {
   const nm = String(body.name || '').trim();
   if (!nm) throw httpError(400, 'Name the template, like TGT or Driver');
   if (body._id) {
-    const doc = await SalaryStructure.findOneAndUpdate({ rootAccountId: tenantId, _id: oid(body._id, 'template'), staffId: null }, { $set: { name: nm.slice(0, 80), ...fields } }, { new: true }).lean();
+    const doc = await SalaryStructure.findOneAndUpdate({ rootAccountId: tenantId, _id: oid(body._id, 'template'), staffId: null }, { $set: { name: nm.slice(0, 80), ...fields } }, { returnDocument: 'after' }).lean();
     if (!doc) throw httpError(404, 'Template not found');
     return doc;
   }
@@ -389,7 +389,7 @@ async function adjustPayslip(ctx, id, body = {}) {
 async function lockRun(ctx, id) {
   const tenantId = asPayroll(ctx);
   if (!isAdmin(ctx)) throw httpError(403, 'Only the school admin can lock a month’s payroll');
-  const run = await PayrollRun.findOneAndUpdate({ rootAccountId: tenantId, _id: oid(id, 'payroll'), status: 'draft' }, { $set: { status: 'locked', lockedBy: ctx.actorId, lockedAt: new Date() } }, { new: true }).lean();
+  const run = await PayrollRun.findOneAndUpdate({ rootAccountId: tenantId, _id: oid(id, 'payroll'), status: 'draft' }, { $set: { status: 'locked', lockedBy: ctx.actorId, lockedAt: new Date() } }, { returnDocument: 'after' }).lean();
   if (!run) throw httpError(409, 'This payroll is not a draft');
   await audit(ctx, tenantId, 'payroll.run', run._id, 'payroll.run.locked', run.totals, 'warning');
   await require('../accounts/posting.service').postPayroll(tenantId, run);

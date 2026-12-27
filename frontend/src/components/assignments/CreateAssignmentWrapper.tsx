@@ -12,6 +12,7 @@ import MobileNavigation from '../course/MobileNavigation';
 import CourseSidebar from '../course/CourseSidebar';
 import { useSidebarConfig } from '../../hooks/useSidebarConfig';
 import { useCourseShellMobile } from '../../hooks/useCourseShellMobile';
+import '../../styles/msTheme.css';
 
 const CreateAssignmentWrapper: React.FC = () => {
   const { moduleId } = useParams<{ moduleId: string }>();
@@ -63,7 +64,7 @@ const CreateAssignmentWrapper: React.FC = () => {
   if (loading) {
     return (
       <div className="flex h-32 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-indigo-600"></div>
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-ms-accent"></div>
       </div>
     );
   }
@@ -73,7 +74,7 @@ const CreateAssignmentWrapper: React.FC = () => {
   }
 
   return (
-    <div className={`mx-auto flex w-full max-w-7xl ${isMobileDevice ? 'flex-col pt-20' : 'flex-row'}`}>
+    <div className={`ms-theme ms-app ms-app-page mx-auto flex w-full max-w-7xl bg-ms-page text-ms-ink ${isMobileDevice ? 'flex-col pt-20' : 'flex-row'}`}>
       <MobileNavigation
         isMobileDevice={isMobileDevice}
         course={course}
@@ -117,6 +118,7 @@ const CreateAssignmentWrapper: React.FC = () => {
           {course && (
             <div className="mb-4 hidden lg:block">
               <Breadcrumb
+                plain
                 items={[
                   { label: 'Dashboard', path: '/dashboard' },
                   { label: 'Courses', path: '/courses' },

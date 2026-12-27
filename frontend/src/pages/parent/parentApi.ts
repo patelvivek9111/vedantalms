@@ -1,4 +1,5 @@
 import { registrarGet, registrarPost } from '../registrar/registrarApi';
+import type { Attachment } from '../registrar/welfareApi';
 import type { ChildTransport } from '../registrar/transportApi';
 import type { ChildCampus } from '../registrar/campusApi';
 import type { AttendanceStatus, Counts, LeaveRequest } from '../registrar/attendanceApi';
@@ -15,6 +16,8 @@ export type Child = {
   status: string;
   relationship: string;
   todayStatus: AttendanceStatus | null;
+  /** Conduct reports this child's parents have not acknowledged yet. */
+  toAcknowledge?: number;
 };
 
 export type ChildAttendance = {
@@ -79,13 +82,30 @@ export const parentApi = {
   reportCard: (id: string) => registrarGet<{ data: ReportCard }>(`${c(id)}/report-card`),
   dateSheet: (id: string) => registrarGet<{ data: DateSheet }>(`${c(id)}/date-sheet`),
   conduct: (id: string) => registrarGet<{ data: ChildConduct }>(`${c(id)}/conduct`),
+  acknowledge: (id: string, incidentId: string) =>
+    registrarPost<{ data: { _id: string; status: string; acknowledgedAt: string } }>(`${c(id)}/conduct/${incidentId}/acknowledge`),
+  conductFilePath: (id: string, incidentId: string, fileId: string) => `${c(id)}/conduct/${incidentId}/files/${fileId}`,
   transport: (id: string) => registrarGet<{ data: ChildTransport }>(`${c(id)}/transport`),
   campus: (id: string) => registrarGet<{ data: ChildCampus }>(`${c(id)}/campus`),
   outPass: (id: string, body: { from: string; to: string; reason: string; goingWith?: string }) => registrarPost(`${c(id)}/out-pass`, body),
 };
 
+export type ConductReport = {
+  _id: string;
+  kind: 'concern' | 'merit';
+  date: string;
+  category: string;
+  severity: string;
+  description: string;
+  attachments?: Attachment[];
+  action: string;
+  actionNote?: string;
+  suspensionDays: number;
+  status: string;
+  acknowledgedAt?: string | null;
+};
 export type ChildConduct = {
-  incidents: { _id: string; kind: 'concern' | 'merit'; date: string; category: string; severity: string; description: string; action: string; actionNote?: string; suspensionDays: number; status: string }[];
+  incidents: ConductReport[];
   visits: { _id: string; at: string; complaint: string; treatment?: string; medicineGiven?: string; outcome: string; temperatureC: number | null }[];
 };
 

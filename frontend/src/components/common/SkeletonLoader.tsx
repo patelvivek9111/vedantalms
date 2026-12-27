@@ -84,34 +84,20 @@ const SkeletonLoader: React.FC<SkeletonLoaderProps> = ({
   return <>{renderSkeleton()}</>;
 };
 
-// Course Card Skeleton
+// Course Card Skeleton — same shape as components/dashboard/CourseCard
 export const CourseCardSkeleton: React.FC<{ count?: number }> = ({ count = 3 }) => {
   return (
     <>
       {Array.from({ length: count }).map((_, index) => (
         <div
           key={index}
-          className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden border border-gray-100 dark:border-gray-700"
+          className="animate-pulse overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700"
         >
-          {/* Top section - colored header */}
-          <div className="h-32 sm:h-48 bg-gray-200 dark:bg-gray-700 animate-pulse"></div>
-          
-          {/* Content section */}
-          <div className="p-4 sm:p-6 space-y-3">
-            {/* Title */}
-            <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-3/4"></div>
-            
-            {/* Description lines */}
-            <div className="space-y-2">
-              <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-full"></div>
-              <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-5/6"></div>
-            </div>
-            
-            {/* Metadata */}
-            <div className="flex items-center gap-4 pt-2">
-              <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-20"></div>
-              <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-16"></div>
-            </div>
+          <div className="h-[84px] bg-gray-200 dark:bg-gray-700"></div>
+          <div className="space-y-2.5 px-4 pb-4 pt-4">
+            <div className="h-4 w-3/4 rounded bg-gray-200 dark:bg-gray-700"></div>
+            <div className="h-4 w-1/2 rounded bg-gray-200 dark:bg-gray-700"></div>
+            <div className="!mt-6 h-6 w-20 rounded bg-gray-200 dark:bg-gray-700"></div>
           </div>
         </div>
       ))}

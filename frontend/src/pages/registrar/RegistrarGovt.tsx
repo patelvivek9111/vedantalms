@@ -240,7 +240,7 @@ function ApaarTab() {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {APAAR_STATUSES.map((s) => (
-          <button key={s} type="button" className={`${ru.kpi} text-left ${filter === s ? 'ring-2 ring-blue-500' : ''}`} onClick={() => setFilter(filter === s ? '' : s)} aria-pressed={filter === s}>
+          <button key={s} type="button" className={`${ru.kpi} text-left ${filter === s ? 'ring-2 ring-ms-accent' : ''}`} onClick={() => setFilter(filter === s ? '' : s)} aria-pressed={filter === s}>
             <div className={ru.kpiLabel}>{APAAR_LABEL[s]}</div>
             <div className={ru.kpiValue}>{data.counts[s]}</div>
           </button>

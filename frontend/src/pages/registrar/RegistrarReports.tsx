@@ -216,7 +216,7 @@ export function RegistrarReports() {
           Year
           <input
             type="number"
-            className={`${ru.input} w-28`}
+            className={`${ru.field} mt-1.5 w-28`}
             value={year}
             onChange={(e) => setYear(e.target.value)}
           />

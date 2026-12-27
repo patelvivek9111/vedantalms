@@ -200,7 +200,7 @@ async function claimStudentActivation({
         middleNameMismatch: middleMismatch,
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!locked) {

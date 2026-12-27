@@ -99,24 +99,24 @@ export function ParentFees({ id, childName }: { id: string; childName: string })
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {error && <div className={ru.alertError}>{error}</div>}
       {notice && <div className={ru.alertOk}>{notice}</div>}
       {data && (
         <>
-          <div className="grid grid-cols-2 gap-3">
-            <div className={ru.kpi}>
+          <div className="grid grid-cols-2 divide-x divide-ms-line overflow-hidden rounded-lg border border-ms-line">
+            <div className="px-4 py-4 sm:px-5">
               <div className={ru.kpiLabel}>Due now</div>
               <div className={ru.kpiValue}>{inr(dueTotal)}</div>
             </div>
-            <div className={ru.kpi}>
+            <div className="px-4 py-4 sm:px-5">
               <div className={ru.kpiLabel}>Paid this year</div>
               <div className={ru.kpiValue}>{inr(data.summary.paid)}</div>
             </div>
           </div>
           {dueTotal > 0 &&
             (data.online ? (
-              <button className={`${ru.btnPrimary} w-full`} onClick={pay} disabled={busy}>
+              <button className={ru.btnPrimary} onClick={pay} disabled={busy}>
                 {busy ? 'Opening…' : `Pay ${inr(dueTotal)} online (UPI, card, net banking)`}
               </button>
             ) : (
@@ -127,17 +127,17 @@ export function ParentFees({ id, childName }: { id: string; childName: string })
             {data.bills
               .filter((b) => b.status !== 'cancelled')
               .map((b) => (
-                <li key={b._id} className={`${ru.listItem} flex justify-between gap-2`}>
+                <li key={b._id} className={`${ru.listItem} flex justify-between gap-4`}>
                   <span>
                     <span className="font-medium">{b.label}</span>
-                    <span className={`${ru.muted} block text-xs`}>
+                    <span className={`${ru.muted} block`}>
                       Due {dateIn(b.dueDate)}
                       {b.lateFeeDue > 0 ? ` · late fee ${inr(b.lateFeeDue)}` : ''}
                     </span>
                   </span>
-                  <span className="text-right">
+                  <span className="text-right tabular-nums">
                     {inr(b.total)}
-                    <span className={`block text-xs ${b.status === 'paid' ? 'text-emerald-700' : b.overdue ? 'text-red-700' : 'text-slate-500'}`}>
+                    <span className={`block text-[15px] ${b.status === 'paid' ? 'text-emerald-700' : b.overdue ? 'text-red-700' : 'text-ms-muted'}`}>
                       {b.status === 'paid' ? 'Paid' : b.status === 'waived' ? 'Waived' : `${inr(b.balance)} to pay`}
                     </span>
                   </span>
@@ -145,14 +145,14 @@ export function ParentFees({ id, childName }: { id: string; childName: string })
               ))}
           </ul>
           {data.payments.length > 0 && (
-            <div className={ru.card}>
-              <div className={ru.cardTitle}>Receipts</div>
-              <ul className="mt-2 space-y-1 text-sm">
+            <section>
+              <h3 className={ru.cardTitle}>Receipts</h3>
+              <ul className={`${ru.list} mt-2`}>
                 {data.payments
                   .filter((p) => p.status === 'valid')
                   .reverse()
                   .map((p) => (
-                    <li key={p._id} className="flex justify-between">
+                    <li key={p._id} className={`${ru.listItem} flex flex-wrap justify-between gap-2`}>
                       <button className={ru.link} onClick={() => registrarGet<{ data: Receipt }>(`${c(id)}/receipts/${p._id}`).then((r) => setReceipt(r.data))}>
                         {p.receiptNumber}
                       </button>
@@ -162,7 +162,7 @@ export function ParentFees({ id, childName }: { id: string; childName: string })
                     </li>
                   ))}
               </ul>
-            </div>
+            </section>
           )}
         </>
       )}

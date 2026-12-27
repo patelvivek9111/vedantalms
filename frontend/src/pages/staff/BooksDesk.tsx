@@ -7,7 +7,7 @@ import { AccountType, AuditChecks, BooksSettings, Expense, LedgerAccount, Rec, R
 
 type Tab = 'accounts' | 'vouchers' | 'bills' | 'bank' | 'reports' | 'budget' | 'settings';
 const fyStart = () => `${fyOf().slice(0, 4)}-04-01`;
-const small = 'rounded border border-slate-200 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900';
+const small = ru.field;
 
 /** The school's books, for the accountant and the school admin. */
 export function BooksDesk() {
@@ -61,7 +61,7 @@ export function BooksDesk() {
 
 function AccountPicker({ chart, value, onChange, types, label }: { chart: LedgerAccount[]; value: string; onChange: (v: string) => void; types?: AccountType[]; label: string }) {
   return (
-    <select aria-label={label} className={small} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select aria-label={label} className={`${small} min-w-[12rem] flex-1`} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{label}</option>
       {chart
         .filter((a) => a.active && (!types || types.includes(a.type)))
@@ -93,9 +93,9 @@ function Accounts({ chart, onChange }: { chart: LedgerAccount[]; onChange: () =>
         + Add an account
       </button>
       {adding && (
-        <div className={`${ru.card} flex flex-wrap items-end gap-2`}>
-          <input aria-label="Code" placeholder="Code" className={small} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-          <input aria-label="Account name" placeholder="Name" className={small} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <div className={`${ru.card} flex flex-wrap items-center gap-2`}>
+          <input aria-label="Code" placeholder="Code" className={`${small} w-28`} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+          <input aria-label="Account name" placeholder="Name" className={`${small} min-w-[12rem] flex-1`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <select aria-label="Type" className={small} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as AccountType })}>
             {groups.map((g) => (
               <option key={g} value={g}>
@@ -103,8 +103,8 @@ function Accounts({ chart, onChange }: { chart: LedgerAccount[]; onChange: () =>
               </option>
             ))}
           </select>
-          <input aria-label="Group" placeholder="Group" className={small} value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })} />
-          <input aria-label="Opening balance" placeholder="Opening balance ₹" className={small} value={form.opening} onChange={(e) => setForm({ ...form, opening: e.target.value })} />
+          <input aria-label="Group" placeholder="Group" className={`${small} min-w-[8rem]`} value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })} />
+          <input aria-label="Opening balance" placeholder="Opening balance ₹" className={`${small} min-w-[11rem]`} value={form.opening} onChange={(e) => setForm({ ...form, opening: e.target.value })} />
           {form.type === 'asset' && (
             <label className="text-sm">
               <input type="checkbox" checked={form.isBank} onChange={(e) => setForm({ ...form, isBank: e.target.checked })} /> Bank account
@@ -153,7 +153,7 @@ function Ledger({ account, onBack }: { account: LedgerAccount; onBack: () => voi
         ← All accounts
       </button>
       {error && <div className={ru.alertError}>{error}</div>}
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <h2 className={ru.cardTitle}>
           {account.code} {account.name}
         </h2>
@@ -235,8 +235,8 @@ function Vouchers({ chart, isAdmin }: { chart: LedgerAccount[]; isAdmin: boolean
   return (
     <div className="space-y-3">
       {error && <div className={ru.alertError}>{error}</div>}
-      <div className="flex flex-wrap items-end gap-2">
-        <input aria-label="Search vouchers" placeholder="Search number or narration" className={small} value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <input aria-label="Search vouchers" placeholder="Search number or narration" className={`${small} min-w-[16rem] flex-1`} value={q} onChange={(e) => setQ(e.target.value)} />
         <button className={ru.btnPrimary} onClick={() => setAdding(!adding)}>
           New voucher
         </button>
@@ -294,7 +294,7 @@ function NewVoucher({ chart, onDone }: { chart: LedgerAccount[]; onDone: () => v
   return (
     <div className={ru.card}>
       {error && <div className={ru.alertError}>{error}</div>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input aria-label="Voucher date" type="date" className={small} value={date} onChange={(e) => setDate(e.target.value)} />
         <select aria-label="Voucher kind" className={small} value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="journal">Journal</option>
@@ -307,11 +307,11 @@ function NewVoucher({ chart, onDone }: { chart: LedgerAccount[]; onDone: () => v
       {lines.map((l, i) => {
         const up = (p: Partial<DraftLine>) => setLines(lines.map((x, j) => (j === i ? { ...x, ...p } : x)));
         return (
-          <div key={i} className="mt-2 flex flex-wrap gap-2">
+          <div key={i} className="mt-2 flex flex-wrap items-center gap-2">
             <AccountPicker chart={chart} value={l.accountId} onChange={(v) => up({ accountId: v })} label="Account" />
             <input aria-label="Debit" placeholder="Debit ₹" className={`${small} w-28`} value={l.debit} onChange={(e) => up({ debit: e.target.value, credit: '' })} />
             <input aria-label="Credit" placeholder="Credit ₹" className={`${small} w-28`} value={l.credit} onChange={(e) => up({ credit: e.target.value, debit: '' })} />
-            <input aria-label="Line note" placeholder="Note" className={small} value={l.note} onChange={(e) => up({ note: e.target.value })} />
+            <input aria-label="Line note" placeholder="Note" className={`${small} min-w-[8rem] flex-1`} value={l.note} onChange={(e) => up({ note: e.target.value })} />
           </div>
         );
       })}
@@ -362,7 +362,7 @@ function Bills({ chart }: { chart: LedgerAccount[] }) {
       {msg && <div className={ru.alertOk}>{msg}</div>}
       <div className={ru.card}>
         <h2 className={ru.sectionTitle}>Record a bill paid</h2>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input aria-label="Bill date" type="date" className={small} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
           <input aria-label="Paid to" placeholder="Paid to" className={small} value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} />
           <input aria-label="Their GSTIN" placeholder="Their GSTIN (if any)" className={small} value={form.vendorGstin} onChange={(e) => setForm({ ...form, vendorGstin: e.target.value })} />
@@ -453,7 +453,7 @@ function Bank({ chart }: { chart: LedgerAccount[] }) {
     <div className="space-y-3">
       {error && <div className={ru.alertError}>{error}</div>}
       {msg && <div className={ru.alertOk}>{msg}</div>}
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {rec.banks.length > 1 && (
           <select aria-label="Bank account" className={small} value={rec.bank._id} onChange={(e) => setBankId(e.target.value)}>
             {rec.banks.map((b) => (
@@ -586,7 +586,7 @@ function Reports({ chart }: { chart: LedgerAccount[] }) {
   );
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Report" className={small} value={rep} onChange={(e) => setRep(e.target.value as Report)}>
           <option value="ie">Income and expenditure</option>
           <option value="bs">Balance sheet</option>

@@ -1,5 +1,6 @@
 const express = require('express');
 const { protect, authorize } = require('../middleware/auth');
+const upload = require('../middleware/upload');
 const c = require('../controllers/sisWelfare.controller');
 
 /**
@@ -18,7 +19,8 @@ router.get('/welfare/staff', office, c.staff);
 router.put('/welfare/staff', office, c.saveStaff);
 
 router.get('/welfare/incidents', staff, c.incidents);
-router.post('/welfare/incidents', staff, c.createIncident);
+router.post('/welfare/incidents', staff, upload.array('files', 5), c.createIncident);
+router.get('/welfare/incidents/:id/files/:fileId', staff, c.incidentFile);
 router.patch('/welfare/incidents/:id', staff, c.updateIncident);
 router.get('/welfare/students/:studentId/conduct', staff, c.conduct);
 

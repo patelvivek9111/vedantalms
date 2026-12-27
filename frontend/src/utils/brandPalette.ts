@@ -143,9 +143,11 @@ function buildRamp(brandHex: string, reference: Ramp): Ramp {
 
   return RAMP_STOPS.reduce((acc, stop) => {
     const ref = rgbToHsl(hexToRgb(reference[stop]));
+    // A dark brand color lifted to a light stop at full saturation turns neon, so ease it off.
+    const ease = ref.l > anchor.l ? Math.min(1, brand.l / anchor.l) : 1;
     const { r, g, b } = hslToRgb({
-      h: brand.h + (ref.h - anchor.h),
-      s: clamp(ref.s * satScale, 0, 1),
+      h: brand.h + (ref.h - anchor.h) * ease,
+      s: clamp(ref.s * satScale * ease, 0, 1),
       l: clamp(remapLightness(ref.l, anchor.l, brand.l), 0, 1),
     });
     acc[stop] = `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
@@ -159,14 +161,40 @@ export function toChannels(hex: string): string {
   return `${r} ${g} ${b}`;
 }
 
-/** Readable foreground for text sitting on a brand-filled surface. */
-export function contrastOn(hex: string): string {
+function luminanceOf(hex: string): number {
   const { r, g, b } = hexToRgb(hex);
-  const linear = [r, g, b]
+  const [lr, lg, lb] = [r, g, b]
     .map((c) => c / 255)
     .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-  return luminance > 0.55 ? '#0f172a' : '#ffffff';
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+/** Readable foreground for text sitting on a brand-filled surface. */
+export function contrastOn(hex: string): string {
+  return luminanceOf(hex) > 0.55 ? '#0f172a' : '#ffffff';
+}
+
+/** The brand color, or the first darker stop that reads as text on white (4.5:1). */
+function readableStop(ramp: Ramp): RampStop {
+  const stops: RampStop[] = [600, 700, 800, 900];
+  return stops.find((stop) => 1.05 / (luminanceOf(ramp[stop]) + 0.05) >= 4.5) ?? 900;
+}
+
+/** Used on signed-in pages until a school picks its own colour. Same as `--ms-accent`. */
+export const MYSL8TE_PRIMARY = '#0e4e5e';
+
+/**
+ * Every school is stored with DEFAULT_BRAND_PRIMARY, so that value means "not chosen yet"
+ * (the sign-in page follows the same rule).
+ */
+export function resolveBrandPrimary(primaryColor: string | undefined): string {
+  const color = normalizeHex(primaryColor, DEFAULT_BRAND_PRIMARY);
+  return color === DEFAULT_BRAND_PRIMARY.toLowerCase() ? MYSL8TE_PRIMARY : color;
+}
+
+/** Dark or white text, whichever contrasts more with `background`. */
+export function inkOn(background: string): string {
+  return luminanceOf(normalizeHex(background, '#556b2f')) > 0.2 ? '#0d262e' : '#ffffff';
 }
 
 export type BrandPalette = {
@@ -187,11 +215,16 @@ export function buildBrandPalette(
   const primaryRamp = buildRamp(primary, PRIMARY_REFERENCE);
   const secondaryRamp = buildRamp(secondary, SECONDARY_REFERENCE);
 
+  const accentStop = readableStop(primaryRamp);
+  const accentHoverStop = RAMP_STOPS[RAMP_STOPS.indexOf(accentStop) + 1];
+
   const variables: Record<string, string> = {
     '--brand-primary': primary,
     '--brand-primary-hover': primaryRamp[700],
     '--brand-primary-soft': primaryRamp[50],
     '--brand-primary-contrast': contrastOn(primary),
+    '--brand-accent': toChannels(primaryRamp[accentStop]),
+    '--brand-accent-hover': toChannels(primaryRamp[accentHoverStop]),
     '--brand-secondary': secondary,
     '--brand-secondary-contrast': contrastOn(secondary),
   };

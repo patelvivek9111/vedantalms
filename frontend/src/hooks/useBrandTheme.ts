@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { getImageUrl } from '../services/api';
-import { buildBrandPalette } from '../utils/brandPalette';
+import { buildBrandPalette, resolveBrandPrimary } from '../utils/brandPalette';
 import type { TenantBrand } from '../contexts/TenantContext';
 
 export {
@@ -45,7 +45,7 @@ export function useBrandTheme(brand: TenantBrand | undefined) {
   const faviconUrl = brand?.faviconUrl || '';
 
   const palette = useMemo(
-    () => buildBrandPalette(primaryColor, secondaryColor),
+    () => buildBrandPalette(resolveBrandPrimary(primaryColor), secondaryColor),
     [primaryColor, secondaryColor]
   );
 

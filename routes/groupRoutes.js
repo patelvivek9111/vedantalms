@@ -281,7 +281,7 @@ router.put('/:groupId', protect, authorize('teacher', 'admin'), async (req, res)
         const updatedGroup = await Group.findByIdAndUpdate(
             req.params.groupId,
             { name, members, leader },
-            { new: true }
+            { returnDocument: 'after' }
         ).populate('members', 'firstName lastName email')
          .populate('leader', 'firstName lastName email');
 

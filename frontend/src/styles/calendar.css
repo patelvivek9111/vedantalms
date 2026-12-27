@@ -1,0 +1,312 @@
+/*
+ * react-big-calendar in the MySl8te theme. Import after the library's own stylesheet.
+ * Each event carries its calendar's colour in `--event`. Light and dark come from the ms-* tokens.
+ */
+.ms-calendar .rbc-calendar {
+  color: rgb(var(--ms-ink));
+}
+
+.ms-calendar :is(.rbc-month-view, .rbc-time-view, .rbc-agenda-view) {
+  border: 1px solid rgb(var(--ms-line));
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.ms-calendar :is(
+  .rbc-header,
+  .rbc-header + .rbc-header,
+  .rbc-month-row + .rbc-month-row,
+  .rbc-day-bg + .rbc-day-bg,
+  .rbc-time-content,
+  .rbc-time-content > * + * > *,
+  .rbc-time-header-content,
+  .rbc-time-header.rbc-overflowing,
+  .rbc-timeslot-group
+) {
+  border-color: rgb(var(--ms-line));
+}
+
+.ms-calendar .rbc-header {
+  padding: 10px 8px;
+  font-size: 15px;
+  font-weight: 500;
+  color: rgb(var(--ms-muted));
+}
+
+.ms-calendar .rbc-header.rbc-today {
+  background: none;
+  font-weight: 600;
+  color: rgb(var(--ms-accent));
+}
+
+.ms-calendar .rbc-header button {
+  padding: 0;
+}
+
+/* Month */
+.ms-calendar .rbc-month-header .rbc-header {
+  text-align: left;
+}
+
+.ms-calendar .rbc-date-cell {
+  padding: 6px 6px 4px;
+  text-align: left;
+}
+
+.ms-calendar .rbc-date-cell .rbc-button-link {
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 26px;
+}
+
+.ms-calendar .rbc-date-cell .rbc-button-link:hover {
+  background: rgb(var(--ms-sunk));
+}
+
+.ms-calendar .rbc-date-cell.rbc-now .rbc-button-link {
+  background: rgb(var(--ms-accent));
+  font-weight: 600;
+  color: rgb(var(--ms-on-accent));
+}
+
+.ms-calendar .rbc-off-range {
+  color: rgb(var(--ms-muted) / 0.75);
+}
+
+.ms-calendar :is(.rbc-off-range-bg, .rbc-today) {
+  background: none;
+}
+
+.ms-calendar .rbc-month-view .rbc-day-bg.ms-calendar-selected {
+  background: rgb(var(--ms-sunk) / 0.7);
+}
+
+.ms-calendar .rbc-row-segment {
+  padding: 0 4px 2px;
+}
+
+.ms-calendar .rbc-show-more {
+  width: 100%;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  color: rgb(var(--ms-muted));
+}
+
+.ms-calendar .rbc-show-more:is(:hover, :focus) {
+  background: rgb(var(--ms-sunk));
+  color: rgb(var(--ms-ink));
+}
+
+/* Events */
+.rbc-event .rbc-event-label {
+  display: none;
+}
+
+.rbc-event.rbc-event {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: none;
+  color: rgb(var(--ms-ink));
+}
+
+.rbc-event.rbc-event:is(:hover, .rbc-selected) {
+  background: color-mix(in srgb, var(--event) 18%, rgb(var(--ms-page)));
+}
+
+.rbc-event.rbc-event:focus-visible {
+  outline: 2px solid rgb(var(--ms-accent));
+  outline-offset: 0;
+}
+
+.rbc-event.rbc-event:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.ms-event {
+  container-type: inline-size;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.ms-event-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ms-event-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--event);
+}
+
+.ms-event-line svg {
+  flex: none;
+  color: var(--event);
+}
+
+.ms-event-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-event-time {
+  flex: none;
+  color: rgb(var(--ms-muted));
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow day cells keep the name and drop the time, which is still in the tooltip. */
+@container (max-width: 150px) {
+  .ms-event-line .ms-event-time {
+    display: none;
+  }
+}
+
+/* Week and day */
+.ms-calendar .rbc-timeslot-group {
+  min-height: 76px;
+}
+
+.ms-calendar .rbc-day-slot .rbc-time-slot {
+  border-top: 0;
+}
+
+.ms-calendar .rbc-time-content {
+  border-top-width: 1px;
+}
+
+.ms-calendar .rbc-time-gutter .rbc-label {
+  padding: 0 10px;
+  font-size: 14px;
+  color: rgb(var(--ms-muted));
+}
+
+.ms-calendar .rbc-time-view .rbc-header {
+  border-bottom: 0;
+}
+
+.ms-calendar .rbc-day-slot .rbc-events-container {
+  margin-right: 6px;
+}
+
+.ms-calendar .rbc-day-slot .rbc-event {
+  min-height: 26px;
+  border: 1px solid color-mix(in srgb, var(--event) 45%, rgb(var(--ms-page)));
+  background: color-mix(in srgb, var(--event) 14%, rgb(var(--ms-page)));
+}
+
+.ms-calendar .rbc-day-slot .rbc-event:is(:hover, .rbc-selected) {
+  background: color-mix(in srgb, var(--event) 26%, rgb(var(--ms-page)));
+}
+
+.ms-calendar .rbc-day-slot .rbc-event-content {
+  line-height: inherit;
+}
+
+.ms-calendar .rbc-current-time-indicator {
+  height: 2px;
+  background: rgb(var(--ms-accent));
+}
+
+.ms-calendar .rbc-slot-selection {
+  border-radius: 4px;
+  background: rgb(var(--ms-accent) / 0.2);
+  color: rgb(var(--ms-ink));
+  font-size: 14px;
+}
+
+.ms-calendar .rbc-selected-cell {
+  background: rgb(var(--ms-sunk));
+}
+
+/* Agenda */
+.ms-calendar .rbc-agenda-view table.rbc-agenda-table {
+  border: 0;
+}
+
+.ms-calendar .rbc-agenda-view .rbc-agenda-table thead > tr > th {
+  padding: 10px 16px;
+  border-bottom: 1px solid rgb(var(--ms-line));
+  font-size: 15px;
+  font-weight: 500;
+  color: rgb(var(--ms-muted));
+}
+
+.ms-calendar .rbc-agenda-view .rbc-agenda-table tbody > tr > td {
+  padding: 10px 16px;
+  font-size: 16px;
+  color: rgb(var(--ms-ink));
+}
+
+.ms-calendar .rbc-agenda-view .rbc-agenda-table tbody > tr > td + td {
+  border-left: 0;
+}
+
+.ms-calendar .rbc-agenda-view .rbc-agenda-table tbody > tr + tr {
+  border-top: 1px solid rgb(var(--ms-line));
+}
+
+.ms-calendar .rbc-agenda-view .rbc-agenda-date-cell {
+  font-weight: 600;
+}
+
+.ms-calendar .rbc-agenda-view .rbc-agenda-time-cell {
+  font-size: 15px;
+  text-transform: none;
+  color: rgb(var(--ms-muted));
+}
+
+.ms-calendar .rbc-agenda-event-cell {
+  cursor: pointer;
+}
+
+.ms-calendar .rbc-agenda-empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: rgb(var(--ms-muted));
+}
+
+/* The list behind "more". The library puts it at the end of the body, so msTheme.css gives it the tokens too. */
+.rbc-overlay.rbc-overlay {
+  min-width: 240px;
+  max-width: 320px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid rgb(var(--ms-line));
+  border-radius: 8px;
+  background: rgb(var(--ms-page));
+  box-shadow: 0 8px 24px rgb(9 24 29 / 0.16);
+}
+
+.rbc-overlay .rbc-overlay-header {
+  margin: 0 0 6px;
+  padding: 2px 6px 8px;
+  border-bottom: 1px solid rgb(var(--ms-line));
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* index.css hides the browser's picker icon for fields that draw their own. */
+.ms-theme input.ms-native-picker::-webkit-calendar-picker-indicator {
+  display: block;
+  appearance: auto;
+  -webkit-appearance: auto;
+  cursor: pointer;
+}
+
+.dark .ms-theme input.ms-native-picker {
+  color-scheme: dark;
+}

@@ -1,804 +1,286 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { LayoutGrid, List } from 'lucide-react';
 import api from '../services/api';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useCourse } from '../contexts/CourseContext';
-import { getUserPreferences, getImageUrl } from '../services/api';
-import { 
-  Users, 
-  Search, 
-  Filter, 
-  Calendar, 
-  TrendingUp, 
-  AlertCircle,
-  UserPlus,
-  UserMinus,
-  Settings,
-  BarChart3,
-  Clock,
-  CheckCircle,
-  XCircle,
-  User,
-  LayoutGrid,
-  List,
-  ChevronDown
-} from 'lucide-react';
-import { BurgerMenu } from '../components/layout/BurgerMenu';
-import SwipeableContainer from '../components/common/SwipeableContainer';
+import { useUserPreferencesQuery } from '../hooks/useUserPreferencesQuery';
 import { useBottomNavSwipe } from '../hooks/useBottomNavSwipe';
-import GroupCard from '../components/groups/GroupCard';
+import { BurgerMenu } from '../components/layout/BurgerMenu';
+import MobileTopNav from '../components/common/MobileTopNav';
+import SwipeableContainer from '../components/common/SwipeableContainer';
+import { GroupTile } from '../components/groups/GroupTile';
+import { ms } from '../styles/ms';
+import '../styles/msTheme.css';
+
+type Person = { firstName: string; lastName?: string };
+type CourseRef = { _id: string; title: string } | null;
 
 interface Group {
   _id: string;
   name: string;
-  course: { _id: string; title: string };
-  members?: Array<{ firstName: string; lastName: string; email: string }>;
-  leader?: { firstName: string; lastName: string; email: string };
+  course: CourseRef;
+  members?: Person[];
+  leader?: Person | null;
 }
 
 interface GroupSet {
   _id: string;
   name: string;
-  course: { _id: string; title: string };
+  course: CourseRef;
   allowSelfSignup: boolean;
-  groupStructure?: string;
   totalGroups?: number;
   totalMembers?: number;
-  createdAt?: string;
-  lastUpdated?: string;
 }
 
-interface TeacherGroupStats {
-  totalGroupSets: number;
-  totalGroups: number;
-  totalMembers: number;
-  activeGroupSets: number;
-}
+type Item = { id: string; to: string; name: string; course: CourseRef; details: string[] };
+type Totals = { totalGroups: number; totalMembers: number };
 
+const FALLBACK_COLOR = '#556B2F';
+const GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4';
+
+const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? '' : 's'}`;
+
+const fromGroupSet = (set: GroupSet): Item => ({
+  id: set._id,
+  to: `/groupsets/${set._id}`,
+  name: set.name,
+  course: set.course,
+  details: [
+    `${count(set.totalGroups ?? 0, 'group')}, ${count(set.totalMembers ?? 0, 'student')}`,
+    ...(set.allowSelfSignup ? ['Students can join themselves'] : []),
+  ],
+});
+
+const fromGroup = (group: Group): Item => ({
+  id: group._id,
+  to: `/groups/${group._id}`,
+  name: group.name,
+  course: group.course,
+  details: [
+    count(group.members?.length ?? 0, 'member'),
+    ...(group.leader ? [`Leader: ${[group.leader.firstName, group.leader.lastName].filter(Boolean).join(' ')}`] : []),
+  ],
+});
+
+/** Teachers see the group sets in their courses; students see the groups they are in. */
 const Groups: React.FC = () => {
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [groupSets, setGroupSets] = useState<GroupSet[]>([]);
-  const [groupSetStats, setGroupSetStats] = useState({
-    totalGroupSets: 0,
-    totalGroups: 0,
-    totalMembers: 0,
-    activeGroupSets: 0,
-  });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [courseFilter, setCourseFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [selectedMetric, setSelectedMetric] = useState<string | null>(null);
-  const [userCourseColors, setUserCourseColors] = useState<{ [key: string]: string }>({});
-  const navigate = useNavigate();
-  const { user, loading: authLoading, logout } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { courses } = useCourse();
-  const [showBurgerMenu, setShowBurgerMenu] = useState(false);
+  const isTeacher = user?.role === 'teacher' || user?.role === 'admin';
+  const { data: preferences } = useUserPreferencesQuery(Boolean(user?._id) && !isTeacher);
   const { handleSwipeLeft, handleSwipeRight, enabled: swipeEnabled } = useBottomNavSwipe();
 
-  useEffect(() => {
-    if (!user) return;
-    const loadUserPreferences = async () => {
-      try {
-        const response = await getUserPreferences();
-        if (response.data.success && response.data.preferences?.courseColors) {
-          setUserCourseColors(response.data.preferences.courseColors || {});
-        }
-      } catch {
-        // preferences are optional for this page
-      }
-    };
-    loadUserPreferences();
-  }, [user?._id]);
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [totals, setTotals] = useState<Totals | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [search, setSearch] = useState('');
+  const [courseId, setCourseId] = useState('all');
+  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+  const [showBurgerMenu, setShowBurgerMenu] = useState(false);
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      setLoading(false);
-      return;
+  const userId = user?._id;
+  const load = useCallback(async () => {
+    if (!userId) return;
+    setFailed(false);
+    try {
+      const { data } = await api.get(isTeacher ? '/groups/sets/my' : '/groups/my');
+      const rows = Array.isArray(data?.data) ? data.data : [];
+      setItems(isTeacher ? rows.map(fromGroupSet) : rows.map(fromGroup));
+      setTotals(data?.stats ?? null);
+    } catch {
+      setFailed(true);
     }
+  }, [userId, isTeacher]);
 
-    let cancelled = false;
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-    const fetchData = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        if (user.role === 'teacher' || user.role === 'admin') {
-          const res = await api.get('/groups/sets/my');
-          if (cancelled) return;
-          const groupSetsDataRaw = res.data?.data ?? res.data;
-          const groupSetsData = Array.isArray(groupSetsDataRaw) ? groupSetsDataRaw : [];
-          setGroupSets(
-            groupSetsData.map((groupSet: GroupSet) => ({
-              ...groupSet,
-              totalGroups: groupSet.totalGroups ?? 0,
-              totalMembers: groupSet.totalMembers ?? 0,
-            }))
-          );
-          if (res.data?.stats) {
-            setGroupSetStats(res.data.stats);
-          }
-        } else {
-          const res = await api.get('/groups/my');
-          if (cancelled) return;
-          setGroups(res.data?.data ?? []);
-        }
-      } catch (err: any) {
-        if (cancelled) return;
-        if (err.response?.status === 401) {
-          setError('Please log in to view groups');
-        } else if (err.response?.status === 500) {
-          setError('Server error. Please try again later.');
-        } else {
-          setError('Failed to load groups');
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
+  const courseOptions = useMemo(() => {
+    const options = new Map<string, { title: string; count: number }>();
+    for (const { course } of items ?? []) {
+      if (!course) continue;
+      options.set(course._id, { title: course.title, count: (options.get(course._id)?.count ?? 0) + 1 });
+    }
+    return [...options].sort(([, a], [, b]) => a.title.localeCompare(b.title));
+  }, [items]);
 
-    fetchData();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?._id, user?.role, authLoading]);
+  // Students can pick their own colour for a course; teachers see the course's colour.
+  const colorOf = (course: CourseRef) => {
+    if (!course) return FALLBACK_COLOR;
+    const own = isTeacher ? undefined : preferences?.courseColors?.[course._id];
+    return own || courses.find((other) => other._id === course._id)?.defaultColor || FALLBACK_COLOR;
+  };
 
-  // Show loading while checking authentication
-  if (authLoading) {
-    return (
-      <div className="max-w-6xl mx-auto py-8 px-4">
-        <div className="flex justify-center items-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        </div>
-      </div>
-    );
+  const text = search.trim().toLowerCase();
+  const filtered = Boolean(text) || courseId !== 'all';
+  const shown = (items ?? []).filter(
+    (item) =>
+      (courseId === 'all' || item.course?._id === courseId) &&
+      (!text || [item.name, item.course?.title].some((value) => value?.toLowerCase().includes(text)))
+  );
+
+  const noun = isTeacher ? 'group set' : 'group';
+  const title = isTeacher ? 'All group sets' : 'All groups';
+  let summary = isTeacher ? 'Group sets from all your courses' : 'The groups you are in, from all your courses';
+  if (items && filtered) {
+    summary = `${shown.length} of ${count(items.length, noun)}`;
+  } else if (items?.length && totals) {
+    summary = `${count(items.length, noun)}, ${count(totals.totalGroups, 'group')} and ${count(totals.totalMembers, 'student')} across your courses`;
   }
 
-  // Show login prompt if not authenticated
-  if (!user) {
-    return (
-      <div className="max-w-6xl mx-auto py-8 px-4">
-        <div className="text-center py-12">
-          <div className="text-gray-500 text-lg mb-4">Please log in to view groups</div>
-          <button
-            onClick={() => navigate('/login')}
-            className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors duration-200"
-          >
-            Go to Login
-          </button>
-        </div>
+  const notice = (heading: string, detail: string, action?: React.ReactNode, role?: 'alert') => (
+    <div role={role} className="rounded-lg bg-ms-sunk px-6 py-8 sm:px-8">
+      <h2 className={ms.h3}>{heading}</h2>
+      <p className={`${ms.body} mt-1 max-w-[56ch]`}>{detail}</p>
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+
+  let content: React.ReactNode;
+  if (!authLoading && !user) {
+    content = notice(
+      'Sign in to see your groups',
+      'Your groups appear here once you have signed in.',
+      <Link to="/login" className={ms.btnPrimary}>
+        Sign in
+      </Link>
+    );
+  } else if (failed) {
+    content = notice(
+      "Your groups didn't load",
+      'Check your connection, then try again.',
+      <button type="button" onClick={() => void load()} className={ms.btnPrimary}>
+        Try again
+      </button>,
+      'alert'
+    );
+  } else if (!items) {
+    content = (
+      <div role="status" aria-label="Loading groups" className={GRID}>
+        {[1, 2, 3, 4].map((tile) => (
+          <div key={tile} className="animate-pulse overflow-hidden rounded-lg border border-ms-line motion-reduce:animate-none">
+            <div className="h-20 bg-ms-sunk" />
+            <div className="space-y-2.5 p-4">
+              <div className="h-5 w-2/3 rounded bg-ms-sunk" />
+              <div className="h-4 w-1/2 rounded bg-ms-sunk" />
+            </div>
+          </div>
+        ))}
       </div>
     );
+  } else if (items.length === 0) {
+    content = isTeacher
+      ? notice(
+          'No group sets yet',
+          'Group sets are made inside a course. Open one of your courses and choose Groups to make the first one.',
+          <Link to="/dashboard" className={ms.btnPrimary}>
+            Go to my courses
+          </Link>
+        )
+      : notice("You're not in any groups yet", 'When your teacher adds you to a group, it appears here.');
+  } else if (shown.length === 0) {
+    content = notice(
+      `No ${noun}s match`,
+      'Try another name or course.',
+      <button
+        type="button"
+        onClick={() => {
+          setSearch('');
+          setCourseId('all');
+        }}
+        className={ms.btnSecondary}
+      >
+        Clear search
+      </button>
+    );
+  } else {
+    content = (
+      <ul aria-label={title} className={layout === 'grid' ? GRID : `${ms.sheet} divide-y divide-ms-line`}>
+        {shown.map((item) => (
+          <GroupTile
+            key={item.id}
+            to={item.to}
+            name={item.name}
+            course={item.course?.title}
+            color={colorOf(item.course)}
+            details={item.details}
+            layout={layout}
+          />
+        ))}
+      </ul>
+    );
   }
-
-  const isTeacher = user.role === 'teacher' || user.role === 'admin';
-  const title = isTeacher ? 'All Group Sets' : 'All Groups';
-  const subtitle = isTeacher 
-    ? 'View all group sets from all your courses in one place' 
-    : 'View all groups from all your courses in one place';
-
-  // Helper to get course color (same logic as Dashboard)
-  const getCourseColor = (courseId: string) => {
-    const course = courses.find(c => c._id === courseId);
-    
-    if (isTeacher) {
-      // Teachers see the course's defaultColor
-      return course?.defaultColor || '#556B2F';
-    } else {
-      // Students: priority is user's personal color > course defaultColor > fallback
-      if (userCourseColors[courseId]) {
-        return userCourseColors[courseId];
-      }
-      return course?.defaultColor || '#556B2F';
-    }
-  };
-
-  // Get unique courses for filter
-  const getUniqueCourses = () => {
-    if (isTeacher) {
-      return [...new Set(groupSets.map(gs => gs.course?.title).filter(Boolean))];
-    } else {
-      return [...new Set(groups.map(g => g.course?.title).filter(Boolean))];
-    }
-  };
-
-  // Filter data based on search, filters, and selected metric
-  const getFilteredData = () => {
-    let data = isTeacher ? groupSets : groups;
-    
-    if (searchTerm) {
-      data = data.filter(item => 
-        item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.course?.title.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    }
-    
-    if (courseFilter !== 'all') {
-      data = data.filter(item => item.course?.title === courseFilter);
-    }
-    
-    // Filter based on selected metric
-    if (selectedMetric) {
-      if (isTeacher) {
-        switch (selectedMetric) {
-          case 'groupSets':
-            // Show all group sets (no additional filtering)
-            break;
-          case 'groups':
-            // Show group sets that have groups
-            data = data.filter(item => ((item as GroupSet).totalGroups || 0) > 0);
-            break;
-          case 'members':
-            // Show group sets that have members
-            data = data.filter(item => ((item as GroupSet).totalMembers || 0) > 0);
-            break;
-          case 'active':
-            // Show active group sets (with self signup enabled)
-            data = data.filter(item => (item as GroupSet).allowSelfSignup);
-            break;
-        }
-      } else {
-        switch (selectedMetric) {
-          case 'groups':
-            // Show all groups (no additional filtering)
-            break;
-          case 'members':
-            // Show groups that have members
-            data = data.filter(item => {
-              const group = item as Group;
-              return group.members && group.members.length > 0;
-            });
-            break;
-          case 'leaders':
-            // Show groups that have leaders
-            data = data.filter(item => {
-              const group = item as Group;
-              return group.leader;
-            });
-            break;
-          case 'active':
-            // Show active groups (with members)
-            data = data.filter(item => {
-              const group = item as Group;
-              return group.members && group.members.length > 0;
-            });
-            break;
-        }
-      }
-    }
-    
-    return data;
-  };
-
-  const filteredData = getFilteredData();
-  const uniqueCourses = getUniqueCourses();
-
-
-
-  // Calculate statistics based on filtered data
-  const getTeacherStats = (): TeacherGroupStats => {
-    const hasFilters = Boolean(searchTerm || courseFilter !== 'all' || selectedMetric);
-
-    if (!hasFilters) {
-      return groupSetStats;
-    }
-
-    const totalGroups = filteredData.reduce(
-      (sum, gs) => sum + ((gs as GroupSet).totalGroups || 0),
-      0
-    );
-    const totalMembers = filteredData.reduce(
-      (sum, gs) => sum + ((gs as GroupSet).totalMembers || 0),
-      0
-    );
-
-    return {
-      totalGroupSets: filteredData.length,
-      totalGroups,
-      totalMembers,
-      activeGroupSets: filteredData.filter((gs) => (gs as GroupSet).allowSelfSignup).length,
-    };
-  };
-
-  const teacherStats = isTeacher ? getTeacherStats() : null;
 
   return (
     <SwipeableContainer
       onSwipeLeft={swipeEnabled ? handleSwipeLeft : undefined}
       onSwipeRight={swipeEnabled ? handleSwipeRight : undefined}
       enabled={swipeEnabled}
-      preventScrollInterference={true}
-      className="min-h-screen bg-gray-50 dark:bg-gray-900"
+      preventScrollInterference
+      className="ms-theme ms-app ms-app-page flex-1 bg-ms-page text-ms-ink"
     >
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-        {/* Top Navigation Bar (Mobile Only) */}
-        <nav className="lg:hidden fixed top-0 left-0 right-0 z-[150] bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
-        <div className="relative flex items-center justify-between px-4 py-3">
-          <button
-            onClick={() => setShowBurgerMenu(!showBurgerMenu)}
-            className="text-gray-700 dark:text-gray-300 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors touch-manipulation"
-            aria-label="Open account menu"
-          >
-            <User className="w-6 h-6" />
-          </button>
-          <h1 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Groups</h1>
-          <div className="w-10"></div> {/* Spacer for centering */}
-          
-          {/* Burger Menu */}
-          <BurgerMenu
-            showBurgerMenu={showBurgerMenu}
-            setShowBurgerMenu={setShowBurgerMenu}
-          />
-        </div>
-      </nav>
-      
-      
-      <div className="max-w-6xl mx-auto py-4 sm:py-6 lg:py-8 px-4 sm:px-6 pt-20 lg:pt-4">
-        <div className="mb-5 sm:mb-6">
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-            {title}
-          </h1>
-          <p className="hidden lg:block mt-1.5 text-sm text-gray-500 dark:text-gray-400 max-w-2xl leading-relaxed">
-            {subtitle}
+      <MobileTopNav title="Groups" leftAction="user" onLeftActionClick={() => setShowBurgerMenu(true)} />
+      <BurgerMenu showBurgerMenu={showBurgerMenu} setShowBurgerMenu={setShowBurgerMenu} />
+
+      <div className="mx-auto w-full max-w-[1440px] px-4 pb-8 pt-[88px] sm:px-6 lg:px-10 lg:pt-10">
+        <header className="mb-6">
+          <h1 className="ms-display hidden text-[44px] lg:block">{title}</h1>
+          <p className="text-[17px] tabular-nums text-ms-muted lg:mt-3" aria-live="polite">
+            {summary}
           </p>
-          <p className="lg:hidden text-sm text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">{subtitle}</p>
-        </div>
+        </header>
 
-      {/* Statistics Cards - Only for Teachers */}
-      {isTeacher && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 mb-5 sm:mb-6">
-          <div 
-            className={`group relative cursor-pointer rounded-2xl border border-gray-200/90 bg-white p-4 shadow-sm transition-all duration-200 hover:border-gray-300 hover:shadow-md dark:border-gray-700/80 dark:bg-gray-900/40 dark:hover:border-gray-600 ${
-              selectedMetric === 'groupSets'
-                ? 'border-blue-300 ring-2 ring-blue-500/15 dark:border-blue-500/40 dark:ring-blue-400/20'
-                : 'border-l-[3px] border-l-blue-500 dark:border-l-blue-400'
-            }`}
-            onClick={() => setSelectedMetric(selectedMetric === 'groupSets' ? null : 'groupSets')}
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/50">
-                <Users className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Total group sets
-                </p>
-                <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-gray-900 dark:text-gray-50">
-                  {teacherStats?.totalGroupSets ?? 0}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div 
-            className={`group relative cursor-pointer rounded-2xl border border-gray-200/90 bg-white p-4 shadow-sm transition-all duration-200 hover:border-gray-300 hover:shadow-md dark:border-gray-700/80 dark:bg-gray-900/40 dark:hover:border-gray-600 ${
-              selectedMetric === 'groups'
-                ? 'border-emerald-300 ring-2 ring-emerald-500/15 dark:border-emerald-500/40 dark:ring-emerald-400/20'
-                : 'border-l-[3px] border-l-emerald-500 dark:border-l-emerald-400'
-            }`}
-            onClick={() => setSelectedMetric(selectedMetric === 'groups' ? null : 'groups')}
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/50">
-                <BarChart3 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Total groups
-                </p>
-                <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-gray-900 dark:text-gray-50">
-                  {teacherStats?.totalGroups ?? 0}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div 
-            className={`group relative cursor-pointer rounded-2xl border border-gray-200/90 bg-white p-4 shadow-sm transition-all duration-200 hover:border-gray-300 hover:shadow-md dark:border-gray-700/80 dark:bg-gray-900/40 dark:hover:border-gray-600 ${
-              selectedMetric === 'members'
-                ? 'border-violet-300 ring-2 ring-violet-500/15 dark:border-violet-500/40 dark:ring-violet-400/20'
-                : 'border-l-[3px] border-l-violet-500 dark:border-l-violet-400'
-            }`}
-            onClick={() => setSelectedMetric(selectedMetric === 'members' ? null : 'members')}
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 dark:bg-violet-950/50">
-                <UserPlus className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Total members
-                </p>
-                <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-gray-900 dark:text-gray-50">
-                  {teacherStats?.totalMembers ?? 0}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div 
-            className={`group relative cursor-pointer rounded-2xl border border-gray-200/90 bg-white p-4 shadow-sm transition-all duration-200 hover:border-gray-300 hover:shadow-md dark:border-gray-700/80 dark:bg-gray-900/40 dark:hover:border-gray-600 ${
-              selectedMetric === 'active'
-                ? 'border-amber-300 ring-2 ring-amber-500/15 dark:border-amber-500/40 dark:ring-amber-400/20'
-                : 'border-l-[3px] border-l-amber-500 dark:border-l-amber-400'
-            }`}
-            onClick={() => setSelectedMetric(selectedMetric === 'active' ? null : 'active')}
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/50">
-                <CheckCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Active sets
-                </p>
-                <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-gray-900 dark:text-gray-50">
-                  {teacherStats?.activeGroupSets ?? 0}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Filters and Search */}
-      <div className="mb-6 sm:mb-8 rounded-2xl border border-gray-200/90 bg-white shadow-sm dark:border-gray-700/80 dark:bg-gray-900/50 dark:shadow-none">
-        <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-800">
-              <Filter className="h-4 w-4 text-gray-600 dark:text-gray-400" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Search & filters</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Refine {isTeacher ? 'group sets' : 'groups'} by name or course</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 p-4 sm:gap-5 sm:p-5 lg:grid-cols-12 lg:items-end">
-          <div className="lg:col-span-5">
-            <label htmlFor="groups-search" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Search
-            </label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
-              <input
-                id="groups-search"
-                type="text"
-                placeholder="Name or course…"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="h-10 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-3 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
-              />
-            </div>
-          </div>
-
-          <div className="lg:col-span-4">
-            <label htmlFor="groups-course-filter" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Course
-            </label>
-            <div className="relative">
+        {!failed && items && items.length > 0 && (
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <input
+              type="search"
+              aria-label={`Search ${noun}s`}
+              placeholder="Search by name or course"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className={`${ms.input} !mt-0 sm:max-w-[320px]`}
+            />
+            {courseOptions.length > 1 && (
               <select
-                id="groups-course-filter"
-                value={courseFilter}
-                onChange={(e) => setCourseFilter(e.target.value)}
-                className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white px-3 pr-10 text-sm text-gray-900 shadow-sm transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
+                aria-label="Course"
+                value={courseId}
+                onChange={(event) => setCourseId(event.target.value)}
+                className={`${ms.input} !mt-0 !w-auto min-w-0 flex-1 cursor-pointer sm:max-w-[320px]`}
               >
-                <option value="all">All courses ({isTeacher ? groupSets.length : groups.length})</option>
-                {uniqueCourses.map(course => {
-                  const count = isTeacher 
-                    ? groupSets.filter(gs => gs.course?.title === course).length
-                    : groups.filter(g => g.course?.title === course).length;
-                  return (
-                    <option key={course} value={course}>
-                      {course} ({count})
-                    </option>
-                  );
-                })}
+                <option value="all">All courses</option>
+                {courseOptions.map(([id, option]) => (
+                  <option key={id} value={id}>
+                    {option.title} ({option.count})
+                  </option>
+                ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" aria-hidden />
+            )}
+            <div role="group" aria-label="Layout" className="ml-auto flex gap-1">
+              {([['grid', 'Grid', LayoutGrid], ['list', 'List', List]] as const).map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={layout === id}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => setLayout(id)}
+                  className={`flex h-11 w-11 items-center justify-center rounded-md !p-0 transition-colors ${
+                    layout === id ? 'bg-ms-sunk text-ms-ink' : 'text-ms-muted hover:bg-ms-sunk hover:text-ms-ink'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" aria-hidden />
+                </button>
+              ))}
             </div>
-          </div>
-
-          <div className="lg:col-span-3">
-            <span className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Layout
-            </span>
-            <div className="flex h-10 rounded-lg border border-gray-200 bg-gray-50/90 p-0.5 dark:border-gray-700 dark:bg-gray-900/80">
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors ${
-                  viewMode === 'grid'
-                    ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-gray-50'
-                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-                }`}
-              >
-                <LayoutGrid className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
-                Grid
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors ${
-                  viewMode === 'list'
-                    ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-gray-50'
-                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-                }`}
-              >
-                <List className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
-                List
-              </button>
-            </div>
-          </div>
-        </div>
-        
-        {(searchTerm || courseFilter !== 'all' || selectedMetric) && (
-          <div className="flex flex-col gap-3 border-t border-gray-100 px-4 py-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Active
-              </span>
-              {searchTerm && (
-                <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50/90 px-2 py-1 text-xs font-medium text-blue-900 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-100">
-                  <span className="truncate">“{searchTerm}”</span>
-                  <button
-                    type="button"
-                    onClick={() => setSearchTerm('')}
-                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg p-2 hover:bg-blue-100/80 dark:hover:bg-blue-900/40"
-                    aria-label="Remove search filter"
-                  >
-                    <XCircle className="h-3.5 w-3.5 text-blue-700/70 dark:text-blue-300/80" />
-                  </button>
-                </span>
-              )}
-              {courseFilter !== 'all' && (
-                <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-emerald-200/80 bg-emerald-50/90 px-2 py-1 text-xs font-medium text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-100">
-                  <span className="truncate">{courseFilter}</span>
-                  <button
-                    type="button"
-                    onClick={() => setCourseFilter('all')}
-                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg p-2 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40"
-                    aria-label="Remove course filter"
-                  >
-                    <XCircle className="h-3.5 w-3.5 text-emerald-700/70 dark:text-emerald-300/80" />
-                  </button>
-                </span>
-              )}
-              {selectedMetric && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-violet-200/80 bg-violet-50/90 px-2 py-1 text-xs font-medium text-violet-900 dark:border-violet-800/60 dark:bg-violet-950/40 dark:text-violet-100">
-                  {selectedMetric}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMetric(null)}
-                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg p-2 hover:bg-violet-100/80 dark:hover:bg-violet-900/40"
-                    aria-label="Remove metric filter"
-                  >
-                    <XCircle className="h-3.5 w-3.5 text-violet-700/70 dark:text-violet-300/80" />
-                  </button>
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchTerm('');
-                setCourseFilter('all');
-                setSelectedMetric(null);
-              }}
-              className="shrink-0 text-sm font-medium text-gray-600 underline-offset-2 transition-colors hover:text-gray-900 hover:underline dark:text-gray-400 dark:hover:text-gray-200"
-            >
-              Clear all
-            </button>
           </div>
         )}
-      </div>
 
-      {loading && (
-        <div className="flex justify-center items-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-blue-400"></div>
-        </div>
-      )}
-
-      {!loading && isTeacher && filteredData.length > 0 && (
-        <>
-          <div className={viewMode === 'grid' 
-            ? "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-            : "space-y-3"
-          }>
-          {filteredData.map((item) => {
-            const groupSet = item as GroupSet;
-            return (
-            <div 
-              key={groupSet._id} 
-                className={`cursor-pointer overflow-hidden rounded-xl border border-gray-200/90 bg-white shadow-sm transition-shadow duration-200 hover:border-gray-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-gray-600 ${
-                  viewMode === 'list' ? 'flex items-center' : ''
-                }`}
-              onClick={() => navigate(`/groupsets/${groupSet._id}`)}
-            >
-                {viewMode === 'grid' ? (
-                  <>
-              {/* Top section - Course color */}
-              <div 
-                className="h-20 relative"
-                style={{ backgroundColor: getCourseColor(groupSet.course?._id || 'default') }}
-              >
-                <div className="absolute top-2 right-2">
-                  <div className="w-5 h-5 bg-white/20 rounded-full flex items-center justify-center">
-                    <Users className="h-3 w-3 text-white" />
-                  </div>
-                </div>
-              </div>
-              
-              {/* Bottom section - White */}
-              <div className="p-4">
-                <div className="mb-3">
-                  <h3 
-                    className="font-bold text-base mb-1"
-                    style={{ color: getCourseColor(groupSet.course?._id || 'default') }}
-                  >
-                    {groupSet.name}
-                  </h3>
-                  <p className="text-gray-500 dark:text-gray-400 text-xs">
-                    {groupSet.course?.title || 'Unknown Course'}
-                  </p>
-                </div>
-                
-
-                    </div>
-                  </>
-                ) : (
-                  // List view
-                  <div className="flex-1 p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <h3 
-                          className="font-bold text-base"
-                          style={{ color: getCourseColor(groupSet.course?._id || 'default') }}
-                        >
-                          {groupSet.name}
-                        </h3>
-                        <p className="text-gray-500 dark:text-gray-400 text-sm">
-                          {groupSet.course?.title || 'Unknown Course'}
-                        </p>
-                      </div>
-                      <div className="flex items-center space-x-4">
-                        <div className="text-right">
-                          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{groupSet.totalGroups || 0}</p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">Groups</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{groupSet.totalMembers || 0}</p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">Members</p>
-                        </div>
-
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        </>
-      )}
-      
-      {!loading && !isTeacher && filteredData.length > 0 && (
-        <>
-          <div className={viewMode === 'grid' 
-            ? "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-            : "space-y-3"
-          }>
-          {filteredData.map((item) => {
-            const group = item as Group;
-            return viewMode === 'grid' ? (
-              <GroupCard
-                key={group._id}
-                group={group}
-                subtitle={group.course?.title || 'Unknown Course'}
-                accentColor={getCourseColor(group.course?._id || 'default')}
-                onClick={() => navigate(`/groups/${group._id}`)}
-              />
-            ) : (
-              <div
-                key={group._id}
-                className="flex cursor-pointer items-center overflow-hidden rounded-xl border border-gray-200/90 bg-white shadow-sm transition-shadow duration-200 hover:border-gray-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-gray-600"
-                onClick={() => navigate(`/groups/${group._id}`)}
-              >
-                <div className="flex-1 p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <h3
-                        className="text-base font-bold"
-                        style={{ color: getCourseColor(group.course?._id || 'default') }}
-                      >
-                        {group.name}
-                      </h3>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
-                        {group.course?.title || 'Unknown Course'}
-                      </p>
-                      {group.members && group.members.length > 0 && (
-                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                          {group.members.length} member{group.members.length !== 1 ? 's' : ''}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex items-center space-x-4">
-                      {group.leader && (
-                        <div className="text-right">
-                          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                            {group.leader.firstName} {group.leader.lastName}
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">Leader</p>
-                        </div>
-                      )}
-                      {group.members && group.members.length > 0 && (
-                        <div className="text-right">
-                          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{group.members.length}</p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">Members</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        </>
-      )}
-
-      {/* Empty State */}
-      {!loading && filteredData.length === 0 && (
-        <div className="text-center py-12">
-          <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center">
-            <Users className="w-8 h-8 text-gray-400 dark:text-gray-500" />
-          </div>
-          <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
-            {searchTerm || courseFilter !== 'all' ? 'No groups found' : 'No groups yet'}
-          </h3>
-          <p className="text-gray-500 dark:text-gray-400 mb-6">
-            {searchTerm || courseFilter !== 'all' 
-              ? 'Try adjusting your search or filters to find what you\'re looking for.'
-              : isTeacher 
-                ? 'Create your first group set to get started with collaborative learning.'
-                : 'You haven\'t been assigned to any groups yet.'
-            }
-          </p>
-          {!searchTerm && courseFilter === 'all' && isTeacher && (
-            <button 
-              onClick={() => navigate('/groups/create')}
-              className="bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
-            >
-              Create Group Set
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Error State */}
-      {error && (
-        <div className="text-center py-12">
-          <div className="w-16 h-16 mx-auto mb-4 bg-red-100 dark:bg-red-900/50 rounded-full flex items-center justify-center">
-            <AlertCircle className="w-8 h-8 text-red-400 dark:text-red-500" />
-            </div>
-          <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">Error loading groups</h3>
-          <p className="text-gray-500 dark:text-gray-400 mb-6">{error}</p>
-          <button 
-            onClick={() => window.location.reload()}
-            className="bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
-          >
-            Try Again
-          </button>
-        </div>
-      )}
-      </div>
+        {content}
       </div>
     </SwipeableContainer>
   );
 };
 
-export default Groups; 
+export default Groups;

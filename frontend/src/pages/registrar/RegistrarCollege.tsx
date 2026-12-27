@@ -840,7 +840,7 @@ function FormsPanel({ exam }: { exam: UniExam }) {
                     {f.condoned && <span className="block text-xs">condoned</span>}
                     {f.shortage && f.status === 'submitted' && (
                       <span className="mt-1 flex gap-1">
-                        <input aria-label={`Condone reason for ${who}`} className="w-28 rounded border border-gray-300 px-1 text-xs" placeholder="Reason" value={reason[f._id] || ''} onChange={(e) => setReason({ ...reason, [f._id]: e.target.value })} />
+                        <input aria-label={`Condone reason for ${who}`} className={`w-36 ${ru.field}`} placeholder="Reason" value={reason[f._id] || ''} onChange={(e) => setReason({ ...reason, [f._id]: e.target.value })} />
                         <button type="button" className={ru.cardAction} onClick={() => decide(f, { condoned: true, condoneReason: reason[f._id] })}>
                           Condone
                         </button>

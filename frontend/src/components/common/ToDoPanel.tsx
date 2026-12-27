@@ -1,23 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { useUserPreferencesQuery } from '../../hooks/useUserPreferencesQuery';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCourse } from '../../contexts/CourseContext';
 import { startOfWeek, endOfWeek, isWithinInterval, parseISO, format, isToday, isTomorrow } from 'date-fns';
-import { 
-  FileText, 
-  Rocket, 
-  MessageSquare, 
-  BookOpen, 
-  Calendar, 
-  ClipboardList,
-  CheckSquare,
-  CircleCheckBig,
-  Clock,
-  X,
-} from 'lucide-react';
+import { Check, Clock, X } from 'lucide-react';
 import { useMobileDevice } from '../../hooks/useMobileDevice';
 import {
   dismissPlannerItem,
@@ -25,11 +14,18 @@ import {
   isPlannerUxEnabled,
   snoozePlannerItem,
 } from '../../services/plannerUxService';
+import { ms } from '../../styles/ms';
+import '../../styles/msTheme.css';
+import { collapseRow, preloadMotion } from '../../utils/motion';
+
+const ICON_BUTTON =
+  'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md !p-0 text-ms-muted transition-colors hover:bg-ms-sunk hover:text-ms-ink';
+
+const rowOf = (event: React.MouseEvent) => event.currentTarget.closest<HTMLElement>('[data-task-row]');
 
 export const ToDoPanel: React.FC = () => {
   const { user } = useAuth();
   const { courses } = useCourse();
-  const navigate = useNavigate();
   const isMobileDevice = useMobileDevice();
   const [todoAssignments, setTodoAssignments] = useState<any[]>([]);
   const [todoLoading, setTodoLoading] = useState(false);
@@ -43,6 +39,7 @@ export const ToDoPanel: React.FC = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   const [plannerFeedItems, setPlannerFeedItems] = useState<any[]>([]);
   const [plannerFeedLoading, setPlannerFeedLoading] = useState(false);
+  const [plannerFeedError, setPlannerFeedError] = useState(false);
 
   const isTeacherOrAdmin = user?.role === 'teacher' || user?.role === 'admin';
   const plannerUxOn = isPlannerUxEnabled();
@@ -50,15 +47,19 @@ export const ToDoPanel: React.FC = () => {
   const { data: preferences } = useUserPreferencesQuery(Boolean(user?._id));
   const userCourseColors = preferences?.courseColors || {};
 
+  useEffect(() => preloadMotion(), []);
+
   useEffect(() => {
     if (!plannerUxOn) return undefined;
 
     const loadPlannerFeed = async () => {
       setPlannerFeedLoading(true);
+      setPlannerFeedError(false);
       try {
         const { items } = await fetchPlannerFeed();
         setPlannerFeedItems(Array.isArray(items) ? items : []);
       } catch {
+        setPlannerFeedError(true);
         setPlannerFeedItems([]);
       } finally {
         setPlannerFeedLoading(false);
@@ -124,7 +125,7 @@ export const ToDoPanel: React.FC = () => {
     };
     fetchPersonalTodos();
     return undefined;
-  }, [plannerUxOn]);
+  }, [plannerUxOn, refreshKey]);
 
   // Listen for assignment submission events to refresh the ToDo panel
   useEffect(() => {
@@ -140,9 +141,16 @@ export const ToDoPanel: React.FC = () => {
     };
   }, []);
 
-  const handleMarkDone = async (id: string) => {
-    await api.delete(`/todos/${id}`);
+  const handleMarkDone = async (id: string, row: HTMLElement | null) => {
+    try {
+      await api.delete(`/todos/${id}`);
+    } catch {
+      toast.error("Couldn't mark that as done. Please try again.");
+      return;
+    }
+    await collapseRow(row);
     setPersonalTodos(todos => todos.filter((t: any) => t._id !== id));
+    setPlannerFeedItems(items => items.filter((t: any) => t._id !== id));
   };
 
   const handleEnrollmentNotificationClick = async (todo: any) => {
@@ -158,54 +166,20 @@ export const ToDoPanel: React.FC = () => {
     setRefreshKey((prev) => prev + 1);
   };
 
-  const handleDismissPlannerItem = async (itemKey: string) => {
+  const removePlannerItem = async (
+    itemKey: string,
+    row: HTMLElement | null,
+    request: () => Promise<unknown>
+  ) => {
     try {
-      await dismissPlannerItem(itemKey);
-      refreshToDo();
+      await request();
     } catch {
-      /* ignore */
+      toast.error("Couldn't update that item. Please try again.");
+      return;
     }
-  };
-
-  const handleSnoozePlannerItem = async (itemKey: string) => {
-    try {
-      await snoozePlannerItem(itemKey, 24);
-      refreshToDo();
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const renderPlannerUxActions = (task: any) => {
-    if (!plannerUxOn || !task.plannerItemKey) return null;
-    return (
-      <div className="flex items-center gap-0.5 flex-shrink-0">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleSnoozePlannerItem(task.plannerItemKey);
-          }}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-gray-400 hover:text-amber-600 dark:hover:text-amber-400"
-          title="Snooze 24 hours"
-          aria-label="Snooze 24 hours"
-        >
-          <Clock className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleDismissPlannerItem(task.plannerItemKey);
-          }}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-gray-400 hover:text-red-600 dark:hover:text-red-400"
-          title="Dismiss"
-          aria-label="Dismiss"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-    );
+    await collapseRow(row);
+    setPlannerFeedItems(items => items.filter((item: any) => item.plannerItemKey !== itemKey));
+    refreshToDo();
   };
 
   // Filter personalTodos to only show those due this week (Monday to Sunday)
@@ -253,23 +227,12 @@ export const ToDoPanel: React.FC = () => {
     const timeStr = format(date, 'h:mm a');
     
     if (isToday(date)) {
-      return `Due Today at ${timeStr}`;
+      return `Due today at ${timeStr}`;
     } else if (isTomorrow(date)) {
-      return `Due Tomorrow at ${timeStr}`;
+      return `Due tomorrow at ${timeStr}`;
     } else {
-      return `Due ${format(date, 'EEEE, MMMM d, yyyy')} at ${timeStr}`;
+      return `Due ${format(date, date.getFullYear() === now.getFullYear() ? 'EEE, MMM d' : 'EEE, MMM d, yyyy')} at ${timeStr}`;
     }
-  };
-
-  // Get icon for task type
-  const getTaskIcon = (type: string, itemType?: string) => {
-    const typeLower = (itemType || type || '').toLowerCase();
-    if (typeLower.includes('quiz')) return Rocket;
-    if (typeLower.includes('discussion') || typeLower.includes('attendance')) return MessageSquare;
-    if (typeLower.includes('lesson')) return BookOpen;
-    if (typeLower.includes('meeting')) return Calendar;
-    if (typeLower.includes('activity') || typeLower.includes('assignment')) return FileText;
-    return ClipboardList;
   };
 
   // Combine all tasks for students
@@ -282,7 +245,6 @@ export const ToDoPanel: React.FC = () => {
     courseId: item.course?._id || item.module?.course?._id,
     courseName: getCourseName(item.course?._id || item.module?.course?._id),
     taskType: item.itemType || item.type,
-    icon: getTaskIcon(item.type, item.itemType),
     dueDate: item.dueDate,
     formattedDueDate: formatDueDate(item.dueDate),
     color: getCourseColor(item.course?._id || item.module?.course?._id),
@@ -305,9 +267,8 @@ export const ToDoPanel: React.FC = () => {
     courseId: item.course?._id,
     courseName: item.course?.catalog?.courseCode || item.course?.title || 'Unknown Course',
     taskType: 'Ungraded Assignment',
-    icon: FileText,
     dueDate: null,
-    formattedDueDate: `${item.ungradedCount} to grade`,
+    formattedDueDate: '',
     color: getCourseColor(item.course?._id),
     link: `/assignments/${item.id}/grade`
   }));
@@ -340,7 +301,6 @@ export const ToDoPanel: React.FC = () => {
       courseId: todo.courseId,
       courseName: todo.courseName || 'Course',
       taskType: 'Waitlist Promotion',
-      icon: CheckSquare,
       dueDate: todo.dueDate,
       formattedDueDate: formatDueDate(todo.dueDate),
       color: getCourseColor(todo.courseId),
@@ -352,7 +312,6 @@ export const ToDoPanel: React.FC = () => {
       courseId: todo.courseId,
       courseName: todo.courseName || 'Course',
       taskType: 'Enrollment Request',
-      icon: CheckSquare,
       dueDate: todo.dueDate,
       formattedDueDate: formatDueDate(todo.dueDate),
       color: getCourseColor(todo.courseId),
@@ -363,7 +322,6 @@ export const ToDoPanel: React.FC = () => {
       courseId: null,
       courseName: 'Personal',
       taskType: 'Personal Task',
-      icon: ClipboardList,
       dueDate: todo.dueDate,
       formattedDueDate: formatDueDate(todo.dueDate),
       color: '#6B7280',
@@ -383,185 +341,134 @@ export const ToDoPanel: React.FC = () => {
     ? [...allTeacherTasks, ...allPersonalTasks]
     : [...allStudentTasks, ...allPersonalTasks];
 
-  const handleTaskClick = (task: any) => {
-    if (task.onClick) {
-      task.onClick();
-    } else if (task.link) {
-      navigate(task.link);
-    } else if (task.isPersonal) {
-      handleMarkDone(task._id);
-    }
-  };
+  const isLoading = plannerUxOn
+    ? plannerFeedLoading
+    : personalLoading || (isTeacherOrAdmin ? todoLoading : studentDueLoading);
+  const hasError = plannerUxOn
+    ? plannerFeedError
+    : Boolean(personalError || (isTeacherOrAdmin ? todoError : studentDueError));
 
-  const mobilePanelClass =
-    'overflow-hidden rounded-lg border border-gray-200/90 bg-white dark:border-gray-700 dark:bg-gray-800';
-  const mobileRowClass =
-    'flex cursor-pointer items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-gray-50 active:bg-gray-50 dark:hover:bg-gray-700/30 sm:gap-3 sm:px-4 sm:py-3';
+  const renderTaskText = (task: any) => (
+    <>
+      <span className="block break-words text-[17px] font-medium leading-snug text-ms-ink">{task.title}</span>
+      <span className="mt-1 flex items-center gap-2 text-[15px] leading-snug text-ms-muted">
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+          style={{ backgroundColor: task.color }}
+          aria-hidden="true"
+        />
+        <span className="min-w-0 truncate">{task.courseName}</span>
+      </span>
+      {task.formattedDueDate && (
+        <span className="mt-0.5 block text-[15px] leading-snug text-ms-muted">{task.formattedDueDate}</span>
+      )}
+    </>
+  );
 
-  const renderMobileTaskList = () => {
-    if (plannerUxOn && plannerFeedLoading) {
-      return (
-        <div className={`${mobilePanelClass} py-10 text-center`}>
-          <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent dark:border-blue-400" />
-          <p className="mt-2.5 text-[11px] text-gray-500 dark:text-gray-400 sm:text-xs">Loading planner…</p>
-        </div>
-      );
-    }
-
-    if (allTasks.length === 0) {
-      return (
-        <div className={`${mobilePanelClass} py-10 text-center`}>
-          <ClipboardList className="mx-auto mb-2 h-7 w-7 text-gray-300 dark:text-gray-600" strokeWidth={1.5} />
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 sm:text-xs">Nothing due right now</p>
-        </div>
-      );
-    }
+  const renderTask = (task: any, index: number) => {
+    const target = 'flex min-w-0 flex-1 items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-ms-sunk focus-visible:![outline-offset:-2px]';
+    const body = (
+      <>
+        <span className="min-w-0 flex-1">{renderTaskText(task)}</span>
+        {task.ungradedCount != null && (
+          <span className="shrink-0 text-right">
+            <span className="ms-display block text-[26px] tabular-nums text-ms-ink">{task.ungradedCount}</span>
+            <span className="mt-0.5 block text-[14px] leading-tight text-ms-muted">to grade</span>
+          </span>
+        )}
+      </>
+    );
 
     return (
-      <div className={`${mobilePanelClass} divide-y divide-gray-100 dark:divide-gray-700/60`}>
-        {allTasks.map((task, index) => {
-          const IconComponent = task.icon;
-          const plannerActions = renderPlannerUxActions(task);
-          return (
-            <div
-              key={task._id || task.id || index}
-              onClick={() => handleTaskClick(task)}
-              className={mobileRowClass}
+      <li key={task.plannerItemKey || task._id || task.id || index} data-task-row className="flex items-center">
+        {task.onClick ? (
+          <button type="button" onClick={task.onClick} className={target}>
+            {body}
+          </button>
+        ) : task.link ? (
+          <Link to={task.link} className={target}>
+            {body}
+          </Link>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-4 px-5 py-3.5">{body}</div>
+        )}
+
+        {plannerUxOn && task.plannerItemKey ? (
+          <div className="flex shrink-0 pr-2">
+            <button
+              type="button"
+              onClick={(event) =>
+                void removePlannerItem(task.plannerItemKey, rowOf(event), () =>
+                  snoozePlannerItem(task.plannerItemKey, 24)
+                )
+              }
+              className={ICON_BUTTON}
+              title="Snooze 24 hours"
+              aria-label={`Snooze ${task.title} for 24 hours`}
             >
-              <div
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9"
-                style={{ backgroundColor: `${task.color}20`, color: task.color }}
-              >
-                <IconComponent className="h-4 w-4" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="mb-0.5 flex items-center gap-1.5">
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: task.color }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-[10px] font-semibold sm:text-[11px]" style={{ color: task.color }}>
-                    {task.courseName}
-                  </span>
-                </div>
-                <div className="truncate text-[11px] font-semibold text-gray-900 dark:text-gray-100 sm:text-xs">
-                  {task.title}
-                </div>
-                <div className="text-[10px] text-gray-500 dark:text-gray-400 sm:text-[11px]">
-                  {task.formattedDueDate}
-                </div>
-              </div>
-
-              {plannerActions ||
-                (task.isPersonal ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleMarkDone(task._id);
-                    }}
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:text-green-600 dark:text-gray-500 dark:hover:text-green-400"
-                    title="Mark as done"
-                    aria-label="Mark as done"
-                  >
-                    <CircleCheckBig className="h-4 w-4 shrink-0" />
-                  </button>
-                ) : null)}
-            </div>
-          );
-        })}
-      </div>
+              <Clock className="h-[18px] w-[18px]" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={(event) =>
+                void removePlannerItem(task.plannerItemKey, rowOf(event), () =>
+                  dismissPlannerItem(task.plannerItemKey)
+                )
+              }
+              className={ICON_BUTTON}
+              title="Dismiss"
+              aria-label={`Dismiss ${task.title}`}
+            >
+              <X className="h-[18px] w-[18px]" aria-hidden />
+            </button>
+          </div>
+        ) : task.isPersonal ? (
+          <button
+            type="button"
+            onClick={(event) => void handleMarkDone(task._id, rowOf(event))}
+            className={`${ICON_BUTTON} mr-3 border border-ms-line`}
+            title="Mark as done"
+            aria-label={`Mark ${task.title} as done`}
+          >
+            <Check className="h-[18px] w-[18px]" aria-hidden />
+          </button>
+        ) : null}
+      </li>
     );
   };
 
-  if (isMobileDevice) {
-    return <div className="space-y-2">{renderMobileTaskList()}</div>;
-  }
-
-  // Desktop view
-  const panelClass = 'overflow-hidden rounded-xl bg-white ring-1 ring-gray-200/70 dark:bg-gray-800 dark:ring-gray-700/60';
-  const rowClass = 'flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/40 border-b border-gray-100 last:border-b-0 dark:border-gray-700/60';
-
   return (
-    <div className="space-y-4">
-      <div className={panelClass}>
-        <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-700/60">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Up next</h2>
-          <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Due soon and waiting on you</p>
+    <section className={`ms-theme ms-app ${ms.sheet}`} aria-label="Up next">
+      {/* The phone to-do page has its own title bar */}
+      {!isMobileDevice && (
+        <div className="border-b border-ms-line px-5 pb-3.5 pt-4">
+          <h2 className="ms-display text-[26px]">Up next</h2>
+          <p className="mt-1.5 text-[15px] text-ms-muted">Due soon and waiting on you</p>
         </div>
-      
-        {plannerUxOn && plannerFeedLoading ? (
-          <div className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-            Loading planner…
-          </div>
-        ) : allTasks.length === 0 ? (
-          <div className="py-10 text-center">
-            <ClipboardList className="mx-auto mb-2 h-8 w-8 text-gray-300 dark:text-gray-600" strokeWidth={1.5} />
-            <p className="text-sm text-gray-500 dark:text-gray-400">Nothing due right now</p>
-          </div>
-        ) : (
-          <div>
-            {allTasks.map((task, index) => {
-              const IconComponent = task.icon;
-              const plannerActions = renderPlannerUxActions(task);
-              return (
-                <div
-                  key={task._id || task.id || index}
-                  onClick={() => handleTaskClick(task)}
-                  className={rowClass}
-                >
-                  <div 
-                    className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: `${task.color}20`, color: task.color }}
-                  >
-                    <IconComponent className="w-5 h-5" />
-                  </div>
+      )}
 
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span
-                        className="w-2 h-2 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: task.color }}
-                        aria-hidden="true"
-                      />
-                      <span 
-                        className="text-xs font-semibold"
-                        style={{ color: task.color }}
-                      >
-                        {task.courseName}
-                      </span>
-                    </div>
-                    <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-0.5">
-                      {task.title}
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {task.formattedDueDate}
-                    </div>
-                  </div>
+      {hasError && (
+        <div role="alert" className="flex items-center justify-between gap-3 border-b border-ms-line px-5 py-3">
+          <p className="text-[15px] text-ms-ink">Some items didn't load.</p>
+          <button
+            type="button"
+            onClick={refreshToDo}
+            className="shrink-0 rounded-md px-1 py-1.5 text-[15px] font-semibold text-ms-accent underline underline-offset-4"
+          >
+            Try again
+          </button>
+        </div>
+      )}
 
-                  {plannerActions ||
-                    (task.isPersonal ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleMarkDone(task._id);
-                        }}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-gray-400 transition-colors hover:text-green-600 dark:text-gray-500 dark:hover:text-green-400"
-                        title="Mark as done"
-                        aria-label="Mark as done"
-                      >
-                        <CircleCheckBig className="w-4 h-4 flex-shrink-0" />
-                      </button>
-                    ) : null)}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
+      {allTasks.length > 0 ? (
+        <ul className="divide-y divide-ms-line">{allTasks.map(renderTask)}</ul>
+      ) : isLoading ? (
+        <p role="status" className="px-5 py-8 text-[16px] text-ms-muted">
+          Loading…
+        </p>
+      ) : hasError ? null : (
+        <p className="px-5 py-8 text-[16px] text-ms-muted">Nothing due right now</p>
+      )}
+    </section>
   );
 };

@@ -8,6 +8,7 @@ import CreatePageForm from '../pages/CreatePageForm';
 import axios from 'axios';
 import { API_URL } from '../../config';
 import ConfirmationModal from '../common/ConfirmationModal';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 // Vite env type for TypeScript
 interface ImportMeta {
@@ -61,6 +62,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, onAddPage }) => {
   const [isLoadingPages, setIsLoadingPages] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { user } = useAuth();
+  const isPhone = usePhoneDevice();
   const { getPages, deleteModule, toggleModulePublish } = useModule();
   const navigate = useNavigate();
   const [showCreatePageForm, setShowCreatePageForm] = useState(false);
@@ -265,6 +267,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, onAddPage }) => {
               >
                 {module.published ? <Unlock className="h-4 w-4 sm:h-5 sm:w-5" /> : <Lock className="h-4 w-4 sm:h-5 sm:w-5" />}
               </button>
+              {!isPhone && (
               <button
                 onClick={handleAddPageClick}
                 className={`${actionButtonClassName} text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700`}
@@ -272,6 +275,8 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, onAddPage }) => {
               >
                 <Plus className="h-4 w-4 sm:h-5 sm:w-5" />
               </button>
+              )}
+              {!isPhone && (
               <button
                 onClick={e => {
                   e.stopPropagation();
@@ -282,6 +287,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, onAddPage }) => {
               >
                 <Pencil className="h-4 w-4 sm:h-5 sm:w-5" />
               </button>
+              )}
               <button
                 onClick={e => {
                   e.stopPropagation();

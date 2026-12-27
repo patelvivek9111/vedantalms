@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-export type InboxFolder = 'inbox' | 'sent' | 'archived' | 'favorite' | 'deleted';
+export type InboxFolder = 'inbox' | 'sent' | 'archived' | 'favorite' | 'deleted' | 'notices';
 
-const FOLDERS: InboxFolder[] = ['inbox', 'sent', 'archived', 'favorite', 'deleted'];
+const FOLDERS: InboxFolder[] = ['inbox', 'sent', 'archived', 'favorite', 'deleted', 'notices'];
 
 function parseFolder(value: string | null): InboxFolder {
   if (value && FOLDERS.includes(value as InboxFolder)) return value as InboxFolder;
@@ -14,6 +14,7 @@ export type InboxUrlPatch = {
   folder?: InboxFolder;
   course?: string;
   conversationId?: string | null;
+  noticeId?: string | null;
   search?: string;
   compose?: boolean;
 };
@@ -24,6 +25,7 @@ export function useInboxUrlState() {
   const folder = parseFolder(searchParams.get('folder'));
   const course = searchParams.get('course') || 'all';
   const conversationId = searchParams.get('c') || '';
+  const noticeId = searchParams.get('n') || '';
   const search = searchParams.get('q') || '';
   const composeOpen = searchParams.get('compose') === '1';
 
@@ -35,6 +37,8 @@ export function useInboxUrlState() {
           if (patch.folder !== undefined) {
             if (patch.folder === 'inbox') next.delete('folder');
             else next.set('folder', patch.folder);
+            next.delete('c');
+            next.delete('n');
           }
           if (patch.course !== undefined) {
             if (!patch.course || patch.course === 'all') next.delete('course');
@@ -42,7 +46,17 @@ export function useInboxUrlState() {
           }
           if (patch.conversationId !== undefined) {
             if (!patch.conversationId) next.delete('c');
-            else next.set('c', patch.conversationId);
+            else {
+              next.set('c', patch.conversationId);
+              next.delete('n');
+            }
+          }
+          if (patch.noticeId !== undefined) {
+            if (!patch.noticeId) next.delete('n');
+            else {
+              next.set('n', patch.noticeId);
+              next.delete('c');
+            }
           }
           if (patch.search !== undefined) {
             const q = patch.search.trim();
@@ -67,6 +81,7 @@ export function useInboxUrlState() {
     (id: string | null) => patchUrl({ conversationId: id }),
     [patchUrl]
   );
+  const setNoticeId = useCallback((id: string | null) => patchUrl({ noticeId: id }), [patchUrl]);
   const setSearch = useCallback((q: string) => patchUrl({ search: q }), [patchUrl]);
   const setComposeOpen = useCallback((open: boolean) => patchUrl({ compose: open }), [patchUrl]);
 
@@ -75,12 +90,14 @@ export function useInboxUrlState() {
       folder,
       course,
       conversationId,
+      noticeId,
       search,
       composeOpen,
       patchUrl,
       setFolder,
       setCourse,
       setConversationId,
+      setNoticeId,
       setSearch,
       setComposeOpen,
     }),
@@ -88,12 +105,14 @@ export function useInboxUrlState() {
       folder,
       course,
       conversationId,
+      noticeId,
       search,
       composeOpen,
       patchUrl,
       setFolder,
       setCourse,
       setConversationId,
+      setNoticeId,
       setSearch,
       setComposeOpen,
     ]

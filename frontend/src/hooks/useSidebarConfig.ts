@@ -3,6 +3,8 @@ import { navigationItems } from '../constants/courseNavigation';
 import { DEFAULT_SIDEBAR_STUDENT_VISIBILITY } from '../constants/sidebarConfigDefaults';
 import { ClipboardList } from 'lucide-react';
 import { INSTRUCTOR_ONLY_NAV_IDS } from '../features/studentView/studentViewUi';
+import { usePhoneDevice } from '../utils/adminPhoneAccess';
+import { PHONE_HIDDEN_COURSE_SECTIONS, PHONE_HIDDEN_TEACHER_SECTIONS } from '../utils/phoneCapability';
 
 interface UseSidebarConfigProps {
   course: any;
@@ -13,6 +15,7 @@ export const useSidebarConfig = ({
   course,
   user,
 }: UseSidebarConfigProps) => {
+  const isPhone = usePhoneDevice();
   const sidebarConfig = useMemo(() => {
     const existingItems = course?.sidebarConfig?.items || [];
     const existingItemsMap = new Map(existingItems.map((item: any) => [item.id, item]));
@@ -98,9 +101,13 @@ export const useSidebarConfig = ({
         );
       }
 
+      if (isPhone && (PHONE_HIDDEN_COURSE_SECTIONS.has(item.id) || PHONE_HIDDEN_TEACHER_SECTIONS.has(item.id))) {
+        return false;
+      }
+
       return true;
     });
-  }, [sidebarConfig, user?.role, user?.isTestStudent, user?.studentView]);
+  }, [sidebarConfig, user?.role, user?.isTestStudent, user?.studentView, isPhone]);
 
   return {
     sidebarConfig,

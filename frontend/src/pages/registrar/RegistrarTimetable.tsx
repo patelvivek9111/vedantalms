@@ -42,7 +42,7 @@ export function RegistrarTimetable() {
         </div>
         <label className={ru.label}>
           Academic year
-          <input className={`${ru.input} w-32`} value={year} onChange={(e) => setYear(e.target.value)} aria-label="Academic year" />
+          <input className={`${ru.field} mt-1.5 w-32`} value={year} onChange={(e) => setYear(e.target.value)} aria-label="Academic year" />
         </label>
       </div>
       <div className={ru.tabRow} role="tablist">
@@ -215,7 +215,7 @@ function ClassSetup({
   };
 
   const teacherSelect = (value: string | null | undefined, onChange: (v: string) => void, label: string) => (
-    <select className={`${ru.select} mt-0`} aria-label={label} value={value || ''} onChange={(e) => onChange(e.target.value)}>
+    <select className={`${ru.field} w-full`} aria-label={label} value={value || ''} onChange={(e) => onChange(e.target.value)}>
       <option value="">No teacher</option>
       {teachers.map((t) => (
         <option key={t._id} value={t._id}>
@@ -505,9 +505,9 @@ function BellsTab() {
         {periods.map((p, i) => (
           <div key={i} className="rounded-xl border border-gray-200 p-3 dark:border-gray-700">
             <div className="flex flex-wrap items-center gap-2">
-              <input className={`${ru.input} mt-0 w-24`} aria-label="Period name" value={p.label || ''} onChange={(e) => setPeriod(i, { label: e.target.value })} />
-              <input type="time" className={`${ru.input} mt-0 w-32`} aria-label="Starts" value={p.start} onChange={(e) => setPeriod(i, { start: e.target.value })} />
-              <input type="time" className={`${ru.input} mt-0 w-32`} aria-label="Ends" value={p.end} onChange={(e) => setPeriod(i, { end: e.target.value })} />
+              <input className={`${ru.field} w-28`} aria-label="Period name" value={p.label || ''} onChange={(e) => setPeriod(i, { label: e.target.value })} />
+              <input type="time" className={`${ru.field} w-32`} aria-label="Starts" value={p.start} onChange={(e) => setPeriod(i, { start: e.target.value })} />
+              <input type="time" className={`${ru.field} w-32`} aria-label="Ends" value={p.end} onChange={(e) => setPeriod(i, { end: e.target.value })} />
               <label className="flex items-center gap-1 text-sm">
                 <input type="checkbox" checked={Boolean(p.isBreak)} onChange={(e) => setPeriod(i, { isBreak: e.target.checked })} />
                 Break
@@ -654,7 +654,7 @@ function GridTab({ year, classes, focusClassId }: { year: string; classes: Class
     <div className="space-y-4">
       <label className={ru.label}>
         Class
-        <select className={`${ru.select} w-40`} value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class">
+        <select className={`${ru.field} mt-1.5 w-40`} value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class">
           {classes.map((c) => (
             <option key={c._id} value={c._id}>
               {c.label}
@@ -719,7 +719,7 @@ function GridTab({ year, classes, focusClassId }: { year: string; classes: Class
                     return (
                       <td key={day} className="px-2 py-3 align-top">
                         <select
-                          className={`w-full rounded-lg border px-2 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:bg-gray-900 ${dirty ? 'border-amber-300 bg-amber-50 dark:border-amber-700' : 'border-gray-200 bg-white dark:border-gray-700'}`}
+                          className={`${ru.field} w-full ${dirty ? 'border-amber-400 bg-amber-50' : ''}`}
                           aria-label={`${DAY_SHORT[day]} period ${index + 1}`}
                           value={subjectId}
                           onChange={(e) => setCell(day, period.index, e.target.value)}
@@ -819,7 +819,7 @@ function CoverTab({ teachers }: { teachers: Teacher[] }) {
               </div>
             ) : (
               <select
-                className={`${ru.select} mt-0 w-56`}
+                className={`${ru.field} w-56`}
                 aria-label={`Cover for period ${s.periodIndex + 1}`}
                 value=""
                 onChange={(e) => e.target.value && void act(() => timetableApi.assignSubstitute({ date, timetableSlotId: s._id, substituteTeacherId: e.target.value }))}

@@ -8,18 +8,20 @@ import { NavItem, ALL_NAV_OPTIONS, getDefaultNavItemIds } from '../layout/NavCus
 import { hapticNavigation } from '../../utils/hapticFeedback';
 import SwipeableContainer from '../common/SwipeableContainer';
 import { NavCountBadge } from '../common/NavCountBadge';
+import '../../styles/msTheme.css';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
-function filterBottomNavForRole(items: NavItem[], role?: string): NavItem[] {
+function filterBottomNavForRole(items: NavItem[], role?: string, isPhone = false): NavItem[] {
   return items.filter((item) => {
     if (role === 'platform_admin') {
       return ['institutions', 'account'].includes(item.id);
     }
     if (item.id === 'institutions') return false;
-    if (item.id === 'report' && role !== 'student') return false;
+    if (item.id === 'report') return false;
     if (item.id.startsWith('admin-') && role !== 'admin') return false;
     if (
       item.id === 'registrar' &&
-      !['admin', 'registrar', 'department_admin'].includes(role || '')
+      (!['admin', 'registrar', 'department_admin'].includes(role || '') || isPhone)
     ) {
       return false;
     }
@@ -39,6 +41,7 @@ const BottomNav: React.FC = () => {
   const navigate = useNavigate();
   const { unreadCount } = useUnreadMessages();
   const { user } = useAuth();
+  const isPhone = usePhoneDevice();
   const [navItems, setNavItems] = useState<NavItem[]>([]);
 
   // Load navigation items from localStorage
@@ -64,7 +67,7 @@ const BottomNav: React.FC = () => {
           }).filter((item: NavItem | null): item is NavItem => item !== null);
           
           // Filter out 'my-course' if user is not a teacher or admin, and filter out 'account'
-          const filteredItems = filterBottomNavForRole(mappedItems, user?.role);
+          const filteredItems = filterBottomNavForRole(mappedItems, user?.role, isPhone);
           
           if (filteredItems.length > 0) {
             setNavItems(filteredItems);
@@ -75,14 +78,18 @@ const BottomNav: React.FC = () => {
         }
       
       // Default items
-      const defaultItems = getDefaultNavItemIds(user?.role)
-        .map(id => ALL_NAV_OPTIONS.find(opt => opt.id === id))
-        .filter((item): item is NavItem => item !== undefined);
+      const defaultItems = filterBottomNavForRole(
+        getDefaultNavItemIds(user?.role)
+          .map(id => ALL_NAV_OPTIONS.find(opt => opt.id === id))
+          .filter((item): item is NavItem => item !== undefined),
+        user?.role,
+        isPhone
+      );
       setNavItems(defaultItems);
     };
 
     loadNavItems();
-  }, [user?.role]);
+  }, [user?.role, isPhone]);
 
   // Listen for storage changes to update nav items
   useEffect(() => {
@@ -105,7 +112,7 @@ const BottomNav: React.FC = () => {
             return null;
           }).filter((item: NavItem | null): item is NavItem => item !== null);
           
-          const filteredItems = filterBottomNavForRole(mappedItems, user?.role);
+          const filteredItems = filterBottomNavForRole(mappedItems, user?.role, isPhone);
           
           if (filteredItems.length > 0) {
             setNavItems(filteredItems);
@@ -123,7 +130,7 @@ const BottomNav: React.FC = () => {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('bottomNavUpdated', handleStorageChange);
     };
-  }, [user?.role]);
+  }, [user?.role, isPhone]);
 
   const isActive = (item: NavItem) => {
     return item.activePaths.some(path => {
@@ -160,13 +167,13 @@ const BottomNav: React.FC = () => {
 
   const nav = (
     <nav
-      className="mobile-fixed-chrome print:hidden lg:hidden fixed inset-x-0 bottom-0 z-[100] w-screen max-w-[100vw] box-border border-t border-gray-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+      className="ms-theme ms-app mobile-fixed-chrome fixed inset-x-0 bottom-0 z-[100] box-border w-screen max-w-[100vw] border-t border-ms-line bg-ms-page lg:hidden print:hidden"
       style={{
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
       }}
       aria-label="Mobile primary navigation"
     >
-      <div className="flex h-16 items-center justify-around px-2">
+      <div className="flex h-16 items-stretch justify-around px-1">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = isActive(item);
@@ -178,19 +185,21 @@ const BottomNav: React.FC = () => {
               key={item.id}
               to={item.to}
               onClick={() => hapticNavigation()}
-              className={`flex flex-col items-center justify-center flex-1 h-full relative transition-colors min-h-[44px] min-w-[44px] px-2 py-2 touch-manipulation ${
+              aria-current={active ? 'page' : undefined}
+              className={`relative flex min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-1.5 px-1 py-2 transition-colors focus-visible:![outline-offset:-2px] ${
                 active
-                  ? 'text-blue-600 dark:text-blue-400'
-                  : 'text-gray-500 dark:text-gray-400'
+                  ? 'text-ms-accent'
+                  : 'text-ms-muted'
               }`}
             >
-              <div className="relative mb-1 inline-flex items-center justify-center">
-                <Icon className="h-5 w-5" />
+              {active && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b-sm bg-ms-accent" aria-hidden />}
+              <div className="relative inline-flex items-center justify-center">
+                <Icon className="h-[22px] w-[22px]" aria-hidden />
                 {showBadge && badgeCount != null && (
                   <NavCountBadge count={badgeCount} variant="light" />
                 )}
               </div>
-              <span className="text-[10px] font-medium mt-0.5">{item.label}</span>
+              <span className="max-w-full truncate text-[13px] font-medium leading-none">{item.label}</span>
             </Link>
           );
         })}

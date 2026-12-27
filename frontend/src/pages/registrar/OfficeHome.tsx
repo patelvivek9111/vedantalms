@@ -6,6 +6,7 @@ import { insightsApi, inr, type Overview } from './insightsApi';
 import { registrarGet } from './registrarApi';
 import { RegistrarDashboard } from './RegistrarDashboard';
 import { ru } from './registrarUi';
+import { ms } from '../../styles/ms';
 import { buildOfficeMenu } from './officeNav';
 import { useRegistrarMode } from './useRegistrarMode';
 import { sisPeople } from './sisPeopleApi';
@@ -141,28 +142,26 @@ function SchoolOfficeHome({ role }: { role: string }) {
 
   return (
     <div className={ru.page}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className={ru.title}>Good day, {firstName}</h2>
-          <p className={ru.subtitle}>{today}. Search a student, clear today’s list, then jump into common work.</p>
-        </div>
+      <div className="max-w-[68ch]">
+        <h2 className="ms-display text-[36px] leading-none text-ms-ink">Good day, {firstName}</h2>
+        <p className="mt-3 text-[17px] text-ms-muted">{today}. Search a student, clear today’s list, then jump into common work.</p>
       </div>
 
       <form
         role="search"
-        className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+        className={ms.sheet}
         onSubmit={(e) => {
           e.preventDefault();
           navigate(`/registrar/records${q.trim() ? `?search=${encodeURIComponent(q.trim())}` : ''}`);
         }}
       >
-        <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-700 sm:px-5">
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Find a student</h3>
-          <p className="mt-0.5 text-xs text-gray-500">Name, admission number, class like 6-A, or APAAR ID</p>
+        <div className="border-b border-ms-line px-4 py-4 sm:px-5">
+          <h3 className="text-[17px] font-semibold text-ms-ink">Find a student</h3>
+          <p className="mt-1 text-[15px] text-ms-muted">Name, admission number, class like 6-A, or APAAR ID</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
           <input
-            className={`${ru.input} mt-0 min-w-[16rem] flex-1`}
+            className={`${ru.field} min-w-[16rem] flex-1`}
             placeholder="Start typing…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -174,25 +173,22 @@ function SchoolOfficeHome({ role }: { role: string }) {
         </div>
       </form>
 
-      <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800" aria-labelledby="office-todo">
-        <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-gray-700 sm:px-5">
+      <section className={ms.sheet} aria-labelledby="office-todo">
+        <div className="flex items-center justify-between gap-3 border-b border-ms-line px-4 py-4 sm:px-5">
           <div>
-            <h2 id="office-todo" className="text-sm font-semibold text-gray-900 dark:text-gray-50">
+            <h2 id="office-todo" className="text-[21px] font-semibold text-ms-ink">
               Needs attention today
             </h2>
-            <p className="mt-0.5 text-xs text-gray-500">{loaded ? (todos.length ? `${todos.length} open` : 'All clear') : 'Loading…'}</p>
+            <p className="mt-1 text-[15px] text-ms-muted">{loaded ? (todos.length ? `${todos.length} open` : 'All clear') : 'Loading…'}</p>
           </div>
         </div>
         {!loaded ? (
           <p className={`${ru.muted} px-4 py-5 sm:px-5`}>Loading…</p>
         ) : todos.length ? (
-          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          <ul className="divide-y divide-ms-line">
             {todos.map((t) => (
-              <li key={t.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-                <div className="flex min-w-0 items-start gap-3">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-600" aria-hidden />
-                  <span className="text-sm text-gray-800 dark:text-gray-100">{t.text}</span>
-                </div>
+              <li key={t.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+                <span className="min-w-0 text-[16px] text-ms-ink">{t.text}</span>
                 <Link to={t.to} className={ru.btnSecondary}>
                   {t.action}
                 </Link>
@@ -200,39 +196,33 @@ function SchoolOfficeHome({ role }: { role: string }) {
             ))}
           </ul>
         ) : (
-          <p className="px-4 py-5 text-sm text-gray-500 sm:px-5">Nothing waiting. You’re caught up for now.</p>
+          <p className="px-4 py-5 text-[16px] text-ms-muted sm:px-5">Nothing waiting. You’re caught up for now.</p>
         )}
       </section>
 
-      <section aria-labelledby="office-actions" className="space-y-3">
-        <div>
-          <h2 id="office-actions" className="text-sm font-semibold text-gray-900 dark:text-gray-50">
-            Quick actions
-          </h2>
-          <p className="mt-0.5 text-xs text-gray-500">Common Office tasks</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section aria-labelledby="office-actions">
+        <h2 id="office-actions" className="text-[21px] font-semibold text-ms-ink">
+          Quick actions
+        </h2>
+        <p className="mt-1 text-[16px] text-ms-muted">Common Office tasks</p>
+        <ul className={`${ms.sheet} mt-3 divide-y divide-ms-line`}>
           {QUICK_ACTIONS.filter((a) => can(a.to)).map((a) => (
-            <Link
-              key={a.to}
-              to={a.to}
-              className="group rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800 dark:hover:border-blue-600"
-            >
-              <span className="block text-sm font-semibold text-gray-900 group-hover:text-blue-700 dark:text-gray-50 dark:group-hover:text-blue-300">
-                {a.label}
-              </span>
-              <span className="mt-1 block text-xs text-gray-500">{a.hint}</span>
-            </Link>
+            <li key={a.to}>
+              <Link to={a.to} className={`${ms.listRow} flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between`}>
+                <span className="text-[16px] font-semibold text-ms-ink">{a.label}</span>
+                <span className="text-[15px] text-ms-muted">{a.hint}</span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
       <section aria-labelledby="office-today" className="space-y-3">
         <div>
-          <h2 id="office-today" className="text-sm font-semibold text-gray-900 dark:text-gray-50">
+          <h2 id="office-today" className="text-[21px] font-semibold text-ms-ink">
             The school today
           </h2>
-          <p className="mt-0.5 text-xs text-gray-500">Live snapshot across Office modules</p>
+          <p className="mt-1 text-[16px] text-ms-muted">Live snapshot across Office modules</p>
         </div>
         <OverviewPanel modules={modules} />
       </section>

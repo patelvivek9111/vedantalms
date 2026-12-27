@@ -18,13 +18,8 @@
     color: #ffffff;
   }
 
-  /* Office — same blue focus language as the teacher LMS */
-  .registrar-office {
-    --ru-focus: 2px solid rgb(37 99 235 / 0.35);
-  }
-
   .registrar-office ::selection {
-    background: rgb(37 99 235 / 0.18);
+    background: rgb(14 78 94 / 0.18);
   }
 }
 
@@ -32,27 +27,29 @@
   /*
    * Institution branding defaults; overridden at runtime by useBrandTheme.
    * Ramp stops are bare RGB channels so Tailwind can apply opacity modifiers
-   * (e.g. `bg-blue-600/20`). Defaults match stock indigo/violet.
+   * (e.g. `bg-blue-600/20`). Defaults match MYSL8TE_PRIMARY in utils/brandPalette.ts.
    */
   :root {
-    --brand-primary: #4f46e5;
-    --brand-primary-hover: #4338ca;
-    --brand-primary-soft: #eef2ff;
+    --brand-primary: #0e4e5e;
+    --brand-primary-hover: #143e49;
+    --brand-primary-soft: #e9f3f5;
     --brand-primary-contrast: #ffffff;
+    --brand-accent: 14 78 94;
+    --brand-accent-hover: 20 62 73;
     --brand-secondary: #7c3aed;
     --brand-secondary-contrast: #ffffff;
 
-    --brand-50: 238 242 255;
-    --brand-100: 224 231 255;
-    --brand-200: 199 210 254;
-    --brand-300: 165 180 252;
-    --brand-400: 129 140 248;
-    --brand-500: 99 102 241;
-    --brand-600: 79 70 229;
-    --brand-700: 67 56 202;
-    --brand-800: 55 48 163;
-    --brand-900: 49 46 129;
-    --brand-950: 30 27 75;
+    --brand-50: 233 243 245;
+    --brand-100: 215 234 236;
+    --brand-200: 182 215 219;
+    --brand-300: 137 189 196;
+    --brand-400: 88 157 169;
+    --brand-500: 65 111 121;
+    --brand-600: 14 78 94;
+    --brand-700: 20 62 73;
+    --brand-800: 18 50 59;
+    --brand-900: 17 41 46;
+    --brand-950: 10 23 27;
 
     --brand-secondary-50: 245 243 255;
     --brand-secondary-100: 237 233 254;
@@ -87,294 +84,6 @@
     }
   }
 }
-
-.rbc-event-label {
-  display: none !important;
-}
-
-/* Modern calendar skin (desktop calendar page only) */
-.calendar-modern .rbc-calendar {
-  background: transparent;
-}
-
-.calendar-modern .rbc-month-view,
-.calendar-modern .rbc-time-view,
-.calendar-modern .rbc-agenda-view {
-  border: 1px solid #e5e7eb !important;
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.calendar-modern .rbc-header {
-  background: #f8fafc;
-  color: #334155;
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  border-bottom: 1px solid #e5e7eb !important;
-  padding: 8px 4px;
-}
-
-.calendar-modern .rbc-day-bg {
-  background: #ffffff;
-  border-left: 1px solid #eef2f7 !important;
-}
-
-.calendar-modern .rbc-month-row + .rbc-month-row {
-  border-top: 1px solid #eef2f7 !important;
-}
-
-.calendar-modern .rbc-today {
-  background: rgb(var(--brand-50)) !important;
-}
-
-.calendar-modern .rbc-date-cell {
-  padding: 6px 8px 0 0;
-}
-
-.calendar-modern .rbc-date-cell > a {
-  font-weight: 600;
-  color: #334155;
-}
-
-.calendar-modern .rbc-off-range-bg {
-  background: #f8fafc !important;
-}
-
-.calendar-modern .rbc-off-range {
-  color: #94a3b8 !important;
-}
-
-.calendar-modern .rbc-time-content,
-.calendar-modern .rbc-time-header-content,
-.calendar-modern .rbc-time-gutter,
-.calendar-modern .rbc-timeslot-group {
-  border-color: #eef2f7 !important;
-}
-
-/* Force perfect centering for custom toolbar controls */
-.calendar-modern .rbc-toolbar button,
-.calendar-modern .rbc-toolbar .rbc-btn {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  vertical-align: middle !important;
-  line-height: 1 !important;
-}
-
-/* Dark mode overrides for react-big-calendar */
-.dark .rbc-calendar {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-header {
-  background-color: #1e293b !important;
-  border-bottom-color: #334155 !important;
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-header > a {
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-day-bg {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-}
-
-.dark .rbc-time-slot {
-  border-top-color: #334155 !important;
-}
-
-.dark .rbc-time-header-content {
-  border-left-color: #334155 !important;
-}
-
-.dark .rbc-time-content {
-  border-top-color: #334155 !important;
-}
-
-.dark .rbc-time-view {
-  border-color: #334155 !important;
-}
-
-.dark .rbc-month-view {
-  border-color: #334155 !important;
-}
-
-.dark .rbc-agenda-view {
-  border-color: #334155 !important;
-}
-
-.dark .rbc-agenda-view table {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-agenda-view table tbody > tr > td {
-  border-color: #334155 !important;
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-agenda-view table thead > tr > th {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-agenda-date-cell,
-.dark .rbc-agenda-time-cell {
-  color: #cbd5e1 !important;
-}
-
-.dark .rbc-today {
-  background-color: #0f172a !important;
-}
-
-.dark .rbc-off-range-bg {
-  background-color: #0f172a !important;
-}
-
-.dark .rbc-off-range {
-  color: #64748b !important;
-}
-
-.dark .rbc-current-time-indicator {
-  background-color: #10b981 !important;
-}
-
-.dark .rbc-show-more {
-  background-color: #334155 !important;
-  color: #60a5fa !important;
-}
-
-.dark .rbc-show-more:hover {
-  background-color: #475569 !important;
-}
-
-.dark .rbc-toolbar {
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-toolbar button {
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-toolbar button:hover {
-  background-color: #334155 !important;
-}
-
-.dark .rbc-toolbar button.rbc-active {
-  background-color: rgb(var(--brand-500)) !important;
-  color: #ffffff !important;
-}
-
-.dark .rbc-day-slot .rbc-time-slot {
-  border-top-color: #334155 !important;
-}
-
-.dark .rbc-time-header-gutter,
-.dark .rbc-time-content > * + * > * {
-  border-left-color: #334155 !important;
-}
-
-.dark .rbc-day-slot .rbc-events-container {
-  margin-right: 0;
-}
-
-.dark .rbc-event {
-  border-color: transparent !important;
-}
-
-.dark .rbc-selected {
-  background-color: rgb(var(--brand-800)) !important;
-}
-
-.dark .rbc-slot-selection {
-  background-color: rgb(var(--brand-500) / 0.2) !important;
-}
-
-/* Fix for highlighted day column in week view */
-.dark .rbc-day-slot.rbc-now {
-  background-color: rgb(var(--brand-500) / 0.1) !important;
-}
-
-.dark .rbc-header.rbc-now {
-  background-color: rgb(var(--brand-500) / 0.15) !important;
-  color: rgb(var(--brand-400)) !important;
-  font-weight: 600 !important;
-}
-
-/* Day view specific fixes */
-.dark .rbc-day-slot {
-  background-color: #1e293b !important;
-}
-
-.dark .rbc-time-view .rbc-day-slot {
-  background-color: #1e293b !important;
-}
-
-.dark .rbc-time-view .rbc-time-content {
-  background-color: #1e293b !important;
-}
-
-.dark .rbc-time-view .rbc-time-header {
-  background-color: #1e293b !important;
-}
-
-.dark .rbc-time-view .rbc-time-header-content {
-  background-color: #1e293b !important;
-}
-
-.dark .rbc-time-view .rbc-time-gutter {
-  background-color: #1e293b !important;
-  color: #cbd5e1 !important;
-}
-
-.dark .rbc-time-view .rbc-time-gutter .rbc-timeslot-group {
-  border-top-color: #334155 !important;
-}
-
-.dark .rbc-time-view .rbc-day-slot .rbc-time-slot {
-  border-top-color: #334155 !important;
-}
-
-.dark .rbc-time-view .rbc-day-slot .rbc-time-slot.rbc-now {
-  background-color: rgba(16, 185, 129, 0.1) !important;
-}
-
-/* Month view day cells */
-.dark .rbc-month-row {
-  background-color: #1e293b !important;
-}
-
-.dark .rbc-month-row + .rbc-month-row {
-  border-top-color: #334155 !important;
-}
-
-.dark .rbc-date-cell {
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-date-cell > a {
-  color: #f1f5f9 !important;
-}
-
-/* Week view column headers */
-.dark .rbc-time-header {
-  background-color: #1e293b !important;
-}
-
-.dark .rbc-time-header .rbc-header {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
-}
-
-.dark .rbc-time-header .rbc-header > a {
-  color: #f1f5f9 !important;
-} 
 
 /* Online status pulsing animation - Lighter fade in/out */
 @keyframes pulse-green {

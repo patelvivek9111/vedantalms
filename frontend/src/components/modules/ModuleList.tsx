@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import ModuleCard from '../modules/ModuleCard';
 import CreateModuleForm from '../modules/CreateModuleForm';
 import { SectionDividerHeading } from '../common/SectionDividerHeading';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 interface ModuleListProps {
   courseId: string;
@@ -14,6 +15,7 @@ interface ModuleListProps {
 const ModuleList: React.FC<ModuleListProps> = ({ courseId, prefetchedModules }) => {
   const { modules, loading, error, getModules, seedModules } = useModule();
   const { user } = useAuth();
+  const isPhone = usePhoneDevice();
   const [showCreateModuleForm, setShowCreateModuleForm] = useState(false);
   const getModulesRef = useRef(getModules);
 
@@ -62,7 +64,7 @@ const ModuleList: React.FC<ModuleListProps> = ({ courseId, prefetchedModules }) 
 
   return (
     <div className="space-y-5">
-      {(user?.role === 'teacher' || user?.role === 'admin') && (
+      {(user?.role === 'teacher' || user?.role === 'admin') && !isPhone && (
         <div className="mb-2">
           {showCreateModuleForm ? (
             <CreateModuleForm

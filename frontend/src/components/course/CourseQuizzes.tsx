@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import AssignmentList from '../assignments/AssignmentList';
 import { SectionDividerHeading } from '../common/SectionDividerHeading';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 interface CourseQuizzesProps {
   course: {
@@ -36,6 +37,7 @@ const CourseQuizzes: React.FC<CourseQuizzesProps> = ({
   isAdmin,
 }) => {
   const navigate = useNavigate();
+  const isPhone = usePhoneDevice();
 
   // Gather all assignments and filter for graded quizzes (isGradedQuiz === true)
   const allAssignmentsForQuizzes = modules.flatMap((module: any) => module.assignments || []);
@@ -67,7 +69,7 @@ const CourseQuizzes: React.FC<CourseQuizzesProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-        {(isInstructor || isAdmin) && (
+        {(isInstructor || isAdmin) && !isPhone && (
           modules.length > 0 ? (
             <button
               onClick={() => navigate(`/modules/${modules[0]._id}/assignments/create?isGradedQuiz=true`)}

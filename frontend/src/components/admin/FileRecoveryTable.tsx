@@ -72,7 +72,7 @@ const FileRecoveryTable: React.FC<FileRecoveryTableProps> = ({
   if (error) return <ErrorBanner message={error} onRetry={() => void loadPage(undefined, false)} />;
 
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden flex flex-col" style={{ height: VIEW_H }}>
+    <div className="flex flex-col overflow-hidden rounded-lg border border-ms-line" style={{ height: VIEW_H }}>
       <div className="flex-1 overflow-y-auto" role="listbox" aria-label="Recoverable files">
         {items.map((file) => (
           <button
@@ -81,26 +81,26 @@ const FileRecoveryTable: React.FC<FileRecoveryTableProps> = ({
             role="option"
             aria-selected={selectedId === file._id}
             onClick={() => onSelect(file)}
-            className={`w-full text-left px-3 flex items-center gap-2 border-b border-gray-100 dark:border-gray-800 ${
-              selectedId === file._id ? 'bg-indigo-50 dark:bg-indigo-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-800'
+            className={`flex w-full items-center gap-3 border-b border-ms-line px-4 text-left ${
+              selectedId === file._id ? 'bg-ms-sunk' : 'hover:bg-ms-sunk'
             }`}
             style={{ minHeight: ROW_H }}
           >
-            <span className="truncate text-sm font-medium text-gray-900 dark:text-gray-100 flex-1">
+            <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-ms-ink">
               {file.originalName}
             </span>
-            <span className="text-xs text-gray-500 shrink-0 capitalize">{statusLabel(file, filter)}</span>
+            <span className="shrink-0 text-[15px] capitalize text-ms-muted">{statusLabel(file, filter)}</span>
           </button>
         ))}
-        {!items.length && <p className="p-4 text-sm text-gray-500">No files match this filter.</p>}
+        {!items.length && <p className="p-4 text-[16px] text-ms-muted">No files match this filter.</p>}
       </div>
       {hasMore && nextCursor && (
-        <div className="border-t border-gray-200 dark:border-gray-700 p-2 bg-gray-50 dark:bg-gray-900">
+        <div className="border-t border-ms-line bg-ms-sunk p-2">
           <button
             type="button"
             disabled={loadingMore}
             onClick={() => void loadPage(nextCursor, true)}
-            className="w-full text-xs py-1.5 rounded border border-gray-300 dark:border-gray-600 hover:bg-white dark:hover:bg-gray-800 disabled:opacity-50"
+            className="w-full rounded-md border border-ms-line px-3 py-2 text-[15px] text-ms-ink hover:bg-ms-page disabled:opacity-50"
           >
             {loadingMore ? 'Loading…' : 'Load more'}
           </button>

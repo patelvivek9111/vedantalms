@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 vi.mock('@/pages/registrar/registrarApi', () => ({
   registrarGet: vi.fn(),
@@ -11,6 +11,11 @@ vi.mock('@/pages/registrar/registrarApi', () => ({
 vi.mock('axios', () => ({ default: { patch: vi.fn().mockResolvedValue({ data: {} }), delete: vi.fn() } }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ logout: vi.fn(), user: { role: 'parent' } }) }));
 
+vi.mock('@/services/api', () => ({ default: {}, getImageUrl: (path: string) => path }));
+vi.mock('@/components/common/MobileTopNav', () => ({ default: () => null }));
+vi.mock('@/components/layout/BurgerMenu', () => ({ BurgerMenu: () => null }));
+
+import axios from 'axios';
 import { registrarGet, registrarPost } from '@/pages/registrar/registrarApi';
 import { ParentHome } from '@/pages/parent/ParentHome';
 import { ParentMessages } from '@/pages/ParentMessages';
@@ -18,6 +23,8 @@ import { homePathForRole, loginRedirectPath, isParentAllowedPath } from '@/utils
 
 const get = registrarGet as unknown as ReturnType<typeof vi.fn>;
 const post = registrarPost as unknown as ReturnType<typeof vi.fn>;
+
+const axPatch = (axios as unknown as { patch: ReturnType<typeof vi.fn> }).patch;
 
 const kids = [
   { _id: 'k1', firstName: 'Riya', classLabel: '5-B', admissionNumber: 'P-1', status: 'enrolled', relationship: 'mother', todayStatus: 'absent' },
@@ -88,11 +95,33 @@ describe('Parent app', () => {
 describe('Staff: messages from parents', () => {
   it('opens a thread, marks it read and replies', async () => {
     render(<ParentMessages />);
-    fireEvent.click(await screen.findByText('Homework'));
-    expect(screen.getByText('Riya missed the sheet')).toBeInTheDocument();
+    // An unread message is not opened, or marked as read, until someone clicks it.
+    const row = await screen.findByText('Homework');
+    expect(screen.queryByLabelText('Reply')).toBeNull();
+    expect(axPatch).not.toHaveBeenCalled();
+    fireEvent.click(row);
+    expect(within(screen.getByRole('region', { name: 'Conversation' })).getByText('Riya missed the sheet')).toBeInTheDocument();
+    await waitFor(() => expect(axPatch).toHaveBeenCalledWith('/api/sis/parent-messages/t1', { read: true }, { headers: {} }));
     fireEvent.change(screen.getByLabelText('Reply'), { target: { value: 'Sending it home' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send reply' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/sis/parent-messages/t1', { body: 'Sending it home' }));
+    await waitFor(() => expect((screen.getByLabelText('Reply') as HTMLTextAreaElement).value).toBe(''));
+  });
+
+  it('keeps the draft when sending fails, and searches by student', async () => {
+    render(<ParentMessages />);
+    fireEvent.click(await screen.findByText('Homework'));
+    fireEvent.change(screen.getByLabelText('Reply'), { target: { value: 'Sending it home' } });
+    post.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect((screen.getByLabelText('Reply') as HTMLTextAreaElement).value).toBe('Sending it home');
+
+    const list = within(screen.getByRole('region', { name: 'Conversation list' }));
+    fireEvent.change(screen.getByLabelText('Search messages from parents'), { target: { value: '5-B' } });
+    expect(list.getByText('Homework')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search messages from parents'), { target: { value: 'Kabir' } });
+    expect(list.getByText('No messages match')).toBeInTheDocument();
   });
 });
 

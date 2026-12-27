@@ -6,6 +6,7 @@ import { API_URL } from '../../config';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { SectionDividerHeading } from '../common/SectionDividerHeading';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 interface Module {
   _id: string;
@@ -26,6 +27,7 @@ interface CoursePagesProps {
 }
 
 const CoursePages: React.FC<CoursePagesProps> = ({ courseId, modules, isInstructor, isAdmin }) => {
+  const isPhone = usePhoneDevice();
   const [pages, setPages] = useState<Page[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +73,7 @@ const CoursePages: React.FC<CoursePagesProps> = ({ courseId, modules, isInstruct
         </ModuleProvider>
       ) : (
         <>
-          {(isInstructor || isAdmin) && modules.length > 0 && (
+          {(isInstructor || isAdmin) && !isPhone && modules.length > 0 && (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-gray-500 dark:text-gray-400">Create and organize pages for this course</p>
               <button

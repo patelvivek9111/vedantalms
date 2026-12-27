@@ -143,7 +143,7 @@ async function updateEndpoint(ctx, id, body = {}) {
 async function rotateSecret(ctx, id) {
   const tenantId = asAdmin(ctx);
   const secret = newSecret();
-  const doc = await WebhookEndpoint.findOneAndUpdate({ rootAccountId: tenantId, _id: oid(id, 'webhook') }, { $set: { secret } }, { new: true }).lean();
+  const doc = await WebhookEndpoint.findOneAndUpdate({ rootAccountId: tenantId, _id: oid(id, 'webhook') }, { $set: { secret } }, { returnDocument: 'after' }).lean();
   if (!doc) throw httpError(404, 'Webhook not found');
   await recordAuditEvent({ actorId: ctx.actorId, entityType: 'sis.webhook', entityId: doc._id, action: 'sis.webhook.secret_rotated', severity: 'warning', ip: ctx.ip, requestId: ctx.requestId, rootAccountId: tenantId });
   return { ...doc, secret };
@@ -219,7 +219,7 @@ async function attempt(delivery, endpoint) {
   await WebhookDelivery.updateOne({ _id: delivery._id, rootAccountId: delivery.rootAccountId }, { $set: set });
   if (delivery.event !== 'ping') {
     const upd = ok ? { $set: { consecutiveFailures: 0, lastDeliveryAt: new Date(), lastStatus: status } } : { $inc: { consecutiveFailures: 1 }, $set: { lastDeliveryAt: new Date(), lastStatus: status } };
-    const ep = await WebhookEndpoint.findOneAndUpdate({ _id: endpoint._id, rootAccountId: delivery.rootAccountId }, upd, { new: true }).lean();
+    const ep = await WebhookEndpoint.findOneAndUpdate({ _id: endpoint._id, rootAccountId: delivery.rootAccountId }, upd, { returnDocument: 'after' }).lean();
     if (ep && !ok && ep.active && ep.consecutiveFailures >= DISABLE_AFTER) await switchOff(ep);
   }
   return { ok, status, error, attempts };

@@ -89,6 +89,7 @@ const MobileTopNav: React.FC<MobileTopNavProps> = ({
           fallbackPath={backButtonPath}
           className="flex-shrink-0"
           ariaLabel={backButtonLabel}
+          alwaysShow
         />
       );
     }

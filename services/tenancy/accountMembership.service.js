@@ -48,7 +48,7 @@ async function reassignOrphanedLoginId({ pseudonym, user, rootAccountId, provide
   const moved = await Pseudonym.findOneAndUpdate(
     { _id: pseudonym._id, userId: previousOwnerId, rootAccountId: pseudonym.rootAccountId, uniqueId },
     { $set: update },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (moved) {
     console.warn('[auth] reassigned orphaned login id', {

@@ -1,554 +1,432 @@
-import React from 'react';
-import { CheckSquare2, ChevronLeft, Paperclip } from 'lucide-react';
-import { getImageUrl } from '../../services/api';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, X } from 'lucide-react';
+import api from '../../services/api';
+import BaseModal from '../common/BaseModal';
 import FileAttachmentPanel from '../files/FileAttachmentPanel';
-import type { NormalizedFile } from '../../utils/fileTypes';
-import { useMobileLayout } from '../../hooks/useMobileLayout';
+import PersonAvatar from './PersonAvatar';
+import { fileAssetIdsFromFiles, type NormalizedFile } from '../../utils/fileTypes';
+import { ms } from '../../styles/ms';
 
-export type ComposeModalProps = {
+type Group = 'teachers' | 'students' | 'admins';
+
+export type ComposeSeed = { subject: string; body: string; courseId?: string };
+
+type ComposeModalProps = {
   open: boolean;
+  user: { _id: string; role?: string } | null;
+  courses: { _id: string; title: string }[];
+  /** Fills in a forwarded message. A new object starts a new draft. */
+  seed: ComposeSeed | null;
   onClose: () => void;
-  user: { role?: string } | null;
-  composeCourse: string;
-  composeCourseOptions: { _id: string; title: string }[];
-  setComposeCourse: (value: string) => void;
-  composeRecipients: any[];
-  composeToGroup: string;
-  composeGroupUsers: any[];
-  composeToInput: string;
-  composeUserResults: any[];
-  composeSubject: string;
-  composeBody: string;
-  composeAttachments: NormalizedFile[];
-  sendIndividually: boolean;
-  composeLoading: boolean;
-  composeError: string | null;
-  showGroupDropdown: boolean;
-  composeToDropdownRef: React.RefObject<HTMLDivElement>;
-  isUserOnline: (userId: string) => boolean;
-  onSubmit: (e: React.FormEvent) => void;
-  handleAddRecipient: (u: any) => void;
-  handleRemoveRecipient: (id: string) => void;
-  setComposeToGroup: (value: string) => void;
-  setComposeGroupUsers: (users: any[]) => void;
-  setComposeToInput: (value: string) => void;
-  setComposeUserResults: (users: any[]) => void;
-  setShowGroupDropdown: (value: boolean | ((prev: boolean) => boolean)) => void;
-  setComposeSubject: (value: string) => void;
-  setComposeBody: (value: string) => void;
-  setComposeAttachments: (files: NormalizedFile[]) => void;
-  setSendIndividually: (value: boolean) => void;
+  onSent: () => void;
 };
 
-const ComposeModal: React.FC<ComposeModalProps> = ({
-  open,
-  onClose,
-  user,
-  composeCourse,
-  composeCourseOptions,
-  setComposeCourse,
-  composeRecipients,
-  composeToGroup,
-  composeGroupUsers,
-  composeToInput,
-  composeUserResults,
-  composeSubject,
-  composeBody,
-  composeAttachments,
-  sendIndividually,
-  composeLoading,
-  composeError,
-  showGroupDropdown,
-  composeToDropdownRef,
-  isUserOnline,
-  onSubmit,
-  handleAddRecipient,
-  handleRemoveRecipient,
-  setComposeToGroup,
-  setComposeGroupUsers,
-  setComposeToInput,
-  setComposeUserResults,
-  setShowGroupDropdown,
-  setComposeSubject,
-  setComposeBody,
-  setComposeAttachments,
-  setSendIndividually,
-}) => {
-  const isMobileLayout = useMobileLayout();
+const nameOf = (person: any) => `${person.firstName || ''} ${person.lastName || ''}`.trim() || person.email || 'Unknown';
 
-  if (!open) return null;
+async function loadGroup(group: Group, role: string | undefined, courseId: string): Promise<any[]> {
+  if (group === 'admins') return (await api.get('/users/search?role=admin')).data.data || [];
+  if (role === 'admin') {
+    const roles = group === 'teachers' ? 'teacher,admin' : 'student';
+    return (await api.get(`/users/search?role=${roles}`)).data.data || [];
+  }
+  if (group === 'students') {
+    const { data } = await api.get(`/courses/${courseId}/students`);
+    return Array.isArray(data) ? data : [];
+  }
+  if (role === 'teacher') return (await api.get('/users/search?role=teacher,admin')).data.data || [];
+  const instructor = (await api.get(`/courses/${courseId}`)).data.data?.instructor;
+  return instructor ? [instructor] : [];
+}
 
-  const dropdownPanelClass = isMobileLayout
-    ? 'mt-2 w-full rounded border border-gray-200 bg-white shadow dark:border-gray-700 dark:bg-gray-900'
-    : 'absolute left-0 top-12 z-30 w-full rounded border border-gray-200 bg-white shadow dark:border-gray-700 dark:bg-gray-900';
-  const dropdownListClass = `${dropdownPanelClass} max-h-48 overflow-y-auto`;
+/** Stays mounted while closed, so an unfinished message is still there when the dialog is opened again. */
+const ComposeModal: React.FC<ComposeModalProps> = ({ open, user, courses, seed, onClose, onSent }) => {
+  const isAdmin = user?.role === 'admin';
+
+  const [courseId, setCourseId] = useState('');
+  const [recipients, setRecipients] = useState<any[]>([]);
+  const [wholeClass, setWholeClass] = useState(false);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<any[] | null>(null);
+  const [group, setGroup] = useState<Group | null>(null);
+  const [groupPeople, setGroupPeople] = useState<any[] | null>(null);
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [attachments, setAttachments] = useState<NormalizedFile[]>([]);
+  const [separately, setSeparately] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const toInputRef = useRef<HTMLInputElement>(null);
+
+  const course = courseId || courses[0]?._id || '';
+  const searching = query.trim().length >= 2;
+  const listOpen = searching || group !== null;
+
+  const closeList = () => {
+    setQuery('');
+    setGroup(null);
+  };
+  const closeListAndRefocus = () => {
+    closeList();
+    toInputRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!listOpen) return undefined;
+    const onMouseDown = (event: MouseEvent) => {
+      if (!pickerRef.current?.contains(event.target as Node)) closeList();
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [listOpen]);
+
+  const reset = (next?: ComposeSeed | null) => {
+    setCourseId(next?.courseId ?? '');
+    setRecipients([]);
+    setWholeClass(false);
+    setQuery('');
+    setGroup(null);
+    setSubject(next?.subject ?? '');
+    setBody(next?.body ?? '');
+    setAttachments([]);
+    setSeparately(false);
+    setError(null);
+  };
+
+  useEffect(() => {
+    if (seed) reset(seed);
+  }, [seed]);
+
+  useEffect(() => {
+    setResults(null);
+    const text = query.trim();
+    if (text.length < 2) return undefined;
+    let current = true;
+    const timer = setTimeout(() => {
+      const encoded = encodeURIComponent(text);
+      api
+        .get(`/users/search?name=${encoded}&email=${encoded}`)
+        .then((res) => current && setResults(res.data.data || []))
+        .catch(() => current && setResults([]));
+    }, 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  useEffect(() => {
+    setGroupPeople(null);
+    if (!group) return undefined;
+    let current = true;
+    loadGroup(group, user?.role, course)
+      .then((people) => current && setGroupPeople(people))
+      .catch(() => current && setGroupPeople([]));
+    return () => {
+      current = false;
+    };
+  }, [group, course, user?.role]);
+
+  const isAdded = (person: any) => recipients.some((other) => other._id === person._id);
+  const notMe = (person: any) => person._id !== user?._id;
+
+  const addPeople = (people: any[]) => {
+    setWholeClass(false);
+    setRecipients([...recipients, ...people.filter((person) => notMe(person) && !isAdded(person))]);
+  };
+  const togglePerson = (person: any) =>
+    isAdded(person) ? setRecipients(recipients.filter((other) => other._id !== person._id)) : addPeople([person]);
+
+  const send = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!wholeClass && recipients.length === 0) return setError('Add at least one person.');
+    if (!subject.trim()) return setError('Add a subject.');
+    if (!body.trim()) return setError('Write a message.');
+
+    setError(null);
+    setSending(true);
+    try {
+      const people = wholeClass ? await loadGroup('students', user?.role, course) : recipients;
+      const participantIds = people.filter(notMe).map((person) => person._id);
+      if (participantIds.length === 0) {
+        setError('This course has no students yet.');
+        return;
+      }
+      await api.post('/inbox/conversations', {
+        course: isAdmin ? null : course,
+        participantIds,
+        subject,
+        body,
+        sendIndividually: separately && participantIds.length > 1,
+        fileAssetIds: fileAssetIdsFromFiles(attachments),
+      });
+      reset();
+      onSent();
+    } catch (err: any) {
+      setError(
+        err.response?.data?.error || err.response?.data?.message || "Your message wasn't sent. Try again."
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const groups: { value: Group; label: string }[] = [
+    { value: 'teachers', label: 'Teachers' },
+    { value: 'students', label: 'Students' },
+    ...(isAdmin ? [{ value: 'admins' as const, label: 'Admins' }] : []),
+  ];
+
+  const people = (searching ? results : group ? groupPeople : null)?.filter(notMe);
+  const courseTitle = courses.find((option) => option._id === course)?.title;
+  const choice = (active: boolean) =>
+    `rounded-md px-2.5 py-2 text-[15px] leading-none transition-colors ${
+      active ? 'bg-ms-sunk font-semibold text-ms-ink' : 'text-ms-accent hover:bg-ms-sunk'
+    }`;
 
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black bg-opacity-30 p-3 pb-20 sm:p-4 sm:pb-4">
-      <div className="relative flex max-h-[calc(100dvh-6rem-env(safe-area-inset-bottom,0px))] w-full max-w-xl flex-col rounded-2xl border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900 sm:max-h-[95vh]">
-        <button
-          className="absolute right-2 top-2 z-10 touch-manipulation p-1 text-xl text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 sm:right-3 sm:top-3 sm:text-2xl"
-          onClick={onClose}
-        >
-          &times;
-        </button>
-        <div className="border-b border-gray-200 px-3 py-2.5 text-base font-semibold text-gray-900 dark:border-gray-700 dark:text-gray-100 sm:px-4 sm:py-3 sm:text-lg lg:px-6 lg:py-4 lg:text-xl">
-          Compose Message
-        </div>
-        <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4 lg:px-6">
-          {/* Course Dropdown - Hide for admins */}
-          {user?.role !== 'admin' && (
-            <div className="mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-2">
-              <label htmlFor="compose-course" className="w-full sm:w-20 text-gray-700 dark:text-gray-300 font-medium text-xs sm:text-sm">
-                Course
-              </label>
-              <select
-                id="compose-course"
-                name="course"
-                className="border border-gray-200 dark:border-gray-700 rounded px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex-1"
-                value={composeCourse}
-                onChange={(e) => {
-                  setComposeCourse(e.target.value);
-                  setComposeToGroup('');
-                  setComposeGroupUsers([]);
-                }}
-              >
-                {composeCourseOptions.map((c: any) => (
-                  <option key={c._id} value={c._id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          {/* To Field with group selection */}
-          <div className="mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-center gap-2 relative" ref={composeToDropdownRef}>
-            <span className="w-full sm:w-20 text-gray-700 dark:text-gray-300 font-medium text-xs sm:text-sm">To</span>
-            <div className="flex-1 relative">
-              <div
-                id="compose-to"
-                className="flex items-center border border-gray-200 dark:border-gray-700 rounded px-2 sm:px-3 py-1.5 sm:py-2 bg-white dark:bg-gray-900 cursor-text"
-              >
-                <div className="flex flex-wrap gap-1 flex-1 min-w-0">
-                  {composeToGroup === 'sections' && user?.role !== 'admin' ? (
-                    composeCourse ? (
-                      <span className="bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs flex items-center">
-                        All Students in {composeCourseOptions.find((c) => c._id === composeCourse)?.title || 'Course'}
-                        <button
-                          type="button"
-                          className="ml-1 text-[10px] sm:text-xs text-red-500 dark:text-red-400 touch-manipulation"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setComposeToGroup('');
-                            setComposeCourse('');
-                          }}
-                        >
-                          &times;
-                        </button>
-                      </span>
-                    ) : (
-                      <span className="text-gray-400 dark:text-gray-500 text-[10px] sm:text-xs">Select a course...</span>
-                    )
-                  ) : (
-                    composeRecipients.map((u) => (
-                      <span
-                        key={u._id}
-                        className="bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs flex items-center gap-1"
-                      >
-                        <div className="relative flex-shrink-0">
-                          {u.profilePicture ? (
-                            <img
-                              src={u.profilePicture.startsWith('http') ? u.profilePicture : getImageUrl(u.profilePicture)}
-                              alt={`${u.firstName} ${u.lastName}`}
-                              className="w-4 h-4 sm:w-5 sm:h-5 rounded-full object-cover border border-blue-300"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                                const fallback = e.currentTarget.nextElementSibling as HTMLElement;
-                                if (fallback) {
-                                  fallback.style.display = 'flex';
-                                }
-                              }}
-                            />
-                          ) : null}
-                          {/* Fallback avatar with initials */}
-                          <div
-                            className={`w-4 h-4 sm:w-5 sm:h-5 bg-gradient-to-br from-blue-600 to-purple-600 rounded-full flex items-center justify-center text-white text-[8px] sm:text-[10px] font-bold ${
-                              u.profilePicture ? 'hidden' : 'flex'
-                            }`}
-                            style={{
-                              display: u.profilePicture ? 'none' : 'flex',
-                            }}
-                          >
-                            {u.firstName?.charAt(0) || ''}
-                            {u.lastName?.charAt(0) || ''}
-                          </div>
-                        </div>
-                        <span className="truncate max-w-[80px] sm:max-w-none">
-                          {u.firstName} {u.lastName}
-                        </span>
-                        {u.role && <span className="text-[8px] sm:text-[10px] opacity-75 hidden sm:inline">({u.role})</span>}
-                        <button
-                          type="button"
-                          className="ml-0.5 text-[10px] sm:text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 touch-manipulation"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoveRecipient(u._id);
-                          }}
-                        >
-                          &times;
-                        </button>
-                      </span>
-                    ))
-                  )}
-                  {/* Searchable input for To field */}
-                  {composeToGroup !== 'sections' && (
-                    <input
-                      type="text"
-                      id="compose-to-input"
-                      name="composeToInput"
-                      className="flex-1 min-w-24 outline-none border-none bg-transparent text-xs sm:text-sm text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
-                      placeholder={
-                        composeRecipients.length === 0
-                          ? user?.role === 'admin'
-                            ? 'Type name or email to search users...'
-                            : 'Type name or email...'
-                          : ''
-                      }
-                      value={composeToInput}
-                      onChange={(e) => {
-                        setComposeToInput(e.target.value);
-                        setShowGroupDropdown(false);
-                      }}
-                      onFocus={() => {
-                        setShowGroupDropdown(false);
-                      }}
-                    />
-                  )}
-                </div>
-                {/* Icon to open group dropdown */}
-                <button
-                  type="button"
-                  className="ml-1 sm:ml-2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 touch-manipulation flex-shrink-0"
-                  tabIndex={-1}
-                  aria-label="Choose group"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowGroupDropdown((v) => !v);
-                  }}
+    <BaseModal
+      isOpen={open}
+      onClose={onClose}
+      title="New message"
+      size="xl"
+      ariaLabelledBy="compose-title"
+      overlayClassName="ms-theme ms-app"
+      className="!max-w-2xl !bg-ms-page"
+      headerClassName="!border-ms-line"
+      closeOnOverlayClick={false}
+      closeOnEscape={!sending}
+      enableSwipeToDismiss={false}
+    >
+      <form onSubmit={send} className="space-y-5" noValidate>
+        {!isAdmin && courses.length > 0 && (
+          <div>
+            <label htmlFor="compose-course" className={ms.label}>
+              Course
+            </label>
+            <select
+              id="compose-course"
+              className={ms.input}
+              value={course}
+              onChange={(event) => setCourseId(event.target.value)}
+            >
+              {courses.map((option) => (
+                <option key={option._id} value={option._id}>
+                  {option.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="compose-to" className={ms.label}>
+            To
+          </label>
+          {(wholeClass || recipients.length > 0) && (
+            <ul className="mt-1.5 flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+              {(wholeClass ? [{ _id: 'class', firstName: `Everyone in ${courseTitle}` }] : recipients).map((person) => (
+                <li
+                  key={person._id}
+                  className="flex max-w-full items-center rounded-md bg-ms-sunk pl-2.5 text-[15px] text-ms-ink"
                 >
-                  <CheckSquare2 size={18} className="sm:w-5 sm:h-5" />
-                </button>
-              </div>
-              {/* Group dropdown only when icon is clicked - Hide for admins or show modified options */}
-              {showGroupDropdown && !composeToGroup && (
-                <div className={dropdownPanelClass}>
-                  {user?.role === 'admin' ? (
-                    <>
-                      <div
-                        className="px-4 py-2 text-blue-600 dark:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
-                        onClick={() => {
-                          setComposeToGroup('teachers');
-                          setShowGroupDropdown(false);
-                        }}
-                      >
-                        All Teachers
-                      </div>
-                      <div
-                        className="px-4 py-2 text-green-600 dark:text-green-400 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
-                        onClick={() => {
-                          setComposeToGroup('students');
-                          setShowGroupDropdown(false);
-                        }}
-                      >
-                        All Students
-                      </div>
-                      <div
-                        className="px-4 py-2 text-purple-600 dark:text-purple-400 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
-                        onClick={() => {
-                          setComposeToGroup('admins');
-                          setShowGroupDropdown(false);
-                        }}
-                      >
-                        All Admins
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div
-                        className="px-4 py-2 text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
-                        onClick={() => {
-                          setComposeToGroup('teachers');
-                          setShowGroupDropdown(false);
-                        }}
-                      >
-                        Teachers
-                      </div>
-                      <div
-                        className="px-4 py-2 text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
-                        onClick={() => {
-                          setComposeToGroup('students');
-                          setShowGroupDropdown(false);
-                        }}
-                      >
-                        Students
-                      </div>
-                      <div
-                        className="px-4 py-2 text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
-                        onClick={() => {
-                          setComposeToGroup('sections');
-                          setShowGroupDropdown(false);
-                          setComposeCourse('');
-                        }}
-                      >
-                        Course Sections
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-              {/* User search results dropdown */}
-              {composeToInput.length >= 2 && composeUserResults.length > 0 && (
-                <div className={dropdownListClass}>
-                  {composeUserResults.map((u: any) => (
-                    <div
-                      key={u._id}
-                      className="px-4 py-2 hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer flex items-center gap-3"
-                      onClick={() => {
-                        handleAddRecipient(u);
-                        setComposeToInput('');
-                        setComposeUserResults([]);
-                      }}
-                    >
-                      <div className="relative flex-shrink-0">
-                        <div
-                          className={`w-8 h-8 rounded-full overflow-hidden ${u.profilePicture ? '' : 'bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center'} ${isUserOnline(u._id) ? 'online-pulse' : 'border-2 border-transparent'}`}
-                        >
-                          {u.profilePicture ? (
-                            <img
-                              src={u.profilePicture.startsWith('http') ? u.profilePicture : getImageUrl(u.profilePicture)}
-                              alt={`${u.firstName} ${u.lastName}`}
-                              className="w-8 h-8 rounded-full object-cover border-2 border-gray-200 dark:border-gray-700"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                                const fallback = e.currentTarget.nextElementSibling as HTMLElement;
-                                if (fallback) {
-                                  fallback.style.display = 'flex';
-                                }
-                              }}
-                            />
-                          ) : null}
-                          {/* Fallback avatar with initials */}
-                          <div
-                            className={`w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-xs font-bold ${
-                              u.profilePicture ? 'hidden' : 'flex'
-                            }`}
-                            style={{
-                              display: u.profilePicture ? 'none' : 'flex',
-                            }}
-                          >
-                            {u.firstName?.charAt(0) || ''}
-                            {u.lastName?.charAt(0) || ''}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                          {u.firstName} {u.lastName}
-                        </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                          {u.email} {u.role && `• ${u.role}`}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {/* Dropdown for users in group (for Teachers/Students/Admins) */}
-              {composeToGroup && composeToGroup !== 'sections' && composeGroupUsers.length > 0 && !composeToInput && (
-                <div className={dropdownListClass}>
-                  <div
-                    className="flex items-center px-2 py-2 border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
-                    onClick={() => setComposeToGroup('')}
+                  <span className="truncate">{nameOf(person)}</span>
+                  <button
+                    type="button"
+                    onClick={() => (wholeClass ? setWholeClass(false) : togglePerson(person))}
+                    aria-label={`Remove ${nameOf(person)}`}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md !p-0 text-ms-muted hover:text-ms-ink"
                   >
-                    <ChevronLeft size={18} />
-                    <span className="ml-2 text-gray-600 dark:text-gray-400 text-sm">Back</span>
-                  </div>
-                  {composeGroupUsers.map((u: any) => (
-                    <div
-                      key={u._id}
-                      className="px-4 py-2 hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer flex items-center gap-3"
-                      onClick={() => {
-                        handleAddRecipient(u);
-                        setComposeToGroup('');
-                      }}
-                    >
-                      <div className="relative flex-shrink-0">
-                        <div
-                          className={`w-8 h-8 rounded-full overflow-hidden ${u.profilePicture ? '' : 'bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center'} ${isUserOnline(u._id) ? 'online-pulse' : 'border-2 border-transparent'}`}
-                        >
-                          {u.profilePicture ? (
-                            <img
-                              src={u.profilePicture.startsWith('http') ? u.profilePicture : getImageUrl(u.profilePicture)}
-                              alt={`${u.firstName} ${u.lastName}`}
-                              className="w-8 h-8 rounded-full object-cover border-2 border-gray-200 dark:border-gray-700"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                                const fallback = e.currentTarget.nextElementSibling as HTMLElement;
-                                if (fallback) {
-                                  fallback.style.display = 'flex';
-                                }
-                              }}
-                            />
-                          ) : null}
-                          {/* Fallback avatar with initials */}
-                          <div
-                            className={`w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-xs font-bold ${
-                              u.profilePicture ? 'hidden' : 'flex'
-                            }`}
-                            style={{
-                              display: u.profilePicture ? 'none' : 'flex',
-                            }}
-                          >
-                            {u.firstName?.charAt(0) || ''}
-                            {u.lastName?.charAt(0) || ''}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                          {u.firstName} {u.lastName}
-                        </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                          {u.email} {u.role && `• ${u.role}`}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {/* Dropdown for course selection when Course Sections is selected - Hide for admins */}
-              {user?.role !== 'admin' && composeToGroup === 'sections' && !composeCourse && (
-                <div className={dropdownListClass}>
-                  <div
-                    className="flex items-center px-2 py-2 border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
-                    onClick={() => setComposeToGroup('')}
-                  >
-                    <ChevronLeft size={18} />
-                    <span className="ml-2 text-gray-600 dark:text-gray-400 text-sm">Back</span>
-                  </div>
-                  {composeCourseOptions.map((c: any) => (
-                    <div
-                      key={c._id}
-                      className="px-4 py-2 hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer text-gray-900 dark:text-gray-100"
-                      onClick={() => setComposeCourse(c._id)}
-                    >
-                      {c.title}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-          {/* Subject */}
-          <div className="mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-2">
-            <label htmlFor="compose-subject" className="w-full sm:w-20 text-gray-700 dark:text-gray-300 font-medium text-xs sm:text-sm">
-              Subject
-            </label>
-            <input
-              id="compose-subject"
-              name="subject"
-              type="text"
-              className="border border-gray-200 dark:border-gray-700 rounded px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 flex-1"
-              value={composeSubject}
-              onChange={(e) => setComposeSubject(e.target.value)}
-              disabled={composeLoading}
-            />
-          </div>
-          {/* Send individually checkbox */}
-          <div className="mb-3 sm:mb-4 flex items-start sm:items-center gap-3 sm:gap-2">
-            <input
-              id="send-individually"
-              name="sendIndividually"
-              type="checkbox"
-              className="mt-0.5 sm:mt-0 mr-0 sm:mr-2 w-4 h-4 touch-manipulation"
-              checked={sendIndividually}
-              onChange={(e) => setSendIndividually(e.target.checked)}
-              disabled={composeLoading}
-            />
-            <label htmlFor="send-individually" className="text-gray-700 dark:text-gray-300 text-xs sm:text-sm select-none">
-              Send an individual message to each recipient
-            </label>
-          </div>
-          {/* Message */}
-          <div className="mb-3 sm:mb-4">
-            <label htmlFor="compose-message" className="block text-gray-700 dark:text-gray-300 font-medium mb-1 text-xs sm:text-sm">
-              Message
-            </label>
-            <textarea
-              id="compose-message"
-              name="message"
-              className="w-full border border-gray-200 dark:border-gray-700 rounded p-2 resize-none bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-xs sm:text-sm"
-              rows={6}
-              value={composeBody}
-              onChange={(e) => setComposeBody(e.target.value)}
-              disabled={composeLoading}
-            />
-          </div>
-          {composeAttachments.length > 0 && (
-            <FileAttachmentPanel
-              files={composeAttachments}
-              onChange={setComposeAttachments}
-              category="temporary"
-              className="mb-3"
-              label="Add more attachments"
-            />
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
-          </div>
-          <div className="sticky bottom-0 border-t border-gray-200 bg-white px-3 py-3 dark:border-gray-700 dark:bg-gray-900 sm:px-4 lg:px-6">
-          <div className="flex items-center justify-between gap-3 sm:gap-2">
-            {composeAttachments.length === 0 ? (
-              <FileAttachmentPanel
-                files={[]}
-                onChange={setComposeAttachments}
-                category="temporary"
-                className="flex-1"
-                label="Attach files"
-                multiple
-              />
-            ) : (
-              <span className="text-xs text-gray-500 flex items-center gap-1">
-                <Paperclip size={14} /> {composeAttachments.length} attached
-              </span>
-            )}
-            <div className="flex gap-3 sm:gap-2">
+          <div
+            ref={pickerRef}
+            className="relative"
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !listOpen) return;
+              // Close only the list, not the whole dialog.
+              event.stopPropagation();
+              closeListAndRefocus();
+            }}
+          >
+          <input
+            ref={toInputRef}
+            id="compose-to"
+            type="text"
+            autoComplete="off"
+            className={ms.input}
+            placeholder="Type a name or email"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setGroup(null);
+            }}
+          />
+          <div className="mt-1.5 flex flex-wrap items-center gap-1" role="group" aria-label="Choose from a list">
+            {groups.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-expanded={group === option.value}
+                onClick={() => {
+                  setQuery('');
+                  setGroup(group === option.value ? null : option.value);
+                }}
+                className={choice(group === option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+            {!isAdmin && course && (
               <button
                 type="button"
-                className="min-h-[44px] px-4 sm:px-4 py-2.5 sm:py-2 rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 text-sm sm:text-sm touch-manipulation active:scale-95 transition-transform"
-                onClick={onClose}
-                disabled={composeLoading}
+                aria-pressed={wholeClass}
+                onClick={() => {
+                  setWholeClass(!wholeClass);
+                  setRecipients([]);
+                  setGroup(null);
+                  setQuery('');
+                }}
+                className={choice(wholeClass)}
               >
-                Cancel
+                Whole class
               </button>
-              <button
-                type="submit"
-                className="min-h-[44px] px-4 sm:px-4 py-2.5 sm:py-2 rounded bg-red-600 dark:bg-red-500 text-white hover:bg-red-700 dark:hover:bg-red-600 text-sm sm:text-sm touch-manipulation active:scale-95 transition-transform"
-                disabled={
-                  composeLoading ||
-                  (!composeRecipients.length && (composeToGroup !== 'sections' || !composeCourse)) ||
-                  !composeSubject.trim() ||
-                  !composeBody.trim()
-                }
-              >
-                {composeLoading ? 'Sending...' : 'Send'}
-              </button>
+            )}
+          </div>
+
+          {listOpen && (
+            <div className="absolute inset-x-0 top-full z-10 mt-1.5 overflow-hidden rounded-md border border-ms-line bg-ms-page shadow-lg">
+              <div className="flex items-center justify-between border-b border-ms-line pl-3.5 pr-1.5">
+                {group && people && people.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addPeople(people);
+                      closeListAndRefocus();
+                    }}
+                    className="py-3 text-left text-[15px] font-semibold text-ms-accent hover:underline"
+                  >
+                    Add all {people.length}
+                  </button>
+                ) : (
+                  <span className="py-3 text-[15px] text-ms-muted">Choose a person</span>
+                )}
+                <button
+                  type="button"
+                  onClick={closeListAndRefocus}
+                  aria-label="Close list"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md !p-0 text-ms-muted hover:bg-ms-sunk hover:text-ms-ink"
+                >
+                  <X className="h-[18px] w-[18px]" aria-hidden />
+                </button>
+              </div>
+              <div className="max-h-60 overflow-y-auto">
+              {!people ? (
+                <p role="status" className="px-3.5 py-3 text-[15px] text-ms-muted">
+                  Loading…
+                </p>
+              ) : people.length === 0 ? (
+                <p className="px-3.5 py-3 text-[15px] text-ms-muted">No one found</p>
+              ) : (
+                <ul className="divide-y divide-ms-line">
+                  {people.map((person) => (
+                    <li key={person._id}>
+                      <button
+                        type="button"
+                        aria-pressed={isAdded(person)}
+                        onClick={() => {
+                          togglePerson(person);
+                          closeListAndRefocus();
+                        }}
+                        className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-ms-sunk focus-visible:![outline-offset:-2px]"
+                      >
+                        <PersonAvatar person={person} className="h-9 w-9" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[16px] leading-snug text-ms-ink">{nameOf(person)}</span>
+                          <span className="block truncate text-[14px] leading-snug text-ms-muted">
+                            {[person.email, person.role].filter(Boolean).join(', ')}
+                          </span>
+                        </span>
+                        {isAdded(person) && <Check className="h-[18px] w-[18px] shrink-0 text-ms-accent" aria-hidden />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              </div>
             </div>
+          )}
           </div>
-          {composeError && <div className="mt-2 text-red-500 dark:text-red-400">{composeError}</div>}
-          </div>
-        </form>
-      </div>
-    </div>
+        </div>
+
+        <div>
+          <label htmlFor="compose-subject" className={ms.label}>
+            Subject
+          </label>
+          <input
+            id="compose-subject"
+            type="text"
+            className={ms.input}
+            value={subject}
+            onChange={(event) => setSubject(event.target.value)}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="compose-message" className={ms.label}>
+            Message
+          </label>
+          <textarea
+            id="compose-message"
+            rows={7}
+            className={`${ms.input} resize-y`}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+          />
+        </div>
+
+        <FileAttachmentPanel
+          compact
+          files={attachments}
+          onChange={setAttachments}
+          category="temporary"
+          label="Attach files"
+        />
+
+        {(wholeClass || recipients.length > 1) && (
+          <label className="flex cursor-pointer items-start gap-3 text-[16px] text-ms-ink">
+            <input
+              type="checkbox"
+              checked={separately}
+              onChange={(event) => setSeparately(event.target.checked)}
+              className="mt-0.5 h-[18px] w-[18px] shrink-0"
+              style={{ accentColor: 'rgb(var(--ms-accent))' }}
+            />
+            Send to each person separately, so they don't see each other's replies
+          </label>
+        )}
+
+        {error && (
+          <p role="alert" className="text-[16px] text-red-700 dark:text-red-300">
+            {error}
+          </p>
+        )}
+
+        <div className="flex justify-end gap-3 border-t border-ms-line pt-5">
+          <button type="button" onClick={onClose} disabled={sending} className={ms.btnSecondary}>
+            Close
+          </button>
+          <button type="submit" disabled={sending} className={ms.btnPrimary}>
+            {sending ? 'Sending…' : 'Send message'}
+          </button>
+        </div>
+      </form>
+    </BaseModal>
   );
 };
 

@@ -474,7 +474,7 @@ exports.setFeatureFlag = async (req, res) => {
     const row = await AccountFeatureFlag.findOneAndUpdate(
       { rootAccountId, key },
       { $set: { enabled: Boolean(enabled), value: value ?? null } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     return res.json({ success: true, data: row });
   } catch (err) {

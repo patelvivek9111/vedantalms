@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import MobileTopNav from '../../components/common/MobileTopNav';
+import { Link } from 'react-router-dom';
+import { FORM_ERROR } from '../../components/common/formStyles';
+import { ms } from '../../styles/ms';
+import '../../styles/msTheme.css';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { Book, LibraryRules, Loan, campusApi, day, rupees, who } from '../registrar/campusApi';
@@ -353,74 +358,177 @@ function Rules() {
   );
 }
 
+function studentLibraryError(err: unknown, fallback: string) {
+  const message = errorMessage(err, fallback);
+  if (/not authorized/i.test(message)) return fallback;
+  return message;
+}
+
 /** A student's library: search the catalogue, see loans and renew. */
 export function MyLibrary() {
   const [loans, setLoans] = useState<Loan[]>([]);
+  const [rules, setRules] = useState<LibraryRules | null>(null);
+  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
-  const [books, setBooks] = useState<Book[]>([]);
+  const [books, setBooks] = useState<Book[] | null>(null);
+  const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   const load = useCallback(() => {
+    setLoading(true);
     campusApi
       .myLibrary()
-      .then((r) => setLoans(r.data.loans))
-      .catch((err) => setError(errorMessage(err, 'Could not load your library')));
+      .then((r) => {
+        setLoans(r.data.loans);
+        setRules(r.data.rules);
+        setError('');
+      })
+      .catch((err) => setError(studentLibraryError(err, 'Could not load your library.')))
+      .finally(() => setLoading(false));
   }, []);
   useEffect(load, [load]);
   const open = loans.filter((l) => !l.returnedAt);
+  const search = async () => {
+    setSearching(true);
+    setError('');
+    try {
+      setBooks((await campusApi.books(q.trim())).data);
+    } catch (err) {
+      setError(studentLibraryError(err, 'Could not search the catalogue.'));
+    } finally {
+      setSearching(false);
+    }
+  };
+  const renew = async (loan: Loan) => {
+    setError('');
+    try {
+      await campusApi.renew(loan._id);
+      load();
+    } catch (err) {
+      setError(studentLibraryError(err, 'Could not renew this book.'));
+    }
+  };
+
   return (
-    <div className={ru.shell}>
-      <div className={ru.container}>
-        <h1 className={ru.title}>Library</h1>
-        {error && <p className={ru.alertError}>{error}</p>}
-        <section className={ru.card}>
-          <h3 className={ru.cardTitle}>My books</h3>
-          {open.length === 0 ? (
-            <p className="mt-2 text-sm text-gray-500">You have no library books.</p>
+    <div className="ms-theme ms-app ms-app-page flex-1 bg-ms-page text-ms-ink">
+      <MobileTopNav title="Library" backButtonPath="/account" />
+
+      <div className="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-[88px] sm:px-6 lg:px-10 lg:pt-10">
+        <header className="max-w-[68ch]">
+          <Link to="/account" className="mb-3 hidden text-[15px] text-ms-muted hover:text-ms-ink lg:inline-block">Account</Link>
+          <h1 className="ms-display hidden text-[44px] leading-none text-ms-ink lg:block">Library</h1>
+          <p className="text-[17px] leading-normal text-ms-muted lg:mt-3">
+            Borrowed books and the catalogue.
+          </p>
+          {rules && Number.isFinite(rules.maxLoans) && Number.isFinite(rules.loanDays) && Number.isFinite(rules.finePerDay) && (
+            <p className="mt-2 text-[16px] text-ms-ink">
+              You can hold {rules.maxLoans} {rules.maxLoans === 1 ? 'book' : 'books'} for {rules.loanDays} days.
+              A late book is charged {rupees(rules.finePerDay)} a day.
+            </p>
+          )}
+        </header>
+
+        {error && (
+          <div className={`${FORM_ERROR} mt-5`} role="alert">
+            <p>{error}</p>
+          </div>
+        )}
+
+        <section className={`${ms.sheet} mt-8`} aria-labelledby="library-loans">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ms-line px-5 py-4 sm:px-6">
+            <h2 id="library-loans" className="text-[21px] font-semibold text-ms-ink">
+              Books on loan
+            </h2>
+            {!loading && (
+              <p className="text-[15px] text-ms-muted">
+                {open.length} {open.length === 1 ? 'book' : 'books'}
+              </p>
+            )}
+          </div>
+          {loading ? (
+            <p role="status" className="px-5 py-6 text-[16px] text-ms-muted sm:px-6">
+              Loading your books…
+            </p>
+          ) : open.length === 0 ? (
+            <div className="px-5 py-6 sm:px-6">
+              <p className="text-[17px] text-ms-ink">You have no books on loan.</p>
+              <p className="mt-1 text-[16px] text-ms-muted">Ask at the library desk to borrow a book. It will appear here with the due date.</p>
+            </div>
           ) : (
-            <ul className="mt-2 space-y-1 text-sm">
-              {open.map((l) => (
-                <li key={l._id} className="flex flex-wrap items-center gap-2">
-                  <strong>{l.title}</strong> · due {day(l.dueAt)}
-                  {l.fineSoFar ? <span className="text-red-700"> · late fine {rupees(l.fineSoFar)}</span> : null}
-                  {!l.fineSoFar && (
-                    <button
-                      type="button"
-                      className={ru.cardAction}
-                      onClick={async () => {
-                        setError('');
-                        try {
-                          await campusApi.renew(l._id);
-                          load();
-                        } catch (err) {
-                          setError(errorMessage(err, 'Could not renew'));
-                        }
-                      }}
-                    >
-                      Renew {l.title}
-                    </button>
-                  )}
-                </li>
-              ))}
+            <ul className="divide-y divide-ms-line">
+              {open.map((loan) => {
+                const late = new Date(loan.dueAt) < new Date();
+                return (
+                  <li key={loan._id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <div className="min-w-0">
+                      <p className="text-[17px] font-medium text-ms-ink">{loan.title || 'Untitled book'}</p>
+                      <p className={`mt-1 text-[15px] ${late ? 'text-red-700' : 'text-ms-muted'}`}>
+                        Due {day(loan.dueAt)}
+                        {loan.accession ? ` · ${loan.accession}` : ''}
+                        {loan.fineSoFar ? ` · Fine ${rupees(loan.fineSoFar)}` : ''}
+                      </p>
+                    </div>
+                    {!loan.fineSoFar && (
+                      <button type="button" className={ms.btnSecondary} onClick={() => renew(loan)}>
+                        Renew {loan.title}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
-        <section className={`${ru.card} space-y-2`}>
-          <div className="flex items-end gap-2">
-            <label className={`${ru.label} flex-1`}>
+
+        <section className={`${ms.sheet} mt-6`} aria-labelledby="library-search">
+          <div className="border-b border-ms-line px-5 py-4 sm:px-6">
+            <h2 id="library-search" className="text-[21px] font-semibold text-ms-ink">
               Find a book
-              <input className={ru.input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={async (e) => e.key === 'Enter' && setBooks((await campusApi.books(q)).data)} />
-            </label>
-            <button type="button" className={ru.btnSecondary} onClick={async () => setBooks((await campusApi.books(q)).data)}>
-              Search
-            </button>
+            </h2>
+            <p className="mt-1 text-[16px] text-ms-muted">Search by title, author, ISBN, or accession number.</p>
           </div>
-          <ul className="text-sm">
-            {books.map((b) => (
-              <li key={b._id}>
-                <strong>{b.title}</strong> {b.authors} · {b.available ? `${b.available} on the shelf` : 'all copies lent out'}
-              </li>
-            ))}
-          </ul>
+          <form
+            className="flex flex-col gap-3 px-5 py-5 sm:flex-row sm:items-end sm:px-6"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void search();
+            }}
+          >
+            <div className="min-w-0 flex-1">
+              <label htmlFor="library-search-query" className={ms.label}>
+                Title, author, or number
+              </label>
+              <input
+                id="library-search-query"
+                className={ms.input}
+                value={q}
+                onChange={(event) => setQ(event.target.value)}
+                placeholder="For example, Wings of Fire"
+              />
+            </div>
+            <button type="submit" className={ms.btnPrimary} disabled={searching}>
+              {searching ? 'Searching…' : 'Search'}
+            </button>
+          </form>
+          {books && (
+            <div className="border-t border-ms-line">
+              {books.length === 0 ? (
+                <p className="px-5 py-6 text-[16px] text-ms-muted sm:px-6">No books match that search.</p>
+              ) : (
+                <ul className="divide-y divide-ms-line">
+                  {books.map((book) => (
+                    <li key={book._id} className="px-5 py-4 sm:px-6">
+                      <p className="text-[17px] font-medium text-ms-ink">{book.title}</p>
+                      <p className="mt-1 text-[15px] text-ms-muted">
+                        {[book.authors, book.available ? `${book.available} of ${book.total} on the shelf` : 'All copies lent out']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </section>
       </div>
     </div>

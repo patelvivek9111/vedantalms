@@ -14,7 +14,7 @@ function shapeCatalogCourse(course, userId) {
   doc.waitlistCount = (doc.waitlist || []).length;
   doc.isEnrolled = uid ? studentIds.includes(uid) : false;
   doc.hasEnrollmentRequest = uid
-    ? (doc.enrollmentRequests || []).some((req) => normalizeId(req.student) === uid)
+    ? (doc.enrollmentRequests || []).some((req) => normalizeId(req.student) === uid && req.status === 'pending')
     : false;
   const waitlistEntry = uid
     ? (doc.waitlist || []).find((entry) => normalizeId(entry.student) === uid)

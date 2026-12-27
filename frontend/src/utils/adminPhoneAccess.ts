@@ -35,3 +35,7 @@ export function useAdminPhoneDevice(): boolean {
 
   return isPhone;
 }
+
+/** Phone detection shared by admin blocking and Canvas-style phone limits. */
+export const isPhoneDevice = isAdminPhoneDevice;
+export const usePhoneDevice = useAdminPhoneDevice;

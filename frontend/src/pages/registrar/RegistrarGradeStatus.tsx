@@ -628,20 +628,20 @@ export function RegistrarGradeStatus() {
         <div className="space-y-4 text-sm">
           <form onSubmit={createPeriod} className={`${ru.card} grid gap-2 sm:grid-cols-4`}>
             <input
-              className="rounded border dark:bg-gray-800 px-2 py-1"
+              className={ru.field}
               placeholder="Period name"
               value={periodForm.name}
               onChange={(e) => setPeriodForm((f) => ({ ...f, name: e.target.value }))}
               required
             />
             <input
-              className="rounded border dark:bg-gray-800 px-2 py-1"
+              className={ru.field}
               placeholder="Position"
               value={periodForm.position}
               onChange={(e) => setPeriodForm((f) => ({ ...f, position: e.target.value }))}
             />
             <input
-              className="rounded border dark:bg-gray-800 px-2 py-1"
+              className={ru.field}
               placeholder="Weight %"
               value={periodForm.weight}
               onChange={(e) => setPeriodForm((f) => ({ ...f, weight: e.target.value }))}

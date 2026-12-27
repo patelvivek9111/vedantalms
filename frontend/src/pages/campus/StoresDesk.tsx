@@ -64,15 +64,15 @@ function Stock() {
         </label>
         <label className={ru.label}>
           Unit
-          <input className={`${ru.input} w-20`} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
+          <input className={`${ru.field} mt-1.5 w-20`} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
         </label>
         <label className={ru.label}>
           Reorder at
-          <input className={`${ru.input} w-20`} inputMode="numeric" value={form.reorderLevel} onChange={(e) => setForm({ ...form, reorderLevel: e.target.value })} />
+          <input className={`${ru.field} mt-1.5 w-20`} inputMode="numeric" value={form.reorderLevel} onChange={(e) => setForm({ ...form, reorderLevel: e.target.value })} />
         </label>
         <label className={ru.label}>
           In stock now
-          <input className={`${ru.input} w-20`} inputMode="numeric" value={form.openingStock} onChange={(e) => setForm({ ...form, openingStock: e.target.value })} />
+          <input className={`${ru.field} mt-1.5 w-20`} inputMode="numeric" value={form.openingStock} onChange={(e) => setForm({ ...form, openingStock: e.target.value })} />
         </label>
         <button
           type="button"
@@ -113,7 +113,7 @@ function Stock() {
               </td>
               <td>{it.reorderLevel}</td>
               <td className="space-x-1 text-right">
-                <input aria-label={`Quantity for ${it.name}`} className="w-16 rounded border border-gray-300 px-1" inputMode="numeric" value={qty[it._id] || ''} onChange={(e) => setQty({ ...qty, [it._id]: e.target.value })} />
+                <input aria-label={`Quantity for ${it.name}`} className={`w-20 ${ru.field}`} inputMode="numeric" value={qty[it._id] || ''} onChange={(e) => setQty({ ...qty, [it._id]: e.target.value })} />
                 <button type="button" className={ru.cardAction} onClick={() => move(it, 'issued')}>
                   Issue
                 </button>
@@ -324,10 +324,10 @@ export function PurchaseRequests({ office = false }: { office?: boolean }) {
           {form.lines.map((l, i) => {
             const set = (p: Partial<typeof l>) => setForm({ ...form, lines: form.lines.map((x, j) => (j === i ? { ...x, ...p } : x)) });
             return (
-              <div key={i} className="flex flex-wrap gap-2">
-                <input aria-label={`Line ${i + 1} item`} className={`${ru.input} flex-1`} placeholder="Item" value={l.name} onChange={(e) => set({ name: e.target.value })} />
-                <input aria-label={`Line ${i + 1} quantity`} className={`${ru.input} w-20`} placeholder="Qty" inputMode="decimal" value={l.qty} onChange={(e) => set({ qty: e.target.value })} />
-                <input aria-label={`Line ${i + 1} price each`} className={`${ru.input} w-28`} placeholder="₹ each" inputMode="decimal" value={l.unitCost} onChange={(e) => set({ unitCost: e.target.value })} />
+              <div key={i} className="flex flex-wrap items-center gap-2">
+                <input aria-label={`Line ${i + 1} item`} className={`${ru.field} min-w-[10rem] flex-1`} placeholder="Item" value={l.name} onChange={(e) => set({ name: e.target.value })} />
+                <input aria-label={`Line ${i + 1} quantity`} className={`${ru.field} w-20`} placeholder="Qty" inputMode="decimal" value={l.qty} onChange={(e) => set({ qty: e.target.value })} />
+                <input aria-label={`Line ${i + 1} price each`} className={`${ru.field} w-28`} placeholder="₹ each" inputMode="decimal" value={l.unitCost} onChange={(e) => set({ unitCost: e.target.value })} />
               </div>
             );
           })}

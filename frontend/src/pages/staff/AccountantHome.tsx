@@ -21,7 +21,7 @@ export function AccountantHome() {
   const { logout } = useAuth();
   const [area, setArea] = useState<Area>('fees');
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
+    <div className="ms-theme ms-app mx-auto w-full max-w-6xl space-y-4 px-4 py-6 text-ms-ink">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <nav className={ru.nav} aria-label="Accountant">
           {AREAS.map(([id, label]) => (

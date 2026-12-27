@@ -35,6 +35,7 @@ import GradingPeriodsModal from '../grades/GradingPeriodsModal';
 import { AssignmentRubricEditor } from './AssignmentRubricEditor';
 import type { RubricSnapshot } from './RubricViewer';
 import { normalizeAttachmentSources } from '../../utils/fileTypes';
+import '../../styles/msTheme.css';
 import type { NormalizedFile } from '../../utils/fileTypes';
 
 const FORM_STEPS = [
@@ -45,30 +46,20 @@ const FORM_STEPS = [
 
 function FormStepIndicator({ currentStep }: { currentStep: number }) {
   return (
-    <div className="mb-8 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div className="mb-8 border-b border-ms-line pb-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
         {FORM_STEPS.map((step, index) => {
           const active = currentStep >= step.id;
           const current = currentStep === step.id;
           return (
             <React.Fragment key={step.id}>
-              <div className={`flex items-center gap-3 ${active ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'}`}>
-                <div
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition ${
-                    current
-                      ? 'bg-indigo-600 text-white shadow-sm dark:bg-indigo-500'
-                      : active
-                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300'
-                        : 'border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500'
-                  }`}
-                >
-                  {step.id}
-                </div>
-                <span className={`text-sm ${current ? 'font-semibold' : 'font-medium'}`}>{step.label}</span>
+              <div className={`flex items-baseline gap-2 ${current ? 'text-ms-ink' : active ? 'text-ms-ink' : 'text-ms-muted'}`}>
+                <span className="text-[15px] tabular-nums">{step.id}</span>
+                <span className={`text-[16px] ${current ? 'font-semibold' : 'font-medium'}`}>{step.label}</span>
               </div>
               {index < FORM_STEPS.length - 1 ? (
                 <div
-                  className={`hidden h-px flex-1 sm:block ${currentStep > step.id ? 'bg-indigo-300 dark:bg-indigo-700' : 'bg-slate-200 dark:bg-slate-700'}`}
+                  className={`hidden h-px flex-1 sm:block ${currentStep > step.id ? 'bg-ms-accent' : 'bg-ms-line'}`}
                   aria-hidden
                 />
               ) : null}
@@ -932,7 +923,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
     <>
       {!embedded && (
         <div className="mb-6">
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
+          <h2 className="ms-display text-[32px] sm:text-[36px]">
             {editMode
               ? formData.isGradedQuiz
                 ? 'Edit quiz'
@@ -941,7 +932,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 ? 'Create quiz'
                 : 'Create assignment'}
           </h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-[16px] leading-snug text-ms-muted">
             {editMode
               ? 'Update settings, content, and grading options.'
               : 'Complete each step to publish a new assignment or quiz for your course.'}
@@ -952,7 +943,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
       <FormStepIndicator currentStep={currentStep} />
 
       {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[16px] text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
           {error}
         </div>
       )}
@@ -961,10 +952,10 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
       {editMode && hasSubmissions && (
         <div
           role="status"
-          className="mb-6 rounded-xl border border-amber-200/90 bg-amber-50/95 px-4 py-4 text-amber-950 shadow-sm dark:border-amber-800/60 dark:bg-amber-950/25 dark:text-amber-100 sm:px-5"
+          className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-4 text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/25 dark:text-amber-100 sm:px-5"
         >
           <div className="flex gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-amber-100 dark:bg-amber-900/50">
               <svg className="h-5 w-5 text-amber-600 dark:text-amber-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
                 <path
                   fillRule="evenodd"
@@ -974,10 +965,10 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
               </svg>
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-100">
+              <h3 className="text-[16px] font-semibold text-amber-900 dark:text-amber-100">
                 This assignment has {submissionCount} submission{submissionCount !== 1 ? 's' : ''}
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-amber-900/90 dark:text-amber-100/90">
+              <p className="mt-2 text-[15px] leading-relaxed text-amber-900/90 dark:text-amber-100/90">
                 Some edits are limited while submissions exist. You can still update titles, dates, descriptions, and
                 adjust question text, options, and points. You cannot add or remove questions or change question types.
               </p>
@@ -989,19 +980,19 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Draft saved indicator and reset button */}
         {!editMode && (
-          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/50">
+          <div className="flex items-center justify-between rounded-lg border border-ms-line bg-ms-sunk px-4 py-3">
             {isDraftSaved ? (
-              <div className="flex items-center text-sm font-medium text-emerald-700 dark:text-emerald-400">
+              <div className="flex items-center text-[15px] font-medium text-ms-muted">
                 <Save className="mr-2 h-4 w-4" />
                 Draft saved automatically
               </div>
             ) : (
-              <div className="text-sm text-slate-500 dark:text-slate-400">Your progress is saved as you type.</div>
+              <div className="text-[15px] text-ms-muted">Your progress is saved as you type.</div>
             )}
             <button
               type="button"
               onClick={handleResetForm}
-              className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-slate-100"
+              className="inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[16px] font-medium text-ms-muted transition-colors hover:bg-ms-page hover:text-ms-ink"
               title="Clear form and start fresh"
             >
               <RefreshCw className="h-4 w-4" />
@@ -1068,7 +1059,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                   description="Students submit as a team using a group set."
                 />
                 <div>
-                  <label htmlFor="assignment-group" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <label htmlFor="assignment-group" className="block text-[15px] font-medium text-ms-ink">
                     Assignment group
                   </label>
                   <select
@@ -1152,7 +1143,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                       {formData.automaticPeerReviews && (
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                           <div>
-                            <label htmlFor="peerReviewCount" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                            <label htmlFor="peerReviewCount" className="block text-[15px] font-medium text-ms-ink">
                               Reviews per user
                             </label>
                             <input
@@ -1215,7 +1206,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 description="Configure how students take and submit this quiz"
               >
                 <div className="space-y-3">
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">How will students submit?</p>
+                  <p className="text-[16px] font-medium text-ms-ink">How will students submit?</p>
                   <FormRadioOption
                     id="quizModeOnline"
                     name="quizSubmissionMode"
@@ -1243,9 +1234,9 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 </div>
 
                 {formData.quizSubmissionMode === 'online' && (
-              <div className="space-y-4 border-t border-slate-100 pt-5 dark:border-slate-800">
+              <div className="space-y-4 border-t border-ms-line pt-5">
                 <div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Quiz timer</p>
+                  <p className="text-[16px] font-medium text-ms-ink">Quiz timer</p>
                   <div className="mt-3 space-y-3">
                     <FormRadioOption
                       id="noTimer"
@@ -1268,7 +1259,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
 
                 {formData.isTimedQuiz && (
                   <div>
-                    <label htmlFor="quiz-time-limit" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                    <label htmlFor="quiz-time-limit" className="block text-[15px] font-medium text-ms-ink">
                       Time limit (minutes)
                     </label>
                     <input
@@ -1282,7 +1273,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                       className={`${FORM_SELECT} mt-1`}
                       placeholder="60"
                     />
-                    <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                    <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[15px] text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
                       Timed quizzes use the server clock. Refreshing or leaving the page will not reset the timer.
                     </p>
                   </div>
@@ -1290,7 +1281,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
 
                 {/* Quiz Feedback Options */}
                 <div className="space-y-3">
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Feedback after submission</p>
+                  <p className="text-[16px] font-medium text-ms-ink">Feedback after submission</p>
                   <FormRadioOption
                     id="feedbackNone"
                     name="feedbackOption"
@@ -1315,7 +1306,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                     title="Show answers and correctness"
                     description="Display student responses with correct answers for missed items."
                   />
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-[15px] text-ms-muted">
                     You can change these options later on the grading page for individual submissions.
                   </p>
                 </div>
@@ -1323,7 +1314,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 )}
 
                 {formData.quizSubmissionMode === 'paper_upload' && (
-                  <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+                  <p className="rounded-lg border border-ms-line bg-ms-sunk px-4 py-3 text-[16px] text-ms-muted">
                     Students must upload at least one file when submitting. You will grade their uploads manually in the gradebook.
                   </p>
                 )}
@@ -1333,7 +1324,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
             {formData.isGroupAssignment && (
               <FormFieldGroup title="Group set" description="Select which group set this assignment belongs to">
                 <div>
-                  <label htmlFor="assignment-group-set" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <label htmlFor="assignment-group-set" className="block text-[15px] font-medium text-ms-ink">
                     Group set
                   </label>
                   <select
@@ -1350,7 +1341,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                     ))}
                   </select>
                   {formData.isGroupAssignment && !formData.groupSetId && (
-                    <p className="mt-2 text-sm text-red-600 dark:text-red-400">Please select a group set for the group assignment</p>
+                    <p className="mt-2 text-[15px] text-red-700 dark:text-red-300">Please select a group set for the group assignment</p>
                   )}
                 </div>
               </FormFieldGroup>
@@ -1414,10 +1405,10 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                   }
                 />
               </div>
-              <label className="mt-4 flex items-start gap-3 text-sm text-slate-700 dark:text-slate-200">
+              <label className="mt-4 flex items-start gap-3 text-[16px] text-ms-ink">
                 <input
                   type="checkbox"
-                  className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="mt-1 h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
                   checked={formData.lockAfterDue}
                   onChange={(e) =>
                     setFormData({ ...formData, lockAfterDue: e.target.checked })
@@ -1425,7 +1416,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 />
                 <span>
                   <span className="font-medium">Lock after due date</span>
-                  <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+                  <span className="mt-0.5 block text-[15px] text-ms-muted">
                     When Available Until is empty, students cannot submit after the due date.
                     Uncheck to allow late submissions until you lock the assignment manually.
                   </span>
@@ -1468,8 +1459,8 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
 
             {formData.isGradedQuiz && formData.quizSubmissionMode === 'paper_upload' ? (
               <div className={INFO_CALLOUT}>
-                <p className="text-sm font-medium text-blue-900 dark:text-blue-200">Paper upload quiz</p>
-                <p className="mt-1 text-sm leading-relaxed text-blue-700 dark:text-blue-300">
+                <p className="text-[16px] font-medium text-ms-ink">Paper upload quiz</p>
+                <p className="mt-1 text-[15px] leading-relaxed text-ms-muted">
                   Student file uploads are required for paper quizzes. Students will submit photos or scans of their completed work.
                 </p>
               </div>
@@ -1499,13 +1490,13 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                   <div className="mt-3 space-y-2" data-testid="student-annotation-file-picker">
                     <label
                       htmlFor="annotatableAttachmentId"
-                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                      className="block text-[15px] font-medium text-ms-ink"
                     >
                       Annotatable file
                     </label>
                     <select
                       id="annotatableAttachmentId"
-                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                      className="w-full rounded-md border border-ms-line bg-ms-page px-3 py-2 text-[16px] text-ms-ink"
                       value={formData.annotatableAttachmentId}
                       onChange={(e) =>
                         setFormData({ ...formData, annotatableAttachmentId: e.target.value })
@@ -1521,7 +1512,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                           </option>
                         ))}
                     </select>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-[15px] text-ms-muted">
                       Upload the course file in step 3 (Questions &amp; Files), then select it here.
                     </p>
                   </div>
@@ -1596,7 +1587,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 description="Set points and attach any reference materials"
               >
                 <div className={INFO_CALLOUT}>
-                  <p className="text-sm leading-relaxed text-blue-700 dark:text-blue-300">
+                  <p className="text-[15px] leading-relaxed text-ms-muted">
                     {formData.isGradedQuiz && formData.quizSubmissionMode === 'paper_upload'
                       ? 'Set the total points and attach a blank quiz if needed. Students will upload photos or files of their completed work for you to grade.'
                       : 'Since this is a paper-based assignment, specify the total points. Students complete the work on paper and you enter grades manually in the gradebook.'}
@@ -1604,7 +1595,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="totalPoints" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <label htmlFor="totalPoints" className="block text-[15px] font-medium text-ms-ink">
                     Total points <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1639,7 +1630,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                     className={`${FORM_INPUT} mt-1.5 max-w-xs`}
                     placeholder="e.g. 100"
                   />
-                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                  <p className="mt-2 text-[15px] text-ms-muted">
                     Maximum points possible for this assignment.
                   </p>
                 </div>
@@ -1659,11 +1650,11 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
             ) : (
               <>
                 <FormFieldGroup title="Scoring" description="Total points are calculated from your questions">
-                  <div className="inline-flex items-baseline gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/60 px-5 py-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
-                    <span className="text-3xl font-bold tabular-nums text-indigo-700 dark:text-indigo-300">
+                  <div className="inline-flex items-baseline gap-2 border-y border-ms-line px-1 py-3">
+                    <span className="ms-display text-[32px] tabular-nums text-ms-ink">
                       {Number.isFinite(formData.totalPoints) ? formData.totalPoints : 0}
                     </span>
-                    <span className="text-sm font-medium text-indigo-600/80 dark:text-indigo-400/80">total points</span>
+                    <span className="text-[16px] font-medium text-ms-muted">total points</span>
                   </div>
                 </FormFieldGroup>
 
@@ -1679,7 +1670,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                       className={BTN_ADD}
                       title={editMode && hasSubmissions ? 'Cannot add questions after students have submitted' : ''}
                     >
-                      <Plus className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                      <Plus className="h-4 w-4 shrink-0 text-ms-accent" />
                       Add text question
                     </button>
                     <button
@@ -1689,7 +1680,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                       className={BTN_ADD}
                       title={editMode && hasSubmissions ? 'Cannot add questions after students have submitted' : ''}
                     >
-                      <Plus className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                      <Plus className="h-4 w-4 shrink-0 text-ms-accent" />
                       Add multiple choice
                     </button>
                     <button
@@ -1699,14 +1690,14 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                       className={BTN_ADD}
                       title={editMode && hasSubmissions ? 'Cannot add questions after students have submitted' : ''}
                     >
-                      <Plus className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                      <Plus className="h-4 w-4 shrink-0 text-ms-accent" />
                       Add matching question
                     </button>
                   </div>
 
                   {formData.questions.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-8 text-center dark:border-slate-700 dark:bg-slate-800/30">
-                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                    <div className="rounded-lg border border-dashed border-ms-line px-4 py-8 text-center">
+                      <p className="text-[15px] text-ms-muted">
                         No questions yet. Use the buttons above to add your first question.
                       </p>
                     </div>
@@ -1716,14 +1707,14 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                     {formData.questions.map((question, index) => (
                       <div
                         key={question.id}
-                        className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
+                        className="overflow-hidden rounded-lg border border-ms-line bg-ms-page"
                       >
-                        <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex flex-col gap-3 border-b border-ms-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+                            <span className="text-[15px] font-semibold text-ms-ink">
                               Question {index + 1}
                             </span>
-                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                            <span className="text-[15px] text-ms-muted">
                               {questionTypeLabel(question.type)}
                             </span>
                           </div>
@@ -1743,9 +1734,9 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                                 }
                               }}
                               min="0"
-                              className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm tabular-nums text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                              className="w-16 rounded-md border border-ms-line bg-ms-page px-2 py-1.5 text-[16px] tabular-nums text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             />
-                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">pts</span>
+                            <span className="text-[15px] font-medium text-ms-muted">pts</span>
                             <button
                               type="button"
                               onClick={() => removeQuestion(index)}
@@ -1790,15 +1781,15 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                           />
 
                           {question.type === 'multiple-choice' && (
-                            <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/30">
-                              <h4 className="text-sm font-medium text-slate-700 dark:text-slate-300">Answer options</h4>
+                            <div className="space-y-3 border-t border-ms-line pt-4">
+                              <h4 className="text-[15px] font-medium text-ms-ink">Answer options</h4>
                               {question.options?.map((option, optionIndex) => (
                                 <div
                                   key={optionIndex}
                                   className={`flex items-center gap-2 rounded-lg border p-2 transition ${
                                     option.isCorrect
-                                      ? 'border-emerald-300 bg-emerald-50/80 dark:border-emerald-800 dark:bg-emerald-950/30'
-                                      : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'
+                                      ? 'border-ms-accent bg-ms-sunk'
+                                      : 'border-ms-line bg-ms-page'
                                   }`}
                                 >
                                   <input
@@ -1813,7 +1804,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                                       }));
                                       setFormData({ ...formData, questions: newQuestions });
                                     }}
-                                    className="h-4 w-4 shrink-0 border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-600"
+                                    className="h-4 w-4 shrink-0 border-ms-line text-ms-accent focus:ring-ms-accent"
                                     title="Mark as correct answer"
                                   />
                                   <input
@@ -1857,9 +1848,9 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                           )}
 
                           {question.type === 'matching' && (
-                            <div className="space-y-4 rounded-xl border border-slate-100 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+                            <div className="space-y-4 border-t border-ms-line pt-4">
                               <div>
-                                <h4 className="text-sm font-medium text-slate-700 dark:text-slate-300">Matching pairs</h4>
+                                <h4 className="text-[15px] font-medium text-ms-ink">Matching pairs</h4>
                                 {question.leftItems && question.leftItems.map((left, idx) => (
                                   <div key={left.id} className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
                                     <input
@@ -1873,7 +1864,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                                       }}
                                       placeholder="Prompt (e.g., Red)"
                                     />
-                                    <span className="hidden shrink-0 text-slate-400 sm:inline" aria-hidden>
+                                    <span className="hidden shrink-0 text-ms-muted sm:inline" aria-hidden>
                                       →
                                     </span>
                                     <input
@@ -1891,7 +1882,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                                     />
                                     <button
                                       type="button"
-                                      className={`${BTN_SECONDARY} shrink-0 px-3 py-1.5 text-xs`}
+                                      className={`${BTN_SECONDARY} shrink-0 px-3 py-1.5 text-[15px]`}
                                       onClick={() => {
                                         const newLeft = (question.leftItems || []).filter((_, i) => i !== idx);
                                         const newRight = (question.rightItems || []).filter((_, i) => i !== idx);
@@ -1918,7 +1909,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                               </div>
 
                               <div>
-                                <h4 className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                                <h4 className="text-[15px] font-medium text-ms-ink">
                                   Distractor options (right side only)
                                 </h4>
                                 {(question.rightItems || []).slice((question.leftItems || []).length).map((right, idx) => (
@@ -1937,7 +1928,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                                     />
                                     <button
                                       type="button"
-                                      className={`${BTN_SECONDARY} shrink-0 px-3 py-1.5 text-xs`}
+                                      className={`${BTN_SECONDARY} shrink-0 px-3 py-1.5 text-[15px]`}
                                       onClick={() => {
                                         const base = question.leftItems ? question.leftItems.length : 0;
                                         const updated = [...(question.rightItems || [])];
@@ -1964,14 +1955,14 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                                 </button>
                               </div>
 
-                              <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-                                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                              <div className="rounded-lg border border-ms-line bg-ms-page p-3">
+                                <p className="mb-2 text-[15px] font-semibold text-ms-muted">
                                   Preview
                                 </p>
                                 {(question.leftItems || []).map((left) => (
                                   <div key={left.id} className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-                                    <span className="min-w-0 flex-1 break-words text-sm text-slate-900 dark:text-slate-100">
-                                      {left.text || <em className="text-slate-400">Prompt</em>}
+                                    <span className="min-w-0 flex-1 break-words text-[16px] text-ms-ink">
+                                      {left.text || <em className="text-ms-muted">Prompt</em>}
                                     </span>
                                     <select className={`${FORM_INPUT} min-w-0 flex-1 py-2`} disabled>
                                       <option>[ Choose ]</option>
@@ -2013,13 +2004,13 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                     <div className="mt-3 space-y-2" data-testid="student-annotation-file-picker-step3">
                       <label
                         htmlFor="annotatableAttachmentIdStep3"
-                        className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                        className="block text-[15px] font-medium text-ms-ink"
                       >
                         Annotatable file <span className="text-red-500">*</span>
                       </label>
                       <select
                         id="annotatableAttachmentIdStep3"
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                        className="w-full rounded-md border border-ms-line bg-ms-page px-3 py-2 text-[16px] text-ms-ink"
                         value={formData.annotatableAttachmentId}
                         onChange={(e) =>
                           setFormData({ ...formData, annotatableAttachmentId: e.target.value })
@@ -2089,12 +2080,12 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
       </form>
 
       {preview && (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-          <h3 className="mb-4 break-words text-xl font-semibold text-slate-900 dark:text-slate-100">{formData.title}</h3>
+        <div className="mt-6 overflow-hidden rounded-lg border border-ms-line bg-ms-page p-5 sm:p-6">
+          <h3 className="mb-4 break-words text-[21px] font-semibold text-ms-ink">{formData.title}</h3>
           <div className="prose max-w-none overflow-x-hidden">
             <ReactMarkdown>{formData.description}</ReactMarkdown>
           </div>
-          <div className="mt-4 space-y-2 text-sm text-gray-500 dark:text-gray-400">
+          <div className="mt-4 space-y-2 text-[15px] text-ms-muted">
             <p>Total Points: {formData.totalPoints}</p>
             <p>Available From: {new Date(formData.availableFrom).toLocaleString()}</p>
             <p>Due: {new Date(formData.dueDate).toLocaleString()}</p>
@@ -2107,7 +2098,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
               </p>
             )}
             {formData.allowStudentUploads && (
-              <p className="text-blue-600 font-medium">✓ Students can upload files</p>
+              <p className="font-medium text-ms-ink">Students can upload files</p>
             )}
             <p>Display Mode: {formData.displayMode === 'single' ? 'Single Question View' : 'Scrollable View'}</p>
           </div>
@@ -2119,7 +2110,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                     <h4 className="font-medium break-words">Question {index + 1} ({question.points} points)</h4>
                     <p className="mt-1 break-words">{question.text}</p>
                   </div>
-                  <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 flex-shrink-0">{question.type === 'text' ? 'Text Entry' : question.type === 'multiple-choice' ? 'Multiple Choice' : 'Matching'}</span>
+                  <span className="flex-shrink-0 text-[15px] text-ms-muted">{question.type === 'text' ? 'Text Entry' : question.type === 'multiple-choice' ? 'Multiple Choice' : 'Matching'}</span>
                 </div>
                 {question.type === 'multiple-choice' && question.options && (
                   <div className="mt-4 space-y-2">
@@ -2130,7 +2121,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                           name={`question-${index}`}
                           checked={option.isCorrect}
                           readOnly
-                          className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 dark:border-gray-700"
+                          className="h-4 w-4 border-ms-line text-ms-accent focus:ring-ms-accent"
                         />
                         <span className={option.isCorrect ? 'text-green-600 font-medium' : ''}>
                           {option.text}
@@ -2142,11 +2133,11 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 )}
                 {question.type === 'text' && (
                   <div className="mt-4">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="mb-2 block text-[15px] font-medium text-ms-ink">
                       Answer Field (Student View):
                     </label>
                     <textarea
-                      className="w-full min-h-[120px] p-3 sm:p-4 border-2 border-gray-300 dark:border-gray-600 rounded-md bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 resize-y text-sm sm:text-base"
+                      className="min-h-[120px] w-full resize-y rounded-md border border-ms-line bg-ms-page p-3 text-[16px] text-ms-ink placeholder:text-ms-muted sm:p-4"
                       placeholder="Student's answer will appear here..."
                       readOnly
                       rows={5}
@@ -2158,9 +2149,9 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                     <h4 className="font-medium">Matching Pairs:</h4>
                     {(question.leftItems || []).map((left, idx) => (
                       <div key={left.id} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                        <span className="flex-1 min-w-0 text-sm break-words">{left.text || <em>Prompt</em>}</span>
+                        <span className="min-w-0 flex-1 break-words text-[16px] text-ms-ink">{left.text || <em>Prompt</em>}</span>
                         <span className="hidden sm:inline mx-2 flex-shrink-0">→</span>
-                        <select className="flex-1 min-w-0 border border-gray-300 bg-white text-gray-900 p-2 rounded text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100" disabled>
+                        <select className="min-w-0 flex-1 rounded-md border border-ms-line bg-ms-page p-2 text-[16px] text-ms-ink" disabled>
                           <option>[ Choose ]</option>
                           {shuffleArray((question.rightItems || []).map(r => r.text)).map((opt, i) => (
                             <option key={i}>{opt}</option>
@@ -2174,9 +2165,9 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
             ))}
           </div>
           {formData.isGroupAssignment && (
-            <div className="mt-4 p-4 bg-blue-50 rounded-md">
-              <h4 className="text-sm font-medium text-blue-800">Group Assignment</h4>
-              <p className="mt-1 text-sm text-blue-600">
+            <div className="mt-4 rounded-lg border border-ms-line bg-ms-sunk p-4">
+              <h4 className="text-[16px] font-medium text-ms-ink">Group Assignment</h4>
+              <p className="mt-1 text-[15px] text-ms-muted">
                 This is a group assignment. Students will submit as a group.
                 {formData.groupSetId && (
                   <span>
@@ -2206,10 +2197,10 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
   return (
     <>
       {embedded ? (
-        <div className="w-full overflow-x-hidden">{formInner}</div>
+        <div className="ms-theme ms-app w-full overflow-x-hidden text-ms-ink">{formInner}</div>
       ) : (
-        <div className="min-h-screen overflow-x-hidden bg-slate-50/80 px-3 py-4 dark:bg-slate-950 sm:px-4 sm:py-6 lg:px-8">
-          <div className="mx-auto max-w-4xl overflow-x-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6 lg:p-8">
+        <div className="ms-theme ms-app min-h-screen overflow-x-hidden bg-ms-page px-3 py-4 text-ms-ink sm:px-4 sm:py-6 lg:px-8">
+          <div className="mx-auto max-w-4xl overflow-x-hidden px-1 py-2 sm:px-2">
             {formInner}
           </div>
         </div>

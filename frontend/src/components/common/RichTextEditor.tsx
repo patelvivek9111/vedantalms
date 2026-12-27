@@ -1,5 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { Editor } from '@tinymce/tinymce-react';
+import { sanitizeRichHtml } from '../../utils/richHtml';
+import '../../styles/msTheme.css';
 
 interface RichTextEditorProps {
   content: string;
@@ -33,6 +35,105 @@ const MOBILE_TOOLBAR =
 const COMPOSER_TOOLBAR =
   'undo redo | bold italic underline strikethrough | bullist numlist blockquote | link | removeformat';
 
+function looksLikeHtml(value: string) {
+  return /<\/?[a-z][\s\S]*>/i.test(value);
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function toEditorHtml(value: string) {
+  if (!value) return '';
+  if (looksLikeHtml(value)) return sanitizeRichHtml(value);
+  return escapeHtml(value).replace(/\n/g, '<br>');
+}
+
+function VisualRichTextEditor({
+  content,
+  onChange,
+  placeholder,
+  className,
+  height,
+  id,
+}: RichTextEditorProps & { height: number }) {
+  const editorRef = useRef<HTMLDivElement>(null);
+  const lastEmitted = useRef(content);
+  const label = placeholder || 'Discussion rich text editor';
+
+  React.useLayoutEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (content === lastEmitted.current && editor.innerHTML) return;
+    const next = toEditorHtml(content);
+    if (editor.innerHTML !== next) editor.innerHTML = next;
+    lastEmitted.current = content;
+  }, [content]);
+
+  const emit = () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const html = editor.innerHTML;
+    lastEmitted.current = html;
+    onChange(html);
+  };
+
+  const run = (command: string) => {
+    editorRef.current?.focus();
+    document.execCommand(command);
+    emit();
+  };
+
+  const empty = !content || content === '<br>' || content === '<p><br></p>';
+
+  return (
+    <div className={`ms-theme ms-app overflow-hidden rounded-md border border-ms-line bg-ms-page text-ms-ink ${className || ''}`}>
+      <div className="flex flex-wrap gap-1 border-b border-ms-line px-2 py-1.5">
+        {[
+          { command: 'bold', label: 'Bold' },
+          { command: 'italic', label: 'Italic' },
+          { command: 'underline', label: 'Underline' },
+          { command: 'insertUnorderedList', label: 'Bulleted list' },
+          { command: 'insertOrderedList', label: 'Numbered list' },
+        ].map(({ command, label: buttonLabel }) => (
+          <button
+            key={command}
+            type="button"
+            className="inline-flex min-h-[36px] items-center justify-center rounded-md px-2.5 text-[15px] font-medium text-ms-ink hover:bg-ms-sunk"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => run(command)}
+          >
+            {buttonLabel}
+          </button>
+        ))}
+      </div>
+      <div className="relative">
+        {empty ? (
+          <span className="pointer-events-none absolute left-3 top-3 text-[16px] text-ms-muted">
+            {placeholder || 'Write something...'}
+          </span>
+        ) : null}
+        <div
+          ref={editorRef}
+          id={id}
+          role="textbox"
+          aria-multiline="true"
+          aria-label={label}
+          contentEditable
+          suppressContentEditableWarning
+          onInput={emit}
+          onBlur={emit}
+          className="course-page-body min-h-[inherit] w-full px-3 py-3 leading-relaxed text-ms-ink outline-none"
+          style={{ minHeight: height, fontSize: 16 }}
+        />
+      </div>
+    </div>
+  );
+}
+
 const RichTextEditor: React.FC<RichTextEditorProps> = ({
   content,
   onChange,
@@ -53,8 +154,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
   const tinymceApiKey = import.meta.env.VITE_TINYMCE_API_KEY as string | undefined;
   const usePlainEditor =
-    (typeof window !== 'undefined' && window.localStorage.getItem('lms:e2e:plain-editor') === '1') ||
-    !tinymceApiKey;
+    typeof window !== 'undefined' && window.localStorage.getItem('lms:e2e:plain-editor') === '1';
 
   if (usePlainEditor) {
     return (
@@ -64,8 +164,21 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         value={content}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder || 'Write something...'}
-        className={`w-full rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 ${className || ''}`}
+        className={`ms-theme ms-app w-full rounded-md border border-ms-line bg-ms-page p-3 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent ${className || ''}`}
         style={{ minHeight: editorHeight }}
+      />
+    );
+  }
+
+  if (!tinymceApiKey) {
+    return (
+      <VisualRichTextEditor
+        content={content}
+        onChange={onChange}
+        placeholder={placeholder}
+        className={className}
+        height={editorHeight}
+        id={id}
       />
     );
   }

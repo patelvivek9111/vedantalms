@@ -89,6 +89,17 @@ describe('Course browse stays inside one school', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/catalog-browse-scope\.example\.com/);
   });
 
+  it('browse sends the course colour and flags only join requests that are still waiting', async () => {
+    const mine = async () => (await get('/api/courses/available/browse', 'studentA')).body.data.find((c) => c.title === 'Catalog Browse Scope A');
+    const setRequest = (status) =>
+      Course.updateOne({ title: 'Catalog Browse Scope A' }, { $set: { enrollmentRequests: [{ student: users.studentA._id, status }] } });
+
+    await setRequest('pending');
+    expect(await mine()).toMatchObject({ defaultColor: '#556B2F', hasEnrollmentRequest: true });
+    await setRequest('denied');
+    expect((await mine()).hasEnrollmentRequest).toBe(false);
+  });
+
   it('the public catalog does not show instructor emails to visitors', async () => {
     const res = await get('/api/catalog', null);
     expect(res.status).toBe(200);

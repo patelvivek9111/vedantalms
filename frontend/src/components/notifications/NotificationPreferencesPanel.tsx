@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import api from '../../services/api';
+import React from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   getVisibleInAppToggles,
   isToggleEnabled,
-  InAppPreferenceKey,
 } from './notificationPreferenceConfig';
+import { useNotificationPreferences } from './useNotificationPreferences';
 
 type NotificationPreferencesPanelProps = {
   /** Tighter layout for burger menu drawer */
@@ -58,60 +57,8 @@ export function NotificationPreferencesPanel({
   showHeading = true,
 }: NotificationPreferencesPanelProps) {
   const { user } = useAuth();
-  const [preferences, setPreferences] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-
+  const { preferences, loading, saving, error, success, toggle: handleToggle } = useNotificationPreferences();
   const toggles = getVisibleInAppToggles(user?.role);
-
-  useEffect(() => {
-    fetchPreferences();
-  }, []);
-
-  const fetchPreferences = async () => {
-    try {
-      setLoading(true);
-      const response = await api.get('/notifications/preferences');
-      if (response.data.success) {
-        setPreferences(response.data.data);
-      }
-    } catch {
-      setError('Failed to load notification preferences');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleToggle = async (keys: InAppPreferenceKey[], enabled: boolean) => {
-    if (!preferences) return;
-
-    const previous = preferences;
-    const keyUpdates = Object.fromEntries(keys.map((key) => [key, enabled]));
-    const updated = {
-      ...preferences,
-      inApp: {
-        ...preferences.inApp,
-        ...keyUpdates,
-      },
-    };
-
-    setPreferences(updated);
-
-    try {
-      setSaving(true);
-      setError(null);
-      await api.put('/notifications/preferences', updated);
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
-    } catch {
-      setError('Failed to save preferences');
-      setPreferences(previous);
-    } finally {
-      setSaving(false);
-    }
-  };
 
   if (loading) {
     return (

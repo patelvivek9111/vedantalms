@@ -67,7 +67,7 @@ export type ChildCampus = {
   library: { _id: string; title: string; dueAt: string; returnedAt: string | null; fine: number }[];
 };
 
-const put = async <T,>(path: string, body: unknown) => (await axios.put(registrarUrl(path), body, { headers: registrarAuthHeaders() })).data as T;
+const put = async <T,>(path: string, body: unknown) => (await axios.put(registrarUrl(path), body, { headers: registrarAuthHeaders(), withCredentials: true })).data as T;
 
 const s = '/api/sis';
 export const campusApi = {

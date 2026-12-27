@@ -5,6 +5,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 import ConfirmationModal from '../common/ConfirmationModal';
+import '../../styles/msTheme.css';
 
 interface GroupSet {
   _id: string;
@@ -580,27 +581,27 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
 
       {/* Create Group Set Modal */}
       {showCreateSetModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900">
-            <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Create Group Set</h3>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Name your set and choose how groups are formed.</p>
+        <div className="ms-theme ms-app fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-lg border border-ms-line bg-ms-page text-ms-ink">
+            <div className="border-b border-ms-line px-6 py-4">
+              <h3 className="text-[22px] font-semibold text-ms-ink">Create Group Set</h3>
+              <p className="mt-1 text-[15px] text-ms-muted">Name your set and choose how groups are formed.</p>
             </div>
             <form onSubmit={handleCreateSet}>
               <div className="space-y-5 px-6 py-5">
                 <div>
-                  <label htmlFor="new-set-name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Name</label>
+                  <label htmlFor="new-set-name" className="block text-[15px] font-medium text-ms-ink">Name</label>
                   <input
                     type="text"
                     id="new-set-name"
                     name="newSetName"
                     value={newSetName}
                     onChange={(e) => setNewSetName(e.target.value)}
-                    className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition-colors placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
+                    className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                     required
                   />
                 </div>
-                <div className="rounded-xl border border-gray-200 bg-gray-50/90 px-4 py-3 dark:border-gray-600 dark:bg-gray-800/60">
+                <div>
                   <label htmlFor="allow-self-signup" className="flex cursor-pointer items-start gap-3">
                     <input
                       type="checkbox"
@@ -608,22 +609,22 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                       name="allowSelfSignup"
                       checked={allowSelfSignup}
                       onChange={(e) => setAllowSelfSignup(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800"
+                      className="mt-0.5 h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
                     />
                     <span>
-                      <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">Allow self-signup</span>
-                      <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">Students can join a group in this set on their own when enabled.</span>
+                      <span className="block text-[16px] font-medium text-ms-ink">Allow self-signup</span>
+                      <span className="mt-0.5 block text-[15px] text-ms-muted">Students can join a group in this set on their own when enabled.</span>
                     </span>
                   </label>
                 </div>
                 <div>
-                  <label htmlFor="groupStructure" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Group structure</label>
+                  <label htmlFor="groupStructure" className="block text-[15px] font-medium text-ms-ink">Group structure</label>
                   <select
                     id="groupStructure"
                     name="groupStructure"
                     value={groupStructure}
                     onChange={e => setGroupStructure(e.target.value)}
-                    className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                    className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                   >
                     <option value="manual">Create groups later</option>
                     <option value="byGroupCount">Split students by number of groups</option>
@@ -632,7 +633,7 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                 </div>
                 {groupStructure === 'byGroupCount' && (
                   <div>
-                    <label htmlFor="groupCount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Number of groups</label>
+                    <label htmlFor="groupCount" className="block text-[15px] font-medium text-ms-ink">Number of groups</label>
                     <input
                       id="groupCount"
                       name="groupCount"
@@ -640,14 +641,14 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                       min={2}
                       value={groupCount}
                       onChange={e => setGroupCount(Number(e.target.value))}
-                      className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                      className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                       required
                     />
                   </div>
                 )}
                 {groupStructure === 'byStudentsPerGroup' && (
                   <div>
-                    <label htmlFor="studentsPerGroup" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label htmlFor="studentsPerGroup" className="block text-[15px] font-medium text-ms-ink">
                       Students per group
                     </label>
                     <input
@@ -657,26 +658,26 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                       min={2}
                       value={studentsPerGroup}
                       onChange={e => setStudentsPerGroup(Number(e.target.value))}
-                      className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                      className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                       required
                     />
-                    <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    <p className="mt-1.5 text-[15px] text-ms-muted">
                       Minimum 2 students per group.
                     </p>
                   </div>
                 )}
               </div>
-              <div className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50/90 px-6 py-4 dark:border-gray-700 dark:bg-gray-800/50">
+              <div className="flex justify-end gap-3 border-t border-ms-line px-6 py-4">
                 <button
                   type="button"
                   onClick={() => setShowCreateSetModal(false)}
-                  className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                  className="rounded-md border border-ms-line px-4 py-2.5 text-[16px] font-medium text-ms-ink transition-colors hover:bg-ms-sunk"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                  className="rounded-md bg-ms-accent px-4 py-2.5 text-[16px] font-semibold text-ms-on-accent transition-colors hover:bg-ms-accent-hover"
                 >
                   Create
                 </button>
@@ -688,29 +689,29 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
 
       {/* Create Group Modal */}
       {showCreateGroupModal && selectedSet && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900">
-            <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Create group</h3>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Add a group to &ldquo;{selectedSet.name}&rdquo;.</p>
+        <div className="ms-theme ms-app fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-lg border border-ms-line bg-ms-page text-ms-ink">
+            <div className="border-b border-ms-line px-6 py-4">
+              <h3 className="text-[22px] font-semibold text-ms-ink">Create group</h3>
+              <p className="mt-1 text-[15px] text-ms-muted">Add a group to &ldquo;{selectedSet.name}&rdquo;.</p>
             </div>
             <form onSubmit={handleCreateGroup}>
               <div className="space-y-5 px-6 py-5">
                 <div>
-                  <label htmlFor="groupName" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Group name</label>
+                  <label htmlFor="groupName" className="block text-[15px] font-medium text-ms-ink">Group name</label>
                   <input
                     id="groupName"
                     name="groupName"
                     type="text"
                     value={newGroupName}
                     onChange={(e) => setNewGroupName(e.target.value)}
-                    className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                    className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                     required
                   />
                 </div>
                 {selectedSet.groupStructure !== 'manual' && (
                   <div>
-                    <label htmlFor="groupMembers" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Select members</label>
+                    <label htmlFor="groupMembers" className="block text-[15px] font-medium text-ms-ink">Select members</label>
                     <select
                       id="groupMembers"
                       name="groupMembers"
@@ -719,7 +720,7 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                       onChange={(e) => setSelectedStudents(
                         Array.from(e.target.selectedOptions, option => option.value)
                       )}
-                      className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                      className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                       size={5}
                     >
                       {students.map(student => (
@@ -728,23 +729,23 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                         </option>
                       ))}
                     </select>
-                    <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    <p className="mt-1.5 text-[15px] text-ms-muted">
                       Hold Ctrl/Cmd to select multiple students.
                     </p>
                   </div>
                 )}
               </div>
-              <div className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50/90 px-6 py-4 dark:border-gray-700 dark:bg-gray-800/50">
+              <div className="flex justify-end gap-3 border-t border-ms-line px-6 py-4">
                 <button
                   type="button"
                   onClick={() => setShowCreateGroupModal(false)}
-                  className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                  className="rounded-md border border-ms-line px-4 py-2.5 text-[16px] font-medium text-ms-ink transition-colors hover:bg-ms-sunk"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                  className="rounded-md bg-ms-accent px-4 py-2.5 text-[16px] font-semibold text-ms-on-accent transition-colors hover:bg-ms-accent-hover"
                 >
                   Create
                 </button>
@@ -756,15 +757,15 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
 
       {/* Auto-split Modal */}
       {showAutoSplitModal && selectedSet && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900">
-            <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Auto-split students</h3>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Randomly assign enrolled students into groups of a fixed size.</p>
+        <div className="ms-theme ms-app fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-lg border border-ms-line bg-ms-page text-ms-ink">
+            <div className="border-b border-ms-line px-6 py-4">
+              <h3 className="text-[22px] font-semibold text-ms-ink">Auto-split students</h3>
+              <p className="mt-1 text-[15px] text-ms-muted">Randomly assign enrolled students into groups of a fixed size.</p>
             </div>
             <form onSubmit={handleAutoSplit}>
               <div className="px-6 py-5">
-                <label htmlFor="auto-split-group-size" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Group size</label>
+                <label htmlFor="auto-split-group-size" className="block text-[15px] font-medium text-ms-ink">Group size</label>
                 <input
                   type="number"
                   id="auto-split-group-size"
@@ -773,24 +774,24 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                   max={students.length}
                   value={groupSize}
                   onChange={(e) => setGroupSize(parseInt(e.target.value))}
-                  className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                  className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                   required
                 />
-                <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-1.5 text-[15px] text-ms-muted">
                   Students will be randomly assigned to groups of this size.
                 </p>
               </div>
-              <div className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50/90 px-6 py-4 dark:border-gray-700 dark:bg-gray-800/50">
+              <div className="flex justify-end gap-3 border-t border-ms-line px-6 py-4">
                 <button
                   type="button"
                   onClick={() => setShowAutoSplitModal(false)}
-                  className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                  className="rounded-md border border-ms-line px-4 py-2.5 text-[16px] font-medium text-ms-ink transition-colors hover:bg-ms-sunk"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                  className="rounded-md bg-ms-accent px-4 py-2.5 text-[16px] font-semibold text-ms-on-accent transition-colors hover:bg-ms-accent-hover"
                 >
                   Auto-split
                 </button>
@@ -802,28 +803,28 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
 
       {/* Edit Group Modal */}
       {showEditGroupModal && selectedGroup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900">
-            <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Edit group</h3>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Update the name and roster for this group.</p>
+        <div className="ms-theme ms-app fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-lg border border-ms-line bg-ms-page text-ms-ink">
+            <div className="border-b border-ms-line px-6 py-4">
+              <h3 className="text-[22px] font-semibold text-ms-ink">Edit group</h3>
+              <p className="mt-1 text-[15px] text-ms-muted">Update the name and roster for this group.</p>
             </div>
             <form onSubmit={handleEditGroup}>
               <div className="space-y-5 px-6 py-5">
                 <div>
-                  <label htmlFor="editGroupName" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Group name</label>
+                  <label htmlFor="editGroupName" className="block text-[15px] font-medium text-ms-ink">Group name</label>
                   <input
                     id="editGroupName"
                     name="editGroupName"
                     type="text"
                     value={newGroupName}
                     onChange={(e) => setNewGroupName(e.target.value)}
-                    className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                    className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                     required
                   />
                 </div>
                 <div>
-                  <label htmlFor="editGroupMembers" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Select members</label>
+                  <label htmlFor="editGroupMembers" className="block text-[15px] font-medium text-ms-ink">Select members</label>
                   <select
                     id="editGroupMembers"
                     name="editGroupMembers"
@@ -832,7 +833,7 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                     onChange={(e) => setSelectedStudents(
                       Array.from(e.target.selectedOptions, option => option.value)
                     )}
-                    className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                    className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                     size={5}
                   >
                     {students.map(student => (
@@ -841,25 +842,25 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                       </option>
                     ))}
                   </select>
-                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="mt-1.5 text-[15px] text-ms-muted">
                     First selected student is the group leader.
                   </p>
                 </div>
               </div>
-              <div className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50/90 px-6 py-4 dark:border-gray-700 dark:bg-gray-800/50">
+              <div className="flex justify-end gap-3 border-t border-ms-line px-6 py-4">
                 <button
                   type="button"
                   onClick={() => {
                     setShowEditGroupModal(false);
                     setSelectedGroup(null);
                   }}
-                  className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                  className="rounded-md border border-ms-line px-4 py-2.5 text-[16px] font-medium text-ms-ink transition-colors hover:bg-ms-sunk"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                  className="rounded-md bg-ms-accent px-4 py-2.5 text-[16px] font-semibold text-ms-on-accent transition-colors hover:bg-ms-accent-hover"
                 >
                   Save changes
                 </button>
@@ -871,51 +872,51 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
 
       {/* Message Group Modal */}
       {showMessageModal && selectedGroup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900">
-            <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Message group</h3>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{selectedGroup.name}</p>
+        <div className="ms-theme ms-app fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[95vh] w-full max-w-md overflow-hidden rounded-lg border border-ms-line bg-ms-page text-ms-ink">
+            <div className="border-b border-ms-line px-6 py-4">
+              <h3 className="text-[22px] font-semibold text-ms-ink">Message group</h3>
+              <p className="mt-1 text-[15px] text-ms-muted">{selectedGroup.name}</p>
             </div>
             <form onSubmit={handleSendMessage}>
               <div className="space-y-5 px-6 py-5">
                 <div>
-                  <label htmlFor="message-subject" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Subject</label>
+                  <label htmlFor="message-subject" className="block text-[15px] font-medium text-ms-ink">Subject</label>
                   <input
                     id="message-subject"
                     type="text"
                     value={messageSubject}
                     onChange={(e) => setMessageSubject(e.target.value)}
-                    className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                    className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                     required
                   />
                 </div>
                 <div>
-                  <label htmlFor="message-content" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Message</label>
+                  <label htmlFor="message-content" className="block text-[15px] font-medium text-ms-ink">Message</label>
                   <textarea
                     id="message-content"
                     value={messageContent}
                     onChange={(e) => setMessageContent(e.target.value)}
                     rows={4}
-                    className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                    className="mt-1.5 block w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                     required
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50/90 px-6 py-4 dark:border-gray-700 dark:bg-gray-800/50">
+              <div className="flex justify-end gap-3 border-t border-ms-line px-6 py-4">
                 <button
                   type="button"
                   onClick={() => {
                     setShowMessageModal(false);
                     setSelectedGroup(null);
                   }}
-                  className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                  className="rounded-md border border-ms-line px-4 py-2.5 text-[16px] font-medium text-ms-ink transition-colors hover:bg-ms-sunk"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                  className="rounded-md bg-ms-accent px-4 py-2.5 text-[16px] font-semibold text-ms-on-accent transition-colors hover:bg-ms-accent-hover"
                 >
                   Send message
                 </button>

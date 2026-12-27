@@ -203,7 +203,10 @@ describe('Parent app', () => {
     expect(inbox[0].unread).toBe(true);
     expect(inbox[0].guardian.firstName).toBe('Meera');
     expect((await as(u.ct.token).post(`/api/sis/parent-messages/${id}`).send({ body: 'I will send it home today.' })).status).toBe(200);
-    expect((await as(u.office.token).get('/api/sis/parent-messages')).body.data).toHaveLength(1);
+    const forOffice = (await as(u.office.token).get('/api/sis/parent-messages')).body.data;
+    expect(forOffice).toHaveLength(1);
+    // The Office can tell which member of staff answered.
+    expect(forOffice[0].messages[1].authorName).toContain(u.ct.user.firstName);
 
     const threads = (await p.get(`/api/parent/children/${kid1._id}/messages`)).body.data;
     expect(threads[0].unread).toBe(true);

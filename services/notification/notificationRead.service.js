@@ -118,7 +118,7 @@ async function markNotificationReadForUser(userId, notificationId) {
   const notification = await Notification.findOneAndUpdate(
     { _id: notificationId, user: userId },
     { $set: { read: true, readAt: new Date() } },
-    { new: true, projection: LIST_PROJECTION }
+    { returnDocument: 'after', projection: LIST_PROJECTION }
   ).lean();
 
   if (notification) {

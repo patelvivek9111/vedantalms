@@ -161,7 +161,7 @@ exports.updateMe = async (req, res) => {
       }
     }
     if (profilePicture !== undefined) updateFields.profilePicture = profilePicture;
-    const updatedUser = await User.findByIdAndUpdate(userId, updateFields, { new: true, runValidators: true }).select('-password');
+    const updatedUser = await User.findByIdAndUpdate(userId, updateFields, { returnDocument: 'after', runValidators: true }).select('-password');
     res.json({ success: true, user: updatedUser });
   } catch (err) {
     console.error('Update profile error:', err);
@@ -218,7 +218,7 @@ exports.uploadProfilePicture = async (req, res) => {
     const updatedUser = await User.findByIdAndUpdate(
       req.user._id,
       { profilePicture: profilePictureUrl },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).select('-password');
     res.json({ success: true, user: updatedUser });
   } catch (err) {
@@ -295,7 +295,7 @@ exports.updatePreferences = async (req, res) => {
       updateFields['preferences.courseColors'] = mergedColors;
     }
     
-    const updatedUser = await User.findByIdAndUpdate(userId, updateFields, { new: true, runValidators: true }).select('preferences');
+    const updatedUser = await User.findByIdAndUpdate(userId, updateFields, { returnDocument: 'after', runValidators: true }).select('preferences');
     
     // Ensure preferences object exists and courseColors is properly formatted
     const preferences = updatedUser.preferences || {};

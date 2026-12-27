@@ -132,7 +132,7 @@ export function MarkSheet({ examId, classSubjectId, onSaved }: { examId: string;
                         <input
                           aria-label={`${c.label} for ${name}`}
                           inputMode="decimal"
-                          className={`w-20 rounded border px-2 py-1 ${bad ? 'border-red-500' : 'border-slate-300 dark:border-slate-600'} bg-white dark:bg-slate-900`}
+                          className={`min-h-[44px] w-20 rounded-md border px-3 py-2 text-[16px] ${bad ? 'border-red-500' : 'border-slate-300 dark:border-slate-600'} bg-white dark:bg-slate-900`}
                           value={v}
                           disabled={!sheet.editable || r.absent}
                           onChange={(e) => set(x.student._id, { marks: { ...r.marks, [c.key]: e.target.value } })}
@@ -147,7 +147,7 @@ export function MarkSheet({ examId, classSubjectId, onSaved }: { examId: string;
                   <td className="py-1.5">
                     <input
                       aria-label={`Remark for ${name}`}
-                      className="w-full min-w-[8rem] rounded border border-slate-300 bg-white px-2 py-1 dark:border-slate-600 dark:bg-slate-900"
+                      className="min-h-[44px] w-full min-w-[8rem] rounded-md border border-slate-300 bg-white px-3 py-2 text-[16px] dark:border-slate-600 dark:bg-slate-900"
                       value={r.remark}
                       disabled={!sheet.editable}
                       onChange={(e) => set(x.student._id, { remark: e.target.value })}

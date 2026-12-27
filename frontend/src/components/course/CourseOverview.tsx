@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import LatestAnnouncements from '../announcements/LatestAnnouncements';
 import ConfirmationModal from '../common/ConfirmationModal';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 interface CourseOverviewProps {
   course: {
@@ -51,6 +52,7 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
   setActiveSection,
 }) => {
   const navigate = useNavigate();
+  const isPhone = usePhoneDevice();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   return (
@@ -119,24 +121,28 @@ const CourseOverview: React.FC<CourseOverviewProps> = ({
         <div className="bg-white dark:bg-gray-900 rounded-xl shadow p-6 border border-gray-200 dark:border-gray-700">
           <div className="font-semibold mb-4 text-gray-900 dark:text-gray-100">Quick Actions</div>
           <div className="flex flex-col sm:flex-row gap-4">
+            {!isPhone && (
             <button
               className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors"
               onClick={() => navigate(`/courses/${courseId}/modules`)}
             >
               Create Module
             </button>
+            )}
             <button
               className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition-colors"
               onClick={() => navigate(`/courses/${courseId}/students`)}
             >
               Manage Students
             </button>
+            {!isPhone && (
             <button
               className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 transition-colors"
               onClick={() => navigate(`/courses/${courseId}/gradebook`)}
             >
               View Gradebook
             </button>
+            )}
             <button
               className="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700 transition-colors"
               onClick={() => setShowOverviewConfigModal(true)}

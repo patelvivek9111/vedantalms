@@ -83,14 +83,14 @@ describe('Pages API', () => {
   });
 
   afterAll(async () => {
+    if (mongoose.connection.readyState !== 1) return;
+
     await User.deleteMany({ email: { $in: ['teacher-page@test.com', 'student-page@test.com'] } });
     await Course.deleteMany({ title: 'Test Course for Pages' });
     await Module.deleteMany({ title: 'Test Module for Pages' });
     await Page.deleteMany({ title: 'Test Page' });
-    
-    if (mongoose.connection.readyState !== 0) {
-      await mongoose.connection.close();
-    }
+
+    await mongoose.connection.close();
   });
 
   describe('POST /api/pages', () => {

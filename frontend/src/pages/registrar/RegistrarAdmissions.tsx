@@ -376,9 +376,9 @@ function CycleEditor({ cycle, onSaved, onNew }: { cycle?: Cycle; onSaved: (c: Cy
         <p className={`${ru.muted} mb-2`}>RTE schools reserve at least 25% of entry-class seats for the RTE quota.</p>
         <div className="space-y-2">
           {seats.map((s, i) => (
-            <div key={i} className="flex flex-wrap items-end gap-2">
-              <input className={`${ru.input} w-28`} aria-label="Class" placeholder="Class" value={s.classLevel} onChange={(e) => setSeat(i, { classLevel: e.target.value })} />
-              <select className={`${ru.select} w-40`} aria-label="Quota" value={s.quota} onChange={(e) => setSeat(i, { quota: e.target.value })}>
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <input className={`${ru.field} w-28`} aria-label="Class" placeholder="Class" value={s.classLevel} onChange={(e) => setSeat(i, { classLevel: e.target.value })} />
+              <select className={`${ru.field} w-40`} aria-label="Quota" value={s.quota} onChange={(e) => setSeat(i, { quota: e.target.value })}>
                 {Object.entries(QUOTA_LABELS).map(([v, l]) => (
                   <option key={v} value={v}>
                     {l}
@@ -386,7 +386,7 @@ function CycleEditor({ cycle, onSaved, onNew }: { cycle?: Cycle; onSaved: (c: Cy
                 ))}
               </select>
               <input
-                className={`${ru.input} w-24`}
+                className={`${ru.field} w-24`}
                 aria-label="Seats"
                 type="number"
                 min={0}

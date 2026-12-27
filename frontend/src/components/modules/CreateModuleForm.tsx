@@ -55,7 +55,7 @@ const CreateModuleForm: React.FC<CreateModuleFormProps> = ({ courseId, onSuccess
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mb-4 space-y-0">
+    <form onSubmit={handleSubmit} className="ms-theme ms-app mb-4 space-y-0 text-ms-ink">
       <FormFieldGroup title="New module" description="Add a module to organize course content">
         <FloatingLabelInput
           id="title"

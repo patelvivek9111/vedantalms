@@ -1,4 +1,5 @@
 import type { Location } from 'react-router-dom';
+import { isPhoneDevice } from './adminPhoneAccess';
 
 /** Default post-login home by role (teaching dashboard vs admin vs registrar office). */
 export function homePathForRole(role: string | undefined | null): string {
@@ -9,6 +10,13 @@ export function homePathForRole(role: string | undefined | null): string {
   if (r === 'parent') return '/parent';
   if (r === 'accountant') return '/fees';
   return '/dashboard';
+}
+
+/** Phone home: registrar office needs a computer, so Inbox is the phone landing page. */
+export function sessionHomePath(role: string | undefined | null): string {
+  const r = String(role || '').toLowerCase();
+  if (isPhoneDevice() && (r === 'registrar' || r === 'department_admin')) return '/inbox';
+  return homePathForRole(role);
 }
 
 /** Paths a platform_admin may use (tenant boss — not school LMS). */
@@ -89,10 +97,10 @@ function roleCanAccessPath(role: string | undefined | null, pathname: string): b
 export function loginRedirectPath(state: unknown, role?: string | null): string {
   const from = (state as { from?: Pick<Location, 'pathname' | 'search' | 'hash'> })?.from;
   if (!from?.pathname?.startsWith('/') || from.pathname.startsWith('//')) {
-    return homePathForRole(role);
+    return sessionHomePath(role);
   }
   if (!roleCanAccessPath(role, from.pathname)) {
-    return homePathForRole(role);
+    return sessionHomePath(role);
   }
   return `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`;
 }

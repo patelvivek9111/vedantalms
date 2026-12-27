@@ -28,8 +28,10 @@ import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useMessagingSocketConnection } from './hooks/inbox/useMessagingSocketConnection';
 import { useNotificationSocketConnection } from './hooks/notifications/useNotificationSocketConnection';
 import { useNotificationCrossTabSync } from './hooks/notifications/useNotificationCrossTabSync';
-import { loginRedirectPath, homePathForRole, isPlatformAdminAllowedPath, isParentAllowedPath, isAccountantAllowedPath } from './utils/loginRedirect';
+import { loginRedirectPath, sessionHomePath, isPlatformAdminAllowedPath, isParentAllowedPath, isAccountantAllowedPath } from './utils/loginRedirect';
+import { usePhoneDevice } from './utils/adminPhoneAccess';
 import { AdminPhoneGate } from './components/admin/AdminPhoneGate';
+import { PhoneCapabilityGate } from './components/common/PhoneCapabilityGate';
 
 // Auth side-pages and legal copy — not first-paint critical.
 const Signup = lazyWithRetry(() => import('./pages/Signup').then((m) => ({ default: m.Signup })));
@@ -110,7 +112,7 @@ const TakeAttendance = lazyWithRetry(() => import('./pages/TakeAttendance').then
 const ParentHome = lazyWithRetry(() => import('./pages/parent/ParentHome').then(m => ({ default: m.ParentHome })));
 const ParentMessages = lazyWithRetry(() => import('./pages/ParentMessages').then(m => ({ default: m.ParentMessages })));
 const RegistrarCirculars = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.RegistrarCirculars })));
-const MyNotices = lazyWithRetry(() => import('./pages/registrar/RegistrarCirculars').then(m => ({ default: m.MyNotices })));
+const NoticesToInbox = lazyWithRetry(() => import('./pages/NoticesToInbox'));
 const StaffDesk = lazyWithRetry(() => import('./pages/staff/StaffDesk').then(m => ({ default: m.StaffDesk })));
 const PayrollDesk = lazyWithRetry(() => import('./pages/staff/PayrollDesk').then(m => ({ default: m.PayrollDesk })));
 const BooksDesk = lazyWithRetry(() => import('./pages/staff/BooksDesk').then(m => ({ default: m.BooksDesk })));
@@ -118,7 +120,6 @@ const MyStaff = lazyWithRetry(() => import('./pages/staff/MyStaff').then(m => ({
 const AccountantHome = lazyWithRetry(() => import('./pages/staff/AccountantHome').then(m => ({ default: m.AccountantHome })));
 const FeesDesk = lazyWithRetry(() => import('./pages/fees/FeesDesk').then(m => ({ default: m.FeesDesk })));
 const RegistrarCollege = lazyWithRetry(() => import('./pages/registrar/RegistrarCollege').then(m => ({ default: m.RegistrarCollege })));
-const MyCollege = lazyWithRetry(() => import('./pages/college/MyCollege').then(m => ({ default: m.MyCollege })));
 const TeacherCollegeMarks = lazyWithRetry(() => import('./pages/college/TeacherCollegeMarks').then(m => ({ default: m.TeacherCollegeMarks })));
 const RegistrarTransport = lazyWithRetry(() => import('./pages/registrar/RegistrarTransport').then(m => ({ default: m.RegistrarTransport })));
 const BusTracker = lazyWithRetry(() => import('./pages/public/BusTracker').then(m => ({ default: m.BusTracker })));
@@ -190,7 +191,7 @@ const CreateAssignmentFormWrapper = () => {
 
 function Unauthorized() {
   const { user } = useAuth();
-  const home = homePathForRole(user?.role);
+  const home = sessionHomePath(user?.role);
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
       <div className="text-center px-4">
@@ -233,9 +234,10 @@ function AnnouncementsWrapper() {
 
 function DashboardWrapper() {
   const { user } = useAuth();
+  const isPhone = usePhoneDevice();
 
   if (user?.role === 'registrar' || user?.role === 'department_admin') {
-    return <Navigate to="/registrar" replace />;
+    return <Navigate to={isPhone ? '/inbox' : '/registrar'} replace />;
   }
 
   // Platform admins manage tenants — not school admin stats APIs
@@ -310,7 +312,7 @@ function AppContent() {
     location.pathname === '/inbox' && Boolean(new URLSearchParams(location.search).get('c'));
   const hideMobileBottomNav =
     /\/quizwave(\/|$)/.test(location.pathname) || isInboxThread;
-  // Only the dashboard pins the desktop dock, so only it needs standing clearance.
+  // The desktop dock only stays open on the dashboard of touch screens, so only that needs clearance.
   const dockPinned = location.pathname === '/dashboard' || location.pathname === '/';
 
   // Parent and Accountant logins are not allowed on live sockets yet.
@@ -340,6 +342,7 @@ function AppContent() {
 
   return (
     <MobileKeyboardProvider>
+    <AdminPhoneGate>
     <div
       className={
         isAuthenticated
@@ -358,20 +361,21 @@ function AppContent() {
         className={
           isAuthenticated
             ? `flex min-h-dvh flex-1 flex-col bg-gray-50 dark:bg-gray-900 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] print:pb-0 transition-all duration-300 outline-none ${
-                dockPinned ? 'lg:pb-24' : 'lg:pb-10'
+                dockPinned ? 'lg:pb-10 lg:[@media(hover:none)]:pb-24' : 'lg:pb-10'
               }`
             : 'flex min-h-0 flex-1 flex-col print:pb-0'
         }
       >
+        <PhoneCapabilityGate>
         <Routes>
           {/* Public Routes */}
-          <Route path="/" element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : <LandingPage />} />
+          <Route path="/" element={isAuthenticated ? <Navigate to={sessionHomePath(user?.role)} replace /> : <LandingPage />} />
           <Route path="/login" element={<LoginRoute />} />
           <Route
             path="/find-school"
-            element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : withRouteLoader(<FindSchool />)}
+            element={isAuthenticated ? <Navigate to={sessionHomePath(user?.role)} replace /> : withRouteLoader(<FindSchool />)}
           />
-          <Route path="/signup" element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : withRouteLoader(<Signup />)} />
+          <Route path="/signup" element={isAuthenticated ? <Navigate to={sessionHomePath(user?.role)} replace /> : withRouteLoader(<Signup />)} />
           <Route
             path="/accept-invite"
             element={withRouteLoader(<AcceptInvite />)}
@@ -385,7 +389,7 @@ function AppContent() {
           <Route path="/reset-password" element={withRouteLoader(<ResetPassword />)} />
           <Route
             path="/activate"
-            element={isAuthenticated ? <Navigate to={homePathForRole(user?.role)} replace /> : withRouteLoader(<StudentActivation />)}
+            element={isAuthenticated ? <Navigate to={sessionHomePath(user?.role)} replace /> : withRouteLoader(<StudentActivation />)}
           />
           <Route path="/unauthorized" element={<Unauthorized />} />
           
@@ -638,7 +642,7 @@ function AppContent() {
             path="/notices"
             element={
               <PrivateRoute allowedRoles={['student', 'teacher', 'teaching_assistant', 'admin', 'registrar', 'department_admin']}>
-                {withRouteLoader(<MyNotices />)}
+                {withRouteLoader(<NoticesToInbox />)}
               </PrivateRoute>
             }
           />
@@ -654,7 +658,7 @@ function AppContent() {
             path="/my-college"
             element={
               <PrivateRoute allowedRoles={['student']}>
-                {withRouteLoader(<MyCollege />)}
+                <Navigate to="/dashboard" replace />
               </PrivateRoute>
             }
           />
@@ -915,6 +919,7 @@ function AppContent() {
           />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </PhoneCapabilityGate>
       </main>
       <ToastContainer
         position="bottom-right"
@@ -928,6 +933,7 @@ function AppContent() {
         pauseOnHover
       />
     </div>
+    </AdminPhoneGate>
     </MobileKeyboardProvider>
   );
 }

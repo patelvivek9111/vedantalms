@@ -144,9 +144,9 @@ function OnlineToCheckCard({ canWrite }: { canWrite: boolean }) {
               )}
             </div>
             {refunding === row._id && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <input
-                  className={`${ru.input} flex-1`}
+                  className={`${ru.field} flex-1`}
                   placeholder="Refund reference or a short note"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}

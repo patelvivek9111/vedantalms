@@ -21,7 +21,7 @@ export type Overview = {
     trend: { date: string; percent: number | null }[];
   };
   admissions?: { stages: Record<string, number>; total: number };
-  welfare?: { openConcerns: number; seriousOpen: number; meritsMonth: number; sickRoomToday: number };
+  welfare?: { seriousOpen: number; sickRoomToday: number };
   campus?: { busRoutes: number; busSeats: number; busRiders: number; hostelBeds: number; hostelOccupied: number; overdueBooks: number; pendingPurchaseRequests: number; certificatesMonth: number };
 };
 

@@ -148,11 +148,12 @@ async function overview(ctx, { date } = {}) {
 
   const ys = yearStart(today);
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
-  const [students, attendance, apps, incidents, visitsToday, certs, routes, seats, hostels, beds, overdueBooks, pendingPRs] = await Promise.all([
+  const [students, attendance, apps, seriousOpen, visitsToday, certs, routes, seats, hostels, beds, overdueBooks, pendingPRs] = await Promise.all([
     StudentRecord.find({ rootAccountId: tenantId, status: { $in: ['enrolled', 'withdrawn', 'transferred', 'alumni'] } }).select('status classLevel gender admissionDate leftDate createdAt').lean(),
     attendanceSummary(tenantId, today),
     AdmissionApplication.find({ rootAccountId: tenantId, createdAt: { $gte: new Date(today.getTime() - 365 * DAY) } }).select('stage').lean(),
-    Incident.find({ rootAccountId: tenantId, $or: [{ status: 'open' }, { date: { $gte: new Date(today.getTime() - 30 * DAY) } }] }).select('kind severity status date').lean(),
+    // The Office only deals with serious concerns; the rest is between the teacher and the parents.
+    Incident.countDocuments({ rootAccountId: tenantId, kind: 'concern', severity: 'serious', status: 'open' }),
     HealthVisit.countDocuments({ rootAccountId: tenantId, at: { $gte: today, $lt: new Date(today.getTime() + DAY) } }),
     Certificate.countDocuments({ rootAccountId: tenantId, status: 'issued', issuedAt: { $gte: monthStart } }),
     TransportRoute.find({ rootAccountId: tenantId, active: true }).select('vehicle.capacity').lean(),
@@ -184,9 +185,7 @@ async function overview(ctx, { date } = {}) {
   out.attendance = attendance;
   out.admissions = { stages, total: apps.length };
   out.welfare = {
-    openConcerns: incidents.filter((i) => i.kind === 'concern' && i.status === 'open').length,
-    seriousOpen: incidents.filter((i) => i.kind === 'concern' && i.status === 'open' && i.severity === 'serious').length,
-    meritsMonth: incidents.filter((i) => i.kind === 'merit' && i.date >= new Date(today.getTime() - 30 * DAY)).length,
+    seriousOpen,
     sickRoomToday: visitsToday,
   };
   const busSeats = routes.reduce((a, r) => a + (r.vehicle?.capacity || 0), 0);
@@ -233,7 +232,7 @@ const COLUMNS = {
   daysAbsent: { label: 'Days absent', need: 'attendance', school: true, get: (s, x) => x.absent ?? '' },
   busRoute: { label: 'Bus route', need: 'transport', school: true, get: (s, x) => x.bus || '' },
   hostel: { label: 'Hostel', need: 'hostel', school: true, get: (s, x) => x.hostel || '' },
-  openConcerns: { label: 'Open concerns', need: 'conduct', school: true, get: (s, x) => x.concerns || 0 },
+  openConcerns: { label: 'Open serious concerns', need: 'conduct', school: true, get: (s, x) => x.concerns || 0 },
   booksOverdue: { label: 'Library books overdue', need: 'library', school: true, get: (s, x) => x.books || 0 },
 };
 const FILTERS = ['classLevel', 'section', 'status', 'gender', 'socialCategory', 'house', 'feeOverdueOnly', 'attendanceBelow', 'usesBus', 'inHostel'];
@@ -353,7 +352,7 @@ async function loadExtras(tenantId, students, needs, days) {
   if (needs.has('conduct')) {
     jobs.push(
       (async () => {
-        const is = await Incident.find({ rootAccountId: tenantId, studentIds: { $in: ids }, kind: 'concern', status: 'open' }).select('studentIds').lean();
+        const is = await Incident.find({ rootAccountId: tenantId, studentIds: { $in: ids }, kind: 'concern', severity: 'serious', status: 'open' }).select('studentIds').lean();
         for (const i of is) for (const sid of i.studentIds || []) if (at(sid)) at(sid).concerns = (at(sid).concerns || 0) + 1;
       })()
     );

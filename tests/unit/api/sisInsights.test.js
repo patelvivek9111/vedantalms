@@ -82,6 +82,7 @@ async function school() {
   await models.feeDemand.create({ ...t(), studentId: b._id, academicYear: '2026-27', label: 'Term 1', dueDate: new Date(Date.now() + 10 * DAY), total: 1000000, status: 'open' });
   await models.feePayment.create({ ...t(), receiptNumber: 'R-1', studentId: a._id, paidOn: new Date(), mode: 'upi', amount: 500000, allocations: [{ demandId: d._id, amount: 500000 }] });
   await models.incident.create({ ...t(), kind: 'concern', studentIds: [a._id], date: new Date(), category: 'late', severity: 'serious', description: 'x', reportedBy: u.office.user._id, status: 'open' });
+  await models.incident.create({ ...t(), kind: 'concern', studentIds: [a._id], date: new Date(), category: 'late', severity: 'major', description: 'Not for the Office', reportedBy: u.office.user._id, status: 'open' });
   return { a, b, c };
 }
 
@@ -99,7 +100,7 @@ describe('Overview dashboard', () => {
     expect(o.attendance.today).toMatchObject({ classesMarked: 1, classesTotal: 2, notMarked: ['10-A'], present: 1, absent: 1, percent: 50 });
     expect(o.attendance.trend).toHaveLength(14);
     expect(o.money).toMatchObject({ collectedToday: 500000, receiptsToday: 1, outstanding: 2000000, overdue: 1000000, overdueStudents: 1 });
-    expect(o.welfare).toMatchObject({ openConcerns: 1, seriousOpen: 1 });
+    expect(o.welfare).toMatchObject({ seriousOpen: 1 });
   });
 
   it('shows the accountant money only', async () => {

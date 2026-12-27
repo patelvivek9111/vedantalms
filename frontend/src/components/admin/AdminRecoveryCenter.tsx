@@ -39,8 +39,8 @@ const AdminRecoveryCenter: React.FC = () => {
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">File Recovery Center</h3>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+        <h3 className="text-[21px] font-semibold text-ms-ink">File Recovery Center</h3>
+        <p className="mt-1 text-[16px] text-ms-muted">
           Restore deleted files, manage quarantine, and review audit trails. All actions are logged.
         </p>
       </div>
@@ -51,7 +51,7 @@ const AdminRecoveryCenter: React.FC = () => {
           placeholder="Search by filename…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="text-xs border rounded px-2 py-1 dark:bg-gray-900 dark:border-gray-600 min-w-[200px]"
+          className="min-h-[44px] min-w-[200px] rounded-md border border-ms-line bg-ms-page px-3 py-2 text-[16px] text-ms-ink"
           aria-label="Search recoverable files"
         />
         {(['deleted', 'quarantine', 'all'] as const).map((f) => (
@@ -59,10 +59,10 @@ const AdminRecoveryCenter: React.FC = () => {
             key={f}
             type="button"
             onClick={() => setFilter(f)}
-            className={`px-3 py-1.5 text-xs rounded-md border ${
+            className={`min-h-[40px] rounded-md border px-3 py-2 text-[15px] capitalize ${
               filter === f
-                ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'border-gray-300 dark:border-gray-600'
+                ? 'border-ms-accent bg-ms-accent text-ms-on-accent'
+                : 'border-ms-line text-ms-ink hover:bg-ms-sunk'
             }`}
           >
             {f}
@@ -87,13 +87,13 @@ const AdminRecoveryCenter: React.FC = () => {
         <div className="space-y-3">
           {selected ? (
             <>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{selected.originalName}</p>
+              <p className="truncate text-[16px] font-medium text-ms-ink">{selected.originalName}</p>
               <div className="flex flex-wrap gap-2">
                 {filter === 'deleted' && (
                   <>
                     <button
                       type="button"
-                      className="px-3 py-1.5 text-xs rounded border"
+                      className="min-h-[40px] rounded-md border border-ms-line px-3 py-2 text-[15px] hover:bg-ms-sunk"
                       onClick={async () => {
                         try {
                           const res = await previewRestore(selected._id);
@@ -107,7 +107,7 @@ const AdminRecoveryCenter: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      className="px-3 py-1.5 text-xs rounded bg-green-600 text-white"
+                      className="min-h-[40px] rounded-md bg-ms-accent px-3 py-2 text-[15px] font-medium text-ms-on-accent"
                       onClick={() => void runAction(() => restoreFile(selected._id))}
                     >
                       Restore file
@@ -115,13 +115,13 @@ const AdminRecoveryCenter: React.FC = () => {
                   </>
                 )}
                 {restorePreview && (
-                  <pre className="text-xs bg-gray-50 dark:bg-gray-800 p-2 rounded overflow-auto max-h-32 w-full">
+                  <pre className="max-h-32 w-full overflow-auto rounded-md bg-ms-sunk p-3 text-[15px] text-ms-ink">
                     {JSON.stringify(restorePreview, null, 2)}
                   </pre>
                 )}
                 <button
                   type="button"
-                  className="px-3 py-1.5 text-xs rounded border"
+                  className="min-h-[40px] rounded-md border border-ms-line px-3 py-2 text-[15px] hover:bg-ms-sunk"
                   onClick={() => setVersionOpen(true)}
                 >
                   Version history
@@ -129,7 +129,7 @@ const AdminRecoveryCenter: React.FC = () => {
                 {selected.scanStatus !== 'unsafe' ? (
                   <button
                     type="button"
-                    className="px-3 py-1.5 text-xs rounded bg-amber-600 text-white"
+                    className="min-h-[40px] rounded-md bg-amber-700 px-3 py-2 text-[15px] font-medium text-white"
                     onClick={() => void runAction(() => quarantineFile(selected._id, 'admin'))}
                   >
                     Quarantine
@@ -137,18 +137,18 @@ const AdminRecoveryCenter: React.FC = () => {
                 ) : (
                   <button
                     type="button"
-                    className="px-3 py-1.5 text-xs rounded bg-blue-600 text-white"
+                    className="min-h-[40px] rounded-md bg-ms-accent px-3 py-2 text-[15px] font-medium text-ms-on-accent"
                     onClick={() => void runAction(() => releaseQuarantine(selected._id))}
                   >
                     Release
                   </button>
                 )}
               </div>
-              <h4 className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Audit timeline</h4>
+              <h4 className="text-[16px] font-semibold text-ms-ink">Audit timeline</h4>
               <FileAuditTimeline fileAssetId={selected._id} refreshKey={refreshKey} />
             </>
           ) : (
-            <p className="text-sm text-gray-500">Select a file from the list.</p>
+            <p className="text-[16px] text-ms-muted">Select a file from the list.</p>
           )}
         </div>
       </div>
@@ -157,7 +157,7 @@ const AdminRecoveryCenter: React.FC = () => {
         <div className="flex flex-wrap gap-2 border-t pt-3">
           <button
             type="button"
-            className="text-xs px-3 py-1.5 rounded border"
+            className="min-h-[40px] rounded-md border border-ms-line px-3 py-2 text-[15px] hover:bg-ms-sunk"
             onClick={() =>
               void runAction(() =>
                 postBulkRecovery({
@@ -172,7 +172,7 @@ const AdminRecoveryCenter: React.FC = () => {
           </button>
           <button
             type="button"
-            className="text-xs px-3 py-1.5 rounded border"
+            className="min-h-[40px] rounded-md border border-ms-line px-3 py-2 text-[15px] hover:bg-ms-sunk"
             onClick={() =>
               void runAction(() =>
                 postBulkRecovery({ action: 'zip_export', fileAssetIds: [...selectedIds] })
@@ -184,7 +184,18 @@ const AdminRecoveryCenter: React.FC = () => {
         </div>
       )}
 
-      {message && <p className="text-sm text-gray-600 dark:text-gray-400">{message}</p>}
+      {message && (
+        <p
+          role="status"
+          className={`text-[16px] ${
+            message.toLowerCase().includes('fail')
+              ? 'text-red-700'
+              : 'text-ms-muted'
+          }`}
+        >
+          {message}
+        </p>
+      )}
 
       <FileVersionRestoreDialog
         fileAssetId={selected?._id || null}

@@ -16,6 +16,8 @@ import FileAttachmentPanel from '../files/FileAttachmentPanel';
 import GradingPeriodPicker from '../grades/GradingPeriodPicker';
 import GradingPeriodsModal from '../grades/GradingPeriodsModal';
 import type { NormalizedFile } from '../../utils/fileTypes';
+import { ms } from '../../styles/ms';
+import '../../styles/msTheme.css';
 
 interface CreateThreadModalProps {
   isOpen: boolean;
@@ -317,12 +319,12 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="w-full bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 sm:p-6 border dark:border-gray-700">
+    <div className="ms-theme ms-app w-full rounded-lg border border-ms-line bg-ms-page p-4 text-ms-ink sm:p-6">
       <div className="flex justify-between items-center mb-4 sm:mb-6">
         <div className="flex items-center gap-3">
-          <h2 className="text-lg sm:text-2xl font-semibold text-gray-800 dark:text-gray-100">Create New Discussion Thread</h2>
+          <h2 className="ms-display text-[28px] sm:text-[32px]">Create New Discussion Thread</h2>
           {isDraftSaved && (
-            <div className="flex items-center text-sm text-green-600 dark:text-green-400">
+            <div className="flex items-center text-[15px] text-ms-muted">
               <Save className="w-4 h-4 mr-1" />
               Draft saved
             </div>
@@ -332,7 +334,7 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
           <button
             type="button"
             onClick={handleResetForm}
-            className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
+            className="flex items-center gap-2 rounded-md px-3 py-1.5 text-[16px] text-ms-muted transition-colors hover:bg-ms-sunk hover:text-ms-ink"
             title="Clear form and start fresh"
           >
             <RefreshCw className="w-4 h-4" />
@@ -340,7 +342,7 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
           </button>
           <button
             onClick={onClose}
-            className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 focus:outline-none flex-shrink-0"
+            className="flex-shrink-0 rounded-md p-1 text-ms-muted hover:bg-ms-sunk hover:text-ms-ink"
           >
             <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -351,7 +353,7 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
 
       <form id="create-thread-form" onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
           {error && (
-            <div className="mb-4 p-3 bg-red-100 dark:bg-red-900/20 border border-red-400 dark:border-red-800 text-red-700 dark:text-red-400 rounded">
+            <div className="mb-4 rounded-lg border border-red-200 px-3 py-2 text-[16px] text-red-700 dark:border-red-900 dark:text-red-300">
               {error}
             </div>
           )}
@@ -378,13 +380,13 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
               maxLength={200}
             />
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="mb-1 block text-[15px] font-medium text-ms-ink">
                 Content
               </label>
               {fieldErrors.content && (
-                <p className="text-sm text-red-600 dark:text-red-400 mb-1">{fieldErrors.content}</p>
+                <p className="mb-1 text-[15px] text-red-700 dark:text-red-300">{fieldErrors.content}</p>
               )}
-              <div className="border border-gray-300 dark:border-gray-700 rounded-md">
+              <div className="rounded-md border border-ms-line">
                 <RichTextEditor
                   content={content}
                   onChange={(value) => {
@@ -427,9 +429,9 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
                     });
                   }
                 }}
-                className="h-4 w-4 text-blue-600 dark:text-blue-400 focus:ring-blue-500 dark:focus:ring-blue-400 border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-900"
+                className="h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
               />
-              <label htmlFor="isGroupDiscussion" className="ml-2 block text-sm text-gray-700 dark:text-gray-300">
+              <label htmlFor="isGroupDiscussion" className="ml-2 block text-[16px] text-ms-ink">
                 This is a group discussion
               </label>
             </div>
@@ -478,9 +480,9 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
                     });
                   }
                 }}
-                className="h-4 w-4 text-blue-600 dark:text-blue-400 focus:ring-blue-500 dark:focus:ring-blue-400 border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-900"
+                className="h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
               />
-              <label htmlFor="isGraded" className="ml-2 block text-sm text-gray-700 dark:text-gray-300">
+              <label htmlFor="isGraded" className="ml-2 block text-[16px] text-ms-ink">
                 Make this a graded discussion
               </label>
             </div>
@@ -558,9 +560,9 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
                   id="requirePostBeforeSee"
                   checked={requirePostBeforeSee}
                   onChange={(e) => setRequirePostBeforeSee(e.target.checked)}
-                  className="h-4 w-4 text-blue-600 dark:text-blue-400 focus:ring-blue-500 dark:focus:ring-blue-400 border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-900"
+                  className="h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
                 />
-                <label htmlFor="requirePostBeforeSee" className="ml-2 block text-sm text-gray-700 dark:text-gray-300">
+                <label htmlFor="requirePostBeforeSee" className="ml-2 block text-[16px] text-ms-ink">
                   Users must post before seeing replies
                 </label>
               </div>
@@ -571,9 +573,9 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
                   id="allowLikes"
                   checked={allowLikes}
                   onChange={(e) => setAllowLikes(e.target.checked)}
-                  className="h-4 w-4 text-blue-600 dark:text-blue-400 focus:ring-blue-500 dark:focus:ring-blue-400 border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-900"
+                  className="h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
                 />
-                <label htmlFor="allowLikes" className="ml-2 block text-sm text-gray-700 dark:text-gray-300">
+                <label htmlFor="allowLikes" className="ml-2 block text-[16px] text-ms-ink">
                   Allow liking
                 </label>
               </div>
@@ -584,9 +586,9 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
                   id="allowComments"
                   checked={allowComments}
                   onChange={(e) => setAllowComments(e.target.checked)}
-                  className="h-4 w-4 text-blue-600 dark:text-blue-400 focus:ring-blue-500 dark:focus:ring-blue-400 border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-900"
+                  className="h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
                 />
-                <label htmlFor="allowComments" className="ml-2 block text-sm text-gray-700 dark:text-gray-300">
+                <label htmlFor="allowComments" className="ml-2 block text-[16px] text-ms-ink">
                   Allow comments
                 </label>
               </div>
@@ -613,18 +615,18 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
           </FormFieldGroup>
 
         {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t dark:border-gray-700">
+        <div className="flex flex-col justify-end gap-3 border-t border-ms-line pt-4 sm:flex-row">
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-blue-400 touch-manipulation active:scale-95 transition-transform"
+            className={`${ms.btnSecondary} w-full sm:w-auto`}
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting || !title.trim() || !content.trim() || (isGroupDiscussion && !selectedGroupSet)}
-            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 text-sm font-medium text-white bg-blue-600 dark:bg-blue-500 border border-transparent rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-blue-400 disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation active:scale-95 transition-transform"
+            className={`${ms.btnPrimary} w-full sm:w-auto`}
           >
             {isSubmitting ? 'Creating...' : 'Create Thread'}
           </button>

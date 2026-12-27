@@ -45,7 +45,7 @@ describe('concurrent submit atomicity', () => {
           answers: { 0: 'A' },
         }),
       }),
-      { new: true }
+      { returnDocument: 'after' }
     );
   });
 
@@ -63,7 +63,7 @@ describe('concurrent submit atomicity', () => {
     expect(Submission.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: 'sub1', attemptStatus: 'in_progress' },
       expect.any(Object),
-      { new: true }
+      { returnDocument: 'after' }
     );
   });
 });

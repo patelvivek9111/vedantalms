@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ChevronDown, BookOpen } from 'lucide-react';
+import '../../styles/msTheme.css';
 
 interface MobileNavigationProps {
   className?: string;
@@ -36,20 +37,20 @@ const MobileNavigation: React.FC<MobileNavigationProps> = ({
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-[150] bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm safe-area-inset-top ${className ?? ''}`}
+      className={`ms-theme ms-app fixed left-0 right-0 top-0 z-[150] border-b border-ms-line bg-ms-page text-ms-ink safe-area-inset-top ${className ?? ''}`}
     >
       <div className="relative flex items-center justify-between px-4 py-3 gap-2">
         {/* Course Dropdown */}
         <div className="relative flex-1 max-w-[60%] min-w-0">
           <button
             onClick={() => setShowCourseDropdown(!showCourseDropdown)}
-            className="flex items-center justify-between w-full px-3 py-2 text-left bg-gray-50 dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors touch-manipulation"
+            className="flex w-full items-center justify-between rounded-md border border-ms-line bg-ms-page px-3 py-2 text-left transition-colors hover:bg-ms-sunk touch-manipulation"
             aria-label="Select course"
           >
-            <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">
+            <span className="truncate text-[16px] font-semibold">
               {course?.catalog?.courseCode || course?.title || 'Select Course'}
             </span>
-            <ChevronDown className={`w-4 h-4 text-gray-500 dark:text-gray-400 transition-transform ${showCourseDropdown ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`h-4 w-4 text-ms-muted transition-transform ${showCourseDropdown ? 'rotate-180' : ''}`} />
           </button>
           
           {/* Course Dropdown Menu */}
@@ -59,7 +60,7 @@ const MobileNavigation: React.FC<MobileNavigationProps> = ({
                 className="fixed inset-0 bg-black bg-opacity-50 z-[151]"
                 onClick={() => setShowCourseDropdown(false)}
               />
-              <div className="absolute top-full left-0 mt-2 bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 w-full max-h-[60vh] overflow-y-auto z-[152]">
+              <div className="absolute left-0 top-full z-[152] mt-2 max-h-[60vh] w-full overflow-y-auto rounded-lg border border-ms-line bg-ms-page">
                 {(() => {
                   const availableCourses = courses.filter((c: any) => c.published);
                   
@@ -73,28 +74,28 @@ const MobileNavigation: React.FC<MobileNavigationProps> = ({
                           setShowCourseDropdown(false);
                           navigate(`/courses/${c._id}`);
                         }}
-                            className={`w-full text-left px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors border-b border-gray-100 dark:border-gray-700 ${
-                          c._id === courseId ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'text-gray-700 dark:text-gray-300'
+                            className={`w-full border-b border-ms-line px-4 py-3 text-left text-[16px] transition-colors hover:bg-ms-sunk ${
+                          c._id === courseId ? 'bg-ms-sunk font-semibold text-ms-ink' : 'text-ms-ink'
                         }`}
                       >
                             <div className="font-medium">{c.catalog?.courseCode || c.title}</div>
                       </button>
                     ))
                   ) : (
-                    <div className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">No courses available</div>
+                    <div className="px-4 py-3 text-[16px] text-ms-muted">No courses available</div>
                       )}
                       {user?.role === 'teacher' && (
                         <>
                           {availableCourses && availableCourses.length > 0 && (
-                            <div className="border-t border-gray-200 dark:border-gray-700"></div>
+                            <div className="border-t border-ms-line"></div>
                           )}
                           <button
                             onClick={() => {
                               setShowCourseDropdown(false);
                               navigate('/teacher/courses');
                             }}
-                            className={`w-full text-left px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors font-medium ${
-                              location.pathname === '/teacher/courses' ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'text-gray-700 dark:text-gray-300'
+                            className={`w-full px-4 py-3 text-left text-[16px] font-medium transition-colors hover:bg-ms-sunk ${
+                              location.pathname === '/teacher/courses' ? 'bg-ms-sunk text-ms-ink' : 'text-ms-ink'
                             }`}
                           >
                             My Courses
@@ -111,7 +112,7 @@ const MobileNavigation: React.FC<MobileNavigationProps> = ({
         
         <button
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="text-blue-600 dark:text-blue-400 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors touch-manipulation"
+          className="rounded-md p-2 text-ms-accent transition-colors hover:bg-ms-sunk touch-manipulation"
           aria-label="Toggle course menu"
         >
           <BookOpen className="w-6 h-6" />

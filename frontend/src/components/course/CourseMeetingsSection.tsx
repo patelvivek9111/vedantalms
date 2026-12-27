@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import api from '../../services/api';
 import { Calendar, ExternalLink, Plus, Save, Video, X } from 'lucide-react';
+import '../../styles/msTheme.css';
+
+const MEETING_FIELD =
+  'w-full rounded-md border border-ms-line bg-ms-page p-2.5 text-[16px] text-ms-ink outline-none placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent';
 
 interface CourseMeetingsSectionProps {
   courseId: string;
@@ -260,20 +264,20 @@ const CourseMeetingsSection: React.FC<CourseMeetingsSectionProps> = ({ courseId,
           </p>
         ) : null}
         {showForm && canManage ? (
-          <form onSubmit={submitCreate} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-900 space-y-3">
-            <input className="w-full border rounded-lg p-2.5 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition" placeholder="Meeting title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} required />
-            <textarea className="w-full border rounded-lg p-2.5 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition" placeholder="Description (optional)" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={3} />
+          <form onSubmit={submitCreate} className="ms-theme ms-app space-y-3 rounded-lg border border-ms-line bg-ms-page p-5 text-ms-ink">
+            <input className={MEETING_FIELD} placeholder="Meeting title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} required />
+            <textarea className={MEETING_FIELD} placeholder="Description (optional)" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={3} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input type="date" className="w-full border rounded-lg p-2.5 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition" value={form.startDate} onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))} required />
-              <input type="time" step={60} className="w-full border rounded-lg p-2.5 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition" value={form.startTime} onChange={(e) => setForm((f) => ({ ...f, startTime: e.target.value }))} required />
+              <input type="date" className={MEETING_FIELD} value={form.startDate} onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))} required />
+              <input type="time" step={60} className={MEETING_FIELD} value={form.startTime} onChange={(e) => setForm((f) => ({ ...f, startTime: e.target.value }))} required />
             </div>
-            <input type="url" className="w-full border rounded-lg p-2.5 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition" placeholder="Zoho join URL" value={form.joinUrl} onChange={(e) => setForm((f) => ({ ...f, joinUrl: e.target.value }))} required />
-            <input type="url" className="w-full border rounded-lg p-2.5 bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition" placeholder="Recording URL (optional)" value={form.recordingUrl} onChange={(e) => setForm((f) => ({ ...f, recordingUrl: e.target.value }))} />
+            <input type="url" className={MEETING_FIELD} placeholder="Zoho join URL" value={form.joinUrl} onChange={(e) => setForm((f) => ({ ...f, joinUrl: e.target.value }))} required />
+            <input type="url" className={MEETING_FIELD} placeholder="Recording URL (optional)" value={form.recordingUrl} onChange={(e) => setForm((f) => ({ ...f, recordingUrl: e.target.value }))} />
             <div className="flex items-center gap-2">
-              <button disabled={submitting} className="px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-70 text-white text-sm inline-flex items-center gap-1.5 transition-colors">
+              <button disabled={submitting} className="inline-flex items-center gap-1.5 rounded-md bg-ms-accent px-4 py-2.5 text-[16px] font-semibold text-ms-on-accent hover:bg-ms-accent-hover disabled:opacity-70">
                 <Save className="h-4 w-4" /> {submitting ? 'Saving...' : 'Create Meeting'}
               </button>
-              <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2.5 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-sm inline-flex items-center gap-1.5 transition-colors">
+              <button type="button" onClick={() => setShowForm(false)} className="inline-flex items-center gap-1.5 rounded-md border border-ms-line px-4 py-2.5 text-[16px] font-medium text-ms-ink hover:bg-ms-sunk">
                 <X className="h-4 w-4" /> Cancel
               </button>
             </div>

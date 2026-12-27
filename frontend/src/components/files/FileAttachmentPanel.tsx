@@ -31,6 +31,8 @@ interface FileAttachmentPanelProps {
   accept?: string;
   multiple?: boolean;
   className?: string;
+  /** A plain attach button instead of the large drop area. */
+  compact?: boolean;
   onRemoveFile?: (file: NormalizedFile, index: number) => void;
 }
 
@@ -50,6 +52,7 @@ const FileAttachmentPanel: React.FC<FileAttachmentPanelProps> = ({
   accept,
   multiple = true,
   className = '',
+  compact = false,
   onRemoveFile,
 }) => {
   const [preview, setPreview] = useState<NormalizedFile | null>(null);
@@ -223,6 +226,7 @@ const FileAttachmentPanel: React.FC<FileAttachmentPanelProps> = ({
           multiple={multiple}
           accept={accept}
           label={label}
+          compact={compact}
         />
       )}
 

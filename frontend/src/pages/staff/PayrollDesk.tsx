@@ -302,13 +302,13 @@ function PayslipEditor({ slip, editable, onClose }: { slip: Payslip; editable: b
         <div className="mt-4 space-y-2">
           <h3 className={ru.sectionTitle}>One-off additions and deductions this month</h3>
           {adj.map((a, i) => (
-            <div key={i} className="flex flex-wrap gap-2 text-sm">
-              <input aria-label="What for" className="w-56 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" placeholder="Exam duty, advance recovery…" value={a.name} onChange={(e) => setAdj(adj.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-              <select aria-label="Kind" className="rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={a.kind} onChange={(e) => setAdj(adj.map((x, j) => (j === i ? { ...x, kind: e.target.value as 'earning' | 'deduction' } : x)))}>
+            <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+              <input aria-label="What for" className={`w-56 ${ru.field}`} placeholder="Exam duty, advance recovery…" value={a.name} onChange={(e) => setAdj(adj.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <select aria-label="Kind" className={ru.field} value={a.kind} onChange={(e) => setAdj(adj.map((x, j) => (j === i ? { ...x, kind: e.target.value as 'earning' | 'deduction' } : x)))}>
                 <option value="earning">Add</option>
                 <option value="deduction">Deduct</option>
               </select>
-              <input aria-label="Amount in rupees" className="w-28 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={a.rs} onChange={(e) => setAdj(adj.map((x, j) => (j === i ? { ...x, rs: e.target.value } : x)))} />
+              <input aria-label="Amount in rupees" className={`w-28 ${ru.field}`} value={a.rs} onChange={(e) => setAdj(adj.map((x, j) => (j === i ? { ...x, rs: e.target.value } : x)))} />
             </div>
           ))}
           <button className={ru.btnGhost} onClick={() => setAdj([...adj, { name: '', kind: 'earning', amount: 0, rs: '' }])}>
@@ -437,19 +437,19 @@ function StructureEditor({ staff, current, templates, onClose }: { staff: Staff;
               return (
                 <tr key={i}>
                   <td>
-                    <input aria-label="Code" className="w-20 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c.code} onChange={(e) => up({ code: e.target.value.toUpperCase() })} />
+                    <input aria-label="Code" className={`w-20 ${ru.field}`} value={c.code} onChange={(e) => up({ code: e.target.value.toUpperCase() })} />
                   </td>
                   <td>
-                    <input aria-label="Name" className="w-44 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c.name} onChange={(e) => up({ name: e.target.value })} />
+                    <input aria-label="Name" className={`w-44 ${ru.field}`} value={c.name} onChange={(e) => up({ name: e.target.value })} />
                   </td>
                   <td>
-                    <select aria-label="Kind" className="rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c.kind} onChange={(e) => up({ kind: e.target.value as 'earning' | 'deduction' })}>
+                    <select aria-label="Kind" className={ru.field} value={c.kind} onChange={(e) => up({ kind: e.target.value as 'earning' | 'deduction' })}>
                       <option value="earning">Pay</option>
                       <option value="deduction">Deduction</option>
                     </select>
                   </td>
                   <td>
-                    <input aria-label="Amount" className="w-28 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c.rs} onChange={(e) => up({ rs: e.target.value })} />
+                    <input aria-label="Amount" className={`w-28 ${ru.field}`} value={c.rs} onChange={(e) => up({ rs: e.target.value })} />
                   </td>
                   <td>
                     <input type="checkbox" aria-label="Counts for PF" checked={Boolean(c.pfWage)} onChange={(e) => up({ pfWage: e.target.checked })} />
@@ -478,7 +478,7 @@ function StructureEditor({ staff, current, templates, onClose }: { staff: Staff;
           </label>
           <label>
             Tax regime{' '}
-            <select className="rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={opts.taxRegime} onChange={(e) => setOpts({ ...opts, taxRegime: e.target.value as 'new' | 'old' })}>
+            <select className={ru.field} value={opts.taxRegime} onChange={(e) => setOpts({ ...opts, taxRegime: e.target.value as 'new' | 'old' })}>
               <option value="new">New</option>
               <option value="old">Old</option>
             </select>
@@ -486,7 +486,7 @@ function StructureEditor({ staff, current, templates, onClose }: { staff: Staff;
           {opts.taxRegime === 'old' && (
             <label>
               Declared savings for the year (80C and others, ₹){' '}
-              <input className="w-28 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={opts.declared} onChange={(e) => setOpts({ ...opts, declared: e.target.value })} />
+              <input className={`w-28 ${ru.field}`} value={opts.declared} onChange={(e) => setOpts({ ...opts, declared: e.target.value })} />
             </label>
           )}
         </div>

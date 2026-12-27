@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/pages/registrar/registrarApi', () => ({
   registrarGet: vi.fn(),
@@ -9,6 +10,8 @@ vi.mock('@/pages/registrar/registrarApi', () => ({
   registrarAuthHeaders: () => ({}),
   downloadCsv: vi.fn(),
 }));
+vi.mock('@/components/common/MobileTopNav', () => ({ default: () => null }));
+vi.mock('@/components/layout/BurgerMenu', () => ({ BurgerMenu: () => null }));
 vi.mock('axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
 const auth = { role: 'registrar' };
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: auth, logout: vi.fn() }) }));
@@ -75,7 +78,7 @@ describe('Library desk', () => {
   it('lets a student renew a book', async () => {
     get.mockResolvedValue({ data: { loans: [loan()], rules: {} } });
     post.mockResolvedValue({ data: loan() });
-    render(<MyLibrary />);
+    render(<MemoryRouter><MyLibrary /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Renew Wings of Fire' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/sis/library/loans/l1/renew'));
   });

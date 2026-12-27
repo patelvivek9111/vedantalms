@@ -10,6 +10,8 @@ import FileAttachmentPanel, { normalizeLegacyFiles } from '../components/files/F
 import type { NormalizedFile } from '../utils/fileTypes';
 import { API_URL } from '../config';
 import { MobileAppShell } from '../components/common/MobileAppShell';
+import { ms } from '../styles/ms';
+import '../styles/msTheme.css';
 
 const PageEditPage: React.FC = () => {
   const { pageId } = useParams<{ pageId: string }>();
@@ -84,7 +86,7 @@ const PageEditPage: React.FC = () => {
     <button
       type="button"
       onClick={() => setPreview(!preview)}
-      className="rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 sm:text-sm"
+      className={`${ms.btnSecondary} !px-3 !py-2`}
     >
       {preview ? 'Edit' : 'Preview'}
     </button>
@@ -93,7 +95,7 @@ const PageEditPage: React.FC = () => {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-indigo-600 dark:border-indigo-400" />
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-ms-accent" />
       </div>
     );
   }
@@ -113,7 +115,7 @@ const PageEditPage: React.FC = () => {
 
   return (
     <MobileAppShell title="Edit Page" backButtonPath={backPath}>
-    <div className="mx-auto max-w-4xl p-3 sm:p-4 lg:p-6">
+    <div className="ms-theme ms-app ms-app-page mx-auto max-w-4xl bg-ms-page p-3 text-ms-ink sm:p-4 lg:p-6">
       <div className="mb-4 hidden lg:flex items-center justify-between">
         <BackButton />
         {previewToggle}
@@ -121,13 +123,13 @@ const PageEditPage: React.FC = () => {
       <div className="mb-4 flex lg:hidden items-center justify-end">
         {previewToggle}
       </div>
-      <h1 className="hidden lg:block text-2xl font-bold mb-4 text-gray-900 dark:text-gray-100">Edit Page</h1>
-      {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
+      <h1 className="ms-display mb-4 hidden text-[32px] lg:block">Edit Page</h1>
+      {error && <p className="mb-3 text-[16px] text-red-700 dark:text-red-300">{error}</p>}
       <form onSubmit={handleSubmit} className="space-y-4">
         {!preview ? (
           <>
             <input
-              className="w-full border rounded px-3 py-2 dark:bg-gray-900 dark:border-gray-700"
+              className={`${ms.input} !mt-0`}
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="Page title"
@@ -152,7 +154,7 @@ const PageEditPage: React.FC = () => {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="px-4 py-2 bg-indigo-600 text-white rounded disabled:opacity-50"
+          className={ms.btnPrimary}
         >
           {isSubmitting ? 'Saving…' : 'Save page'}
         </button>

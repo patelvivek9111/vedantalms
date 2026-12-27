@@ -1,10 +1,9 @@
 import axios from 'axios';
 import { API_URL } from '../../config';
-import { getMemoryAuthToken } from '../../utils/authToken';
+import { getAuthHeaders } from '../../utils/authToken';
 
 export function registrarAuthHeaders() {
-  const token = getMemoryAuthToken();
-  return { Authorization: `Bearer ${token}` };
+  return getAuthHeaders();
 }
 
 export function registrarUrl(path: string) {
@@ -15,6 +14,7 @@ export async function registrarGet<T = unknown>(path: string, params?: Record<st
   const res = await axios.get(registrarUrl(path), {
     headers: registrarAuthHeaders(),
     params,
+    withCredentials: true,
   });
   return res.data as T;
 }
@@ -22,6 +22,7 @@ export async function registrarGet<T = unknown>(path: string, params?: Record<st
 export async function registrarPost<T = unknown>(path: string, body?: unknown) {
   const res = await axios.post(registrarUrl(path), body ?? {}, {
     headers: registrarAuthHeaders(),
+    withCredentials: true,
   });
   return res.data as T;
 }
@@ -29,6 +30,7 @@ export async function registrarPost<T = unknown>(path: string, body?: unknown) {
 export async function registrarPatch<T = unknown>(path: string, body?: unknown) {
   const res = await axios.patch(registrarUrl(path), body ?? {}, {
     headers: registrarAuthHeaders(),
+    withCredentials: true,
   });
   return res.data as T;
 }

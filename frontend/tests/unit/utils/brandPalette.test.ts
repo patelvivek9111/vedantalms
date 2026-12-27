@@ -3,6 +3,8 @@ import {
   buildBrandPalette,
   contrastOn,
   normalizeHex,
+  resolveBrandPrimary,
+  MYSL8TE_PRIMARY,
   DEFAULT_BRAND_PRIMARY,
   DEFAULT_BRAND_SECONDARY,
 } from '../../../src/utils/brandPalette';
@@ -79,6 +81,24 @@ describe('brandPalette', () => {
     expect(normalizeHex('nope', DEFAULT_BRAND_PRIMARY)).toBe('#4f46e5');
     expect(normalizeHex('#0a0', DEFAULT_BRAND_PRIMARY)).toBe('#00aa00');
     expect(buildBrandPalette('', '').primary).toBe('#4f46e5');
+  });
+
+  it('uses MySl8te teal until a school picks its own color', () => {
+    expect(resolveBrandPrimary(undefined)).toBe(MYSL8TE_PRIMARY);
+    expect(resolveBrandPrimary('#4F46E5')).toBe(MYSL8TE_PRIMARY);
+    expect(resolveBrandPrimary('#B91C1C')).toBe('#b91c1c');
+  });
+
+  it('keeps the light stops of a dark brand color muted', () => {
+    const { primaryRamp } = buildBrandPalette(MYSL8TE_PRIMARY, undefined);
+    const channels = [1, 3, 5].map((start) => parseInt(primaryRamp[300].slice(start, start + 2), 16));
+    expect(Math.max(...channels) - Math.min(...channels)).toBeLessThan(80);
+  });
+
+  it('darkens the accent only when the brand color is too light to read as text', () => {
+    expect(buildBrandPalette('#1e3a8a', undefined).variables['--brand-accent']).toBe('30 58 138');
+    const yellow = buildBrandPalette('#facc15', undefined);
+    expect(yellow.variables['--brand-accent']).not.toBe(yellow.variables['--brand-600']);
   });
 
   it('picks a readable foreground for light and dark brand colors', () => {

@@ -359,7 +359,7 @@ test.describe.serial('§14 master inventory — long tail', () => {
     await loginViaForm(page, student.email, student.password);
     await page.goto('/catalog');
     await page.getByPlaceholder(/search/i).first().fill('Math');
-    await expect(page.getByText(/mathematics|grade 8/i).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('list', { name: 'Courses' }).getByText(/mathematics|grade 8/i).first()).toBeVisible({ timeout: 15_000 });
   });
 
   // ── 14.11 QuizWave ───────────────────────────────────────────────────────

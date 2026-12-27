@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Printer, QrCode, Loader2, AlertCircle, Copy } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { API_URL, getAppPublicOrigin } from '../../config';
+import { ms } from '../../styles/ms';
 
 interface Props {
   courseId: string;
@@ -241,90 +242,79 @@ const CourseEnrollmentQrCard: React.FC<Props> = ({ courseId }) => {
           }
         }
       `}</style>
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-slate-900">
-        <div className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
-          <QrCode className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+      <section className={`${ms.sheet} p-5 sm:p-6`}>
+        <div className="mb-2 flex items-center gap-2 text-[21px] font-semibold">
+          <QrCode className="h-5 w-5 text-ms-accent" aria-hidden />
           Course join QR
         </div>
-        <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
-          Students use <span className="font-medium">Join with QR</span> on their dashboard, scan the QR, or enter the
-          8-character join code. When there is space, they wait for the instructor to approve enrollment; if the course
-          is full, they join the waitlist the same way as the catalog.
+        <p className="mb-5 max-w-[68ch] text-[16px] leading-snug text-ms-muted">
+          Students use Join with QR on their dashboard, scan the QR, or enter the 8-character join code.
+          When there is space, they wait for the instructor to approve enrollment. If the course is full,
+          they join the waitlist the same way as the catalog.
         </p>
         {loading && (
-          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-            <Loader2 className="h-5 w-5 animate-spin" />
+          <div className="flex items-center gap-2 text-[16px] text-ms-muted" role="status">
+            <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
             Loading…
           </div>
         )}
         {error && !loading && (
-          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-            <AlertCircle className="h-5 w-5 shrink-0" />
+          <div role="alert" className="flex items-start gap-2 text-[16px] text-red-700 dark:text-red-300">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
             <div>
               <div>{error}</div>
-              <button type="button" onClick={load} className="mt-2 font-medium underline">
-                Retry
+              <button type="button" onClick={load} className={`${ms.btnSecondary} mt-3 !px-4 !py-2.5`}>
+                Try again
               </button>
             </div>
           </div>
         )}
         {joinAbsoluteUrl && !loading && !error && (
-          <div id="course-enrollment-qr-print" className="flex flex-col gap-3">
-            <div className="qr-print-poster relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-b from-white via-slate-50/40 to-slate-50/80 px-6 py-8 shadow-md shadow-slate-900/5 dark:border-slate-600 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950">
-              <div
-                className="qr-print-poster-accent mx-auto h-1 w-20 shrink-0 rounded-full bg-gradient-to-r from-blue-600 to-indigo-500 sm:w-24"
-                aria-hidden
-              />
-              <div className="qr-print-body relative mt-5 sm:mt-6">
-                <p className="qr-print-kicker text-center text-[0.65rem] font-semibold uppercase tracking-[0.28em] text-slate-500 dark:text-slate-400">
-                  Join this course
-                </p>
-                <h2 className="qr-print-course-title mt-3 text-balance text-center text-xl font-bold leading-snug tracking-tight text-slate-900 dark:text-slate-50 sm:text-2xl">
-                  {courseTitle}
-                </h2>
-                <p className="qr-print-hint mx-auto mt-4 max-w-sm text-center text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                  Scan the QR or enter the join code in the app. If there is space, wait for your instructor to approve
-                  your enrollment; if the class is full, you&apos;ll be placed on the waitlist.
-                </p>
-                {joinCode ? (
-                  <div className="qr-print-join-code-block mx-auto mt-5 max-w-sm">
-                    <p className="qr-print-join-code-label text-center text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                      Join code
-                    </p>
-                    <div className="mt-2 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
-                      <span className="qr-print-join-code-value inline-block rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-xl font-bold tracking-[0.2em] text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-                        {joinCode}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void copyJoinCode()}
-                        className="print-hide-when-printing inline-flex min-w-[5.25rem] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                      >
-                        <Copy className="h-3.5 w-3.5" aria-hidden />
-                        {joinCodeCopied ? 'Copied' : 'Copy'}
-                      </button>
+          <div id="course-enrollment-qr-print" className="flex flex-col gap-4">
+            <div className="qr-print-poster">
+              <div className="qr-print-poster-accent hidden" aria-hidden />
+              <div className="qr-print-body flex flex-col gap-6 sm:flex-row sm:items-start">
+                <div className="qr-print-qr-wrap flex shrink-0 justify-center rounded-md border border-ms-line bg-white p-3">
+                  <QRCodeSVG value={joinAbsoluteUrl} size={180} level="M" includeMargin />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="qr-print-kicker hidden text-[15px] text-ms-muted print:block">Join this course</p>
+                  <h2 className="qr-print-course-title text-[22px] font-semibold leading-snug">{courseTitle}</h2>
+                  <p className="qr-print-hint mt-2 hidden max-w-[52ch] text-[16px] leading-snug text-ms-muted print:block">
+                    Scan the QR or enter the join code in the app. If there is space, wait for your instructor to approve
+                    your enrollment. If the class is full, you&apos;ll be placed on the waitlist.
+                  </p>
+                  {joinCode ? (
+                    <div className="qr-print-join-code-block mt-4">
+                      <p className="qr-print-join-code-label text-[15px] text-ms-muted">Join code</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className="qr-print-join-code-value inline-block rounded-md border border-ms-line bg-ms-sunk px-3 py-2 font-mono text-[20px] font-semibold tracking-[0.16em]">
+                          {joinCode}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void copyJoinCode()}
+                          className={`print-hide-when-printing ${ms.btnSecondary} gap-1.5 !px-3 !py-2.5`}
+                        >
+                          <Copy className="h-4 w-4" aria-hidden />
+                          {joinCodeCopied ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ) : null}
-                <div className="qr-print-qr-wrap mt-6 flex justify-center rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-600 dark:bg-slate-950">
-                  <QRCodeSVG value={joinAbsoluteUrl} size={216} level="M" includeMargin />
+                  ) : null}
                 </div>
               </div>
             </div>
 
-            <div className="print-hide-when-printing mt-4 flex justify-end">
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"
-              >
+            <div className="print-hide-when-printing">
+              <button type="button" onClick={handlePrint} className={`${ms.btnSecondary} gap-2 !px-4 !py-2.5`}>
                 <Printer className="h-4 w-4" aria-hidden />
                 Print
               </button>
             </div>
           </div>
         )}
-      </div>
+      </section>
     </>
   );
 };

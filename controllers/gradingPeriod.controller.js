@@ -114,7 +114,7 @@ exports.updateGradingPeriodSettings = async (req, res) => {
       patch['gradingPeriodSettings.displayTotalsForAllPeriods'] =
         !!req.body.displayTotalsForAllPeriods;
     }
-    const course = await Course.findByIdAndUpdate(courseId, { $set: patch }, { new: true })
+    const course = await Course.findByIdAndUpdate(courseId, { $set: patch }, { returnDocument: 'after' })
       .select('gradingPeriodSettings')
       .lean();
     res.json({ success: true, data: course?.gradingPeriodSettings || {} });

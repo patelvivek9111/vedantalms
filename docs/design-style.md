@@ -53,8 +53,9 @@ Dark mode is handled by the tokens, so `dark:` variants are not needed for `ms-*
 - Gilt marks one thing per view. Do not use it for text on a light surface; the contrast is too low.
 - Red, green and amber stay reserved for errors, success and warnings.
 - No gradients, glows or blurred backgrounds.
-- Signed-in pages can carry an institution's own brand colour (`--brand-*`). Before using this theme there,
-  decide whether `--ms-accent` should follow that colour.
+- Signed-in pages add `.ms-app` next to `.ms-theme`, which makes `accent` follow the school's own colour
+  (`--brand-*`). A school still on the stored default `#4F46E5` counts as not having chosen one and gets
+  MySl8te teal (`resolveBrandPrimary`). Page roots also add `.ms-app-page`. The dashboard is the reference.
 
 ## Type
 

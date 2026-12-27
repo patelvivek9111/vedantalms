@@ -59,7 +59,7 @@ async function persistStudentSummary(courseId, studentId, fields) {
   return CourseEnrollmentGrade.findOneAndUpdate(
     { course: courseId, student: studentId },
     { $set: fields },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
 }
 

@@ -1,6 +1,7 @@
 import React, { ChangeEvent } from 'react';
 import { RefreshCw, Save } from 'lucide-react';
 import { BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY } from './formStyles';
+import '../../styles/msTheme.css';
 
 export function FormCheckboxOption({
   id,
@@ -20,12 +21,8 @@ export function FormCheckboxOption({
   return (
     <label
       htmlFor={id}
-      className={`flex items-start gap-3 rounded-xl border p-4 transition ${
+      className={`ms-theme ms-app flex items-start gap-3 py-1 ${
         disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-      } ${
-        checked
-          ? 'border-indigo-300 bg-indigo-50/70 ring-1 ring-indigo-200 dark:border-indigo-700 dark:bg-indigo-950/30 dark:ring-indigo-900/50'
-          : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/40 dark:hover:border-slate-600'
       }`}
     >
       <input
@@ -34,12 +31,12 @@ export function FormCheckboxOption({
         checked={checked}
         onChange={onChange}
         disabled={disabled}
-        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-600"
+        className="mt-1 h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
       />
       <span className="min-w-0">
-        <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">{title}</span>
+        <span className="block text-[16px] font-medium text-ms-ink">{title}</span>
         {description ? (
-          <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          <span className="mt-0.5 block text-[15px] leading-snug text-ms-muted">
             {description}
           </span>
         ) : null}
@@ -66,11 +63,7 @@ export function FormRadioOption({
   return (
     <label
       htmlFor={id}
-      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
-        checked
-          ? 'border-indigo-300 bg-indigo-50/70 ring-1 ring-indigo-200 dark:border-indigo-700 dark:bg-indigo-950/30 dark:ring-indigo-900/50'
-          : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600'
-      }`}
+      className="ms-theme ms-app flex cursor-pointer items-start gap-3 py-1"
     >
       <input
         type="radio"
@@ -78,12 +71,12 @@ export function FormRadioOption({
         name={name}
         checked={checked}
         onChange={onChange}
-        className="mt-0.5 h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-600"
+        className="mt-1 h-4 w-4 border-ms-line text-ms-accent focus:ring-ms-accent"
       />
       <span className="min-w-0">
-        <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">{title}</span>
+        <span className="block text-[16px] font-medium text-ms-ink">{title}</span>
         {description ? (
-          <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          <span className="mt-0.5 block text-[15px] leading-snug text-ms-muted">
             {description}
           </span>
         ) : null}
@@ -100,7 +93,7 @@ export function FormNavBar({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mobile-sticky-form-actions mt-8 flex flex-col gap-3 border-t border-slate-200 pt-6 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between max-lg:sticky max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] max-lg:z-30 max-lg:-mx-4 max-lg:px-4 max-lg:pb-3 max-lg:bg-white/95 max-lg:backdrop-blur-sm max-lg:dark:bg-gray-900/95">
+    <div className="ms-theme ms-app mobile-sticky-form-actions mt-8 flex flex-col gap-3 border-t border-ms-line pt-6 text-ms-ink sm:flex-row sm:items-center sm:justify-between max-lg:sticky max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] max-lg:z-30 max-lg:-mx-4 max-lg:bg-ms-page max-lg:px-4 max-lg:pb-3">
       {onBack ? (
         <button type="button" onClick={onBack} className={`${BTN_SECONDARY} w-full sm:w-auto`}>
           Back
@@ -162,18 +155,18 @@ export function FormPageHeader({
   onClose?: () => void;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="ms-theme ms-app mb-6 flex flex-col gap-4 text-ms-ink sm:flex-row sm:items-start sm:justify-between">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
+        <h1 className="ms-display text-[32px] sm:text-[36px]">
           {title}
         </h1>
         {subtitle ? (
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+          <p className="mt-2 text-[16px] leading-snug text-ms-muted">{subtitle}</p>
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {isDraftSaved ? (
-          <div className="flex items-center text-sm text-emerald-600 dark:text-emerald-400">
+          <div className="flex items-center text-[15px] text-ms-muted">
             <Save className="mr-1 h-4 w-4" />
             Draft saved
           </div>
@@ -188,7 +181,7 @@ export function FormPageHeader({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-ms-muted transition-colors hover:bg-ms-sunk hover:text-ms-ink"
             aria-label="Close"
           >
             ×

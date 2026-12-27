@@ -5,7 +5,8 @@
  */
 @import '@fontsource-variable/anek-latin/wdth.css';
 
-.ms-theme {
+.ms-theme,
+.rbc-overlay {
   --ms-page: 255 255 255;
   --ms-sunk: 236 242 242;
   --ms-line: 207 219 220;
@@ -31,7 +32,8 @@
   font-stretch: 100%;
 }
 
-.dark .ms-theme {
+.dark .ms-theme,
+.dark .rbc-overlay {
   --ms-page: 9 24 29;
   --ms-sunk: 15 36 43;
   --ms-line: 38 66 75;
@@ -41,6 +43,30 @@
   --ms-accent-hover: 170 217 227;
   --ms-on-accent: 9 24 29;
   --ms-gilt-soft: 62 54 28;
+}
+
+/*
+ * Signed-in pages add `.ms-app`: buttons, links and focus follow the school's colour, which is
+ * MySl8te teal until the school picks one (resolveBrandPrimary in utils/brandPalette.ts).
+ */
+.ms-theme.ms-app {
+  --ms-accent: var(--brand-accent);
+  --ms-accent-hover: var(--brand-accent-hover);
+}
+
+.dark .ms-theme.ms-app {
+  --ms-accent: var(--brand-300);
+  --ms-accent-hover: var(--brand-200);
+  --ms-on-accent: 9 24 29;
+}
+
+/* The app shell pads below the page for the navigation; carry the page surface into that space. */
+#main-content:has(.ms-app-page) {
+  background-color: rgb(255 255 255);
+}
+
+.dark #main-content:has(.ms-app-page) {
+  background-color: rgb(9 24 29);
 }
 
 /* Headings and big numbers use the narrower cut of the same family. */
@@ -61,6 +87,7 @@
   outline-offset: 3px;
 }
 
+.ms-theme.ms-field :focus-visible,
 .ms-theme .ms-field :focus-visible {
   outline-color: rgb(var(--ms-gilt));
 }
@@ -109,6 +136,45 @@
 .ms-theme .floating-field button:hover {
   background-color: rgb(var(--ms-sunk));
   color: rgb(var(--ms-ink));
+}
+
+/* Colours and type for the shared DataTable: pass `tableClassName="ms-table"`. */
+.ms-theme .ms-table :is(thead, tbody, th) {
+  background-color: rgb(var(--ms-page));
+}
+
+.ms-theme .ms-table :is(thead, tbody, tr) {
+  border-color: rgb(var(--ms-line));
+}
+
+.ms-theme .ms-table th {
+  padding-block: 14px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: rgb(var(--ms-muted));
+}
+
+.ms-theme .ms-table th[aria-sort]:hover,
+.ms-theme .ms-table th:is([aria-sort='ascending'], [aria-sort='descending']) {
+  color: rgb(var(--ms-ink));
+}
+
+.ms-theme .ms-table td {
+  padding-block: 14px;
+  font-size: 16px;
+  color: rgb(var(--ms-ink));
+}
+
+.ms-theme .ms-table tbody tr:hover {
+  background-color: rgb(var(--ms-sunk));
+}
+
+.ms-theme .ms-table input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: rgb(var(--ms-accent));
 }
 
 /* The browser's own clear button is bright blue. */

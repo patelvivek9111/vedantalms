@@ -8,6 +8,7 @@ import axios from 'axios';
 import { API_URL } from '../config';
 import Breadcrumb from '../components/common/Breadcrumb';
 import { hapticNavigation } from '../utils/hapticFeedback';
+import '../styles/msTheme.css';
 
 const AssignmentEditPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -70,7 +71,7 @@ const AssignmentEditPage: React.FC = () => {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-indigo-600 dark:border-indigo-400" />
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-ms-accent" />
       </div>
     );
   }
@@ -79,7 +80,7 @@ const AssignmentEditPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-4xl p-3 sm:p-4 lg:p-6">
         <div
-          className="relative rounded-lg border border-red-400 bg-red-100 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400 sm:px-4 sm:py-3 sm:text-base"
+          className="relative rounded-lg border border-red-200 px-3 py-2 text-[16px] text-red-700 dark:border-red-900 dark:text-red-300 sm:px-4 sm:py-3"
           role="alert"
         >
           <strong className="font-bold">Error: </strong>
@@ -121,7 +122,7 @@ const AssignmentEditPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-4xl p-3 sm:p-4 lg:p-6">
         <div
-          className="relative rounded-lg border border-red-400 bg-red-100 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400 sm:px-4 sm:py-3 sm:text-base"
+          className="relative rounded-lg border border-red-200 px-3 py-2 text-[16px] text-red-700 dark:border-red-900 dark:text-red-300 sm:px-4 sm:py-3"
           role="alert"
         >
           <strong className="font-bold">Error: </strong>
@@ -144,8 +145,8 @@ const AssignmentEditPage: React.FC = () => {
   const sectionPath = isQuiz ? 'quizzes' : 'assignments';
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <nav className="safe-area-inset-top fixed left-0 right-0 top-0 z-[150] border-b border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 lg:hidden">
+    <div className="ms-theme ms-app ms-app-page min-h-screen bg-ms-page text-ms-ink">
+      <nav className="safe-area-inset-top fixed left-0 right-0 top-0 z-[150] border-b border-ms-line bg-ms-page lg:hidden">
         <div className="relative flex items-center justify-between gap-2 px-4 py-3">
           <button
             type="button"
@@ -153,12 +154,12 @@ const AssignmentEditPage: React.FC = () => {
               hapticNavigation();
               navigate(course?._id ? `/courses/${course._id}/${sectionPath}` : '/dashboard');
             }}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-gray-700 transition-colors hover:bg-gray-100 touch-manipulation dark:text-gray-300 dark:hover:bg-gray-700"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md p-2 text-ms-ink transition-colors hover:bg-ms-sunk touch-manipulation"
             aria-label="Go back"
           >
             <ArrowLeft className="h-6 w-6" />
           </button>
-          <h1 className="flex-1 truncate px-2 text-center text-lg font-semibold text-gray-800 dark:text-gray-100">
+          <h1 className="flex-1 truncate px-2 text-center text-[18px] font-semibold">
             {isQuiz ? 'Edit quiz' : 'Edit assignment'}
           </h1>
           <div className="w-10 shrink-0" aria-hidden />
@@ -166,9 +167,10 @@ const AssignmentEditPage: React.FC = () => {
       </nav>
 
       {course && assignment && (
-        <div className="sticky top-0 z-[35] hidden w-full border-b border-gray-200/80 bg-gray-50/95 px-4 pt-3 backdrop-blur-sm dark:border-gray-700/80 dark:bg-gray-900/95 lg:block print:hidden">
+        <div className="sticky top-0 z-[35] hidden w-full border-b border-ms-line bg-ms-page px-4 pt-3 lg:block print:hidden">
           <div className="mx-auto max-w-4xl pb-3">
             <Breadcrumb
+              plain
               className="mb-0"
               lastItemClassName="max-w-[min(100%,20rem)] min-w-0 shrink truncate"
               lastItemTitle={assignment.title || undefined}
@@ -192,15 +194,13 @@ const AssignmentEditPage: React.FC = () => {
 
       <div className="mx-auto max-w-4xl px-4 pb-10 pt-20 lg:px-6 lg:pb-12 lg:pt-8">
         <header className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-            {sectionLabel}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
+          <p className="text-[15px] text-ms-muted">{sectionLabel}</p>
+          <h1 className="ms-display mt-1 text-[32px] sm:text-[36px]">
             {isQuiz ? 'Edit quiz' : 'Edit assignment'}
           </h1>
         </header>
 
-        <div className="rounded-2xl border border-gray-200/90 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-8">
+        <div>
           <CreateAssignmentForm
             moduleId={moduleId}
             editMode

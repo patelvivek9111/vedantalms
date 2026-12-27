@@ -15,6 +15,7 @@ import { fetchAcademicSettings, type AcademicSettingsResponse } from '../../serv
 import { fetchCourseGradingPeriods } from '../../services/gradingApi';
 import api from '../../services/api';
 import type { AcademicTerm } from '../../pages/registrar/registrarApi';
+import '../../styles/msTheme.css';
 
 export type CourseScheduleType = 'single_term' | 'full_year' | 'custom';
 
@@ -564,7 +565,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
 
   return (
     <MobileAppShell title={shellTitle} backButtonPath={backPath}>
-    <div className="min-h-screen bg-slate-50/80 px-3 py-4 dark:bg-slate-950 sm:px-4 sm:py-6 lg:px-8">
+    <div className="ms-theme ms-app min-h-screen bg-ms-page px-3 py-4 text-ms-ink sm:px-4 sm:py-6 lg:px-8">
       <div className="mx-auto max-w-2xl">
         <div className="hidden lg:block">
           <FormPageHeader
@@ -634,11 +635,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
               {SCHEDULE_TYPE_OPTIONS.map((opt) => (
                 <label
                   key={opt.value}
-                  className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition ${
-                    formData.scheduleType === opt.value
-                      ? 'border-blue-500 bg-blue-50/80 dark:border-blue-500 dark:bg-blue-950/20'
-                      : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'
-                  }`}
+                  className="flex cursor-pointer gap-3 py-2"
                 >
                   <input
                     type="radio"
@@ -646,13 +643,13 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
                     value={opt.value}
                     checked={formData.scheduleType === opt.value}
                     onChange={() => handleScheduleTypeChange(opt.value)}
-                    className="mt-1 h-4 w-4 shrink-0 text-blue-600"
+                    className="mt-1 h-4 w-4 shrink-0 text-ms-accent"
                   />
                   <span>
-                    <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">
+                    <span className="block text-[16px] font-medium text-ms-ink">
                       {opt.title}
                     </span>
-                    <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
+                    <span className="mt-0.5 block text-[15px] text-ms-muted">
                       {opt.description}
                     </span>
                   </span>
@@ -699,7 +696,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
           {/* Academic term (registrar-managed) */}
           <FormFieldGroup title={academicSectionTitle} description={academicSectionDescription}>
             {termsLoaded && academicTerms.length === 0 ? (
-              <p className="text-sm text-amber-700 dark:text-amber-300">
+              <p className="text-[15px] text-amber-700 dark:text-amber-300">
                 No academic terms yet. Ask the registrar to create terms (Office → Terms) before
                 assigning this course to a term.
               </p>

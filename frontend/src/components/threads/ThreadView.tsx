@@ -6,6 +6,7 @@ import { formatDistanceToNow, format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import api, { getImageUrl } from '../../services/api';
 import RichTextEditor from '../common/RichTextEditor';
+import '../../styles/msTheme.css';
 import { 
   MessageSquare, 
   Pin, 
@@ -1700,12 +1701,12 @@ const ThreadView: React.FC = () => {
 
         <div className="px-4 py-5 sm:px-6 sm:py-6">
               {isEditing ? (
-                <form onSubmit={handleEditThread} className="space-y-3 sm:space-y-4">
+                <form onSubmit={handleEditThread} className="ms-theme ms-app space-y-3 text-ms-ink sm:space-y-4">
                   <input
                     type="text"
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
-                    className="w-full text-lg sm:text-2xl font-bold text-gray-900 dark:text-gray-100 p-2 sm:p-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
+                    className="w-full rounded-md border border-ms-line bg-ms-page p-3 text-[22px] font-semibold text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
                     placeholder="Thread title"
                   />
                   <RichTextEditor
@@ -1734,14 +1735,14 @@ const ThreadView: React.FC = () => {
                         setEditThreadAttachments(normalizeLegacyFiles(thread.fileAssets || []));
                         setEditThreadRemoveIds([]);
                       }}
-                      className="px-6 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                      className="rounded-md border border-ms-line px-5 py-2.5 text-[16px] font-medium text-ms-ink hover:bg-ms-sunk"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={isSubmitting || !editTitle.trim() || !editContent.trim()}
-                      className="px-6 py-2 text-sm font-medium text-white bg-blue-600 dark:bg-blue-500 rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      className="rounded-md bg-ms-accent px-5 py-2.5 text-[16px] font-semibold text-ms-on-accent hover:bg-ms-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isSubmitting ? 'Saving...' : 'Save Changes'}
                     </button>

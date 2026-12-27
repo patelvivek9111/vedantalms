@@ -280,7 +280,7 @@ const PollForm: React.FC<PollFormProps> = ({ courseId, poll, onClose, onSuccess 
   };
 
   return (
-    <div className={`${FORM_SHELL} p-4 sm:p-6`}>
+    <div className={`ms-theme ms-app ${FORM_SHELL} p-4 sm:p-6`}>
       <FormPageHeader
         title={isEditing ? 'Edit poll' : 'Create new poll'}
         subtitle="Ask your class a question and collect votes."
@@ -332,7 +332,7 @@ const PollForm: React.FC<PollFormProps> = ({ courseId, poll, onClose, onSuccess 
             <div className="space-y-3">
               {formData.options.map((option, index) => (
                 <div key={index} className="flex items-center gap-2">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center text-[15px] font-semibold text-ms-muted">
                     {index + 1}
                   </span>
                   <input
@@ -358,7 +358,7 @@ const PollForm: React.FC<PollFormProps> = ({ courseId, poll, onClose, onSuccess 
             </div>
             {formData.options.length < 10 && (
               <button type="button" onClick={addOption} className={`${BTN_ADD} mt-3`}>
-                <Plus className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <Plus className="h-4 w-4 text-ms-accent" />
                 Add option
               </button>
             )}

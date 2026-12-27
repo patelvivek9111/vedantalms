@@ -6,6 +6,8 @@ import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { MobileAppShell } from '../components/common/MobileAppShell';
+import { ms } from '../styles/ms';
+import '../styles/msTheme.css';
 
 const ModuleEditPage: React.FC = () => {
   const { moduleId } = useParams<{ moduleId: string }>();
@@ -82,7 +84,7 @@ const ModuleEditPage: React.FC = () => {
   if (loading) {
     return (
       <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 dark:border-indigo-400"></div>
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-ms-accent"></div>
       </div>
     );
   }
@@ -123,13 +125,13 @@ const ModuleEditPage: React.FC = () => {
 
   return (
     <MobileAppShell title="Edit Module" backButtonPath="/courses">
-    <div className="max-w-2xl mx-auto p-3 sm:p-4 lg:p-6">
-      <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-4 sm:p-6">
-        <h1 className="hidden lg:block text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4 sm:mb-6">Edit Module</h1>
+    <div className="ms-theme ms-app ms-app-page mx-auto max-w-2xl bg-ms-page p-3 text-ms-ink sm:p-4 lg:p-6">
+      <div>
+        <h1 className="ms-display mb-4 hidden text-[32px] lg:block sm:mb-6">Edit Module</h1>
         
         <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
           <div>
-            <label htmlFor="title" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <label htmlFor="title" className={ms.label}>
               Title
             </label>
             <input
@@ -138,12 +140,12 @@ const ModuleEditPage: React.FC = () => {
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               required
-              className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 shadow-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-indigo-500 dark:focus:ring-indigo-400"
+              className={ms.input}
             />
           </div>
 
           <div>
-            <label htmlFor="description" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <label htmlFor="description" className={ms.label}>
               Description
             </label>
             <textarea
@@ -151,22 +153,22 @@ const ModuleEditPage: React.FC = () => {
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               rows={4}
-              className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 shadow-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-indigo-500 dark:focus:ring-indigo-400"
+              className={ms.input}
             />
           </div>
 
-          <div className="flex flex-col sm:flex-row justify-end gap-2 sm:space-x-3">
+          <div className="flex flex-col justify-end gap-2 sm:flex-row">
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="w-full sm:w-auto px-3 sm:px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-md shadow-sm text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700"
+              className={`${ms.btnSecondary} w-full sm:w-auto`}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full sm:w-auto px-3 sm:px-4 py-2 border border-transparent rounded-md shadow-sm text-xs sm:text-sm font-medium text-white bg-indigo-600 dark:bg-indigo-500 hover:bg-indigo-700 dark:hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-indigo-400 disabled:opacity-50"
+              className={`${ms.btnPrimary} w-full sm:w-auto`}
             >
               {isSubmitting ? 'Saving...' : 'Save Changes'}
             </button>

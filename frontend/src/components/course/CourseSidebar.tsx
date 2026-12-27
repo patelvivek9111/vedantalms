@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
+import '../../styles/msTheme.css';
 
 interface NavigationItem {
   id: string;
@@ -31,20 +32,23 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
   const navigate = useNavigate();
 
   return (
-    <aside 
-      className={`${isMobileDevice 
-        ? 'w-full fixed left-0 top-20 bottom-16 z-[95]' 
-        : 'w-56 shrink-0 relative mr-4 mt-0 self-start sticky top-4 z-auto xl:w-64 xl:mr-5'
+    <aside
+      className={`ms-theme ms-app ${
+        isMobileDevice
+          ? 'fixed bottom-16 left-0 top-20 z-[95] w-full'
+          : 'relative mr-4 mt-0 w-56 shrink-0 self-start sticky top-4 z-auto xl:mr-5 xl:w-64'
       } transition-transform duration-300 ease-in-out ${
         isMobileMenuOpen && isMobileDevice ? 'translate-x-0' : isMobileDevice ? '-translate-x-full' : 'translate-x-0'
       } bg-transparent ${className ?? ''}`}
-      style={{ 
-        height: isMobileDevice ? 'calc(100vh - 80px - 64px)' : undefined // Only apply height on actual mobile devices
+      style={{
+        height: isMobileDevice ? 'calc(100vh - 80px - 64px)' : undefined,
       }}
       onClick={(e) => e.stopPropagation()}
     >
       <nav
-        className={`flex flex-col gap-1 border border-gray-100 bg-white/80 p-4 shadow-lg backdrop-blur dark:border-gray-700 dark:bg-gray-900/80 ${isMobileDevice ? 'rounded-t-2xl' : 'm-0 rounded-2xl pb-4'}`}
+        className={`flex flex-col border border-ms-line bg-ms-page p-2 text-ms-ink ${
+          isMobileDevice ? 'rounded-t-lg' : 'rounded-lg'
+        }`}
         aria-label="Course navigation"
         style={
           isMobileDevice
@@ -54,11 +58,12 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {isMobileDevice && (
-          <div className="flex justify-between items-center mb-2 flex-shrink-0">
-            <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">Course Menu</h3>
+          <div className="mb-2 flex flex-shrink-0 items-center justify-between px-2 pt-1">
+            <h3 className="text-[18px] font-semibold">Course menu</h3>
             <button
+              type="button"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+              className="rounded-md p-2 text-ms-muted hover:bg-ms-sunk hover:text-ms-ink"
               aria-label="Close menu"
             >
               <X className="h-5 w-5" />
@@ -77,28 +82,28 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
               : undefined
           }
         >
-          {filteredNavigationItems.map((item: NavigationItem) => (
-            (() => {
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  className={`flex items-center gap-3 rounded-lg px-4 py-2 font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 dark:focus-visible:ring-slate-600 ${
-                    isActive
-                      ? 'text-blue-700 dark:text-blue-300'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-700 hover:text-slate-900 dark:hover:text-slate-100'
-                  }`}
-                  onClick={() => {
-                    navigate(`/courses/${courseId}/${item.id}`);
-                    setIsMobileMenuOpen(false);
-                  }}
-                >
-                  <item.icon className="w-5 h-5" />
-                  <span className="text-base">{item.label}</span>
-                </button>
-              );
-            })()
-          ))}
+          {filteredNavigationItems.map((item: NavigationItem) => {
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex w-full items-center gap-3 rounded-md px-3.5 py-2.5 text-left text-[16px] transition-colors ${
+                  isActive
+                    ? 'bg-ms-sunk font-semibold text-ms-ink'
+                    : 'text-ms-muted hover:bg-ms-sunk hover:text-ms-ink'
+                }`}
+                onClick={() => {
+                  navigate(`/courses/${courseId}/${item.id}`);
+                  setIsMobileMenuOpen(false);
+                }}
+              >
+                <item.icon className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-ms-accent' : ''}`} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </nav>
     </aside>
@@ -106,4 +111,3 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
 };
 
 export default CourseSidebar;
-

@@ -246,7 +246,7 @@ exports.updateEvent = async (req, res) => {
     if (location !== undefined) updateData.location = location;
     if (calendar !== undefined) updateData.calendar = calendar;
     
-    const event = await Event.findByIdAndUpdate(eventId, updateData, { new: true });
+    const event = await Event.findByIdAndUpdate(eventId, updateData, { returnDocument: 'after' });
     res.json(event);
   } catch (err) {
     console.error('Update event error:', err);

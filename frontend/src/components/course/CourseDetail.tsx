@@ -10,6 +10,10 @@ import { getImageUrl } from '../../services/api';
 import axios from 'axios';
 import { normalizeMongoIdRef } from '../../utils/mongoId';
 import { useCourseShellMobile } from '../../hooks/useCourseShellMobile';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
+import { laptopOnlyBlock } from '../../utils/phoneCapability';
+import { sessionHomePath } from '../../utils/loginRedirect';
+import { ComputerRequired } from '../common/ComputerRequired';
 import { toast } from 'react-toastify';
 import { 
   Lock, 
@@ -96,6 +100,8 @@ import {
   studentViewUnpublishedMessage,
 } from '../../features/studentView/studentViewUi';
 import { enterStudentView } from '../../services/studentViewApi';
+import { ms } from '../../styles/ms';
+import '../../styles/msTheme.css';
 
 import QuizWaveDashboard from '../quizwave/QuizWaveDashboard';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
@@ -110,6 +116,7 @@ const CourseDetail: React.FC = () => {
   const location = useLocation();
   const { getCourse, getCourses, loading, error, enrollStudent, unenrollStudent, courses } = useCourse();
   const { user, logout, loginWithToken } = useAuth();
+  const isPhone = usePhoneDevice();
   const [course, setCourse] = useState<any>(null);
   const [modules, setModules] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -871,15 +878,15 @@ const CourseDetail: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+      <div className="ms-theme ms-app flex h-64 items-center justify-center bg-ms-page text-ms-ink" role="status" aria-label="Loading course">
+        <div className="h-10 w-10 animate-spin rounded-full border-2 border-ms-line border-t-ms-accent motion-reduce:animate-none" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="text-red-500 text-center p-4">
+      <div className="ms-theme ms-app bg-ms-page p-6 text-center text-[16px] text-red-700 dark:text-red-300">
         {typeof error === 'string' ? error : 'An error occurred. Please try again.'}
       </div>
     );
@@ -887,10 +894,23 @@ const CourseDetail: React.FC = () => {
 
   if (!course) {
     return (
-      <div className="text-center text-gray-500 py-8">
+      <div className="ms-theme ms-app bg-ms-page py-8 text-center text-[16px] text-ms-muted">
         Course not found
       </div>
     );
+  }
+
+  if (isPhone && id) {
+    const sectionBlock = laptopOnlyBlock(`/courses/${id}/${activeSection}`, user?.role);
+    if (sectionBlock) {
+      return (
+        <ComputerRequired
+          title={sectionBlock.title}
+          message={sectionBlock.message}
+          homePath={sessionHomePath(user?.role)}
+        />
+      );
+    }
   }
 
   // Render the appropriate content based on active section
@@ -1244,7 +1264,7 @@ const CourseDetail: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="ms-theme ms-app ms-app-page min-h-screen bg-ms-page text-ms-ink">
       {/* Student View banner is mounted app-wide (StudentViewGlobalChrome). */}
 
       {/* Mobile Top Navigation */}
@@ -1261,10 +1281,11 @@ const CourseDetail: React.FC = () => {
       />
 
       {/* Breadcrumb + divider: sticky on desktop so it stays visible while the page scrolls */}
-      <div className="sticky top-0 z-[35] mx-auto hidden w-full max-w-7xl bg-gray-50 px-4 pt-2 dark:bg-gray-900 lg:block">
+      <div className="sticky top-0 z-[35] mx-auto hidden w-full max-w-7xl bg-ms-page px-4 pt-3 lg:block">
         <div className="flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
             <Breadcrumb
+              plain
               className="mb-0"
               items={[
                 { label: 'Dashboard', path: '/dashboard' },
@@ -1285,21 +1306,21 @@ const CourseDetail: React.FC = () => {
                 data-testid="view-as-student-chrome"
                 onClick={handleEnterStudentView}
                 disabled={enteringStudentView}
-                className="min-h-[36px] rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                className={`${ms.btnSecondary} !px-3 !py-2 text-[15px]`}
               >
                 {enteringStudentView ? 'Entering…' : 'Student View'}
               </button>
             ) : null}
           </div>
-          <div className="h-px w-full shrink-0 bg-gray-200 dark:bg-gray-700" aria-hidden />
+          <div className="h-px w-full shrink-0 bg-ms-line" aria-hidden />
           {crossListSiblings.length > 0 && (
-            <div className="pb-2 text-sm text-gray-600 dark:text-gray-300">
-              <span className="mr-2 font-medium text-gray-800 dark:text-gray-100">Also teaching (split cross-list):</span>
+            <div className="pb-2 text-[15px] text-ms-muted">
+              <span className="mr-2 font-medium text-ms-ink">Also teaching (split cross-list):</span>
               {crossListSiblings.map((sib) => (
                 <Link
                   key={sib.sectionId}
                   to={sib.openGradebookUrl || sib.openCourseUrl || '#'}
-                  className="mr-2 inline-block rounded bg-indigo-50 px-2 py-0.5 text-indigo-700 hover:underline dark:bg-indigo-950/50 dark:text-indigo-200"
+                  className="mr-2 inline-block p-0 text-ms-accent hover:underline"
                 >
                   §{sib.sectionNumber}
                   {sib.offeringCode ? ` ${sib.offeringCode}` : ''} → gradebook
@@ -1346,12 +1367,12 @@ const CourseDetail: React.FC = () => {
           {unpublishedStudentViewMessage ? (
             <div
               data-testid="student-view-unavailable"
-              className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900"
+              className="rounded-lg border border-ms-line px-6 py-16 text-center"
             >
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-                Not Yet Available
+              <h2 className="text-[21px] font-semibold">
+                Not yet available
               </h2>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              <p className="mt-2 text-[16px] text-ms-muted">
                 {unpublishedStudentViewMessage}
               </p>
             </div>

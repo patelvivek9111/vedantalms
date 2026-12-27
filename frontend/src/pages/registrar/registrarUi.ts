@@ -1,82 +1,73 @@
 /**
- * Shared Office UI tokens — same gray surfaces + blue primary as the teacher LMS
- * (Dashboard / Inbox), so Office and LMS feel like one product.
+ * Shared Office UI tokens. Pages that use these classes need `.ms-theme`
+ * on an ancestor so the colour tokens resolve.
  */
 export const ru = {
-  page: 'space-y-5',
-  shell: 'registrar-office relative min-h-[calc(100dvh-4rem)] bg-gray-50 dark:bg-gray-950',
-  container: 'relative mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 sm:py-8',
-  officeContainer: 'relative mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6',
+  page: 'space-y-6',
+  shell: 'registrar-office ms-theme ms-app ms-app-page relative min-h-[calc(100dvh-4rem)] bg-ms-page text-ms-ink',
+  container: 'relative mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8',
+  officeContainer: 'relative mx-auto max-w-[1440px] space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-10',
   sideLink:
-    'block rounded-lg px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-50',
+    'block rounded-md px-3 py-2.5 text-[16px] text-ms-muted transition-colors hover:bg-ms-sunk hover:text-ms-ink',
   sideLinkActive:
-    'block rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm dark:bg-blue-500',
+    'block rounded-md bg-ms-sunk px-3 py-2.5 text-[16px] font-semibold text-ms-ink',
   sideGroup:
-    'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 transition hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800',
+    'flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-[16px] font-medium text-ms-ink transition-colors hover:bg-ms-sunk',
   sideGroupActive:
-    'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-semibold text-gray-900 transition hover:bg-gray-100 dark:text-gray-50 dark:hover:bg-gray-800',
+    'flex w-full items-center justify-between rounded-md bg-ms-sunk px-3 py-2.5 text-left text-[16px] font-semibold text-ms-ink',
   headerRow: 'flex flex-wrap items-start justify-between gap-4',
-  title: 'text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-50 sm:text-[1.65rem]',
-  subtitle: 'mt-1.5 max-w-2xl text-sm leading-relaxed text-gray-500 dark:text-gray-400',
+  title: 'text-[28px] font-semibold leading-tight text-ms-ink',
+  subtitle: 'mt-1.5 max-w-2xl text-[16px] leading-relaxed text-ms-muted',
   backLink:
-    'inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-sm transition hover:border-gray-300 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700',
-  nav:
-    'flex gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-800 scrollbar-thin',
+    'inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-ms-line px-3 py-2 text-[15px] font-medium text-ms-ink hover:bg-ms-sunk',
+  nav: 'flex gap-1 overflow-x-auto border-b border-ms-line',
   navLink:
-    'shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-50',
+    'shrink-0 border-b-2 border-transparent px-3 py-2.5 text-[16px] font-medium text-ms-muted hover:text-ms-ink',
   navLinkActive:
-    'shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white shadow-sm dark:bg-blue-500',
-  card:
-    'rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5',
-  cardMuted:
-    'rounded-2xl border border-gray-200 bg-gray-50/90 p-4 dark:border-gray-700 dark:bg-gray-900/50 sm:p-5',
+    'shrink-0 border-b-2 border-ms-accent px-3 py-2.5 text-[16px] font-semibold text-ms-ink',
+  card: 'rounded-lg border border-ms-line bg-ms-page p-4 text-ms-ink sm:p-5',
+  cardMuted: 'rounded-lg bg-ms-sunk p-4 text-ms-ink sm:p-5',
   cardHead: 'mb-3 flex flex-wrap items-center justify-between gap-2',
-  cardTitle: 'text-sm font-semibold text-gray-900 dark:text-gray-100',
-  cardAction:
-    'text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400',
-  kpi:
-    'group relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-gray-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800 dark:hover:border-gray-600',
-  kpiLabel: 'text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-gray-400',
-  kpiValue: 'mt-2 text-3xl font-semibold tracking-tight text-gray-900 dark:text-gray-50',
-  kpiAccent: 'absolute inset-y-0 left-0 w-1 bg-blue-600 opacity-80 transition group-hover:opacity-100',
-  sectionTitle: 'mb-3 text-sm font-semibold text-gray-800 dark:text-gray-100',
-  label: 'block text-sm font-medium text-gray-700 dark:text-gray-300',
+  cardTitle: 'text-[17px] font-semibold text-ms-ink',
+  cardAction: 'text-[16px] font-medium text-ms-accent underline-offset-4 hover:underline',
+  kpi: 'min-w-0 rounded-lg border border-ms-line bg-ms-page px-4 py-4',
+  kpiLabel: 'text-[15px] text-ms-muted',
+  kpiValue: 'mt-1 text-[28px] font-semibold tabular-nums leading-none text-ms-ink',
+  kpiAccent: 'hidden',
+  sectionTitle: 'mb-3 text-[17px] font-semibold text-ms-ink',
+  label: 'block text-[15px] font-medium text-ms-ink',
+  /** Inline control for toolbars and table rows. Same height as the buttons beside it. */
+  field:
+    'min-h-[44px] min-w-0 rounded-md border border-ms-line bg-ms-page px-3 py-2 text-[16px] leading-normal text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none disabled:cursor-not-allowed disabled:opacity-60',
   input:
-    'mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 dark:focus:border-blue-400',
+    'mt-1.5 w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none',
   select:
-    'mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100',
+    'mt-1.5 w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none transition-colors focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none',
   textarea:
-    'mt-1 w-full min-h-[100px] rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100',
+    'mt-1.5 min-h-[100px] w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none transition-colors focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none',
   btnPrimary:
-    'inline-flex items-center justify-center rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-600',
+    'inline-flex min-h-[44px] items-center justify-center rounded-md bg-ms-accent px-4 py-2.5 text-[16px] font-semibold text-ms-on-accent hover:bg-ms-accent-hover disabled:cursor-not-allowed disabled:opacity-60',
   btnSecondary:
-    'inline-flex items-center justify-center rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700',
+    'inline-flex min-h-[44px] items-center justify-center rounded-md border border-ms-line px-4 py-2.5 text-[16px] font-medium text-ms-ink hover:bg-ms-sunk disabled:opacity-50',
   btnGhost:
-    'inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800',
+    'inline-flex min-h-[40px] items-center justify-center rounded-md px-3 py-2 text-[16px] font-medium text-ms-ink hover:bg-ms-sunk',
   btnDanger:
-    'inline-flex items-center justify-center rounded-lg border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:bg-gray-900 dark:text-red-300',
-  alertError:
-    'rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200',
-  alertOk:
-    'rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200',
-  alertInfo:
-    'rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-200',
-  list:
-    'divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white text-sm shadow-sm dark:divide-gray-800 dark:border-gray-700 dark:bg-gray-800',
+    'inline-flex min-h-[44px] items-center justify-center rounded-md border border-red-200 px-4 py-2.5 text-[16px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-50',
+  alertError: 'rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[16px] text-red-800',
+  alertOk: 'rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-[16px] text-emerald-900',
+  alertInfo: 'rounded-lg border border-ms-line bg-ms-sunk px-4 py-3 text-[16px] text-ms-ink',
+  list: 'divide-y divide-ms-line overflow-hidden rounded-lg border border-ms-line bg-ms-page text-[16px] text-ms-ink',
   listItem: 'px-4 py-3',
-  pill: 'inline-flex items-center rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700 dark:bg-gray-700 dark:text-gray-200',
-  pillOk:
-    'inline-flex items-center rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
-  pillWarn:
-    'inline-flex items-center rounded-md bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200',
-  pillOff:
-    'inline-flex items-center rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-400',
-  muted: 'text-sm text-gray-500 dark:text-gray-400',
-  link: 'font-medium text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400',
-  tabRow: 'flex flex-wrap gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800',
-  tab: 'rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 transition hover:bg-white/70 dark:text-gray-300 dark:hover:bg-gray-700',
-  tabActive: 'rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm',
-  empty: 'px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400',
+  pill: 'inline-flex items-center rounded-md bg-ms-sunk px-2.5 py-1 text-[15px] font-medium text-ms-ink',
+  pillOk: 'inline-flex items-center rounded-md bg-emerald-50 px-2.5 py-1 text-[15px] font-medium text-emerald-900',
+  pillWarn: 'inline-flex items-center rounded-md bg-amber-50 px-2.5 py-1 text-[15px] font-medium text-amber-900',
+  pillOff: 'inline-flex items-center rounded-md bg-ms-sunk px-2.5 py-1 text-[15px] font-medium text-ms-muted',
+  muted: 'text-[16px] text-ms-muted',
+  link: 'font-medium text-ms-accent underline-offset-4 hover:underline',
+  tabRow: 'flex flex-wrap gap-1 border-b border-ms-line',
+  tab: 'border-b-2 border-transparent px-3 py-2 text-[16px] font-medium text-ms-muted hover:text-ms-ink',
+  tabActive: 'border-b-2 border-ms-accent px-3 py-2 text-[16px] font-semibold text-ms-ink',
+  empty: 'px-4 py-8 text-center text-[16px] text-ms-muted',
 } as const;
 
 export type RegistrarUi = typeof ru;

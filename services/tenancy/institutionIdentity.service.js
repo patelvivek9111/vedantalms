@@ -14,7 +14,7 @@ async function syncInstitutionIdentity(rootAccountId, name) {
   const account = await Account.findOneAndUpdate(
     { _id: rootAccountId, parentAccountId: null },
     { $set: { name: next } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!account) return null;
 

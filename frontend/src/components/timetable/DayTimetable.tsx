@@ -21,14 +21,13 @@ export function DayTimetable({
   );
   const onDay = useMemo(() => new Map(slots.filter((slot) => slot.day === day).map((slot) => [slot.periodIndex, slot])), [slots, day]);
 
-  if (!slots.length) return <p className="text-sm text-gray-500 dark:text-gray-400">The timetable is not ready yet.</p>;
+  if (!slots.length) return <p className="text-[16px] text-ms-muted">The timetable is not ready yet.</p>;
 
   const classCount = periods.filter((period) => !period.isBreak && onDay.has(period.index)).length;
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div
-        className="grid gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800"
-        style={{ gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` }}
+        className="flex flex-wrap gap-1 border-b border-ms-line sm:flex-nowrap sm:overflow-x-auto"
         role="tablist"
         aria-label="Day"
       >
@@ -38,36 +37,36 @@ export function DayTimetable({
             type="button"
             role="tab"
             aria-selected={day === weekday}
-            className={`rounded-lg px-1 py-1.5 text-center text-sm font-medium transition ${day === weekday ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500' : 'text-gray-600 hover:bg-white/70 dark:text-gray-300 dark:hover:bg-gray-700'}`}
+            className={`shrink-0 border-b-2 px-3 py-2 text-[16px] font-medium ${day === weekday ? 'border-ms-accent text-ms-ink' : 'border-transparent text-ms-muted hover:text-ms-ink'}`}
             onClick={() => setDay(weekday)}
           >
             {DAY_SHORT[weekday]}
-            <span className={`mx-auto mt-1 block h-1 w-1 rounded-full ${weekday === today ? (day === weekday ? 'bg-white' : 'bg-blue-600 dark:bg-blue-300') : 'bg-transparent'}`} />
+            {weekday === today ? ' · Today' : ''}
           </button>
         ))}
       </div>
-      <p className="text-xs text-gray-500 dark:text-gray-400">
+      <p className="text-[16px] text-ms-muted">
         {DAY_SHORT[day]}
         {day === today ? ' · Today' : ''}
         {' · '}
         {classCount === 0 ? 'No classes' : classCount === 1 ? '1 class' : `${classCount} classes`}
       </p>
-      <ul className="space-y-2">
+      <ul className="divide-y divide-ms-line overflow-hidden rounded-lg border border-ms-line">
         {periods.map((period, index) => {
           const slot = onDay.get(period.index);
           const title = period.isBreak ? period.label || 'Break' : slot?.subject || 'No class';
           const detail = period.isBreak ? 'Break' : slot?.teacherName || '';
           const quiet = period.isBreak || !slot;
           return (
-            <li key={period.index} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-              <div className="w-[4.5rem] shrink-0">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Period {period.label || index + 1}</div>
-                <div className="mt-0.5 text-sm font-medium tabular-nums text-gray-800 dark:text-gray-100">{period.start}</div>
-                <div className="text-xs tabular-nums text-gray-400">{period.end}</div>
+            <li key={period.index} className="flex items-start gap-4 px-4 py-3">
+              <div className="w-[5.5rem] shrink-0">
+                <div className="text-[15px] text-ms-muted">Period {period.label || index + 1}</div>
+                <div className="mt-0.5 text-[16px] font-medium tabular-nums text-ms-ink">{period.start}</div>
+                <div className="text-[15px] tabular-nums text-ms-muted">{period.end}</div>
               </div>
-              <div className={`min-h-[2.5rem] min-w-0 flex-1 border-l pl-3 ${quiet ? 'border-gray-100 dark:border-gray-700' : 'border-blue-200 dark:border-blue-900'}`}>
-                <div className={`truncate text-sm ${quiet ? 'font-medium text-gray-400 dark:text-gray-500' : 'font-semibold text-gray-900 dark:text-gray-50'}`}>{title}</div>
-                <div className="truncate text-xs text-gray-500 dark:text-gray-400">{detail || '\u00a0'}</div>
+              <div className="min-w-0 flex-1 border-l border-ms-line pl-4">
+                <div className={`text-[16px] ${quiet ? 'font-medium text-ms-muted' : 'font-semibold text-ms-ink'}`}>{title}</div>
+                <div className="text-[15px] text-ms-muted">{detail || '\u00a0'}</div>
               </div>
             </li>
           );

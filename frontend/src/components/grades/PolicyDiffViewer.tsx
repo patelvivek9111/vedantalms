@@ -10,11 +10,11 @@ const PolicyDiffViewer: React.FC<PolicyDiffViewerProps> = ({ oldPolicy, newPolic
   const diff = diffPolicies(oldPolicy || {}, newPolicy || {});
 
   if (!diff.changed.length && !diff.added.length && !diff.removed.length) {
-    return <p className="text-sm text-gray-500">No differences.</p>;
+    return <p className="text-[16px] text-gray-600 dark:text-gray-400">No differences.</p>;
   }
 
   return (
-    <div className="space-y-4 text-sm">
+    <div className="space-y-4 text-[16px]">
       {diff.changed.length > 0 && (
         <div>
           <h4 className="font-medium text-gray-900 dark:text-gray-100">Changed</h4>
@@ -24,7 +24,7 @@ const PolicyDiffViewer: React.FC<PolicyDiffViewerProps> = ({ oldPolicy, newPolic
                 key={row.path}
                 className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800/50"
               >
-                <code className="text-xs text-blue-700 dark:text-blue-300">{row.path}</code>
+                <code className="text-[15px] text-blue-700 dark:text-blue-300">{row.path}</code>
                 <div className="mt-1 grid gap-1 sm:grid-cols-2">
                   <span className="text-red-700 dark:text-red-300">
                     Before: {JSON.stringify(row.before)}

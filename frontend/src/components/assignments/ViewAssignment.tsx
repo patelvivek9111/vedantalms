@@ -38,6 +38,7 @@ import { resolveSubmissionDisplayGrade } from '../../utils/submissionGrades';
 import { RubricViewer } from './RubricViewer';
 import { CanvasAssignmentShowHeader } from './canvas/CanvasAssignmentShowHeader';
 import { resolveCanvasAvailability } from './canvas/canvasFormat';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 import StudentSubmissionSidebar from './StudentSubmissionSidebar';
 import AssignedPeerReviewsPanel from './AssignedPeerReviewsPanel';
 import { toast } from 'react-toastify';
@@ -442,6 +443,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
   const { user, loginWithToken } = useAuth();
+  const isPhone = usePhoneDevice();
   const [enteringFullStudentView, setEnteringFullStudentView] = useState(false);
   const [answers, setAnswers] = useState<Answers>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -2132,7 +2134,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                             <BarChart3 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                             <span>Grade Submissions</span>
                           </button>
-                          {assignment.peerReviews && (
+                          {assignment.peerReviews && !isPhone && (
                             <button
                               type="button"
                               onClick={() => navigate(`/assignments/${id}/peer-reviews`)}

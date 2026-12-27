@@ -27,7 +27,7 @@ const overview = {
   students: { enrolled: 3, joinedThisYear: 1, leftThisYear: 1, byClass: [{ classLevel: '9', count: 2 }], byGender: { female: 2, male: 1 } },
   attendance: { today: { percent: 50, present: 1, absent: 1, classesMarked: 1, classesTotal: 2, notMarked: ['10-A'] }, trend: [{ date: '2026-12-15', percent: 50 }] },
   admissions: { stages: { applied: 4 }, total: 4 },
-  welfare: { openConcerns: 1, seriousOpen: 1, meritsMonth: 0, sickRoomToday: 0 },
+  welfare: { seriousOpen: 1, sickRoomToday: 0 },
   campus: { busRoutes: 1, busSeats: 40, busRiders: 12, hostelBeds: 10, hostelOccupied: 6, overdueBooks: 2, pendingPurchaseRequests: 1, certificatesMonth: 3 },
 };
 const fields = { columns: [{ key: 'admissionNumber', label: 'Admission no.' }, { key: 'name', label: 'Name' }, { key: 'classLevel', label: 'Class' }, { key: 'feeOverdue', label: 'Fee overdue (₹)', money: true }], filters: ['classLevel', 'feeOverdueOnly'] };

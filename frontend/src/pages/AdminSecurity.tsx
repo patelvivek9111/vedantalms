@@ -11,18 +11,8 @@ import {
   type PostureCheck,
   type SecurityConfig,
 } from '../services/adminSecurityApi';
-import {
-  Shield,
-  AlertTriangle,
-  CheckCircle,
-  XCircle,
-  Lock,
-  Activity,
-  Users,
-  Download,
-  Save,
-  RefreshCw,
-} from 'lucide-react';
+import { ms } from '../styles/ms';
+import '../styles/msTheme.css';
 
 interface SecurityEvent {
   id: string;
@@ -40,6 +30,10 @@ interface SecurityStats {
   blockedIPs: number;
   securityScore: number;
 }
+
+const labelClass = `block ${ms.label}`;
+const helpClass = 'mt-1.5 text-[15px] leading-normal text-ms-muted';
+const sectionTitleClass = 'text-[17px] font-semibold text-ms-ink';
 
 export function AdminSecurity() {
   const [securityEvents, setSecurityEvents] = useState<SecurityEvent[]>([]);
@@ -143,45 +137,19 @@ export function AdminSecurity() {
     }
   };
 
-  const getSeverityColor = (severity: string) => {
-    switch (severity) {
-      case 'low':
-        return 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-200';
-      case 'medium':
-        return 'bg-yellow-100 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-200';
-      case 'high':
-        return 'bg-orange-100 dark:bg-orange-900/50 text-orange-800 dark:text-orange-200';
-      case 'critical':
-        return 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-200';
-      default:
-        return 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200';
-    }
-  };
-
-  const getEventIcon = (type: string) => {
-    switch (type) {
-      case 'login_attempt':
-        return <Users className="w-4 h-4" />;
-      case 'failed_login':
-        return <XCircle className="w-4 h-4" />;
-      case 'suspicious_activity':
-        return <AlertTriangle className="w-4 h-4" />;
-      default:
-        return <Shield className="w-4 h-4" />;
-    }
-  };
-
   const getSecurityScoreColor = (score: number) => {
-    if (score >= 80) return 'text-green-600 dark:text-green-400';
-    if (score >= 60) return 'text-yellow-600 dark:text-yellow-400';
-    return 'text-red-600 dark:text-red-400';
+    if (score >= 80) return 'text-emerald-800';
+    if (score >= 60) return 'text-amber-800';
+    return 'text-red-700';
   };
 
   if (loading) {
     return (
       <MobileAppShell title="Security" backButtonPath="/dashboard">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 dark:border-blue-400" />
+        <div className="ms-theme ms-app ms-app-page min-h-screen bg-ms-page px-4 pt-[88px] text-ms-ink lg:px-10 lg:pt-10">
+          <p role="status" className="text-[16px] text-ms-muted">
+            Loading security…
+          </p>
         </div>
       </MobileAppShell>
     );
@@ -192,263 +160,225 @@ export function AdminSecurity() {
 
   return (
     <MobileAppShell title="Security" backButtonPath="/dashboard">
-      <div className="p-3 sm:p-4 lg:p-6 space-y-4 sm:space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <div>
-            <h1 className="hidden lg:block text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100">
-              Security Center
-            </h1>
-            <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">
-              Monitor and manage system security
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
-              Score:{' '}
-              <span className={getSecurityScoreColor(securityStats.securityScore)}>
-                {securityStats.securityScore}%
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-gray-300 dark:border-gray-600"
-            >
-              <RefreshCw className="h-3.5 w-3.5" /> Refresh
-            </button>
-          </div>
-        </div>
-
-        {message && (
-          <p className="text-sm text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 px-3 py-2 rounded-lg">
-            {message}
-          </p>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard label="Total Logins" value={securityStats.totalLogins} color="green" icon={Users} />
-          <StatCard label="Failed Logins (30d)" value={securityStats.failedLogins} color="red" icon={XCircle} />
-          <StatCard
-            label="Suspicious IPs (24h)"
-            value={securityStats.suspiciousActivities}
-            color="orange"
-            icon={AlertTriangle}
-          />
-          <StatCard
-            label="Posture checks"
-            value={`${postureSummary.passed}/${postureSummary.total}`}
-            color="blue"
-            icon={Shield}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6 space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Security Configuration</h3>
-
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase mb-2">Production posture</p>
-              <ul className="space-y-1.5 max-h-48 overflow-y-auto">
-                {posture.map((check) => (
-                  <li key={check.label} className="flex items-start gap-2 text-sm">
-                    {check.ok ? (
-                      <CheckCircle className="h-4 w-4 text-green-600 shrink-0 mt-0.5" />
-                    ) : (
-                      <XCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                    )}
-                    <span className="text-gray-800 dark:text-gray-200">
-                      {check.label}
-                      <span className="block text-xs text-gray-500">{check.detail}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+      <div className="ms-theme ms-app ms-app-page min-h-screen bg-ms-page text-ms-ink">
+        <div className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-[88px] sm:px-6 lg:px-10 lg:pt-10">
+          <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-[68ch]">
+              <h1 className="ms-display hidden text-[44px] leading-none text-ms-ink lg:block">Security Center</h1>
+              <p className="text-[17px] text-ms-muted lg:mt-3">Monitor and manage system security</p>
             </div>
-
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
-              <p className="text-xs font-medium text-gray-500 uppercase">Password & login policy</p>
-              <div>
-                <label
-                  htmlFor="passwordMinLength"
-                  className="block text-sm text-gray-700 dark:text-gray-300 mb-1"
-                >
-                  Minimum password length
-                </label>
-                <input
-                  id="passwordMinLength"
-                  name="passwordMinLength"
-                  type="number"
-                  min={6}
-                  max={128}
-                  value={draft.passwordMinLength}
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, passwordMinLength: parseInt(e.target.value, 10) || 8 }))
-                  }
-                  className="w-full px-3 py-2 text-sm border rounded-lg dark:bg-gray-900 dark:border-gray-700"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="maxLoginAttempts"
-                  className="block text-sm text-gray-700 dark:text-gray-300 mb-1"
-                >
-                  Max failed logins (15 min lockout)
-                </label>
-                <input
-                  id="maxLoginAttempts"
-                  name="maxLoginAttempts"
-                  type="number"
-                  min={3}
-                  max={20}
-                  value={draft.maxLoginAttempts}
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, maxLoginAttempts: parseInt(e.target.value, 10) || 5 }))
-                  }
-                  className="w-full px-3 py-2 text-sm border rounded-lg dark:bg-gray-900 dark:border-gray-700"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                <input
-                  id="requireStrongPassword"
-                  name="requireStrongPassword"
-                  type="checkbox"
-                  checked={draft.requireStrongPassword}
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, requireStrongPassword: e.target.checked }))
-                  }
-                />
-                Require letter + number in passwords
-              </label>
-              {config?.passwordPolicyHint && (
-                <p className="text-xs text-gray-500">{config.passwordPolicyHint}</p>
-              )}
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void savePolicies()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white disabled:opacity-50"
-              >
-                <Save className="h-4 w-4" />
-                {saving ? 'Saving…' : 'Save policies'}
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-[16px] text-ms-ink">
+                Security Score:{' '}
+                <span className={`font-semibold tabular-nums ${getSecurityScoreColor(securityStats.securityScore)}`}>
+                  {securityStats.securityScore}%
+                </span>
+              </p>
+              <button type="button" onClick={() => void load()} className={`${ms.btnSecondary} min-h-[44px]`}>
+                Refresh
               </button>
             </div>
-          </div>
+          </header>
 
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-              Recent Security Events
-            </h3>
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              {securityEvents.length === 0 ? (
-                <p className="text-sm text-gray-500 text-center py-8">No security events in the last 30 days</p>
-              ) : (
-                securityEvents.map((event) => (
-                  <div
-                    key={event.id}
-                    className="flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
-                  >
-                    <div className={`p-2 rounded-lg ${getSeverityColor(event.severity)}`}>
-                      {getEventIcon(event.type)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-                        {event.description}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {new Date(event.timestamp).toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              )}
+          {message && (
+            <p role="status" className="mt-6 rounded-lg border border-ms-line bg-ms-sunk px-4 py-3 text-[16px] text-ms-ink">
+              {message}
+            </p>
+          )}
+
+          <section className={`${ms.sheet} mt-8`} aria-label="Security overview">
+            <div className="grid grid-cols-2 lg:grid-cols-4">
+              <Figure label="Total Logins" value={securityStats.totalLogins} className="border-b border-r border-ms-line lg:border-b-0" />
+              <Figure label="Failed Logins (30d)" value={securityStats.failedLogins} className="border-b border-ms-line lg:border-b-0 lg:border-r" />
+              <Figure label="Suspicious IPs (24h)" value={securityStats.suspiciousActivities} className="border-r border-ms-line" />
+              <Figure label="Posture checks" value={`${postureSummary.passed}/${postureSummary.total}`} />
             </div>
-          </div>
-        </div>
+          </section>
 
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Security Actions</h3>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <ActionCard
-              title="Export signed login log"
-              description="Download a 90-day CSV with hash and HMAC verification."
-              loading={actionLoading === 'export'}
-              onClick={async () => {
-                setActionLoading('export');
-                try {
-                  await downloadLoginLog(90);
-                  setMessage('Signed login log downloaded.');
-                } catch {
-                  setMessage('Export failed.');
-                } finally {
-                  setActionLoading('');
-                }
-              }}
-              icon={Download}
-            />
-            <ActionCard
-              title={config?.maintenanceMode ? 'Disable maintenance' : 'Enable maintenance'}
-              description="Block non-admin API traffic, logins, and new signups."
-              loading={actionLoading === 'maintenanceMode'}
-              onClick={() => void toggleFlag('maintenanceMode')}
-              icon={Lock}
-              active={config?.maintenanceMode}
-            />
-            <ActionCard
-              title={registrationLocked ? 'Unlock registration' : 'Lock public registration'}
-              description={
-                config?.envRegistrationLocked
-                  ? 'Also locked via DISABLE_PUBLIC_REGISTRATION env on server.'
-                  : 'Only admins can create new users when locked.'
-              }
-              loading={actionLoading === 'disablePublicRegistration'}
-              onClick={() => void toggleFlag('disablePublicRegistration')}
-              icon={Users}
-              active={registrationLocked}
-              disabled={Boolean(config?.envRegistrationLocked)}
-            />
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <section className={ms.sheet} aria-labelledby="security-configuration">
+              <div className="border-b border-ms-line px-4 py-4 sm:px-6">
+                <h2 id="security-configuration" className={sectionTitleClass}>
+                  Security Configuration
+                </h2>
+              </div>
+
+              <div className="px-4 py-4 sm:px-6">
+                <h3 className="text-[16px] font-semibold text-ms-ink">Production posture</h3>
+                <ul className="mt-3 divide-y divide-ms-line">
+                  {posture.map((check) => (
+                    <li key={check.label} className="flex items-start justify-between gap-4 py-3">
+                      <span className="min-w-0">
+                        <span className="block text-[16px] text-ms-ink">{check.label}</span>
+                        <span className="mt-0.5 block text-[15px] text-ms-muted">{check.detail}</span>
+                      </span>
+                      <span className={`shrink-0 text-[15px] font-medium ${check.ok ? 'text-emerald-800' : 'text-amber-800'}`}>
+                        {check.ok ? 'Passed' : 'Needs attention'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="space-y-4 border-t border-ms-line px-4 py-4 sm:px-6">
+                <h3 className="text-[16px] font-semibold text-ms-ink">Password & login policy</h3>
+                <div>
+                  <label htmlFor="passwordMinLength" className={labelClass}>
+                    Minimum password length
+                  </label>
+                  <input
+                    id="passwordMinLength"
+                    name="passwordMinLength"
+                    type="number"
+                    min={6}
+                    max={128}
+                    value={draft.passwordMinLength}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, passwordMinLength: parseInt(e.target.value, 10) || 8 }))
+                    }
+                    className={ms.input}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="maxLoginAttempts" className={labelClass}>
+                    Max failed logins (15 min lockout)
+                  </label>
+                  <input
+                    id="maxLoginAttempts"
+                    name="maxLoginAttempts"
+                    type="number"
+                    min={3}
+                    max={20}
+                    value={draft.maxLoginAttempts}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, maxLoginAttempts: parseInt(e.target.value, 10) || 5 }))
+                    }
+                    className={ms.input}
+                  />
+                </div>
+                <label className="flex items-start gap-2 text-[16px] text-ms-ink">
+                  <input
+                    id="requireStrongPassword"
+                    name="requireStrongPassword"
+                    type="checkbox"
+                    checked={draft.requireStrongPassword}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, requireStrongPassword: e.target.checked }))
+                    }
+                    className="mt-1 h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
+                  />
+                  Require letter + number in passwords
+                </label>
+                {config?.passwordPolicyHint && <p className={helpClass}>{config.passwordPolicyHint}</p>}
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void savePolicies()}
+                  className={`${ms.btnPrimary} min-h-[44px]`}
+                >
+                  {saving ? 'Saving…' : 'Save policies'}
+                </button>
+              </div>
+            </section>
+
+            <section className={ms.sheet} aria-labelledby="recent-security-events">
+              <div className="border-b border-ms-line px-4 py-4 sm:px-6">
+                <h2 id="recent-security-events" className={sectionTitleClass}>
+                  Recent Security Events
+                </h2>
+              </div>
+              {securityEvents.length === 0 ? (
+                <p className="px-4 py-8 text-center text-[16px] text-ms-muted sm:px-6">
+                  No security events in the last 30 days
+                </p>
+              ) : (
+                <ul className="divide-y divide-ms-line">
+                  {securityEvents.map((event) => (
+                    <li key={event.id} className="px-4 py-4 sm:px-6">
+                      <p className="text-[16px] font-medium text-ms-ink">{event.description}</p>
+                      <p className="mt-1 text-[15px] text-ms-muted">
+                        {new Date(event.timestamp).toLocaleString()}
+                        {event.ipAddress ? ` · ${event.ipAddress}` : ''}
+                        {` · ${severityLabel(event.severity)}`}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
+
+          <section className={`${ms.sheet} mt-6`} aria-labelledby="security-actions">
+            <div className="border-b border-ms-line px-4 py-4 sm:px-6">
+              <h2 id="security-actions" className={sectionTitleClass}>
+                Security Actions
+              </h2>
+            </div>
+            <div className="divide-y divide-ms-line">
+              <ActionRow
+                title="Export signed login log"
+                description="Download a 90-day CSV with hash and HMAC verification."
+                loading={actionLoading === 'export'}
+                onClick={async () => {
+                  setActionLoading('export');
+                  try {
+                    await downloadLoginLog(90);
+                    setMessage('Signed login log downloaded.');
+                  } catch {
+                    setMessage('Export failed.');
+                  } finally {
+                    setActionLoading('');
+                  }
+                }}
+              />
+              <ActionRow
+                title={config?.maintenanceMode ? 'Disable maintenance' : 'Enable maintenance'}
+                description="Block non-admin API traffic, logins, and new signups."
+                loading={actionLoading === 'maintenanceMode'}
+                onClick={() => void toggleFlag('maintenanceMode')}
+                active={config?.maintenanceMode}
+              />
+              <ActionRow
+                title={registrationLocked ? 'Unlock registration' : 'Lock public registration'}
+                description={
+                  config?.envRegistrationLocked
+                    ? 'Also locked via DISABLE_PUBLIC_REGISTRATION env on server.'
+                    : 'Only admins can create new users when locked.'
+                }
+                loading={actionLoading === 'disablePublicRegistration'}
+                onClick={() => void toggleFlag('disablePublicRegistration')}
+                active={registrationLocked}
+                disabled={Boolean(config?.envRegistrationLocked)}
+              />
+            </div>
+          </section>
         </div>
       </div>
     </MobileAppShell>
   );
 }
 
-function StatCard({
-  label,
-  value,
-  color,
-  icon: Icon,
-}: {
-  label: string;
-  value: number | string;
-  color: 'green' | 'red' | 'orange' | 'blue';
-  icon: React.ComponentType<{ className?: string }>;
-}) {
-  const border = {
-    green: 'border-green-500',
-    red: 'border-red-500',
-    orange: 'border-orange-500',
-    blue: 'border-blue-500',
-  }[color];
+function severityLabel(severity: SecurityEvent['severity']) {
+  if (severity === 'low') return 'Low';
+  if (severity === 'medium') return 'Medium';
+  if (severity === 'high') return 'High';
+  return 'Critical';
+}
+
+function Figure({ label, value, className = '' }: { label: string; value: number | string; className?: string }) {
   return (
-    <div className={`bg-white dark:bg-gray-800 rounded-lg shadow p-4 border-l-4 ${border}`}>
-      <div className="flex items-center gap-3">
-        <Icon className="w-5 h-5 text-gray-500" />
-        <div>
-          <p className="text-xs text-gray-500">{label}</p>
-          <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{value}</p>
-        </div>
-      </div>
+    <div className={`px-4 py-4 sm:px-6 ${className}`}>
+      <p className="text-[15px] text-ms-muted">{label}</p>
+      <p className="mt-1 text-[28px] font-semibold tabular-nums leading-none text-ms-ink">{value}</p>
     </div>
   );
 }
 
-function ActionCard({
+function ActionRow({
   title,
   description,
   onClick,
   loading,
-  icon: Icon,
   active,
   disabled,
 }: {
@@ -456,32 +386,24 @@ function ActionCard({
   description: string;
   onClick: () => void;
   loading?: boolean;
-  icon: React.ComponentType<{ className?: string }>;
   active?: boolean;
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      disabled={loading || disabled}
-      onClick={onClick}
-      className={`text-left rounded-lg border p-4 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-        active
-          ? 'border-amber-500 bg-amber-50 dark:border-amber-500/60 dark:bg-amber-950/30'
-          : 'border-gray-200 bg-gray-50 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900/40 dark:hover:bg-gray-700/50'
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        <Icon
-          className={`h-5 w-5 shrink-0 mt-0.5 ${
-            active ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'
-          }`}
-        />
-        <div>
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</p>
-          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{description}</p>
-        </div>
+    <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="min-w-0">
+        <p className="text-[16px] font-semibold text-ms-ink">{title}</p>
+        <p className="mt-1 text-[15px] text-ms-muted">{description}</p>
+        {active && <p className="mt-1 text-[15px] font-medium text-amber-800">Currently on</p>}
       </div>
-    </button>
+      <button
+        type="button"
+        disabled={loading || disabled}
+        onClick={onClick}
+        className={`${ms.btnSecondary} min-h-[44px] shrink-0`}
+      >
+        {loading ? 'Working…' : title}
+      </button>
+    </div>
   );
 }

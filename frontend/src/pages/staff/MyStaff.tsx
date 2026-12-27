@@ -18,7 +18,7 @@ export function MyStaff() {
   }, []);
   useEffect(load, [load]);
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+    <div className="ms-theme ms-app mx-auto w-full max-w-4xl space-y-4 px-4 py-6 text-ms-ink">
       <div>
         <h1 className={ru.title}>My work</h1>
         <p className={ru.subtitle}>Your leave, payslips and yearly review.</p>
@@ -254,7 +254,7 @@ function MyReview({ appraisal, onChange }: { appraisal: Appraisal | null; onChan
               <td className="py-1">{c.name}</td>
               <td>{c.weight}%</td>
               <td>
-                <select aria-label={`Your rating for ${c.name}`} disabled={!editable} className="rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c.self ?? ''} onChange={(e) => setA({ ...a, criteria: a.criteria.map((x, j) => (j === i ? { ...x, self: e.target.value ? Number(e.target.value) : null } : x)) })}>
+                <select aria-label={`Your rating for ${c.name}`} disabled={!editable} className={ru.field} value={c.self ?? ''} onChange={(e) => setA({ ...a, criteria: a.criteria.map((x, j) => (j === i ? { ...x, self: e.target.value ? Number(e.target.value) : null } : x)) })}>
                   <option value="">–</option>
                   {[1, 2, 3, 4, 5].map((n) => (
                     <option key={n} value={n}>

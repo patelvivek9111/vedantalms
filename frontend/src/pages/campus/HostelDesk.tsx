@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
-import { StudentPicker } from '../welfare/Welfare';
+import { StudentPicker } from '../welfare/StudentPicker';
 import { DAYS, Hostel, MEALS, MEAL_TEXT, OutPass, RoomBeds, campusApi, day, who } from '../registrar/campusApi';
 
 type Tab = 'rooms' | 'passes';
@@ -115,10 +115,10 @@ function Hostels() {
         {form.rooms.map((r, i) => {
           const set = (p: Partial<Form['rooms'][number]>) => setForm({ ...form, rooms: form.rooms.map((x, j) => (j === i ? { ...x, ...p } : x)) });
           return (
-            <div key={r._id || `n${i}`} className="flex flex-wrap gap-2">
-              <input aria-label={`Room ${i + 1} number`} className={`${ru.input} w-28`} placeholder="Room" value={r.number} onChange={(e) => set({ number: e.target.value })} />
-              <input aria-label={`Room ${i + 1} floor`} className={`${ru.input} w-28`} placeholder="Floor" value={r.floor} onChange={(e) => set({ floor: e.target.value })} />
-              <input aria-label={`Room ${i + 1} beds`} className={`${ru.input} w-20`} inputMode="numeric" value={r.beds} onChange={(e) => set({ beds: e.target.value })} />
+            <div key={r._id || `n${i}`} className="flex flex-wrap items-center gap-2">
+              <input aria-label={`Room ${i + 1} number`} className={`${ru.field} w-28`} placeholder="Room" value={r.number} onChange={(e) => set({ number: e.target.value })} />
+              <input aria-label={`Room ${i + 1} floor`} className={`${ru.field} w-28`} placeholder="Floor" value={r.floor} onChange={(e) => set({ floor: e.target.value })} />
+              <input aria-label={`Room ${i + 1} beds`} className={`${ru.field} w-20`} inputMode="numeric" value={r.beds} onChange={(e) => set({ beds: e.target.value })} />
               <button type="button" className={ru.btnGhost} onClick={() => setForm({ ...form, rooms: form.rooms.filter((_, j) => j !== i) })}>
                 Remove
               </button>
@@ -147,7 +147,7 @@ function Hostels() {
                   <td className="pr-2 font-medium">{d}</td>
                   {MEALS.map((m) => (
                     <td key={m} className="p-0.5">
-                      <input aria-label={`${d} ${MEAL_TEXT[m]}`} className="w-full rounded border border-gray-300 px-1 py-0.5" value={form.menu[key(di, m)] || ''} onChange={(e) => setForm({ ...form, menu: { ...form.menu, [key(di, m)]: e.target.value } })} />
+                      <input aria-label={`${d} ${MEAL_TEXT[m]}`} className={`${ru.field} w-full`} value={form.menu[key(di, m)] || ''} onChange={(e) => setForm({ ...form, menu: { ...form.menu, [key(di, m)]: e.target.value } })} />
                     </td>
                   ))}
                 </tr>

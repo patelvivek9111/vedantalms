@@ -461,14 +461,14 @@ export function NoticeList({ load = circularsApi.inbox, markRead = circularsApi.
       {rows && !rows.length && <li className={ru.empty}>No notices yet.</li>}
       {rows?.map((n) => (
         <li key={n._id}>
-          <button className={`${ru.listItem} flex w-full justify-between gap-2 text-left`} onClick={() => toggle(n)} aria-expanded={open === n._id}>
-            <span>
+          <button className={`${ru.listItem} flex w-full flex-col gap-1 text-left sm:flex-row sm:items-start sm:justify-between sm:gap-3`} onClick={() => toggle(n)} aria-expanded={open === n._id}>
+            <span className="min-w-0">
               <span className={n.readAt ? '' : 'font-semibold'}>{n.title}</span>
-              {n.category !== 'general' && <span className={`${n.category === 'urgent' ? ru.pillWarn : ru.pill} ml-2`}>{CATEGORY_LABEL[n.category]}</span>}
+              {n.category !== 'general' && <span className="ml-2 text-[15px] font-medium opacity-80">{CATEGORY_LABEL[n.category]}</span>}
             </span>
-            <span className={`${ru.muted} text-xs`}>{fmt(n.sentAt)}</span>
+            <span className="shrink-0 text-[15px] opacity-80">{fmt(n.sentAt)}</span>
           </button>
-          {open === n._id && <div className="whitespace-pre-wrap px-4 pb-3 text-sm text-gray-700 dark:text-gray-300">{n.body}</div>}
+          {open === n._id && <div className="whitespace-pre-wrap px-4 pb-4 text-[16px] leading-relaxed">{n.body}</div>}
         </li>
       ))}
     </ul>

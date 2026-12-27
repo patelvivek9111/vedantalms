@@ -553,6 +553,34 @@ export const BurgerMenu: React.FC<BurgerMenuProps> = ({
                 <ClipboardList className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                 <span>Recent Login Activity</span>
               </button>
+              {user?.role === 'student' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBurgerMenu(false);
+                      setBurgerMenuSection(null);
+                      navigate('/reports/transcript');
+                    }}
+                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors flex items-center gap-3 touch-manipulation"
+                  >
+                    <ClipboardList className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <span>Report</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBurgerMenu(false);
+                      setBurgerMenuSection(null);
+                      navigate('/my-library');
+                    }}
+                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors flex items-center gap-3 touch-manipulation"
+                  >
+                    <BookOpen className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <span>Library</span>
+                  </button>
+                </>
+              )}
             </div>
             
             {/* Separator */}

@@ -99,7 +99,7 @@ exports.handleCallback = async (req, res) => {
         scope: tokenData.scope || '',
         expiresAt,
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 
     return res.redirect(`${cfg.frontendRedirect}?zoho=connected`);

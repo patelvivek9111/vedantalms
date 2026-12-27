@@ -12,6 +12,7 @@ const ClassGroup = require('../../models/sis/classGroup.model');
 const ClassSubject = require('../../models/sis/classSubject.model');
 const ConsentRecord = require('../../models/sis/consentRecord.model');
 const DailyAttendance = require('../../models/sis/dailyAttendance.model');
+const Incident = require('../../models/sis/incident.model');
 const LeaveRequest = require('../../models/sis/leaveRequest.model');
 const ParentMessage = require('../../models/sis/parentMessage.model');
 const { permissionRole } = require('../../utils/roles');
@@ -90,7 +91,8 @@ async function children(ctx) {
     const cls = await ClassGroup.findOne({ rootAccountId: tenantId, classLevel: s.classLevel, section: String(s.section || '').toUpperCase(), active: true }).sort({ academicYear: -1 }).lean();
     const reg = await DailyAttendance.findOne({ rootAccountId: tenantId, date: today, period: -1, 'entries.studentId': s._id }).select('entries').lean();
     const todayStatus = reg ? reg.entries.find((e) => String(e.studentId) === String(s._id))?.status || null : null;
-    out.push({ ...childView(s, cls, link), todayStatus });
+    const toAcknowledge = await Incident.countDocuments({ rootAccountId: tenantId, studentIds: s._id, shareWithParent: true, 'acknowledgements.studentId': { $ne: s._id } });
+    out.push({ ...childView(s, cls, link), todayStatus, toAcknowledge });
   }
   return { guardian: { firstName: guardian.firstName, lastName: guardian.lastName }, children: out };
 }
@@ -574,7 +576,7 @@ async function staffThreads(ctx, { unread } = {}) {
   const guardians = await Guardian.find({ rootAccountId: tenantId, _id: { $in: rows.map((r) => r.guardianId) } }).select('firstName lastName phone').lean();
   const s = new Map(students.map((x) => [String(x._id), x]));
   const g = new Map(guardians.map((x) => [String(x._id), x]));
-  return rows.map((t) => ({ ...threadView(t, 'staff'), student: s.get(String(t.studentId)) || null, guardian: g.get(String(t.guardianId)) || null }));
+  return withStaffNames(rows.map((t) => ({ ...threadView(t, 'staff'), student: s.get(String(t.studentId)) || null, guardian: g.get(String(t.guardianId)) || null })));
 }
 
 async function staffThreadOr404(ctx, threadId) {

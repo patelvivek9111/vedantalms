@@ -57,7 +57,7 @@ describe('CourseSidebar', () => {
     );
 
     const overviewButton = screen.getByText('Overview');
-    expect(overviewButton.closest('button')).toHaveClass('text-blue-700');
+    expect(overviewButton.closest('button')).toHaveClass('bg-ms-sunk');
   });
 
   it('should navigate when item is clicked', () => {
@@ -95,7 +95,7 @@ describe('CourseSidebar', () => {
       </BrowserRouter>
     );
 
-    expect(screen.getByText('Course Menu')).toBeInTheDocument();
+    expect(screen.getByText('Course menu')).toBeInTheDocument();
   });
 
   it('should close mobile menu when close button is clicked', () => {

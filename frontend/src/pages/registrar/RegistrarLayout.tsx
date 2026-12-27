@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { MobileAppShell } from '../../components/common/MobileAppShell';
 import { useAuth } from '../../contexts/AuthContext';
 import { ru } from './registrarUi';
+import '../../styles/msTheme.css';
 import { useRegistrarMode } from './useRegistrarMode';
 import { buildOfficeMenu, isPathIn, OFFICE_HOME, type OfficeGroup, type OfficeItem } from './officeNav';
 
@@ -56,12 +57,12 @@ function OfficeMenuList({
               onClick={() => setOpen((o) => ({ ...o, [g.id]: !isOpen }))}
             >
               <span>{g.label}</span>
-              <span aria-hidden className={`text-xs text-gray-400 transition ${isOpen ? 'rotate-90' : ''}`}>
+              <span aria-hidden className={`text-[15px] text-ms-muted transition ${isOpen ? 'rotate-90' : ''}`}>
                 ›
               </span>
             </button>
             {isOpen && (
-              <ul className="mb-1 ml-2 mt-0.5 space-y-0.5 border-l border-gray-200 pl-2 dark:border-gray-700">
+              <ul className="mb-1 ml-2 mt-0.5 space-y-0.5 border-l border-ms-line pl-2">
                 {g.items.map((item) => (
                   <li key={item.id}>
                     <NavLink to={item.to} className={linkClass} onClick={onNavigate}>
@@ -115,29 +116,19 @@ export function RegistrarLayout() {
   return (
     <MobileAppShell title="Office" contentClassName="!bg-transparent">
       <div className={ru.shell}>
-        <header className="border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-          <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3.5 sm:px-6">
+        <header className="hidden border-b border-ms-line bg-ms-page lg:block">
+          <div className="mx-auto flex max-w-[1440px] items-center gap-4 px-4 py-4 sm:px-6 lg:px-10">
             <Link
               to="/registrar/dashboard"
-              className="group flex min-w-0 items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+              className="min-w-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ms-accent"
             >
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-sm font-bold tracking-tight text-white shadow-sm shadow-blue-600/25"
-                aria-hidden
-              >
-                Of
-              </span>
-              <span className="min-w-0">
-                <span className="block text-base font-semibold tracking-tight text-gray-900 group-hover:text-blue-700 dark:text-gray-50 dark:group-hover:text-blue-300">
-                  Office
-                </span>
-                <span className="block text-xs text-gray-500 dark:text-gray-400">School administration</span>
-              </span>
+              <span className="block text-[21px] font-semibold text-ms-ink">Office</span>
+              <span className="block text-[15px] text-ms-muted">School administration</span>
             </Link>
             {!isHome && (
               <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 sm:flex">
-                <span className="h-5 w-px bg-gray-200 dark:bg-gray-700" aria-hidden />
-                <span className="truncate text-sm font-medium text-gray-600 dark:text-gray-300">{pageLabel}</span>
+                <span className="h-5 w-px bg-ms-line" aria-hidden />
+                <span className="truncate text-[16px] font-medium text-ms-muted">{pageLabel}</span>
               </nav>
             )}
           </div>
@@ -153,7 +144,7 @@ export function RegistrarLayout() {
               onClick={() => setMobileOpen((v) => !v)}
             >
               <span>
-                <span className="text-gray-500 dark:text-gray-400">Menu · </span>
+                <span className="text-ms-muted">Menu · </span>
                 {pageLabel}
               </span>
               <span aria-hidden>{mobileOpen ? '▴' : '▾'}</span>
@@ -169,10 +160,10 @@ export function RegistrarLayout() {
             <aside className="hidden lg:block">
               <nav
                 aria-label="Office sections"
-                className="sticky top-4 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+                className="sticky top-4 overflow-hidden rounded-lg border border-ms-line bg-ms-page"
               >
-                <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-700">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">Navigate</p>
+                <div className="border-b border-ms-line px-4 py-3">
+                  <p className="text-[15px] font-medium text-ms-muted">Navigate</p>
                 </div>
                 <div className="p-2">
                   <OfficeMenuList groups={menu.groups} pathname={location.pathname} />

@@ -203,7 +203,7 @@ export function RegistrarAdmissionDetail() {
               <li key={d._id} className="flex items-center justify-between gap-2 text-sm">
                 <span>{DOCUMENT_LABELS[d.type] || d.type}</span>
                 <select
-                  className={`${ru.select} mt-0 w-36`}
+                  className={`${ru.field} w-36`}
                   aria-label={`${DOCUMENT_LABELS[d.type] || d.type} status`}
                   value={d.status}
                   disabled={busy || app.stage === 'enrolled'}

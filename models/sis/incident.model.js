@@ -13,8 +13,11 @@ const ACTIONS = ['none', 'warning', 'parent_called', 'parent_meeting', 'detentio
 
 /**
  * A discipline incident or a merit, about one or more students. Any teacher can report one;
- * the Office or the school admin decides the action and closes it. Parents see only what
- * the school chooses to share.
+ * parents see it at once and acknowledge it. That closes a merit or a minor or major concern;
+ * a serious one also needs the Office to choose an action. When a student's parents have no
+ * login, the reporter closes a minor or major concern and the Office closes a serious one.
+ * If a parent with a login never answers, the admin can close a serious one by giving a reason.
+ * Older records may still be unshared.
  */
 const incidentSchema = new mongoose.Schema(
   {
@@ -25,15 +28,42 @@ const incidentSchema = new mongoose.Schema(
     severity: { type: String, enum: SEVERITIES, default: 'minor' },
     place: { type: String, default: '', trim: true, maxlength: 120 },
     description: { type: String, required: true, trim: true, maxlength: 4000 },
+    /** Photos or papers sent with the report. Served only through the welfare and parent routes. */
+    attachments: {
+      type: [
+        {
+          _id: false,
+          fileAssetId: { type: mongoose.Schema.Types.ObjectId, ref: 'FileAsset', required: true },
+          name: { type: String, required: true, maxlength: 255 },
+          size: { type: Number, default: 0 },
+          mimeType: { type: String, default: '' },
+        },
+      ],
+      default: [],
+    },
     action: { type: String, enum: ACTIONS, default: 'none' },
     actionNote: { type: String, default: '', trim: true, maxlength: 2000 },
     suspensionDays: { type: Number, default: 0, min: 0, max: 30 },
     status: { type: String, enum: ['open', 'resolved'], default: 'open' },
     shareWithParent: { type: Boolean, default: false },
     parentNotifiedAt: { type: Date, default: null },
+    /** One per student: either parent may acknowledge. */
+    acknowledgements: {
+      type: [
+        {
+          _id: false,
+          studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'StudentRecord', required: true },
+          guardianId: { type: mongoose.Schema.Types.ObjectId, ref: 'Guardian', required: true },
+          at: { type: Date, required: true },
+        },
+      ],
+      default: [],
+    },
     reportedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     resolvedAt: { type: Date, default: null },
+    /** Why the admin closed a serious concern before the parent acknowledged it. Staff only. */
+    closeReason: { type: String, default: '', trim: true, maxlength: 1000 },
   },
   { timestamps: true }
 );

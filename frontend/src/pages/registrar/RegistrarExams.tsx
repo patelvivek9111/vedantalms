@@ -500,7 +500,7 @@ function PromotionPanel({ classId }: { classId: string }) {
                 ) : (
                   <>
                     <td>
-                      <select aria-label={`Decision for ${name}`} className="rounded border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-900" value={c?.result} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, result: e.target.value } })}>
+                      <select aria-label={`Decision for ${name}`} className={ru.field} value={c?.result} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, result: e.target.value } })}>
                         {MOVES.map((m) => (
                           <option key={m} value={m}>
                             {RESULT_LABEL[m]}
@@ -512,7 +512,7 @@ function PromotionPanel({ classId }: { classId: string }) {
                       {c?.result === 'graduated' ? (
                         '–'
                       ) : (
-                        <input aria-label={`Next class for ${name}`} className="w-20 rounded border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-900" value={c?.toClass || ''} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, toClass: e.target.value } })} />
+                        <input aria-label={`Next class for ${name}`} className={`w-20 ${ru.field}`} value={c?.toClass || ''} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, toClass: e.target.value } })} />
                       )}
                     </td>
                   </>

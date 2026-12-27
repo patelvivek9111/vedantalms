@@ -482,7 +482,7 @@ exports.updateCourse = async (req, res) => {
       course = await Course.findByIdAndUpdate(
         req.params.id,
         updateFields,
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       ).populate('instructor', 'firstName lastName email')
        .populate('students', 'firstName lastName email');
     } catch (err) {
@@ -1158,7 +1158,7 @@ exports.updateOverviewConfig = async (req, res) => {
     const updatedCourse = await Course.findByIdAndUpdate(
       req.params.id,
       { $set: updateData },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).populate('instructor', 'firstName lastName email')
      .populate('students', 'firstName lastName email');
 
@@ -1292,7 +1292,7 @@ exports.updateSidebarConfig = async (req, res) => {
     const updatedCourse = await Course.findByIdAndUpdate(
       req.params.id,
       { $set: updateData },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).populate('instructor', 'firstName lastName email')
      .populate('students', 'firstName lastName email');
 

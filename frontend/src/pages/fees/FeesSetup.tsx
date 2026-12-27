@@ -57,16 +57,16 @@ function Heads({ heads, canWrite, onChanged }: { heads: FeeHead[]; canWrite: boo
         {!heads.length && <li className={ru.muted}>No fee heads yet.</li>}
       </ul>
       {canWrite && (
-        <form className="mt-3 grid gap-2 sm:grid-cols-5" onSubmit={add}>
-          <input aria-label="Head name" className={`${ru.input} sm:col-span-2`} placeholder="Name, e.g. Tuition" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <select aria-label="GST rate" className={ru.select} value={form.gstRate} onChange={(e) => setForm({ ...form, gstRate: e.target.value })}>
+        <form className="mt-3 grid items-center gap-2 sm:grid-cols-5" onSubmit={add}>
+          <input aria-label="Head name" className={`${ru.field} w-full sm:col-span-2`} placeholder="Name, e.g. Tuition" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <select aria-label="GST rate" className={`${ru.field} w-full`} value={form.gstRate} onChange={(e) => setForm({ ...form, gstRate: e.target.value })}>
             {[0, 5, 12, 18, 28].map((r) => (
               <option key={r} value={r}>
                 {r ? `GST ${r}%` : 'No GST'}
               </option>
             ))}
           </select>
-          <input aria-label="Tally ledger" className={ru.input} placeholder="Tally ledger (optional)" value={form.ledgerName} onChange={(e) => setForm({ ...form, ledgerName: e.target.value })} />
+          <input aria-label="Tally ledger" className={`${ru.field} w-full`} placeholder="Tally ledger (optional)" value={form.ledgerName} onChange={(e) => setForm({ ...form, ledgerName: e.target.value })} />
           <button className={ru.btnSecondary} type="submit" disabled={!form.name.trim()}>
             Add head
           </button>
@@ -111,7 +111,7 @@ function Structures({ heads, canWrite }: { heads: FeeHead[]; canWrite: boolean }
       <div className={ru.cardHead}>
         <div className={ru.cardTitle}>Fee structures</div>
         <div className="flex items-center gap-2">
-          <input aria-label="Academic year" className={`${ru.input} mt-0 w-28`} value={year} onChange={(e) => setYear(e.target.value)} />
+          <input aria-label="Academic year" className={`${ru.field} w-28`} value={year} onChange={(e) => setYear(e.target.value)} />
           {canWrite && !editing && (
             <button className={ru.btnSecondary} disabled={!heads.length} onClick={() => setEditing({ name: '', academicYear: year, classLevels: [], appliesTo: 'all', instalments: [blankInstalment(heads)], lateFee: { mode: 'none', amount: 0, graceDays: 0, cap: 0 } })}>
               New structure
@@ -221,17 +221,17 @@ function StructureEditor({ heads, initial, onCancel, onSaved }: { heads: FeeHead
             {s.instalments.map((i, n) => (
               <tr key={n}>
                 <td className="p-1">
-                  <input aria-label={`Instalment ${n + 1} name`} className={ru.input} placeholder={`Term ${n + 1}`} value={i.label} onChange={(e) => setInst(n, { label: e.target.value })} />
+                  <input aria-label={`Instalment ${n + 1} name`} className={`${ru.field} w-full`} placeholder={`Term ${n + 1}`} value={i.label} onChange={(e) => setInst(n, { label: e.target.value })} />
                 </td>
                 <td className="p-1">
-                  <input aria-label={`Instalment ${n + 1} due`} type="date" className={ru.input} value={i.dueDate} onChange={(e) => setInst(n, { dueDate: e.target.value })} />
+                  <input aria-label={`Instalment ${n + 1} due`} type="date" className={`${ru.field} w-full`} value={i.dueDate} onChange={(e) => setInst(n, { dueDate: e.target.value })} />
                 </td>
                 {i.lines.map((l, k) => (
                   <td key={l.feeHeadId} className="p-1">
                     <input
                       aria-label={`Instalment ${n + 1} ${heads[k]?.name}`}
                       inputMode="decimal"
-                      className={`${ru.input} w-28`}
+                      className={`${ru.field} w-28`}
                       value={l.amount}
                       onChange={(e) => setInst(n, { lines: i.lines.map((x, j) => (j === k ? { ...x, amount: e.target.value } : x)) })}
                     />
@@ -332,7 +332,7 @@ function Siblings({ canWrite }: { canWrite: boolean }) {
             <div className="mt-3 flex items-end gap-2">
               <label className={ru.label}>
                 Discount %
-                <input aria-label="Sibling percent" className={`${ru.input} w-24`} value={percent} onChange={(e) => setPercent(e.target.value)} />
+                <input aria-label="Sibling percent" className={`${ru.field} mt-1.5 w-24`} value={percent} onChange={(e) => setPercent(e.target.value)} />
               </label>
               <button
                 className={ru.btnSecondary}

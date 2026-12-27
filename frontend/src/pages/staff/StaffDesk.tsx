@@ -288,7 +288,7 @@ function StaffRecordEditor({ id, canEdit, canMoney, onClose }: { id: string | nu
                   <span>{t}</span>
                   <select
                     aria-label={`${t} status`}
-                    className="rounded-lg border border-slate-200 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900"
+                    className={ru.field}
                     disabled={!canEdit}
                     value={d?.status || 'pending'}
                     onChange={(e) =>
@@ -356,15 +356,15 @@ function StaffRegister() {
               {fullName(x.staff)} <span className={ru.muted}>{x.staff.designation}</span>
               {x.onLeave && <span className={`${ru.pillWarn} ml-2`}>{x.note}</span>}
             </span>
-            <select aria-label={`${fullName(x.staff)} status`} className="rounded-lg border border-slate-200 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900" value={x.status} onChange={(e) => setRow(i, { status: e.target.value })}>
+            <select aria-label={`${fullName(x.staff)} status`} className={ru.field} value={x.status} onChange={(e) => setRow(i, { status: e.target.value })}>
               {Object.entries(REGISTER_STATUS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
             </select>
-            <input aria-label="In" className="w-24 rounded-lg border border-slate-200 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900" type="time" value={x.inTime} onChange={(e) => setRow(i, { inTime: e.target.value })} />
-            <input aria-label="Out" className="w-24 rounded-lg border border-slate-200 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900" type="time" value={x.outTime} onChange={(e) => setRow(i, { outTime: e.target.value })} />
+            <input aria-label="In" className={`w-24 ${ru.field}`} type="time" value={x.inTime} onChange={(e) => setRow(i, { inTime: e.target.value })} />
+            <input aria-label="Out" className={`w-24 ${ru.field}`} type="time" value={x.outTime} onChange={(e) => setRow(i, { outTime: e.target.value })} />
           </div>
         ))}
       </div>
@@ -479,7 +479,7 @@ function Appraisals() {
                   <td>{c.weight}%</td>
                   <td>{c.self ?? '–'}</td>
                   <td>
-                    <select aria-label={`Rating for ${c.name}`} className="rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c.reviewer ?? ''} onChange={(e) => setOpen({ ...open, criteria: open.criteria.map((x, j) => (j === i ? { ...x, reviewer: e.target.value ? Number(e.target.value) : null } : x)) })}>
+                    <select aria-label={`Rating for ${c.name}`} className={ru.field} value={c.reviewer ?? ''} onChange={(e) => setOpen({ ...open, criteria: open.criteria.map((x, j) => (j === i ? { ...x, reviewer: e.target.value ? Number(e.target.value) : null } : x)) })}>
                       <option value="">–</option>
                       {[1, 2, 3, 4, 5].map((n) => (
                         <option key={n} value={n}>
@@ -489,7 +489,7 @@ function Appraisals() {
                     </select>
                   </td>
                   <td>
-                    <input className="w-full rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c.comment} onChange={(e) => setOpen({ ...open, criteria: open.criteria.map((x, j) => (j === i ? { ...x, comment: e.target.value } : x)) })} />
+                    <input className={`w-full ${ru.field}`} value={c.comment} onChange={(e) => setOpen({ ...open, criteria: open.criteria.map((x, j) => (j === i ? { ...x, comment: e.target.value } : x)) })} />
                   </td>
                 </tr>
               ))}
@@ -577,9 +577,9 @@ function HrSettingsPanel() {
         <h2 className={ru.sectionTitle}>Leave each year</h2>
         {s.leaveTypes.map((t, i) => (
           <div key={i} className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-            <input aria-label="Code" className="w-20 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={t.code} onChange={(e) => setS({ ...s, leaveTypes: s.leaveTypes.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)) })} />
-            <input aria-label="Name" className="w-48 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={t.name} onChange={(e) => setS({ ...s, leaveTypes: s.leaveTypes.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
-            <input aria-label="Days" className="w-20 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" type="number" value={t.daysPerYear} onChange={(e) => setS({ ...s, leaveTypes: s.leaveTypes.map((x, j) => (j === i ? { ...x, daysPerYear: Number(e.target.value) } : x)) })} />
+            <input aria-label="Code" className={`w-20 ${ru.field}`} value={t.code} onChange={(e) => setS({ ...s, leaveTypes: s.leaveTypes.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)) })} />
+            <input aria-label="Name" className={`w-48 ${ru.field}`} value={t.name} onChange={(e) => setS({ ...s, leaveTypes: s.leaveTypes.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+            <input aria-label="Days" className={`w-20 ${ru.field}`} type="number" value={t.daysPerYear} onChange={(e) => setS({ ...s, leaveTypes: s.leaveTypes.map((x, j) => (j === i ? { ...x, daysPerYear: Number(e.target.value) } : x)) })} />
             <label>
               <input type="checkbox" checked={t.paid} onChange={(e) => setS({ ...s, leaveTypes: s.leaveTypes.map((x, j) => (j === i ? { ...x, paid: e.target.checked } : x)) })} /> Paid
             </label>
@@ -600,9 +600,9 @@ function HrSettingsPanel() {
         </div>
         <h2 className={`${ru.sectionTitle} mt-4`}>Holidays</h2>
         {s.holidays.map((h, i) => (
-          <div key={i} className="mb-2 flex gap-2 text-sm">
-            <input aria-label="Holiday date" type="date" className="rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={iso(h.date)} onChange={(e) => setS({ ...s, holidays: s.holidays.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} />
-            <input aria-label="Holiday name" className="w-56 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={h.name} onChange={(e) => setS({ ...s, holidays: s.holidays.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+          <div key={i} className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+            <input aria-label="Holiday date" type="date" className={ru.field} value={iso(h.date)} onChange={(e) => setS({ ...s, holidays: s.holidays.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} />
+            <input aria-label="Holiday name" className={`w-56 ${ru.field}`} value={h.name} onChange={(e) => setS({ ...s, holidays: s.holidays.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
             <button className={ru.btnGhost} onClick={() => setS({ ...s, holidays: s.holidays.filter((_, j) => j !== i) })}>
               Remove
             </button>
@@ -615,9 +615,9 @@ function HrSettingsPanel() {
       <div className={ru.card}>
         <h2 className={ru.sectionTitle}>Appraisal points (weights add up to 100; now {total})</h2>
         {s.appraisalCriteria.map((c, i) => (
-          <div key={i} className="mb-2 flex gap-2 text-sm">
-            <input aria-label="Point" className="w-72 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c.name} onChange={(e) => setS({ ...s, appraisalCriteria: s.appraisalCriteria.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
-            <input aria-label="Weight" type="number" className="w-20 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-900" value={c.weight} onChange={(e) => setS({ ...s, appraisalCriteria: s.appraisalCriteria.map((x, j) => (j === i ? { ...x, weight: Number(e.target.value) } : x)) })} />
+          <div key={i} className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+            <input aria-label="Point" className={`w-72 ${ru.field}`} value={c.name} onChange={(e) => setS({ ...s, appraisalCriteria: s.appraisalCriteria.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+            <input aria-label="Weight" type="number" className={`w-20 ${ru.field}`} value={c.weight} onChange={(e) => setS({ ...s, appraisalCriteria: s.appraisalCriteria.map((x, j) => (j === i ? { ...x, weight: Number(e.target.value) } : x)) })} />
           </div>
         ))}
       </div>

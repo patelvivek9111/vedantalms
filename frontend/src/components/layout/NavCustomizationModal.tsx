@@ -16,6 +16,7 @@ import {
   Database,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 const CONTROL =
   'h-10 rounded-lg border border-gray-200 transition-colors dark:border-gray-700';
@@ -176,6 +177,7 @@ export const NavCustomizationModal: React.FC<NavCustomizationModalProps> = ({
   currentItems,
 }) => {
   const { user } = useAuth();
+  const isPhone = usePhoneDevice();
   const [selectedItems, setSelectedItems] = useState<NavItem[]>(currentItems);
   const [draggedItem, setDraggedItem] = useState<NavItem | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -195,7 +197,7 @@ export const NavCustomizationModal: React.FC<NavCustomizationModalProps> = ({
       return user?.role === 'platform_admin';
     }
     if (option.id === 'report') {
-      return user?.role === 'student';
+      return false;
     }
     if (option.id.startsWith('admin-')) {
       return user?.role === 'admin';
@@ -204,7 +206,7 @@ export const NavCustomizationModal: React.FC<NavCustomizationModalProps> = ({
       return user?.role === 'teacher' || user?.role === 'admin';
     }
     if (option.id === 'registrar') {
-      return ['admin', 'registrar', 'department_admin'].includes(user?.role || '');
+      return !isPhone && ['admin', 'registrar', 'department_admin'].includes(user?.role || '');
     }
     if (user?.role === 'registrar' || user?.role === 'department_admin') {
       return ['registrar', 'inbox', 'account', 'dashboard'].includes(option.id);

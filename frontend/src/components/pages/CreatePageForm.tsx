@@ -172,7 +172,7 @@ const CreatePageForm: React.FC<CreatePageFormProps> = ({ modules, courseId, onSu
   };
 
   return (
-    <div className={`${FORM_SHELL} p-4 sm:p-6`}>
+    <div className={`ms-theme ms-app ${FORM_SHELL} p-4 sm:p-6`}>
       <FormPageHeader
         title="Create new page"
         subtitle="Add content and choose where students will find it."
@@ -203,7 +203,7 @@ const CreatePageForm: React.FC<CreatePageFormProps> = ({ modules, courseId, onSu
               maxLength={200}
             />
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label className="mb-2 block text-[15px] font-medium text-ms-ink">
                 Content
               </label>
               <RichTextEditor content={content} onChange={setContent} height={400} />

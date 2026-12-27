@@ -6,6 +6,7 @@ import {
   fetchMyPeerReviews,
   type PeerReviewAllocation,
 } from '../../services/peerReviewApi';
+import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 type Props = {
   assignmentId: string;
@@ -13,6 +14,7 @@ type Props = {
 };
 
 const AssignedPeerReviewsPanel: React.FC<Props> = ({ assignmentId, enabled = true }) => {
+  const isPhone = usePhoneDevice();
   const [loading, setLoading] = useState(false);
   const [allocations, setAllocations] = useState<PeerReviewAllocation[]>([]);
   const [mustSubmitFirst, setMustSubmitFirst] = useState(false);
@@ -74,7 +76,12 @@ const AssignedPeerReviewsPanel: React.FC<Props> = ({ assignmentId, enabled = tru
               No peer reviews assigned to you yet. Your instructor will assign them.
             </p>
           )}
-          {!loading && allocations.length > 0 && (
+          {isPhone && allocations.length > 0 && (
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              Peer reviews need a larger screen. Open them on a laptop or desktop.
+            </p>
+          )}
+          {!isPhone && !loading && allocations.length > 0 && (
             <ul className="mt-3 space-y-2">
               {allocations.map((a) => (
                 <li key={a._id}>

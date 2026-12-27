@@ -84,7 +84,7 @@ async function markExpiredIfNeeded(submission, now = new Date()) {
           lastHeartbeatAt: now,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
   }
   return submission;
@@ -142,7 +142,7 @@ async function startTimedQuizAttempt(user, assignmentId, options = {}) {
           fileAssets: [],
         },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
     );
     observability.emitWorkflowEvent('quiz_attempt_started', {
       assignmentId: normalizeId(assignment),
@@ -185,7 +185,7 @@ async function heartbeatTimedQuizAttempt(user, assignmentId, options = {}) {
       attemptDeadlineAt: { $gt: now },
     },
     { $set: patch },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (submission) {
@@ -219,7 +219,7 @@ async function transitionTimedQuizToSubmitted(user, assignment, options = {}) {
       attemptDeadlineAt: { $gte: now },
     },
     { $set: patch },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!submission) {
@@ -275,7 +275,7 @@ async function sweepExpiredTimedQuizAttempts({ limit = 100, now = new Date() } =
               lastHeartbeatAt: now,
             },
           },
-          { new: true }
+          { returnDocument: 'after' }
         );
         if (updated) {
           submittedCount += 1;

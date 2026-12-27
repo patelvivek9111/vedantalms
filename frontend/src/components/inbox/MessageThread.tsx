@@ -1,262 +1,219 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { format } from 'date-fns';
-import { ChevronLeft, Reply, Forward, ArchiveRestore } from 'lucide-react';
-import { getImageUrl } from '../../services/api';
+import { Archive, ArchiveRestore, ChevronLeft, Forward, Reply, Star, Trash2 } from 'lucide-react';
 import RichTextEditor from '../common/RichTextEditor';
 import FileAttachmentPanel from '../files/FileAttachmentPanel';
 import MessageAttachments from './MessageAttachments';
+import PersonAvatar from './PersonAvatar';
 import { messageHtmlForRender } from '../../utils/messageSanitizer';
 import type { NormalizedFile } from '../../utils/fileTypes';
-import {
-  capitalizeFirst,
-  getInitials,
-  getAvatarColor,
-  parseThreadSubject,
-  getOtherParticipantNames,
-} from './inboxUtils';
+import { getOtherParticipantNames, parseThreadSubject } from './inboxUtils';
+import { ms } from '../../styles/ms';
 
 type MessageThreadProps = {
   conversation: any;
   messages: any[];
   messagesLoading: boolean;
-  messagesError: string | null;
+  messagesFailed: boolean;
   currentUserId: string;
+  starred: boolean;
+  busy: boolean;
+  moveLabel: 'Archive' | 'Unarchive' | 'Restore';
   showReplyBox: boolean;
   reply: string;
   replyAttachments: NormalizedFile[];
   sending: boolean;
   sendError: string | null;
-  isUserOnline: (userId: string) => boolean;
   onBack: () => void;
+  onRetry: () => void;
+  onToggleStar: () => void;
+  onMove: () => void;
+  onDelete: () => void;
   onShowReply: () => void;
   onHideReply: () => void;
   onForward: () => void;
-  canForward: boolean;
   onReplyChange: (value: string) => void;
   onReplyAttachmentsChange: (files: NormalizedFile[]) => void;
-  onSendReply: (e: React.FormEvent) => void;
-  restoreAction?: {
-    label: string;
-    loading?: boolean;
-    onRestore: () => void;
-  };
+  onSendReply: (event: React.FormEvent) => void;
 };
+
+const ICON_BUTTON =
+  'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md !p-0 text-ms-muted transition-colors hover:bg-ms-sunk hover:text-ms-ink disabled:opacity-60';
 
 const MessageThread: React.FC<MessageThreadProps> = ({
   conversation,
   messages,
   messagesLoading,
-  messagesError,
+  messagesFailed,
   currentUserId,
+  starred,
+  busy,
+  moveLabel,
   showReplyBox,
   reply,
   replyAttachments,
   sending,
   sendError,
-  isUserOnline,
   onBack,
+  onRetry,
+  onToggleStar,
+  onMove,
+  onDelete,
   onShowReply,
   onHideReply,
   onForward,
-  canForward,
   onReplyChange,
   onReplyAttachmentsChange,
   onSendReply,
-  restoreAction,
 }) => {
-  const { context: subjectContext, title: subjectTitle } = parseThreadSubject(
-    conversation.subject || ''
-  );
-  const participantNames = getOtherParticipantNames(conversation, currentUserId);
+  const { context, title } = parseThreadSubject(conversation.subject || '');
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const MoveIcon = moveLabel === 'Archive' ? Archive : ArchiveRestore;
+
+  // Messages run oldest to newest, so start at the newest.
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [conversation._id, messages.length, showReplyBox]);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col bg-white dark:bg-gray-800">
-      <header className="shrink-0 border-b border-gray-100 bg-white/95 backdrop-blur-sm safe-area-inset-top dark:border-gray-700/80 dark:bg-gray-800/95 lg:rounded-t-2xl">
-        <div className="flex items-center gap-1 px-2 py-2.5 sm:gap-2 sm:px-4 sm:py-3 lg:px-6 lg:py-4">
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-ms-page">
+      <header className="safe-area-inset-top shrink-0 border-b border-ms-line">
+        <div className="flex items-start gap-1 py-3 pl-2 pr-3 lg:py-4 lg:pl-7 lg:pr-4">
+          <button type="button" onClick={onBack} className={`${ICON_BUTTON} lg:hidden`} aria-label="Back to conversations">
+            <ChevronLeft className="h-6 w-6" aria-hidden />
+          </button>
+          <div className="min-w-0 flex-1 py-1">
+            <h2 className="break-words text-[20px] font-semibold leading-tight text-ms-ink lg:text-[22px]">
+              {title || 'No subject'}
+            </h2>
+            <p className="mt-1 break-words text-[15px] leading-snug text-ms-muted">
+              {[getOtherParticipantNames(conversation, currentUserId), context].filter(Boolean).join(', ')}
+            </p>
+          </div>
           <button
             type="button"
-            onClick={onBack}
-            className="icon-only lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-full p-0 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 touch-manipulation dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
-            aria-label="Back to conversations"
+            onClick={onToggleStar}
+            aria-pressed={starred}
+            aria-label="Star this conversation"
+            title={starred ? 'Remove star' : 'Star'}
+            className={`${ICON_BUTTON} ${starred ? '!text-ms-accent' : ''}`}
           >
-            <ChevronLeft className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            <Star className={`h-[19px] w-[19px] ${starred ? 'fill-current' : ''}`} aria-hidden />
           </button>
-          <div className="min-w-0 flex-1">
-            {subjectContext && (
-              <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                {subjectContext}
-              </p>
-            )}
-            <h1 className="truncate text-[15px] font-semibold leading-snug tracking-tight text-slate-900 dark:text-slate-50 sm:text-base lg:text-lg">
-              {subjectTitle}
-            </h1>
-            {participantNames && (
-              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                {participantNames}
-              </p>
-            )}
-          </div>
+          <button type="button" onClick={onMove} disabled={busy} aria-label={moveLabel} title={moveLabel} className={ICON_BUTTON}>
+            <MoveIcon className="h-[19px] w-[19px]" aria-hidden />
+          </button>
+          <button type="button" onClick={onDelete} disabled={busy} aria-label="Delete" title="Delete" className={ICON_BUTTON}>
+            <Trash2 className="h-[19px] w-[19px]" aria-hidden />
+          </button>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 sm:px-4 lg:px-6">
-        {messagesLoading && (
-          <div className="py-4 text-xs text-gray-600 dark:text-gray-400 sm:text-sm">
-            Loading messages...
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 lg:px-7">
+        {messagesLoading ? (
+          <p role="status" className="py-6 text-[16px] text-ms-muted">
+            Loading…
+          </p>
+        ) : messagesFailed ? (
+          <div role="alert" className="py-6">
+            <p className="text-[16px] text-ms-ink">These messages didn't load.</p>
+            <button type="button" onClick={onRetry} className={`${ms.btnSecondary} mt-3`}>
+              Try again
+            </button>
           </div>
-        )}
-        {messagesError && (
-          <div className="py-4 text-xs text-red-500 dark:text-red-400 sm:text-sm">{messagesError}</div>
-        )}
-        {!messagesLoading && !messagesError && messages.length === 0 && (
-          <div className="py-4 text-xs text-gray-400 dark:text-gray-500 sm:text-sm">No messages yet.</div>
-        )}
-        <div className="pb-4 sm:pb-6">
-          {messages.map((msg, index) => {
-            const hasName =
-              (msg.senderId?.firstName && msg.senderId?.firstName.trim()) ||
-              (msg.senderId?.lastName && msg.senderId?.lastName.trim());
-            const senderName = hasName
-              ? `${msg.senderId?.firstName || ''} ${msg.senderId?.lastName || ''}`.trim()
-              : msg.senderId?.email || 'Unknown User';
-            const isMe = msg.senderId?._id === currentUserId;
-
-            return (
-              <div
-                key={msg._id}
-                className={`py-4 sm:py-6 ${index > 0 ? 'border-t border-gray-200 dark:border-gray-700' : ''}`}
-              >
-                <div className="mb-3 flex items-start justify-between gap-2 sm:mb-4">
-                  <div className="flex min-w-0 flex-1 items-center space-x-2 sm:space-x-3">
-                    <div className="relative shrink-0">
-                      <div
-                        className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white sm:h-10 sm:w-10 sm:text-lg ${getAvatarColor(msg.senderId?._id)} ${isUserOnline(msg.senderId?._id) ? 'online-pulse' : 'border-2 border-transparent'}`}
-                      >
-                        {msg.senderId?.profilePicture ? (
-                          <img
-                            src={
-                              msg.senderId.profilePicture.startsWith('http')
-                                ? msg.senderId.profilePicture
-                                : getImageUrl(msg.senderId.profilePicture)
-                            }
-                            alt={senderName}
-                            className="h-8 w-8 rounded-full object-cover sm:h-10 sm:w-10"
-                          />
-                        ) : (
-                          getInitials(msg.senderId)
-                        )}
-                      </div>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100 sm:text-base">
-                        {senderName || 'Unknown User'}
-                      </div>
-                      <div className="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">
-                        {capitalizeFirst(
-                          format(new Date(msg.createdAt), "MMM d, yyyy 'at' h:mmaaa")
-                        )}
-                      </div>
-                    </div>
+        ) : (
+          <ol className="divide-y divide-ms-line">
+            {messages.map((message) => {
+              const sender = message.senderId;
+              const name = `${sender?.firstName || ''} ${sender?.lastName || ''}`.trim() || sender?.email || 'Unknown';
+              return (
+                <li key={message._id} className="flex gap-3.5 py-6">
+                  <PersonAvatar person={sender} />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-baseline gap-x-3">
+                      <span className="text-[16px] font-semibold text-ms-ink">
+                        {String(sender?._id) === String(currentUserId) ? 'You' : name}
+                      </span>
+                      <time dateTime={message.createdAt} className="text-[15px] text-ms-muted">
+                        {format(new Date(message.createdAt), "MMM d, yyyy 'at' h:mm aaa")}
+                      </time>
+                    </p>
+                    <div
+                      className="prose mt-1.5 max-w-[70ch] break-words text-[16px] leading-relaxed text-ms-ink dark:prose-invert"
+                      dangerouslySetInnerHTML={{ __html: messageHtmlForRender(message) }}
+                    />
+                    <MessageAttachments
+                      fileAssetIds={message.fileAssetIds}
+                      attachments={message.attachments}
+                      className="mt-3"
+                    />
                   </div>
-                  {isMe && (
-                    <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-400 dark:bg-gray-700 dark:text-gray-500 sm:px-2 sm:py-1 sm:text-xs">
-                      Sent
-                    </span>
-                  )}
-                </div>
-                <div className="pl-0 sm:pl-13">
-                  <div
-                    className="prose prose-sm max-w-none break-words text-xs leading-relaxed text-gray-900 dark:text-gray-100 sm:text-sm"
-                    dangerouslySetInnerHTML={{ __html: messageHtmlForRender(msg) }}
-                  />
-                  <MessageAttachments
-                    fileAssetIds={msg.fileAssetIds}
-                    attachments={msg.attachments}
-                    className="mt-2"
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </div>
 
-      {showReplyBox ? (
-        <footer className="shrink-0 border-t border-gray-200 bg-white safe-area-inset-bottom dark:border-gray-700 dark:bg-gray-800">
-          <form className="flex flex-col gap-2 px-3 py-3 sm:px-4 lg:px-6" onSubmit={onSendReply}>
-            <label htmlFor="reply-message" className="sr-only">
-              Reply
-            </label>
+      <footer className="safe-area-inset-bottom shrink-0 border-t border-ms-line">
+        {showReplyBox ? (
+          <form
+            className="max-h-[60dvh] space-y-3 overflow-y-auto px-4 py-4 lg:px-7"
+            onSubmit={onSendReply}
+            aria-label="Reply"
+          >
             <RichTextEditor
               id="reply-message"
+              variant="composer"
+              height={170}
               content={reply}
               onChange={onReplyChange}
-              placeholder="Type your reply..."
-              className="min-h-[100px] flex-1 rounded border border-gray-200 bg-white p-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 sm:min-h-[120px] sm:text-base"
+              placeholder="Write a reply"
+              className="!rounded-md !border-ms-line !bg-ms-page !text-[16px] !text-ms-ink"
             />
-            <FileAttachmentPanel
-              files={replyAttachments}
-              onChange={onReplyAttachmentsChange}
-              category="temporary"
-              label="Attach files to reply"
-              accept="image/*,application/pdf,.doc,.docx"
-            />
-            <div className="mt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                className="touch-manipulation rounded bg-gray-200 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-300 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 sm:px-4 sm:py-2 sm:text-sm"
-                onClick={onHideReply}
-                disabled={sending}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="touch-manipulation rounded bg-blue-600 px-3 py-1.5 text-xs text-white shadow disabled:opacity-50 sm:px-4 sm:py-2 sm:text-sm"
-                disabled={sending || !reply.trim()}
-              >
-                {sending ? 'Sending...' : 'Send'}
-              </button>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <FileAttachmentPanel
+                compact
+                files={replyAttachments}
+                onChange={onReplyAttachmentsChange}
+                category="temporary"
+                label="Attach files"
+                accept="image/*,application/pdf,.doc,.docx"
+              />
+              <div className="ml-auto flex gap-3">
+                <button type="button" onClick={onHideReply} disabled={sending} className={ms.btnSecondary}>
+                  Close
+                </button>
+                <button type="submit" disabled={sending || !reply.trim()} className={ms.btnPrimary}>
+                  {sending ? 'Sending…' : 'Send reply'}
+                </button>
+              </div>
             </div>
             {sendError && (
-              <div className="text-xs text-red-500 dark:text-red-400 sm:text-sm">{sendError}</div>
+              <p role="alert" className="text-[16px] text-red-700 dark:text-red-300">
+                {sendError}
+              </p>
             )}
           </form>
-        </footer>
-      ) : (
-        <footer className="shrink-0 border-t border-gray-200 bg-white safe-area-inset-bottom dark:border-gray-700 dark:bg-gray-800 lg:pb-2">
-          <div className="flex items-center gap-2 px-3 py-2.5 sm:px-4 sm:py-3 lg:px-6">
-            {restoreAction && (
-              <button
-                type="button"
-                onClick={restoreAction.onRestore}
-                disabled={restoreAction.loading}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50 touch-manipulation dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 sm:flex-none sm:px-4"
-              >
-                <ArchiveRestore className="h-4 w-4 shrink-0" />
-                {restoreAction.loading ? `${restoreAction.label}…` : restoreAction.label}
-              </button>
-            )}
+        ) : (
+          <div className="flex gap-3 px-4 py-3.5 lg:px-7">
+            <button type="button" onClick={onShowReply} className={`${ms.btnPrimary} flex-1 gap-2 sm:flex-none`}>
+              <Reply className="h-[18px] w-[18px]" aria-hidden />
+              {reply.trim() ? 'Continue reply' : 'Reply'}
+            </button>
             <button
               type="button"
               onClick={onForward}
-              disabled={!canForward}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 touch-manipulation dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 sm:flex-none sm:px-4"
+              disabled={messagesLoading || messages.length === 0}
+              className={`${ms.btnSecondary} flex-1 gap-2 disabled:opacity-60 sm:flex-none`}
             >
-              <Forward className="h-4 w-4 shrink-0" />
+              <Forward className="h-[18px] w-[18px]" aria-hidden />
               Forward
             </button>
-            <button
-              type="button"
-              onClick={onShowReply}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm font-medium text-blue-700 shadow-sm hover:bg-blue-100 touch-manipulation dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950 sm:flex-none sm:px-4"
-            >
-              <Reply className="h-4 w-4 shrink-0" />
-              Reply
-            </button>
           </div>
-        </footer>
-      )}
+        )}
+      </footer>
     </div>
   );
 };

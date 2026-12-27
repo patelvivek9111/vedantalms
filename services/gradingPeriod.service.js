@@ -47,7 +47,7 @@ async function updateGradingPeriod(periodId, courseId, payload) {
         ? { weight: payload.weight != null && payload.weight !== '' ? Number(payload.weight) : null }
         : {}),
     },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean();
 }
 

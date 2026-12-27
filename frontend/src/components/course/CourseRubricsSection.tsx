@@ -6,6 +6,7 @@ import {
   emptyRubricDraft,
 } from '../assignments/AssignmentRubricEditor';
 import type { RubricSnapshot } from '../assignments/RubricViewer';
+import '../../styles/msTheme.css';
 import {
   bankItemToSnapshot,
   copyRubric,
@@ -181,14 +182,14 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="ms-theme ms-app space-y-4 text-ms-ink">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-            <Library className="h-5 w-5 text-sky-600" />
+          <h2 className="flex items-center gap-2 text-[22px] font-semibold text-ms-ink">
+            <Library className="h-5 w-5 text-ms-accent" />
             Rubrics
           </h2>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-[15px] text-ms-muted">
             Course and institution bank. Attach per assignment via Find existing. Rubrics used in
             multiple assignments cannot be edited in place — copy first (Canvas behavior).
           </p>
@@ -196,7 +197,7 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700"
+          className="inline-flex items-center gap-1.5 rounded-md bg-ms-accent px-3 py-2 text-[16px] font-semibold text-ms-on-accent hover:bg-ms-accent-hover"
         >
           <Plus className="h-4 w-4" /> New rubric
         </button>
@@ -204,9 +205,9 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[12rem] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-ms-muted" />
           <input
-            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className="w-full rounded-md border border-ms-line bg-ms-page py-2 pl-9 pr-3 text-[16px] text-ms-ink"
             placeholder="Search rubrics"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -222,10 +223,10 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
           <button
             key={key}
             type="button"
-            className={`rounded-full px-3 py-1.5 text-xs font-medium ${
+            className={`rounded-md px-3 py-1.5 text-[15px] font-medium ${
               scope === key
-                ? 'bg-sky-600 text-white'
-                : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+                ? 'bg-ms-accent text-ms-on-accent'
+                : 'border border-ms-line text-ms-ink hover:bg-ms-sunk'
             }`}
             onClick={() => setScope(key)}
           >
@@ -268,22 +269,16 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
                     <span className="truncate font-medium text-gray-900 dark:text-gray-100">
                       {row.title}
                     </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                        row.scope === 'account'
-                          ? 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-200'
-                          : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-                      }`}
-                    >
+                    <span className="text-[15px] text-ms-muted">
                       {row.scope === 'account' ? 'Institution' : 'Course'}
                     </span>
                     {usedBy > 0 ? (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <span className="text-[15px] text-ms-muted">
                         Used by {usedBy} assignment{usedBy === 1 ? '' : 's'}
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-0.5 text-xs text-gray-500">
+                  <p className="mt-0.5 text-[15px] text-ms-muted">
                     {(row.criteria || []).length} criteria · {row.pointsPossible ?? 0} points
                     {usedBy > 1 ? ' · edit locked — copy to change' : ''}
                   </p>
@@ -350,22 +345,22 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
           }}
         >
           <div
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-gray-50 p-4 shadow-xl dark:bg-gray-950"
+            className="ms-theme ms-app max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-ms-line bg-ms-page p-4 text-ms-ink"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="mb-3 text-base font-semibold text-gray-900 dark:text-gray-50">
+            <h3 className="mb-3 text-[22px] font-semibold text-ms-ink">
               {editor.kind === 'create' ? 'New rubric' : 'Edit rubric'}
             </h3>
             {editor.kind === 'edit' && (editor.item.associationCount || 0) === 1 ? (
-              <p className="mb-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+              <p className="mb-3 rounded-lg border border-ms-line bg-ms-sunk px-3 py-2 text-[15px] text-ms-ink">
                 Attached to 1 assignment — saving updates that assignment&apos;s rubric snapshot.
               </p>
             ) : null}
             {editor.kind === 'create' ? (
-              <label className="mb-3 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+              <label className="mb-3 flex items-center gap-2 text-[16px] text-ms-ink">
                 <input
                   type="checkbox"
-                  className="rounded border-gray-300"
+                  className="rounded border-ms-line text-ms-accent"
                   checked={shareWithInstitution}
                   onChange={(e) => setShareWithInstitution(e.target.checked)}
                 />
@@ -381,7 +376,7 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
               <button
                 type="button"
                 disabled={saving}
-                className="rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-800"
+                className="rounded-md border border-ms-line px-3 py-2 text-[16px] text-ms-ink hover:bg-ms-sunk"
                 onClick={() => {
                   setEditor(null);
                   setDraft(null);
@@ -392,7 +387,7 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
               <button
                 type="button"
                 disabled={saving || !draft?.criteria?.length}
-                className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+                className="rounded-md bg-ms-accent px-3 py-2 text-[16px] font-semibold text-ms-on-accent hover:bg-ms-accent-hover disabled:opacity-50"
                 onClick={() => void saveEditor()}
               >
                 {saving ? 'Saving…' : 'Save rubric'}

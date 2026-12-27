@@ -7,6 +7,7 @@ import {
   type RubricBankItem,
   type RubricBankScope,
 } from '../../services/rubricApi';
+import '../../styles/msTheme.css';
 
 function rid(prefix: string) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
@@ -77,11 +78,11 @@ export function AssignmentRubricEditor({
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+    <div className="ms-theme ms-app space-y-3 text-ms-ink">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">Rubric</h3>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <h3 className="text-[18px] font-semibold text-ms-ink">Rubric</h3>
+          <p className="mt-0.5 text-[15px] text-ms-muted">
             Optional. Students see criteria before they submit. Use Find existing to reuse a course
             or institution rubric.
           </p>
@@ -91,17 +92,17 @@ export function AssignmentRubricEditor({
             <button
               type="button"
               disabled={disabled}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-200"
+              className="inline-flex items-center gap-1.5 rounded-md border border-ms-line bg-ms-page px-2.5 py-1.5 text-[15px] font-medium text-ms-ink hover:bg-ms-sunk disabled:opacity-50"
               onClick={() => setPickerOpen(true)}
             >
               <Library className="h-3.5 w-3.5" />
               Find existing
             </button>
           ) : null}
-          <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+          <label className="inline-flex items-center gap-2 text-[16px] text-ms-ink">
             <input
               type="checkbox"
-              className="rounded border-slate-300"
+              className="rounded border-ms-line text-ms-accent"
               checked={enabled}
               disabled={disabled}
               onChange={(e) => {
@@ -122,15 +123,15 @@ export function AssignmentRubricEditor({
       {!enabled ? null : (
         <>
           {value?.rubricId ? (
-            <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+            <p className="rounded-lg border border-ms-line bg-ms-sunk px-3 py-2 text-[15px] text-ms-ink">
               Linked to a bank rubric. If this rubric is shared by multiple assignments, saving edits
               creates a new copy for this assignment (Canvas behavior).
             </p>
           ) : null}
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+          <label className="block text-[15px] font-medium text-ms-ink">
             Rubric title
             <input
-              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-950"
+              className="mt-1 w-full rounded-md border border-ms-line bg-ms-page px-3 py-2 text-[16px] text-ms-ink outline-none focus:border-ms-accent focus:ring-1 focus:ring-ms-accent"
               value={value?.title || ''}
               disabled={disabled}
               onChange={(e) =>
@@ -138,7 +139,7 @@ export function AssignmentRubricEditor({
               }
             />
           </label>
-          <p className="text-xs text-slate-500">
+          <p className="text-[15px] text-ms-muted">
             Points possible from criteria: <strong>{pointsPossible}</strong>
             {enabled ? ' (will sync to assignment total points on save)' : ''}
           </p>
@@ -147,11 +148,11 @@ export function AssignmentRubricEditor({
             {criteria.map((c, ci) => (
               <div
                 key={c.id}
-                className="rounded-lg border border-slate-100 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/40"
+                className="border-t border-ms-line pt-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <input
-                    className="min-w-[12rem] flex-1 rounded border border-slate-200 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-950"
+                    className="min-w-[12rem] flex-1 rounded-md border border-ms-line bg-ms-page px-2 py-1.5 text-[16px] text-ms-ink"
                     value={c.description}
                     disabled={disabled}
                     placeholder="Criterion name"
@@ -162,12 +163,12 @@ export function AssignmentRubricEditor({
                       setCriteria(next);
                     }}
                   />
-                  <label className="text-xs text-slate-600 dark:text-slate-300">
+                  <label className="text-[15px] text-ms-muted">
                     Max pts
                     <input
                       type="number"
                       min={0}
-                      className="ml-1 w-16 rounded border border-slate-200 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-950"
+                      className="ml-1 w-16 rounded-md border border-ms-line bg-ms-page px-2 py-1.5 text-[16px] text-ms-ink"
                       value={c.points}
                       disabled={disabled}
                       onChange={(e) => {
@@ -185,7 +186,7 @@ export function AssignmentRubricEditor({
                   <button
                     type="button"
                     disabled={disabled || criteria.length <= 1}
-                    className="rounded p-1.5 text-slate-500 hover:bg-white hover:text-red-600 disabled:opacity-40 dark:hover:bg-slate-900"
+                    className="rounded-md p-1.5 text-ms-muted hover:bg-ms-sunk hover:text-red-600 disabled:opacity-40"
                     onClick={() => setCriteria(criteria.filter((_, i) => i !== ci))}
                     aria-label="Remove criterion"
                   >
@@ -195,11 +196,11 @@ export function AssignmentRubricEditor({
 
                 <ul className="mt-2 space-y-1.5">
                   {(c.ratings || []).map((r, ri) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
+                    <li key={r.id} className="flex flex-wrap items-center gap-2 text-[16px]">
                       <input
                         type="number"
                         min={0}
-                        className="w-16 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-950"
+                        className="w-16 rounded-md border border-ms-line bg-ms-page px-2 py-1 text-ms-ink"
                         value={r.points}
                         disabled={disabled}
                         onChange={(e) => {
@@ -216,7 +217,7 @@ export function AssignmentRubricEditor({
                         }}
                       />
                       <input
-                        className="min-w-[10rem] flex-1 rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-slate-950"
+                        className="min-w-[10rem] flex-1 rounded-md border border-ms-line bg-ms-page px-2 py-1 text-ms-ink"
                         value={r.description}
                         disabled={disabled}
                         placeholder="Rating description"
@@ -234,7 +235,7 @@ export function AssignmentRubricEditor({
                       <button
                         type="button"
                         disabled={disabled || (c.ratings || []).length <= 2}
-                        className="rounded p-1 text-slate-400 hover:text-red-600 disabled:opacity-40"
+                        className="rounded-md p-1 text-ms-muted hover:text-red-600 disabled:opacity-40"
                         onClick={() => {
                           const next = criteria.map((row, i) => {
                             if (i !== ci) return row;
@@ -253,7 +254,7 @@ export function AssignmentRubricEditor({
                 <button
                   type="button"
                   disabled={disabled}
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-sky-700 dark:text-sky-400"
+                  className="mt-2 inline-flex items-center gap-1 text-[15px] font-medium text-ms-accent"
                   onClick={() => {
                     const next = criteria.map((row, i) =>
                       i === ci
@@ -278,7 +279,7 @@ export function AssignmentRubricEditor({
           <button
             type="button"
             disabled={disabled}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-200"
+            className="inline-flex items-center gap-1 rounded-md border border-ms-line bg-ms-page px-3 py-1.5 text-[16px] text-ms-ink hover:bg-ms-sunk"
             onClick={() => {
               setCriteria([
                 ...criteria,
@@ -356,29 +357,29 @@ function RubricBankPickerModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-xl dark:bg-slate-900"
+        className="ms-theme ms-app flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-ms-line bg-ms-page text-ms-ink"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-          <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+        <div className="border-b border-ms-line px-4 py-3">
+          <h4 className="text-[18px] font-semibold text-ms-ink">
             Find existing rubric
           </h4>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-[15px] text-ms-muted">
             Course and institution bank rubrics for this school.
           </p>
         </div>
-        <div className="space-y-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+        <div className="space-y-2 border-b border-ms-line px-4 py-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-ms-muted" />
             <input
-              className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm dark:border-slate-600 dark:bg-slate-950"
+              className="w-full rounded-md border border-ms-line bg-ms-page py-2 pl-9 pr-3 text-[16px] text-ms-ink"
               placeholder="Search by title"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               autoFocus
             />
           </div>
-          <div className="flex gap-2 text-xs">
+          <div className="flex gap-2 text-[15px]">
             {(
               [
                 ['all', 'All'],
@@ -389,10 +390,10 @@ function RubricBankPickerModal({
               <button
                 key={key}
                 type="button"
-                className={`rounded-full px-2.5 py-1 font-medium ${
+                className={`rounded-md px-2.5 py-1 font-medium ${
                   scope === key
-                    ? 'bg-sky-600 text-white'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    ? 'bg-ms-accent text-ms-on-accent'
+                    : 'border border-ms-line text-ms-ink hover:bg-ms-sunk'
                 }`}
                 onClick={() => setScope(key)}
               >
@@ -403,11 +404,11 @@ function RubricBankPickerModal({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
           {loading ? (
-            <p className="px-2 py-6 text-center text-sm text-slate-500">Loading…</p>
+            <p className="px-2 py-6 text-center text-[15px] text-ms-muted">Loading…</p>
           ) : error ? (
             <p className="px-2 py-6 text-center text-sm text-red-600">{error}</p>
           ) : rows.length === 0 ? (
-            <p className="px-2 py-6 text-center text-sm text-slate-500">
+            <p className="px-2 py-6 text-center text-[15px] text-ms-muted">
               No rubrics in the bank yet. Create one here or under Course → Rubrics.
             </p>
           ) : (
@@ -416,24 +417,18 @@ function RubricBankPickerModal({
                 <li key={String(row._id)}>
                   <button
                     type="button"
-                    className="flex w-full items-start justify-between gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/80"
+                    className="flex w-full items-start justify-between gap-3 rounded-md px-3 py-2.5 text-left hover:bg-ms-sunk"
                     onClick={() => onSelect(row)}
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                      <div className="truncate text-[16px] font-medium text-ms-ink">
                         {row.title}
                       </div>
-                      <div className="mt-0.5 text-xs text-slate-500">
+                      <div className="mt-0.5 text-[15px] text-ms-muted">
                         {(row.criteria || []).length} criteria · {row.pointsPossible ?? 0} pts
                       </div>
                     </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                        row.scope === 'account'
-                          ? 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-200'
-                          : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-                      }`}
-                    >
+                    <span className="shrink-0 text-[15px] text-ms-muted">
                       {row.scope === 'account' ? 'Institution' : 'Course'}
                     </span>
                   </button>
@@ -442,10 +437,10 @@ function RubricBankPickerModal({
             </ul>
           )}
         </div>
-        <div className="flex justify-end border-t border-slate-200 px-4 py-3 dark:border-slate-700">
+        <div className="flex justify-end border-t border-ms-line px-4 py-3">
           <button
             type="button"
-            className="rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded-md px-3 py-1.5 text-[16px] text-ms-ink hover:bg-ms-sunk"
             onClick={onClose}
           >
             Cancel

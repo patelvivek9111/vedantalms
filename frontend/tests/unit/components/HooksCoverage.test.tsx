@@ -11,6 +11,11 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: vi.fn(() => ({ user: { _id: 'student-1', role: 'student' } }))
 }));
 
+vi.mock('@/services/schoolNotices', () => ({
+  canReadSchoolNotices: () => true,
+  fetchSchoolNotices: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('@/services/inboxService', () => ({
   fetchInboxUnreadCount: vi.fn().mockResolvedValue(2),
   fetchConversations: vi.fn().mockResolvedValue([

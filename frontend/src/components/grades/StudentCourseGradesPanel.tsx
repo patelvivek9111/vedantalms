@@ -33,7 +33,7 @@ export function StudentCourseGradesPanel({
 
   if (error) {
     return (
-      <div className="space-y-3">
+      <div className="ms-theme ms-app space-y-3 text-ms-ink">
         <button type="button" className={ru.cardAction} onClick={onBack}>
           ← Courses
         </button>
@@ -41,7 +41,7 @@ export function StudentCourseGradesPanel({
       </div>
     );
   }
-  if (!data) return <p className={ru.muted}>Loading grades…</p>;
+  if (!data) return <p className="ms-theme ms-app text-[16px] text-ms-muted">Loading grades…</p>;
 
   const sid = String(data.student._id);
   const grades: { [studentId: string]: { [assignmentId: string]: number } } = { [sid]: {} };
@@ -55,7 +55,7 @@ export function StudentCourseGradesPanel({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="ms-theme ms-app space-y-3 text-ms-ink">
       <button type="button" className={ru.cardAction} onClick={onBack}>
         ← Courses
       </button>

@@ -1,6 +1,7 @@
 import React, { useCallback, useId, useRef, useState } from 'react';
 import { Paperclip } from 'lucide-react';
 import { ErrorBanner } from '../../design-system';
+import '../../styles/msTheme.css';
 
 const DEFAULT_MAX_BYTES = 100 * 1024 * 1024;
 
@@ -15,6 +16,8 @@ interface FileUploadDropzoneProps {
   maxFileSizeBytes?: number;
   /** Mobile camera capture: environment | user */
   capture?: 'environment' | 'user' | boolean;
+  /** A plain attach button; files can still be dropped on it. Needs an `.ms-theme` page. */
+  compact?: boolean;
 }
 
 function matchesAccept(file: File, accept?: string): boolean {
@@ -39,6 +42,7 @@ const FileUploadDropzone: React.FC<FileUploadDropzoneProps> = ({
   className = '',
   maxFileSizeBytes = DEFAULT_MAX_BYTES,
   capture,
+  compact = false,
 }) => {
   const inputId = useId();
   const [dragOver, setDragOver] = useState(false);
@@ -91,39 +95,51 @@ const FileUploadDropzone: React.FC<FileUploadDropzoneProps> = ({
         onDrop={onDrop}
         className="relative"
       >
+        {compact ? (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={openPicker}
+            className={`inline-flex items-center gap-2 rounded-md px-2.5 py-3 text-[16px] font-medium leading-none text-ms-ink transition-colors hover:bg-ms-sunk disabled:opacity-60 ${
+              dragOver ? 'bg-ms-sunk' : ''
+            }`}
+          >
+            <Paperclip className="h-[18px] w-[18px] text-ms-muted" aria-hidden />
+            {label}
+          </button>
+        ) : (
         <button
           type="button"
           disabled={disabled}
           aria-label={label}
           onClick={openPicker}
-          className={`flex w-full min-h-[48px] items-center gap-3 rounded-xl border bg-white px-3 py-2.5 text-left shadow-sm transition touch-manipulation dark:bg-slate-900 ${
+          className={`ms-theme ms-app flex w-full min-h-[48px] items-center gap-3 rounded-md border bg-ms-page px-3 py-2.5 text-left transition-colors touch-manipulation ${
             disabled
-              ? 'cursor-not-allowed border-slate-200 opacity-50 dark:border-slate-700'
+              ? 'cursor-not-allowed border-ms-line opacity-50'
               : dragOver
-                ? 'border-indigo-400 bg-indigo-50/80 ring-2 ring-indigo-500/30 dark:border-indigo-500 dark:bg-indigo-950/30'
-                : 'border-slate-200 hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:border-indigo-600 dark:hover:bg-slate-800/80'
+                ? 'border-ms-accent bg-ms-sunk'
+                : 'border-ms-line hover:bg-ms-sunk'
           }`}
         >
           <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-              dragOver
-                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300'
-                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${
+              dragOver ? 'bg-ms-sunk text-ms-accent' : 'text-ms-muted'
             }`}
             aria-hidden
           >
             <Paperclip className="h-4 w-4" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">
+            <span className="block truncate text-[16px] font-medium text-ms-ink">
               {label}
             </span>
-            <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{hint}</span>
+            <span className="block truncate text-[15px] text-ms-muted">{hint}</span>
           </span>
-          <span className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white dark:bg-indigo-500">
+          <span className="shrink-0 rounded-md border border-ms-line px-3 py-1.5 text-[15px] font-medium text-ms-ink">
             Browse
           </span>
         </button>
+        )}
       </div>
       <input
         ref={inputRef}

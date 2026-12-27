@@ -55,6 +55,7 @@ export async function downloadReportCard(term: string, year: number) {
   const token = getMemoryAuthToken();
   const url = `${API_URL}/api/reports/report-card?term=${encodeURIComponent(term)}&year=${year}`;
   const r = await fetch(url, {
+    credentials: 'include',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!r.ok) throw new Error('Download failed');

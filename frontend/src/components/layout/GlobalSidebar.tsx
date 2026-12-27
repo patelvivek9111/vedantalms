@@ -15,9 +15,7 @@ import {
   Search,
   FileText,
   Clock,
-  ClipboardCheck,
-  MessageSquare,
-  Megaphone
+  MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCourse } from '../../contexts/CourseContext';
@@ -26,9 +24,9 @@ import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { getImageUrl } from '../../services/api';
 import { NavCountBadge } from '../common/NavCountBadge';
 import { performLogout } from '../../utils/authLogout';
+import '../../styles/msTheme.css';
 
-const getNavItems = (userRole: string, institutionMode?: string) => {
-  const college = institutionMode !== 'school';
+const getNavItems = (userRole: string) => {
   // Platform boss — tenants only, not school LMS / registrar
   if (userRole === 'platform_admin') {
     return [
@@ -81,24 +79,20 @@ const getNavItems = (userRole: string, institutionMode?: string) => {
   const studentItems = userRole === 'student' 
     ? [
         { label: 'Timetable', icon: Clock, to: '/my-timetable' },
-        { label: 'Report', icon: FileText, to: '/reports/transcript' },
-        { label: 'Notices', icon: Megaphone, to: '/notices' },
-        { label: 'Library', icon: BookOpen, to: '/my-library' },
-        ...(college ? [{ label: 'My courses', icon: ClipboardCheck, to: '/my-college' }] : []),
       ]
     : [];
   return [...baseItems, { label: 'Groups', icon: Users, to: '/groups' }, { label: 'Catalog', icon: Search, to: '/catalog' }, ...studentItems];
 };
 
-/** Shared nav tile + active rail for bottom dock selection state */
+/** Tile in the bottom dock. The focus ring is inset because the dock clips its edges. */
 const sidebarNavBase =
-  'flex flex-col items-center justify-center min-w-[4rem] px-3 py-2 rounded-xl relative transition-[color,background-color,box-shadow,transform] duration-200 ease-out group outline-none focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:ring-offset-2 focus-visible:ring-offset-blue-900 dark:focus-visible:ring-offset-gray-900';
+  'group relative flex min-w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-md px-2.5 py-2 transition-colors focus-visible:![outline-offset:-2px]';
 
-const sidebarNavInactive =
-  'text-blue-100/85 dark:text-gray-400 hover:bg-white/[0.08] dark:hover:bg-white/[0.06] hover:text-white dark:hover:text-gray-100';
+const sidebarNavInactive = 'text-white/75 hover:bg-white/[0.08] hover:text-white';
 
-const sidebarNavActive =
-  'text-white dark:text-gray-50 bg-white/[0.12] dark:bg-white/[0.08] ring-1 ring-inset ring-white/15 dark:ring-white/10 shadow-sm';
+const sidebarNavActive = 'bg-white/[0.12] text-white';
+
+const sidebarNavLabel = 'whitespace-nowrap text-[13px] font-medium leading-none';
 
 /** How close the cursor must get to the viewport bottom before a tucked dock slides back up. */
 const DOCK_REVEAL_ZONE_PX = 56;
@@ -108,12 +102,7 @@ const DOCK_PEEK_PX = 8;
 
 function SidebarActiveRail({ show }: { show: boolean }) {
   if (!show) return null;
-  return (
-    <span
-      className="pointer-events-none absolute left-2 right-2 bottom-0.5 h-[3px] rounded-full bg-gradient-to-r from-sky-200 to-sky-400 shadow-[0_0_14px_rgba(56,189,248,0.45)] dark:from-sky-300 dark:to-sky-500 dark:shadow-[0_0_12px_rgba(56,189,248,0.35)]"
-      aria-hidden
-    />
-  );
+  return <span className="pointer-events-none absolute inset-x-3 top-0 h-[3px] rounded-b-sm bg-ms-gilt" aria-hidden />;
 }
 
 export default function GlobalSidebar() {
@@ -138,7 +127,7 @@ export default function GlobalSidebar() {
     const button = coursesButtonRef.current;
     if (!button) return;
     const rect = button.getBoundingClientRect();
-    const panelWidth = 192; // min-w-48
+    const panelWidth = 240 * (parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1); // w-60
     const left = Math.min(
       Math.max(8, rect.left + rect.width / 2 - panelWidth / 2),
       window.innerWidth - panelWidth - 8
@@ -150,24 +139,26 @@ export default function GlobalSidebar() {
     typeof window !== 'undefined' &&
     window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  /** Dashboard keeps the dock pinned; elsewhere it tucks away until the pointer nears it. */
-  const isDashboardHome =
-    location.pathname === '/dashboard' || location.pathname === '/';
+  /** The dock tucks away until the pointer nears it. Touch screens can't hover, so there the dashboard keeps it open. */
+  const dockPinned =
+    !prefersFinePointer && (location.pathname === '/dashboard' || location.pathname === '/');
   const dockRevealed =
-    isDashboardHome || pointerNearBottom || pointerOnDock || dockFocused || showCourseDropdown;
+    dockPinned || pointerNearBottom || pointerOnDock || dockFocused || showCourseDropdown;
 
   useEffect(() => {
-    if (isDashboardHome) {
-      setPointerNearBottom(false);
-      return undefined;
-    }
     const handlePointerMove = (event: MouseEvent) => {
       const nearBottom = event.clientY >= window.innerHeight - DOCK_REVEAL_ZONE_PX;
       setPointerNearBottom((prev) => (prev === nearBottom ? prev : nearBottom));
     };
+    // Moving down onto the taskbar leaves the window without another mousemove.
+    const handlePointerLeave = () => setPointerNearBottom(false);
     window.addEventListener('mousemove', handlePointerMove);
-    return () => window.removeEventListener('mousemove', handlePointerMove);
-  }, [isDashboardHome]);
+    document.documentElement.addEventListener('mouseleave', handlePointerLeave);
+    return () => {
+      window.removeEventListener('mousemove', handlePointerMove);
+      document.documentElement.removeEventListener('mouseleave', handlePointerLeave);
+    };
+  }, []);
 
   // Leaving a page while the dock is peeking would otherwise strand it open.
   useEffect(() => {
@@ -253,14 +244,14 @@ export default function GlobalSidebar() {
     showCourseDropdown ? (
       <div
         ref={dropdownPanelRef}
-        className="fixed z-[100] w-auto min-w-48 -translate-y-full rounded-lg border border-gray-200 bg-white py-2 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+        className="ms-theme ms-app fixed z-[100] max-h-[70vh] w-60 -translate-y-full overflow-y-auto rounded-lg border border-ms-line bg-ms-page py-1.5 text-ms-ink shadow-lg"
         style={{ top: courseDropdownPos.top, left: courseDropdownPos.left }}
         onMouseEnter={prefersFinePointer ? handleMouseEnter : undefined}
         onMouseLeave={prefersFinePointer ? handleMouseLeave : undefined}
       >
         {(!user || user.role !== 'teacher') && (
-          <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-700">
-            <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">Your Courses</span>
+          <div className="px-4 pb-1 pt-2">
+            <span className="text-[14px] text-ms-muted">Your courses</span>
           </div>
         )}
         {availableCourses.length > 0 ? availableCourses.map((course) => {
@@ -273,42 +264,32 @@ export default function GlobalSidebar() {
               onClick={() => {
                 setShowCourseDropdown(false);
               }}
-              className={`flex min-h-[44px] items-center px-3 py-2 text-sm transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 ${
-                isCurrentCourse ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300' : 'text-gray-700 dark:text-gray-300'
+              className={`flex min-h-[44px] items-center px-4 py-2 text-[16px] transition-colors hover:bg-ms-sunk focus-visible:![outline-offset:-2px] ${
+                isCurrentCourse ? 'bg-ms-sunk font-semibold text-ms-accent' : ''
               }`}
               title={course.title}
             >
-              <div className="flex items-center justify-between">
-                <span className="truncate">{courseCode}</span>
-                {isCurrentCourse && (
-                  <div className="w-2 h-2 bg-blue-500 rounded-full ml-2"></div>
-                )}
-              </div>
+              <span className="truncate">{courseCode}</span>
             </Link>
           );
         }) : user?.role === 'teacher' ? null : (
-          <div className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">No courses available</div>
+          <div className="px-4 py-2 text-[15px] text-ms-muted">No courses yet</div>
         )}
         {user?.role === 'teacher' && (
           <>
             {availableCourses.length > 0 && (
-              <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+              <div className="my-1.5 border-t border-ms-line"></div>
             )}
             <Link
               to="/teacher/courses"
               onClick={() => {
                 setShowCourseDropdown(false);
               }}
-              className={`flex min-h-[44px] items-center px-3 py-2 text-sm font-medium transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 ${
-                location.pathname === '/teacher/courses' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300' : 'text-gray-700 dark:text-gray-300'
+              className={`flex min-h-[44px] items-center px-4 py-2 text-[16px] font-medium transition-colors hover:bg-ms-sunk focus-visible:![outline-offset:-2px] ${
+                location.pathname === '/teacher/courses' ? 'bg-ms-sunk font-semibold text-ms-accent' : ''
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span>My Courses</span>
-                {location.pathname === '/teacher/courses' && (
-                  <div className="w-2 h-2 bg-blue-500 rounded-full ml-2"></div>
-                )}
-              </div>
+              <span>All my courses</span>
             </Link>
           </>
         )}
@@ -318,17 +299,9 @@ export default function GlobalSidebar() {
 
   return (
     <>
-      {/* Soft fade so page content doesn't read through under/around the dock */}
-      <div
-        className={`pointer-events-none fixed inset-x-0 bottom-0 z-[55] hidden h-32 bg-gradient-to-t from-gray-50 from-25% via-gray-50/85 to-transparent transition-opacity duration-300 print:hidden dark:from-gray-900 dark:via-gray-900/85 lg:block ${
-          dockRevealed ? 'opacity-100' : 'opacity-0'
-        }`}
-        aria-hidden
-      />
-
-      {/* Desktop global nav — centered bottom dock (mobile uses BottomNav) */}
+      {/* Desktop global nav — floating island at the bottom (mobile uses BottomNav) */}
       <nav 
-        className="print:hidden hidden lg:flex fixed bottom-4 left-1/2 z-[60] max-w-[calc(100vw-2rem)] flex-row items-center gap-2 overflow-hidden rounded-2xl border border-blue-700 bg-blue-900 px-3 py-2 shadow-[0_12px_40px_rgba(15,23,42,0.35)] transition-transform duration-300 ease-out isolate dark:border-gray-700 dark:bg-gray-900"
+        className="ms-theme ms-app ms-field fixed bottom-4 left-1/2 z-[60] hidden max-w-[calc(100vw-2rem)] flex-row items-center gap-1 overflow-hidden rounded-xl bg-ms-accent-hover px-2 py-1.5 shadow-lg transition-transform duration-300 ease-out motion-reduce:transition-none dark:border dark:border-ms-line dark:bg-ms-sunk lg:flex print:hidden"
         style={{
           transform: `translate(-50%, ${
             dockRevealed ? '0px' : `calc(100% + 1rem - ${DOCK_PEEK_PX}px)`
@@ -336,18 +309,13 @@ export default function GlobalSidebar() {
         }}
         onMouseEnter={() => setPointerOnDock(true)}
         onMouseLeave={() => setPointerOnDock(false)}
-        onFocusCapture={() => setDockFocused(true)}
+        onFocusCapture={(event) => setDockFocused(event.target.matches(':focus-visible'))}
         onBlurCapture={() => setDockFocused(false)}
         data-testid="global-sidebar"
         aria-label="Global navigation"
       >
-      {/* Opaque paint layer — blocks scroll content behind rounded dock */}
-      <div
-        className="pointer-events-none absolute inset-0 rounded-2xl bg-blue-900 dark:bg-gray-900"
-        aria-hidden
-      />
-      <div className="relative z-[1] flex shrink-0 items-center justify-center px-1">
-        <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-blue-700 bg-white dark:border-gray-600 dark:bg-gray-800">
+      <div className="flex shrink-0 items-center justify-center px-2">
+        <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-md bg-white">
           <img
             src={brandLogoSrc}
             alt={tenant?.brand?.displayName || tenant?.name || 'MYSL8TE'}
@@ -359,13 +327,14 @@ export default function GlobalSidebar() {
         </div>
       </div>
 
-      <div className="relative z-[1] flex max-w-[min(80vw,60rem)] flex-row items-center gap-2 overflow-x-auto overflow-y-hidden px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {getNavItems(user?.role || '', tenant?.institutionMode).map(({ label, icon: Icon, to }) => {
+      <div className="flex min-w-0 flex-row items-center gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {getNavItems(user?.role || '').map(({ label, icon: Icon, to }) => {
           // Highlight 'Courses' for any /courses* route (but not /teacher/courses or /admin/courses)
           const isActive =
             (label === 'Courses' && (location.pathname.startsWith('/courses') || location.pathname === '/teacher/courses') && !location.pathname.startsWith('/admin/courses')) ||
             (label === 'Office' && location.pathname.startsWith('/registrar')) ||
-            (location.pathname === to && label !== 'Courses' && label !== 'Office');
+            (label === 'Account' && (location.pathname === '/account' || location.pathname === '/reports/transcript' || location.pathname === '/my-library')) ||
+            (location.pathname === to && label !== 'Courses' && label !== 'Office' && label !== 'Account');
           
           // Dashboard home
           if (label === 'Dashboard') {
@@ -378,8 +347,8 @@ export default function GlobalSidebar() {
                 className={`${sidebarNavBase} ${dashActive ? sidebarNavActive : sidebarNavInactive}`}
               >
                 <SidebarActiveRail show={dashActive} />
-                <Icon className={`mb-0.5 h-5 w-5 transition-opacity duration-200 ${dashActive ? 'opacity-100' : 'opacity-90 group-hover:opacity-100'}`} />
-                <span className={`text-[10px] font-medium leading-tight tracking-tight ${dashActive ? 'font-semibold' : ''}`}>
+                <Icon className="h-5 w-5" aria-hidden />
+                <span className={sidebarNavLabel}>
                   {label}
                 </span>
               </Link>
@@ -395,9 +364,9 @@ export default function GlobalSidebar() {
                 className={`${sidebarNavBase} ${isActive ? sidebarNavActive : sidebarNavInactive}`}
               >
                 <SidebarActiveRail show={isActive} />
-                <div className="relative mb-0.5 flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-blue-800/80 dark:border-gray-600 dark:bg-gray-700 transition-transform duration-200 group-hover:border-white/30">
+                <div className="relative -my-0.5 flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-white/20">
                   {/* Fallback initials - always present as background */}
-                  <span className="text-white dark:text-gray-200 text-xs font-bold absolute inset-0 flex items-center justify-center">
+                  <span className="text-[11px] font-semibold text-white absolute inset-0 flex items-center justify-center">
                     {user?.firstName?.charAt(0) || ''}{user?.lastName?.charAt(0) || 'U'}
                   </span>
                   {/* Profile picture - overlays fallback when loaded */}
@@ -413,7 +382,7 @@ export default function GlobalSidebar() {
                     />
                   )}
                 </div>
-                <span className={`text-[10px] font-medium leading-tight tracking-tight ${isActive ? 'font-semibold' : ''}`}>
+                <span className={sidebarNavLabel}>
                   {label}
                 </span>
               </Link>
@@ -432,8 +401,8 @@ export default function GlobalSidebar() {
                   className={`${sidebarNavBase} ${isAdminCoursesActive ? sidebarNavActive : sidebarNavInactive}`}
                 >
                   <SidebarActiveRail show={isAdminCoursesActive} />
-                  <BookOpen className={`mb-0.5 h-5 w-5 transition-opacity duration-200 ${isAdminCoursesActive ? 'opacity-100' : 'opacity-90 group-hover:opacity-100'}`} />
-                  <span className={`text-[10px] font-medium leading-tight tracking-tight ${isAdminCoursesActive ? 'font-semibold' : ''}`}>
+                  <BookOpen className="h-5 w-5" aria-hidden />
+                  <span className={sidebarNavLabel}>
                     {label}
                   </span>
                 </Link>
@@ -466,8 +435,8 @@ export default function GlobalSidebar() {
                   className={`${sidebarNavBase} ${isActive ? sidebarNavActive : sidebarNavInactive}`}
                 >
                   <SidebarActiveRail show={isActive} />
-                  <BookOpen className={`mb-0.5 h-5 w-5 transition-opacity duration-200 ${isActive ? 'opacity-100' : 'opacity-90 group-hover:opacity-100'}`} />
-                  <span className={`text-[10px] font-medium leading-tight tracking-tight ${isActive ? 'font-semibold' : ''}`}>
+                  <BookOpen className="h-5 w-5" aria-hidden />
+                  <span className={sidebarNavLabel}>
                     {label}
                   </span>
                 </button>
@@ -487,11 +456,11 @@ export default function GlobalSidebar() {
                 }
               >
                 <SidebarActiveRail show={isActive} />
-                <div className="relative mb-0.5 inline-flex">
-                  <Icon className={`h-5 w-5 transition-opacity duration-200 ${isActive ? 'opacity-100' : 'opacity-90 group-hover:opacity-100'}`} />
+                <div className="relative inline-flex">
+                  <Icon className="h-5 w-5" aria-hidden />
                   <NavCountBadge count={unreadCount} variant="sidebar" />
                 </div>
-                <span className={`text-[10px] font-medium leading-tight tracking-tight ${isActive ? 'font-semibold' : ''}`}>
+                <span className={sidebarNavLabel}>
                   {label}
                 </span>
               </Link>
@@ -505,8 +474,8 @@ export default function GlobalSidebar() {
               className={`${sidebarNavBase} ${isActive ? sidebarNavActive : sidebarNavInactive}`}
             >
               <SidebarActiveRail show={isActive} />
-              <Icon className={`mb-0.5 h-5 w-5 transition-opacity duration-200 ${isActive ? 'opacity-100' : 'opacity-90 group-hover:opacity-100'}`} />
-              <span className={`text-[10px] font-medium leading-tight tracking-tight ${isActive ? 'font-semibold' : ''}`}>
+              <Icon className="h-5 w-5" aria-hidden />
+              <span className={sidebarNavLabel}>
                 {label}
               </span>
             </Link>
@@ -515,15 +484,15 @@ export default function GlobalSidebar() {
       </div>
       
       {/* Logout — trailing edge of dock */}
-      <div className="relative z-[1] shrink-0 border-l border-white/10 pl-2 ml-1">
+      <div className="ml-1 shrink-0 border-l border-white/15 pl-1">
         <button
           type="button"
           onClick={() => void handleLogout()}
           disabled={loggingOut}
-          className="group flex min-w-[4rem] flex-col items-center justify-center rounded-xl px-3 py-2 text-blue-100/85 transition-colors duration-200 hover:bg-white/[0.08] hover:text-white disabled:opacity-60 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-gray-100"
+          className={`${sidebarNavBase} ${sidebarNavInactive} disabled:opacity-60`}
         >
-          <LogOut className="mb-0.5 h-5 w-5 opacity-90 transition-opacity group-hover:opacity-100" />
-          <span className="text-[10px] font-medium leading-tight tracking-tight">
+          <LogOut className="h-5 w-5" aria-hidden />
+          <span className={sidebarNavLabel}>
             {loggingOut ? '…' : 'Logout'}
           </span>
         </button>

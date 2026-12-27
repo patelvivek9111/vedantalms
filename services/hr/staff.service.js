@@ -121,7 +121,7 @@ async function saveSettings(ctx, body = {}) {
     set.appraisalCriteria = list;
   }
   if (Array.isArray(body.documentTypes)) set.documentTypes = body.documentTypes.map((t) => String(t).trim().slice(0, 60)).filter(Boolean);
-  const out = await HrSettings.findOneAndUpdate({ rootAccountId: tenantId, _id: s._id }, { $set: set }, { new: true }).lean();
+  const out = await HrSettings.findOneAndUpdate({ rootAccountId: tenantId, _id: s._id }, { $set: set }, { returnDocument: 'after' }).lean();
   await audit(ctx, tenantId, 'hr.settings', s._id, 'hr.settings.updated', set);
   return out;
 }
@@ -304,7 +304,7 @@ async function saveRegister(ctx, { date, entries = [] } = {}) {
   const clean = entries
     .filter((e) => ok.has(String(e.staffId)) && StaffAttendance.STATUSES.includes(e.status))
     .map((e) => ({ staffId: oid(e.staffId), status: e.status, inTime: String(e.inTime || ''), outTime: String(e.outTime || ''), note: String(e.note || '').slice(0, 200) }));
-  const doc = await StaffAttendance.findOneAndUpdate({ rootAccountId: tenantId, date: d }, { $set: { entries: clean, markedBy: ctx.actorId }, $setOnInsert: { rootAccountId: tenantId, accountId: tenantId, date: d } }, { upsert: true, new: true, runValidators: true }).lean();
+  const doc = await StaffAttendance.findOneAndUpdate({ rootAccountId: tenantId, date: d }, { $set: { entries: clean, markedBy: ctx.actorId }, $setOnInsert: { rootAccountId: tenantId, accountId: tenantId, date: d } }, { upsert: true, returnDocument: 'after', runValidators: true }).lean();
   const counts = {};
   for (const e of doc.entries) counts[e.status] = (counts[e.status] || 0) + 1;
   return { saved: doc.entries.length, counts };

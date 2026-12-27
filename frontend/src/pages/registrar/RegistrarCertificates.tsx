@@ -125,7 +125,7 @@ export function RegistrarCertificates() {
           <div className="flex flex-wrap gap-2">
             {isAdmin && showing.status === 'issued' && (
               <>
-                <input aria-label="Reason for cancelling" className="rounded border border-gray-300 px-2 py-1 text-sm" placeholder="Reason for cancelling" value={form.cancelReason || ''} onChange={(e) => setForm({ ...form, cancelReason: e.target.value })} />
+                <input aria-label="Reason for cancelling" className={`${ru.field} min-w-[14rem]`} placeholder="Reason for cancelling" value={form.cancelReason || ''} onChange={(e) => setForm({ ...form, cancelReason: e.target.value })} />
                 <button type="button" className={ru.btnDanger} onClick={() => cancel(showing)}>
                   Cancel certificate
                 </button>

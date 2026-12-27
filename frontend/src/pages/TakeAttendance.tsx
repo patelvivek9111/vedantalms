@@ -115,7 +115,7 @@ export function TakeAttendance() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 px-4 py-6">
+    <div className="ms-theme ms-app mx-auto max-w-4xl space-y-4 px-4 py-6 text-ms-ink">
       <h1 className={ru.title}>Class register</h1>
       {error && <div className={ru.alertError}>{error}</div>}
       {notice && <div className={ru.alertOk}>{notice}</div>}

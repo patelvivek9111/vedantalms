@@ -8,6 +8,7 @@ import {
 } from '../../services/gradingApi';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import PolicyAuditHistory from '../grades/PolicyAuditHistory';
+import { ms } from '../../styles/ms';
 
 const InstitutionGradingPolicyTab: React.FC = () => {
   const [policy, setPolicy] = useState<GradingPolicyConfig>({ ...DEFAULT_GRADING_POLICY });
@@ -55,18 +56,18 @@ const InstitutionGradingPolicyTab: React.FC = () => {
     }
   };
 
-  if (loading) return <p className="p-6 text-sm text-gray-500">Loading…</p>;
+  if (loading) return <p className="p-6 text-[16px] text-ms-muted">Loading…</p>;
 
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Institution grading defaults</h2>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+        <h2 className="text-[21px] font-semibold text-ms-ink">Institution grading defaults</h2>
+        <p className="mt-1 text-[16px] text-ms-muted">
           Courses inherit these settings unless overridden. Changes apply to new grade calculations immediately.
         </p>
       </div>
       {impactSummary && impactSummary.totalPublishedCourses > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-100">
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-[16px] text-amber-900">
           Saving institution defaults will recalculate live grades in{' '}
           <strong>{impactSummary.liveRecalcCourseCount}</strong> published course
           {impactSummary.liveRecalcCourseCount === 1 ? '' : 's'}.{' '}
@@ -74,51 +75,74 @@ const InstitutionGradingPolicyTab: React.FC = () => {
           {impactSummary.finalizedCourseCount === 1 ? '' : 's'} keep frozen transcript snapshots.
         </div>
       )}
-      {message && <p className="text-sm text-blue-700 dark:text-blue-300">{message}</p>}
+      {dirty && (
+        <p className="text-[16px] text-amber-800" role="status">
+          Unsaved changes
+        </p>
+      )}
+      {message && (
+        <p
+          role="status"
+          className={`text-[16px] ${
+            message.toLowerCase().includes('fail') || message.toLowerCase().includes('could not')
+              ? 'text-red-700'
+              : 'text-ms-ink'
+          }`}
+        >
+          {message}
+        </p>
+      )}
       <div>
-        <label className="text-sm font-medium">Missing assignments</label>
+        <label htmlFor="missingAssignmentMode" className={ms.label}>Missing assignments</label>
         <select
-          className="mt-1 block w-full max-w-md rounded border px-3 py-2 text-sm dark:bg-gray-900"
+          id="missingAssignmentMode"
+          className={`${ms.input} max-w-md`}
           value={policy.missingAssignment?.mode || 'count_as_zero'}
-          onChange={(e) =>
+          onChange={(e) => {
+            setDirty(true);
             setPolicy((p) => ({
               ...p,
               missingAssignment: {
                 mode: e.target.value as 'count_as_zero' | 'exclude_until_graded',
               },
-            }))
-          }
+            }));
+          }}
         >
           <option value="count_as_zero">Count as zero when past due</option>
           <option value="exclude_until_graded">Exclude until graded</option>
         </select>
       </div>
-      <label className="flex items-center gap-2 text-sm">
+      <label htmlFor="latePenaltyEnabled" className="flex items-center gap-2 text-[16px] text-ms-ink">
         <input
+          id="latePenaltyEnabled"
           type="checkbox"
           checked={!!policy.latePenalty?.enabled}
-          onChange={(e) =>
+          onChange={(e) => {
+            setDirty(true);
             setPolicy((p) => ({
               ...p,
               latePenalty: { ...p.latePenalty!, enabled: e.target.checked },
-            }))
-          }
+            }));
+          }}
+          className="h-4 w-4 rounded border-ms-line text-ms-accent focus:ring-ms-accent"
         />
         Enable late penalties by default
       </label>
       <div>
-        <label className="text-sm font-medium">Muted assignments in grade totals</label>
+        <label htmlFor="mutedAssignmentsInTotals" className={ms.label}>Muted assignments in grade totals</label>
         <select
-          className="mt-1 block w-full max-w-md rounded border px-3 py-2 text-sm dark:bg-gray-900"
+          id="mutedAssignmentsInTotals"
+          className={`${ms.input} max-w-md`}
           value={policy.gradeVisibility?.mutedAssignmentsInTotals || 'exclude'}
-          onChange={(e) =>
+          onChange={(e) => {
+            setDirty(true);
             setPolicy((p) => ({
               ...p,
               gradeVisibility: {
                 mutedAssignmentsInTotals: e.target.value as 'exclude' | 'include',
               },
-            }))
-          }
+            }));
+          }}
         >
           <option value="exclude">Exclude muted (hidden) grades from totals</option>
           <option value="include">Include muted grades in totals (Canvas institution option)</option>
@@ -126,16 +150,16 @@ const InstitutionGradingPolicyTab: React.FC = () => {
       </div>
       <button
         type="button"
-        disabled={saving}
+        disabled={saving || !dirty}
         onClick={handleSave}
-        className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
+        className={ms.btnPrimary}
       >
         {saving ? 'Saving…' : 'Save institution defaults'}
       </button>
 
-      <section className="border-t border-gray-200 pt-6 dark:border-gray-700">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Policy change history</h3>
-        <p className="mt-1 text-xs text-gray-500">
+      <section className="border-t border-ms-line pt-6">
+        <h3 className="text-[17px] font-semibold text-ms-ink">Policy change history</h3>
+        <p className="mt-1 text-[15px] text-ms-muted">
           Institution changes do not alter frozen transcript snapshots for past terms.
         </p>
         <div className="mt-4">

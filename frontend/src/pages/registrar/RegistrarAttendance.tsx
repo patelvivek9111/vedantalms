@@ -218,7 +218,7 @@ function LowTab() {
       <div className="flex flex-wrap gap-3">
         <label className={ru.label}>
           Below (%)
-          <input aria-label="Threshold" type="number" min={1} max={100} className={`${ru.input} w-28`} value={threshold} onChange={(e) => setThreshold(Number(e.target.value) || 75)} />
+          <input aria-label="Threshold" type="number" min={1} max={100} className={`${ru.field} mt-1.5 w-28`} value={threshold} onChange={(e) => setThreshold(Number(e.target.value) || 75)} />
         </label>
         <label className={ru.label}>
           Since

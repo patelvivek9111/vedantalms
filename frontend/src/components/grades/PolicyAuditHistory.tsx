@@ -38,17 +38,17 @@ const PolicyAuditHistory: React.FC<PolicyAuditHistoryProps> = ({ entityType, ent
 
   const filtered = useMemo(() => filterPolicyAuditEntries(entries, filters), [entries, filters]);
 
-  if (loading) return <p className="text-sm text-gray-500">Loading history…</p>;
+  if (loading) return <p className="text-[16px] text-gray-600 dark:text-gray-400">Loading history…</p>;
   if (error) return <ErrorBanner message={error} onRetry={() => void load()} />;
   if (entries.length === 0) {
-    return <p className="text-sm text-gray-500">No policy changes recorded yet.</p>;
+    return <p className="text-[16px] text-gray-600 dark:text-gray-400">No policy changes recorded yet.</p>;
   }
 
   return (
     <div>
       <AuditFilterBar filters={filters} onChange={setFilters} />
       {filtered.length === 0 ? (
-        <p className="text-sm text-gray-500">No entries match your filters.</p>
+        <p className="text-[16px] text-gray-600 dark:text-gray-400">No entries match your filters.</p>
       ) : (
         <ul className="space-y-3">
           {filtered.map((entry) => {
@@ -61,26 +61,26 @@ const PolicyAuditHistory: React.FC<PolicyAuditHistoryProps> = ({ entityType, ent
               <li key={entry._id} className="rounded-lg border border-gray-200 dark:border-gray-700">
                 <button
                   type="button"
-                  className="flex w-full flex-col gap-1 px-4 py-3 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                  className="flex w-full flex-col gap-1 px-4 py-3 text-left text-[16px] hover:bg-gray-50 dark:hover:bg-gray-800/50"
                   onClick={() => setExpandedId(isOpen ? null : entry._id)}
                   aria-expanded={isOpen}
                 >
                   <span className="font-medium text-gray-900 dark:text-gray-100">
                     {new Date(entry.createdAt).toLocaleString()} — {actorName}
                   </span>
-                  <span className="font-mono text-xs text-gray-500">
+                  <span className="font-mono text-[15px] text-gray-600 dark:text-gray-400">
                     {entry.oldHash?.slice(0, 12)} → {entry.newHash?.slice(0, 12)}
                   </span>
                   {entry.reason && (
-                    <span className="text-xs text-gray-600 dark:text-gray-400">Reason: {entry.reason}</span>
+                    <span className="text-[15px] text-gray-600 dark:text-gray-400">Reason: {entry.reason}</span>
                   )}
                   {entry.applyMode && (
-                    <span className="text-xs text-gray-600 dark:text-gray-400">
+                    <span className="text-[15px] text-gray-600 dark:text-gray-400">
                       Apply mode: {entry.applyMode.replace(/_/g, ' ')}
                     </span>
                   )}
                   {entry.impactSummary && (
-                    <span className="text-xs text-gray-600 dark:text-gray-400">
+                    <span className="text-[15px] text-gray-600 dark:text-gray-400">
                       Impact: {entry.impactSummary.affectedCount} affected, max Δ{' '}
                       {entry.impactSummary.maxDeltaPercent?.toFixed?.(2) ?? entry.impactSummary.maxDeltaPercent}%
                     </span>

@@ -44,7 +44,7 @@ function StatCard({
       <span className={ru.kpiAccent} aria-hidden />
       <div className={ru.kpiLabel}>{label}</div>
       <div className={ru.kpiValue}>{value}</div>
-      {hint ? <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</div> : null}
+      {hint ? <div className="mt-2 text-[15px] text-ms-muted">{hint}</div> : null}
     </Link>
   );
 }

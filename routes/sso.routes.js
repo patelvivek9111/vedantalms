@@ -123,7 +123,7 @@ router.post('/sso/providers', protect, authorize('admin', 'platform_admin'), asy
             workflowState: 'active',
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
     } else {
       doc = await AuthenticationProvider.create({

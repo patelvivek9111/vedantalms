@@ -1,9 +1,12 @@
 module.exports = {
   testEnvironment: 'node',
   globalSetup: '<rootDir>/tests/globalSetup.js',
+  globalTeardown: '<rootDir>/tests/globalTeardown.js',
   setupFilesAfterEnv: ['<rootDir>/tests/setup.js'],
   // Shared lms-test MongoDB — serial execution avoids cross-file races on users/conversations.
   maxWorkers: 1,
+  // One worker runs every suite; recycle it before the heap climbs to the Node limit.
+  workerIdleMemoryLimit: '1GB',
   testMatch: ['**/tests/**/*.test.js'],
   collectCoverageFrom: [
     'controllers/**/*.js',

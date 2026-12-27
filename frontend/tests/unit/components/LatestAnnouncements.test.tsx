@@ -88,8 +88,8 @@ describe('LatestAnnouncements', () => {
 
     await waitFor(() => {
       // Should only show 3 announcements
-      const announcements = screen.getAllByText(/announcement/i);
-      expect(announcements.length).toBeLessThanOrEqual(3);
+      const announcements = screen.getAllByRole('button', { name: /Announcement \d/ });
+      expect(announcements).toHaveLength(3);
     });
   });
 
@@ -103,7 +103,7 @@ describe('LatestAnnouncements', () => {
       />
     );
 
-    expect(screen.getByText('Latest Announcements')).toBeInTheDocument();
+    expect(screen.getByText('Latest announcements')).toBeInTheDocument();
   });
 
   it('should show error state', async () => {
@@ -150,7 +150,7 @@ describe('LatestAnnouncements', () => {
       expect(screen.getByText('Latest Announcement')).toBeInTheDocument();
     });
 
-    const announcement = screen.getByText('Latest Announcement').closest('div');
+    const announcement = screen.getByRole('button', { name: /Latest Announcement/ });
     if (announcement) {
       fireEvent.click(announcement);
       

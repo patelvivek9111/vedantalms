@@ -70,7 +70,7 @@ async function dismissPlannerItem(userId, itemKey, metadata = {}) {
         metadata,
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   ).lean();
 }
 
@@ -88,7 +88,7 @@ async function snoozePlannerItem(userId, itemKey, snoozeInput = {}, metadata = {
         metadata,
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   ).lean();
 }
 

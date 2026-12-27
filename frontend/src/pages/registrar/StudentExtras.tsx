@@ -125,7 +125,7 @@ export function StudentPapers({ studentId }: { studentId: string }) {
             <span className="flex items-center gap-2">
               <select
                 aria-label={`${p.type} status`}
-                className="rounded border border-gray-200 px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-900"
+                className={ru.field}
                 value={p.status}
                 onChange={(e) =>
                   registrarPatch(`/api/sis/student-documents/${p._id}`, { status: e.target.value })

@@ -65,7 +65,7 @@ institutionGradingPolicySchema.statics.ensureForRootAccount = async function (ro
           version: 1,
         },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
   } catch (err) {
     if (err?.code === 11000) {

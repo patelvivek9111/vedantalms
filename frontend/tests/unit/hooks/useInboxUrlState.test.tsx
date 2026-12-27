@@ -28,6 +28,14 @@ describe('useInboxUrlState', () => {
     expect(result.current.search).toBe('hello');
   });
 
+  it('reads the notices folder and notice id', () => {
+    const { result } = renderHook(() => useInboxUrlState(), {
+      wrapper: wrapper('/inbox?folder=notices&n=n1'),
+    });
+    expect(result.current.folder).toBe('notices');
+    expect(result.current.noticeId).toBe('n1');
+  });
+
   it('patchUrl updates conversation id', () => {
     const { result } = renderHook(() => useInboxUrlState(), { wrapper: wrapper('/inbox') });
     act(() => {

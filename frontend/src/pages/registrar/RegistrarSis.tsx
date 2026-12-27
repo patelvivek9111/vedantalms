@@ -863,7 +863,7 @@ export function RegistrarSis() {
           <label className="block">
             Base URL / credentialsRef
             <input
-              className="mt-1 w-full rounded border dark:bg-gray-800 px-2 py-1 font-mono text-xs"
+              className={`${ru.input} font-mono`}
               value={config.credentialsRef || ''}
               onChange={(e) => setConfig({ ...config, credentialsRef: e.target.value })}
               placeholder="https://sis.example.edu/api/v1"
@@ -902,7 +902,7 @@ export function RegistrarSis() {
               <label key={entity} className="block text-xs">
                 {entity}
                 <input
-                  className="mt-1 w-full rounded border dark:bg-gray-800 px-2 py-1 font-mono"
+                  className={`${ru.input} font-mono`}
                   value={mapDraft[entity]}
                   onChange={(e) => setMapDraft({ ...mapDraft, [entity]: e.target.value })}
                   placeholder={DEFAULT_MAP_HINT[entity]}

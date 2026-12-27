@@ -38,7 +38,7 @@ async function upsertManifest(fileAssetId, patch) {
   return PreviewManifest.findOneAndUpdate(
     { fileAssetId },
     { $set: { fileAssetId, ...patch } },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 }
 

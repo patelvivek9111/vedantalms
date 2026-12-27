@@ -22,7 +22,7 @@ function Kpi({ label, value, note }: { label: string; value: React.ReactNode; no
     <div className={ru.kpi}>
       <div className={ru.kpiLabel}>{label}</div>
       <div className={ru.kpiValue}>{value}</div>
-      {note && <div className={`${ru.muted} text-xs`}>{note}</div>}
+      {note && <div className="mt-2 text-[15px] text-ms-muted">{note}</div>}
     </div>
   );
 }
@@ -35,11 +35,11 @@ function Bars({ label, items }: { label: string; items: { key: string; value: nu
       <div className="flex h-28 items-end gap-1" role="img" aria-label={label}>
         {items.map((i) => (
           <div key={i.key} title={i.text} className="flex flex-1 flex-col items-center justify-end">
-            <div className={i.value === null ? 'w-full rounded-t bg-gray-200 dark:bg-gray-700' : 'w-full rounded-t bg-blue-600/80'} style={{ height: `${i.value === null ? 4 : Math.max(4, (i.value / max) * 100)}%` }} />
+            <div className={i.value === null ? 'w-full rounded-t bg-ms-line' : 'w-full rounded-t bg-ms-accent'} style={{ height: `${i.value === null ? 4 : Math.max(4, (i.value / max) * 100)}%` }} />
           </div>
         ))}
       </div>
-      <div className="mt-1 flex gap-1 text-[10px] text-gray-500">
+      <div className="mt-1 flex gap-1 text-[15px] text-ms-muted">
         {items.map((i) => (
           <span key={i.key} className="flex-1 truncate text-center">
             {i.short}
@@ -62,7 +62,7 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
       .catch((err) => setError(errorMessage(err, 'Could not load the overview')));
   }, []);
   if (error) return <p className={ru.alertError}>{error}</p>;
-  if (!o) return <p className="text-sm text-gray-500">Loading…</p>;
+  if (!o) return <p className="text-[16px] text-ms-muted">Loading…</p>;
   const a = o.attendance;
   const m = o.money;
   return (
@@ -71,11 +71,11 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
         <div className="grid gap-3 sm:grid-cols-3">
           <Kpi label="Students" value={o.students.enrolled} note={`${o.students.joinedThisYear} joined, ${o.students.leftThisYear} left this year`} />
           <Kpi label="Attendance today" value={a.today.percent === null ? '–' : `${a.today.percent}%`} note={`${a.today.absent} absent`} />
-          {o.welfare && <Kpi label="Open concerns" value={o.welfare.openConcerns} note={`${o.welfare.seriousOpen} serious · ${o.welfare.sickRoomToday} in sick room today`} />}
+          {o.welfare && <Kpi label="Open serious concerns" value={o.welfare.seriousOpen} note={`${o.welfare.sickRoomToday} in sick room today`} />}
         </div>
       )}
       {m && (
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi label="Fees collected today" value={inr(m.collectedToday)} note={`${m.receiptsToday} receipts`} />
           <Kpi label="This month" value={inr(m.collectedMonth)} note={`${inr(m.collectedYear)} this year`} />
           <Kpi label="Overdue" value={inr(m.overdue)} note={`${m.overdueStudents} students`} />
@@ -96,7 +96,7 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
           <section className={ru.card}>
             <h3 className={ru.cardTitle}>Fees collected by month</h3>
             <Bars label="Collections by month" items={m.months.map((x) => ({ key: x.month, value: x.amount, text: `${x.month}: ${inr(x.amount)}`, short: x.month.slice(5) }))} />
-            <p className="mt-2 text-xs text-gray-600">
+            <p className="mt-2 text-[15px] text-ms-muted">
               This month by method:{' '}
               {Object.keys(m.byMode).length
                 ? Object.entries(m.byMode)
@@ -109,20 +109,20 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
         {o.students && (
           <section className={ru.card}>
             <h3 className={ru.cardTitle}>Students by class</h3>
-            <table className="mt-2 w-full text-sm">
+            <table className="mt-2 w-full text-[16px]">
               <tbody>
                 {o.students.byClass.map((c) => (
-                  <tr key={c.classLevel} className="border-t border-gray-100 dark:border-gray-800">
-                    <td className="py-1">Class {c.classLevel}</td>
+                  <tr key={c.classLevel} className="border-t border-ms-line">
+                    <td className="py-2">Class {c.classLevel}</td>
                     <td className="w-2/3">
-                      <div className="h-2 rounded bg-blue-600/80" style={{ width: `${(c.count / Math.max(1, ...o.students!.byClass.map((x) => x.count))) * 100}%` }} />
+                      <div className="h-2 rounded-md bg-ms-accent" style={{ width: `${(c.count / Math.max(1, ...o.students!.byClass.map((x) => x.count))) * 100}%` }} />
                     </td>
                     <td className="pl-2 text-right tabular-nums">{c.count}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-gray-600">
+            <p className="mt-2 text-[15px] text-ms-muted">
               {Object.entries(o.students.byGender)
                 .map(([g, n]) => `${g === 'undisclosed' ? 'Not given' : g[0].toUpperCase() + g.slice(1)} ${n}`)
                 .join(' · ')}
@@ -133,9 +133,9 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
           <section className={ru.card}>
             <h3 className={ru.cardTitle}>Admissions this year</h3>
             {o.admissions.total === 0 ? (
-              <p className="mt-2 text-sm text-gray-500">No applications yet.</p>
+              <p className="mt-2 text-[16px] text-ms-muted">No applications yet.</p>
             ) : (
-              <ul className="mt-2 grid grid-cols-2 gap-1 text-sm">
+              <ul className="mt-2 grid grid-cols-2 gap-1 text-[16px]">
                 {Object.entries(STAGE_TEXT)
                   .filter(([k]) => o.admissions!.stages[k])
                   .map(([k, label]) => (
@@ -150,7 +150,7 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
         {o.campus && (
           <section className={ru.card}>
             <h3 className={ru.cardTitle}>{modules && !modules.length ? 'This month' : 'Campus'}</h3>
-            <ul className="mt-2 grid grid-cols-2 gap-1 text-sm">
+            <ul className="mt-2 grid grid-cols-2 gap-2 text-[16px]">
               {on('transport') && (
               <li>
                 Bus: <strong>{o.campus.busRiders}</strong> riders, {o.campus.busSeats} seats on {o.campus.busRoutes} routes
@@ -174,11 +174,6 @@ export function OverviewPanel({ modules }: { modules?: readonly string[] } = {})
               <li>
                 Certificates this month: <strong>{o.campus.certificatesMonth}</strong>
               </li>
-              {o.welfare && (
-                <li>
-                  Merits this month: <strong>{o.welfare.meritsMonth}</strong>
-                </li>
-              )}
             </ul>
           </section>
         )}

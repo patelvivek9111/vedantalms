@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   fetchAcademicSettings,
   updateAcademicSettings,
@@ -6,21 +6,55 @@ import {
   type AcademicSettings,
 } from '../../services/academicApi';
 import { FormCheckboxOption } from '../common/FormControls';
+import { ConfirmDialog } from '../../design-system';
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
+import { ms } from '../../styles/ms';
+
+function academicSnapshot(settings: AcademicSettings) {
+  return JSON.stringify({
+    institutionMode: settings.institutionMode,
+    defaultScheduleType: settings.defaultScheduleType,
+    calendarStyle: settings.calendarStyle,
+    calendarPreset: settings.calendarPreset,
+    academicYearStart: settings.academicYearStart,
+    useInstitutionCalendar: settings.useInstitutionCalendar,
+  });
+}
+
+const inputClass = ms.input;
+const labelClass = `block ${ms.label}`;
 
 export default function AcademicSettingsTab() {
   const [settings, setSettings] = useState<AcademicSettings | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState('');
   const [presets, setPresets] = useState<Array<{ key: string; calendarType: string; periodCount: number }>>(
     []
   );
   const [saving, setSaving] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [message, setMessage] = useState('');
+  const [confirmApply, setConfirmApply] = useState(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [loadError, setLoadError] = useState('');
+
+  const dirty = useMemo(
+    () => Boolean(settings && savedSnapshot && academicSnapshot(settings) !== savedSnapshot),
+    [settings, savedSnapshot]
+  );
+  useUnsavedChangesGuard(dirty);
 
   const load = async () => {
-    const res = await fetchAcademicSettings();
-    if (res.success) {
-      setSettings(res.data);
-      setPresets(res.data.calendarPresets || []);
+    setLoadError('');
+    try {
+      const res = await fetchAcademicSettings();
+      if (res.success) {
+        setSettings(res.data);
+        setSavedSnapshot(academicSnapshot(res.data));
+        setPresets(res.data.calendarPresets || []);
+      } else {
+        setLoadError('Could not load academic settings.');
+      }
+    } catch {
+      setLoadError('Could not load academic settings.');
     }
   };
 
@@ -29,14 +63,17 @@ export default function AcademicSettingsTab() {
   }, []);
 
   const save = async () => {
-    if (!settings) return;
+    if (!settings || saving) return;
     setSaving(true);
-    setMessage('');
+    setMessage(null);
     try {
-      await updateAcademicSettings(settings);
-      setMessage('Academic settings saved.');
+      const res = await updateAcademicSettings(settings);
+      const next = { ...settings, ...(res.data || {}) };
+      setSettings(next);
+      setSavedSnapshot(academicSnapshot(next));
+      setMessage({ type: 'success', text: 'Academic settings saved.' });
     } catch {
-      setMessage('Could not save academic settings.');
+      setMessage({ type: 'error', text: 'Could not save academic settings.' });
     } finally {
       setSaving(false);
     }
@@ -44,38 +81,71 @@ export default function AcademicSettingsTab() {
 
   const applyCalendar = async () => {
     setApplying(true);
-    setMessage('');
+    setMessage(null);
     try {
       const res = await applyInstitutionCalendarToCourses();
       if (res.success) {
-        setMessage(
-          `Calendar applied to ${res.data?.coursesUpdated ?? 0} full-year course(s).`
-        );
+        setMessage({
+          type: 'success',
+          text: `Calendar applied to ${res.data?.coursesUpdated ?? 0} full-year course(s).`,
+        });
+      } else {
+        setMessage({ type: 'error', text: 'Could not apply calendar to courses.' });
       }
     } catch {
-      setMessage('Could not apply calendar to courses.');
+      setMessage({ type: 'error', text: 'Could not apply calendar to courses.' });
     } finally {
       setApplying(false);
+      setConfirmApply(false);
     }
   };
 
+  if (loadError) {
+    return (
+      <div className="p-4 sm:p-6">
+        <p className="text-[16px] text-red-700" role="alert">{loadError}</p>
+      </div>
+    );
+  }
+
   if (!settings) {
-    return <p className="text-sm text-gray-500">Loading academic settings…</p>;
+    return <p className="p-4 sm:p-6 text-[16px] text-ms-muted">Loading academic settings…</p>;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
+      <div>
+        <h3 className="text-[21px] font-semibold text-ms-ink">Academic settings</h3>
+        <p className="mt-1 text-[16px] text-ms-muted">
+          Defaults for new courses, calendar region, and grading periods.
+        </p>
+      </div>
+
+      {dirty && (
+        <p className="text-[16px] text-amber-800" role="status">
+          Unsaved changes
+        </p>
+      )}
+
       {message && (
-        <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-200">
-          {message}
+        <p
+          role="status"
+          className={`rounded-lg border px-3 py-2 text-[16px] ${
+            message.type === 'success'
+              ? 'border-green-200 bg-green-50 text-green-800'
+              : 'border-red-200 bg-red-50 text-red-800'
+          }`}
+        >
+          {message.text}
         </p>
       )}
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label htmlFor="institutionMode" className={labelClass}>
           Institution mode
         </label>
         <select
+          id="institutionMode"
           value={settings.institutionMode}
           onChange={(e) =>
             setSettings((s) => ({
@@ -83,23 +153,24 @@ export default function AcademicSettingsTab() {
               institutionMode: e.target.value as AcademicSettings['institutionMode'],
             }))
           }
-          className="mt-1 w-full max-w-md rounded-lg border px-3 py-2 text-sm dark:bg-gray-800"
+          className={`${inputClass} max-w-md`}
         >
           <option value="mixed">Mixed (school + college)</option>
           <option value="school">School (K-12)</option>
           <option value="college">College / university</option>
         </select>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1.5 text-[15px] text-ms-muted">
           Sets defaults for new courses and which reporting terms appear on forms.
         </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label htmlFor="defaultScheduleType" className={labelClass}>
             Default schedule for new courses
           </label>
           <select
+            id="defaultScheduleType"
             value={settings.defaultScheduleType}
             onChange={(e) =>
               setSettings((s) => ({
@@ -107,7 +178,7 @@ export default function AcademicSettingsTab() {
                 defaultScheduleType: e.target.value as AcademicSettings['defaultScheduleType'],
               }))
             }
-            className="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-gray-800"
+            className={inputClass}
           >
             <option value="single_term">Single term</option>
             <option value="full_year">Full year</option>
@@ -115,10 +186,11 @@ export default function AcademicSettingsTab() {
           </select>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label htmlFor="calendarStyle" className={labelClass}>
             Calendar region
           </label>
           <select
+            id="calendarStyle"
             value={settings.calendarStyle}
             onChange={(e) =>
               setSettings((s) => ({
@@ -126,7 +198,7 @@ export default function AcademicSettingsTab() {
                 calendarStyle: e.target.value as AcademicSettings['calendarStyle'],
               }))
             }
-            className="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-gray-800"
+            className={inputClass}
           >
             <option value="us">US (Aug–Jun)</option>
             <option value="india">India (Apr–Mar)</option>
@@ -136,15 +208,16 @@ export default function AcademicSettingsTab() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label htmlFor="calendarPreset" className={labelClass}>
             Grading period template
           </label>
           <select
+            id="calendarPreset"
             value={settings.calendarPreset}
             onChange={(e) =>
               setSettings((s) => ({ ...s!, calendarPreset: e.target.value as AcademicSettings['calendarPreset'] }))
             }
-            className="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-gray-800"
+            className={inputClass}
           >
             {presets.map((p) => (
               <option key={p.key} value={p.key}>
@@ -154,10 +227,11 @@ export default function AcademicSettingsTab() {
           </select>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label htmlFor="academicYearStart" className={labelClass}>
             Academic year starts
           </label>
           <input
+            id="academicYearStart"
             type="number"
             min={2020}
             max={2100}
@@ -168,7 +242,7 @@ export default function AcademicSettingsTab() {
                 academicYearStart: e.target.value ? Number(e.target.value) : null,
               }))
             }
-            className="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-gray-800"
+            className={inputClass}
             placeholder="e.g. 2025"
           />
         </div>
@@ -187,21 +261,34 @@ export default function AcademicSettingsTab() {
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
-          disabled={saving}
+          disabled={saving || !dirty}
           onClick={() => void save()}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={ms.btnPrimary}
         >
           {saving ? 'Saving…' : 'Save academic settings'}
         </button>
         <button
           type="button"
           disabled={applying}
-          onClick={() => void applyCalendar()}
-          className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+          onClick={() => setConfirmApply(true)}
+          className={ms.btnSecondary}
         >
           {applying ? 'Applying…' : 'Apply calendar to all full-year courses'}
         </button>
       </div>
+
+      <ConfirmDialog
+        open={confirmApply}
+        title="Apply calendar to existing courses?"
+        message="This updates grading periods on full-year courses. Existing course calendars can change."
+        confirmLabel="Apply calendar"
+        cancelLabel="Cancel"
+        loading={applying}
+        onCancel={() => {
+          if (!applying) setConfirmApply(false);
+        }}
+        onConfirm={() => void applyCalendar()}
+      />
     </div>
   );
 }

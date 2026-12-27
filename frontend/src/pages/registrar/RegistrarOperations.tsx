@@ -681,7 +681,7 @@ export function RegistrarOperations() {
               }}
             />
             <select
-              className={ru.input}
+              className={`${ru.field} w-full`}
               value={holdForm.holdType}
               onChange={(e) => setHoldForm((f) => ({ ...f, holdType: e.target.value }))}
             >
@@ -692,7 +692,7 @@ export function RegistrarOperations() {
               <option value="other">other</option>
             </select>
             <input
-              className="rounded border px-2 py-1 dark:bg-gray-800 sm:col-span-2"
+              className={`${ru.field} w-full sm:col-span-2`}
               placeholder="Reason"
               value={holdForm.reason}
               onChange={(e) => setHoldForm((f) => ({ ...f, reason: e.target.value }))}
@@ -765,7 +765,7 @@ export function RegistrarOperations() {
             CSV lines: <code>studentEmail,courseCode[,externalStudentId,externalCourseId]</code>
           </p>
           <textarea
-            className="w-full min-h-[120px] rounded border px-2 py-1 font-mono text-xs dark:bg-gray-800"
+            className={`${ru.textarea} font-mono`}
             value={sisCsv}
             onChange={(e) => setSisCsv(e.target.value)}
             placeholder="student@school.edu,CS101"

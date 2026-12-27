@@ -31,7 +31,7 @@ async function registerBackupManifest({ backupId, batchId, manifest, archiveLoca
         exportVersion: manifest.exportVersion,
         integrityVerificationStatus: 'pending',
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     return record;
   } catch (err) {
@@ -110,7 +110,7 @@ async function markBackupVerified(backupId, { ok, issues = [] }) {
       integrityVerifiedAt: new Date(),
       integrityIssues: issues,
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 }
 

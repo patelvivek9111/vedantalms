@@ -209,7 +209,7 @@ const AnnouncementForm: React.FC<AnnouncementFormProps> = ({ onSubmit, loading, 
   };
 
   return (
-    <div className={`${FORM_SHELL} p-4 sm:p-6`}>
+    <div className={`ms-theme ms-app ${FORM_SHELL} p-4 sm:p-6`}>
       <FormPageHeader
         title="Announcement"
         subtitle="Share updates with your course."
@@ -244,7 +244,7 @@ const AnnouncementForm: React.FC<AnnouncementFormProps> = ({ onSubmit, loading, 
         <div>
           <label
             htmlFor="announcement-body"
-            className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            className="mb-2 block text-[15px] font-medium text-ms-ink"
           >
             Content
           </label>

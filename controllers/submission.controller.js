@@ -127,7 +127,7 @@ async function autoGradeSubmissionOnce(submission, assignment) {
       ],
     },
     { $set: { autoGradeRunKey: runKey } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!locked) {
     return Submission.findById(submission._id);

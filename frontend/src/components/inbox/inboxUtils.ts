@@ -1,9 +1,5 @@
-import { format, isToday, isYesterday, parseISO } from 'date-fns';
+import { format, isThisYear, isToday, isYesterday } from 'date-fns';
 import { stripHtmlToText } from '../../utils/htmlUtils';
-
-export function capitalizeFirst(str: string) {
-  return str.charAt(0).toUpperCase() + str.slice(1);
-}
 
 export function parseThreadSubject(subject: string) {
   const parts = subject.split(' — ');
@@ -35,48 +31,24 @@ export const getInitials = (user: any) => {
   return '?';
 };
 
-export const getAvatarColor = (id: string) => {
-  const colors = [
-    'bg-blue-500',
-    'bg-green-500',
-    'bg-pink-500',
-    'bg-yellow-500',
-    'bg-purple-500',
-    'bg-indigo-500',
-    'bg-red-500',
-    'bg-teal-500',
-    'bg-orange-500',
-    'bg-gray-500',
-  ];
-  let hash = 0;
-  for (let i = 0; i < (id || '').length; i++) {
-    hash = (hash << 5) - hash + id.charCodeAt(i);
-    hash |= 0;
-  }
-  return colors[Math.abs(hash) % colors.length];
-};
-
-export function groupConversationsByDate(conversations: any[]) {
-  const groups: { [date: string]: any[] } = {};
-  conversations.forEach((conv) => {
-    const date = conv.lastMessage
-      ? format(new Date(conv.lastMessage.createdAt), 'yyyy-MM-dd')
-      : 'No Date';
-    if (!groups[date]) groups[date] = [];
-    groups[date].push(conv);
-  });
-  return groups;
+/** Time for today, then the day, with the year once it is no longer this one. */
+export function formatListDate(value: string | Date) {
+  const date = new Date(value);
+  if (isToday(date)) return format(date, 'h:mm aaa');
+  if (isYesterday(date)) return 'Yesterday';
+  return format(date, isThisYear(date) ? 'MMM d' : 'MMM d, yyyy');
 }
 
-export function formatDateHeader(dateStr: string) {
-  const date = parseISO(dateStr + 'T00:00:00');
-  if (isToday(date)) return 'Today';
-  if (isYesterday(date)) return 'Yesterday';
-  return format(date, 'MMM d, yyyy');
+/** Message text with its paragraph and line breaks kept; tags alone would run the words together. */
+function messageLines(body: string | undefined | null) {
+  return (body || '')
+    .split(/<br\s*\/?>|<\/(?:p|div|li|h[1-6]|blockquote|tr)>|\r?\n/i)
+    .map((line) => stripHtmlToText(line))
+    .filter(Boolean);
 }
 
 export function formatMessagePreview(body: string | undefined | null, maxLength = 80): string {
-  const text = stripHtmlToText(body);
+  const text = messageLines(body).join(' ');
   if (!text) return '';
   if (text.length <= maxLength) return text;
   return `${text.substring(0, maxLength)}…`;
@@ -86,8 +58,9 @@ export const FOLDER_OPTIONS = [
   { value: 'inbox', label: 'Inbox' },
   { value: 'sent', label: 'Sent' },
   { value: 'archived', label: 'Archived' },
-  { value: 'favorite', label: 'Favorite' },
+  { value: 'favorite', label: 'Starred' },
   { value: 'deleted', label: 'Deleted' },
+  { value: 'notices', label: 'Notices' },
 ] as const;
 
 export function buildForwardSubject(subject: string): string {
@@ -111,7 +84,7 @@ export function buildForwardBody(messages: Array<{ body?: string; bodyHtml?: str
   const subjectLine = title || conversation?.subject || '(no subject)';
   const lines: string[] = ['', '---------- Forwarded message ----------'];
   for (const msg of messages) {
-    const body = stripHtmlToText(msg.bodyHtml ?? msg.body ?? '');
+    const body = messageLines(msg.bodyHtml ?? msg.body).join('\n');
     const date = msg.createdAt ? format(new Date(msg.createdAt), 'PPpp') : '';
     lines.push(`From: ${formatMessageSender(msg)}`);
     if (date) lines.push(`Date: ${date}`);

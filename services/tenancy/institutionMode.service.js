@@ -18,7 +18,7 @@ async function setInstitutionMode(rootAccountId, mode) {
   const account = await Account.findOneAndUpdate(
     { _id: rootAccountId, parentAccountId: null },
     { $set: { institutionMode: next } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!account) return null;
 
