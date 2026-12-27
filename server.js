@@ -501,6 +501,8 @@ async function runMongoStartupTasks() {
   lifecycle.mongoStartupComplete = true;
   lifecycle.mongoStartupError = null;
   logStartupPhase('mongo.startup.complete');
+  // In the background: a slow or failing R2 must not hold up the server.
+  require('./services/r2Startup.service').runR2StartupTasks().catch((err) => logger.warn({ err }, 'r2.startup.failed'));
 }
 
 async function connectMongoForStartup() {
@@ -869,6 +871,7 @@ app.get('/health/ready', async (req, res) => {
       objectStorageReady,
       objectStorageMode,
       objectStorageRequired,
+      r2: require('./services/r2Startup.service').getR2Status(),
     },
     redisAdapterError,
     mongoStartupError: lifecycle.mongoStartupError,

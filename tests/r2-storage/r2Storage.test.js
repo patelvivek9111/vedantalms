@@ -267,6 +267,48 @@ describe('copying from Cloudinary', () => {
     expect((await FileAsset.findById(doc._id)).provider).toBe('cloudinary');
   });
 
+  test('a second server copying the same file does not delete the finished copy', async () => {
+    const { doc } = await seed();
+    const put = r2.putObject;
+    // The other server switches the file while this one is still uploading.
+    r2.putObject = async (key, ...rest) => {
+      await put(key, ...rest);
+      if (key === `migrated/${doc._id}.txt`) {
+        await FileAsset.updateOne({ _id: doc._id }, { $set: { provider: 'r2', path: key } });
+      }
+    };
+    try {
+      expect(await copyCloudinaryToR2({ apply: true })).toMatchObject({ changedDuringCopy: 1, failures: [] });
+    } finally {
+      r2.putObject = put;
+    }
+    expect((await readStoredContent(await FileAsset.findById(doc._id))).toString()).toBe('hello');
+  });
+
+  test('the server checks R2 on start and copies only when asked', async () => {
+    const { runR2StartupTasks, getR2Status } = require('../../services/r2Startup.service');
+    await seed();
+    expect(getR2Status()).toBeNull();
+    r2.verifyAccess = async () => {};
+    await runR2StartupTasks();
+    expect(getR2Status()).toEqual({ check: 'ok', copy: null });
+
+    process.env.R2_COPY_ON_START = 'true';
+    try {
+      await runR2StartupTasks();
+      expect(getR2Status().copy).toEqual({
+        state: 'finished', found: 2, copied: 2, failed: 0, previewsFailed: 0, cloudinaryLinksLeft: 0,
+      });
+      r2.verifyAccess = async () => {
+        throw Object.assign(new Error('secret detail'), { name: 'NoSuchBucket' });
+      };
+      await runR2StartupTasks();
+      expect(getR2Status().check).toBe('failed: NoSuchBucket');
+    } finally {
+      delete process.env.R2_COPY_ON_START;
+    }
+  });
+
   test('deleting a copied file also deletes the Cloudinary original', async () => {
     const { doc } = await seed();
     await copyCloudinaryToR2({ apply: true });

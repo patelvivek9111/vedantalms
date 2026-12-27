@@ -4,13 +4,7 @@ require('dotenv').config();
 const r2 = require('../utils/r2');
 
 async function main() {
-  const key = `setup-check/${Date.now()}.txt`;
-  const text = 'MySl8te R2 check';
-  await r2.putObject(key, Buffer.from(text), { contentType: 'text/plain' });
-  const read = (await r2.getObjectBuffer(key)).toString();
-  await r2.deleteObject(key);
-  if (read !== text) throw new Error('The test file came back different');
-  if (await r2.objectExists(key)) throw new Error('The test file could not be deleted');
+  await r2.verifyAccess();
   console.log(`R2 works: wrote, read and deleted a test file in "${r2.r2Bucket()}".`);
 }
 

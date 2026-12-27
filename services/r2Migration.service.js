@@ -81,7 +81,9 @@ async function copyAsset(asset) {
     { returnDocument: 'after', timestamps: false }
   ).lean();
   if (!updated) {
-    await r2.deleteObject(key);
+    // During a deploy two servers can copy the same file; keep the object if the other one won.
+    const current = await FileAsset.findById(asset._id).select('provider path').lean();
+    if (current?.provider !== 'r2' || current.path !== key) await r2.deleteObject(key);
     return { skipped: true };
   }
 
