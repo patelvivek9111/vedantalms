@@ -77,6 +77,10 @@
     "verify:restore": "node scripts/verifyRestore.js",
     "verify:backup-compatibility": "node scripts/verifyBackupCompatibility.js",
     "verify:cloudinary": "node scripts/verifyCloudinarySetup.js",
+    "verify:r2": "node scripts/verifyR2Setup.js",
+    "migrate:r2": "node scripts/copyCloudinaryToR2.js --apply",
+    "migrate:r2:dry-run": "node scripts/copyCloudinaryToR2.js",
+    "migrate:r2:scan": "node scripts/copyCloudinaryToR2.js --scan",
     "migrate:legacy-files": "node scripts/migrations/registerLegacyUploads.js --apply",
     "migrate:legacy-files:dry-run": "node scripts/migrations/registerLegacyUploads.js --dry-run",
     "verify:file-orphans": "node scripts/verifyFileOrphans.js",
@@ -206,6 +210,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
     "@sentry/node": "^10.63.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "@tailwindcss/typography": "^0.5.10",
@@ -249,6 +254,7 @@
     "react-icons": "^5.5.0",
     "react-markdown": "^9.0.1",
     "react-router-dom": "^7.18.1",
+    "sharp": "^0.35.6",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1",
     "tailwindcss": "^3.4.1"

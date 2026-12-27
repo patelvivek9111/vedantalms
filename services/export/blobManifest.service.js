@@ -57,6 +57,9 @@ async function buildBlobManifestForExport(exportRoot, batchId, options = {}) {
           } else {
             missing.push({ fileAssetId: String(asset._id), reason: 'blob_missing' });
           }
+        } else if (asset.provider === 'r2') {
+          entry.objectKey = asset.path;
+          entry.note = 'cloud_reference_only';
         } else if (asset.metadata?.providerUrl) {
           entry.providerUrl = asset.metadata.providerUrl;
           entry.included = false;

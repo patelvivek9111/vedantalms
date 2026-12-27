@@ -38,19 +38,19 @@ const { getActiveProviders } = require('./config/providers');
 
 | Layer | Facade | Adapters |
 |-------|--------|----------|
-| Storage | `services/storage/` | `local`, `cloudinary` |
+| Storage | `services/storage/` | `local`, `cloudinary`, `r2` |
 | Cache | `services/cache/` | `redis`, `memory` |
 | Jobs | `services/jobs/` | `bullmq`, `inline` |
 
 ```bash
-STORAGE_PROVIDER=auto|local|cloudinary
+STORAGE_PROVIDER=auto|local|cloudinary|r2
 CACHE_PROVIDER=auto|redis|memory
 QUEUE_PROVIDER=auto|bullmq|inline
 ```
 
 `getProviderCapabilities('redis')` → feature gates (distributed locks, TTL).
 
-**Adding S3:** implement `adapters/storage/s3StorageAdapter.js`, register in `createStorageAdapter`, set `STORAGE_PROVIDER=s3`.
+**Cloudflare R2:** `adapters/storage/r2StorageAdapter.js` over the S3 API. Setup and moving off Cloudinary: [files-and-uploads.md](./files-and-uploads.md#cloudflare-r2).
 
 **Not abstracted (by design):** MongoDB/Mongoose models, grading engine, transcript snapshot guarantees, lifecycle append-only rules.
 
@@ -108,7 +108,7 @@ Prepare for future migration (AWS, Azure, self-hosted Docker) **without** changi
 
 **Future paths:**
 
-- **AWS:** S3 adapter + `STORAGE_PROVIDER=s3`
+- **AWS:** S3 adapter modelled on `r2StorageAdapter.js`
 - **Self-host:** `STORAGE_PROVIDER=local`, `docker-compose.prod.yml`
 - **Queue swap:** new adapter behind `services/jobs/`
 

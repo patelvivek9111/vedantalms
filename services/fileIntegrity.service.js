@@ -10,6 +10,13 @@ const { getStorageService } = require('./storage');
 const { assertSafeForDownload } = require('./fileScan.service');
 
 async function verifyBlobExists(asset) {
+  if (asset.provider === 'r2') {
+    try {
+      return { ok: await require('../utils/r2').objectExists(asset.path), provider: 'r2' };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
   if (asset.metadata?.providerUrl?.includes('cloudinary.com')) {
     try {
       const res = await fetch(asset.metadata.providerUrl, { method: 'HEAD' });

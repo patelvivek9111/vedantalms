@@ -43,6 +43,25 @@ Canvas-style uploads: shared frontend on institutional `FileAsset` backend.
 
 ---
 
+## Cloudflare R2
+
+The bucket is private. Files are streamed through the API after the access check, so no CORS rule or public bucket address is needed. Profile pictures and school branding use `GET /api/files/:id/public`, which serves a resized copy without sign-in and refuses every other kind of file.
+
+Each `FileAsset` records its own `provider`, so Cloudinary and R2 files work side by side.
+
+**Settings:** `STORAGE_PROVIDER=r2`, `PREVIEW_STORAGE=r2`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. The R2 token needs **Object Read & Write** on that one bucket.
+
+**Moving off Cloudinary** (keep the `CLOUDINARY_*` settings until the end):
+
+1. `npm run verify:r2` with the `R2_*` settings in place.
+2. Set `STORAGE_PROVIDER=r2` and `PREVIEW_STORAGE=r2` and restart. New files go to R2; old ones still load from Cloudinary.
+3. `npm run migrate:r2:dry-run`, then `npm run migrate:r2`. Each file is copied, read back and compared before it is switched. Failures stay on Cloudinary; run it again to retry them.
+4. `npm run migrate:r2:scan` lists records that still point at Cloudinary. Close the Cloudinary account only when nothing in use is left.
+
+To go back, set `STORAGE_PROVIDER` and `PREVIEW_STORAGE` to `cloudinary` and run `node scripts/copyCloudinaryToR2.js --rollback --apply`. Keep the `R2_*` settings, because files uploaded since the switch exist only in R2.
+
+---
+
 ## File versioning
 
 **Backend (U7):** `FileAsset` fields — `versionGroupId`, `versionNumber`, `supersedes`, `supersededBy`, `isCurrentVersion`. Submissions supersede on resubmit; blobs and audit rows append-only.

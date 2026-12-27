@@ -4,7 +4,7 @@
  */
 
 const PROVIDERS = {
-  storage: process.env.STORAGE_PROVIDER || 'auto', // auto | local | cloudinary
+  storage: process.env.STORAGE_PROVIDER || 'auto', // auto | local | cloudinary | r2
   cache: process.env.CACHE_PROVIDER || 'auto', // auto | redis | memory
   queue: process.env.QUEUE_PROVIDER || 'auto', // auto | bullmq | inline
   export: process.env.EXPORT_PROVIDER || 'local', // local (filesystem manifests)
@@ -18,6 +18,12 @@ const CAPABILITIES = {
     supportsLifecycleRules: false,
   },
   cloudinary: {
+    supportsSignedUrls: false,
+    supportsStreamingExports: false,
+    supportsVersioning: false,
+    supportsLifecycleRules: false,
+  },
+  r2: {
     supportsSignedUrls: false,
     supportsStreamingExports: false,
     supportsVersioning: false,
@@ -46,8 +52,17 @@ const CAPABILITIES = {
 function resolveStorageProvider() {
   if (PROVIDERS.storage === 'local') return 'local';
   if (PROVIDERS.storage === 'cloudinary') return 'cloudinary';
+  if (PROVIDERS.storage === 'r2') return 'r2';
   const { isCloudinaryConfigured } = require('../utils/cloudinary');
-  return isCloudinaryConfigured() ? 'cloudinary' : 'local';
+  if (isCloudinaryConfigured()) return 'cloudinary';
+  const { isR2Configured } = require('../utils/r2');
+  return isR2Configured() ? 'r2' : 'local';
+}
+
+/** True when the credentials for the selected object storage are present. */
+function isObjectStorageConfigured() {
+  if (resolveStorageProvider() === 'r2') return require('../utils/r2').isR2Configured();
+  return require('../utils/cloudinary').isCloudinaryConfigured();
 }
 
 function resolveCacheProvider() {
@@ -81,6 +96,7 @@ module.exports = {
   PROVIDERS,
   CAPABILITIES,
   resolveStorageProvider,
+  isObjectStorageConfigured,
   resolveCacheProvider,
   resolveQueueProvider,
   getProviderCapabilities,

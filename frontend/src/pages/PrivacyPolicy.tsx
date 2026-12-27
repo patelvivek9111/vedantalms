@@ -28,8 +28,8 @@ export function PrivacyPolicy() {
 
         <h2>Third-party processors</h2>
         <p>
-          Files may be stored on Cloudinary. Email is sent via configured SMTP. Video meetings may
-          use Zoho Meeting when enabled by your institution.
+          Files may be stored on Cloudinary or Cloudflare R2. Email is sent via configured SMTP. Video
+          meetings may use Zoho Meeting when enabled by your institution.
         </p>
 
         <h2>Contact</h2>

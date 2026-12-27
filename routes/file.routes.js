@@ -3,6 +3,8 @@ const router = express.Router();
 const { protect } = require('../middleware/auth');
 const fileController = require('../controllers/file.controller');
 
+router.get('/:id/public', fileController.getPublicImage);
+
 router.use(protect);
 
 router.get('/list', fileController.listCourseFiles);

@@ -45,10 +45,10 @@ async function upsertManifest(fileAssetId, patch) {
 /**
  * Async preview generation (U38F) — never blocks downloads on failure.
  */
-function tryGeneratePdfThumbnail(buf, assetId) {
+async function tryGeneratePdfThumbnail(buf) {
   try {
     const sharp = require('sharp');
-    return sharp(buf, { density: 72 }).resize(320, 420, { fit: 'inside' }).png().toBuffer();
+    return await sharp(buf, { density: 72 }).resize(320, 420, { fit: 'inside' }).png().toBuffer();
   } catch {
     return null;
   }
@@ -74,7 +74,7 @@ async function invalidatePreviewCache(fileAssetId) {
   return previewStorage.invalidatePreviewCache(fileAssetId);
 }
 
-/** Remove generated preview artifacts (Cloudinary folder + local cache + manifest). */
+/** Remove generated preview artifacts (cloud copies + local cache + manifest). */
 async function purgePreviewArtifacts(fileAssetId) {
   if (!fileAssetId) return;
   await invalidatePreviewCache(fileAssetId);
@@ -158,6 +158,7 @@ async function processPreviewJob(fileAssetId, options = {}) {
         suffix: 'thumb',
         buffer: buf,
         resourceType: 'image',
+        contentType: asset.mimeType,
       });
       out.previews.thumbnail = thumbRef;
       out.previews.optimized = thumbRef;
@@ -167,15 +168,17 @@ async function processPreviewJob(fileAssetId, options = {}) {
         suffix: 'preview',
         buffer: buf,
         resourceType: 'raw',
+        contentType: 'application/pdf',
       });
       out.previews.pdf = pdfRef;
-      const thumbBuf = tryGeneratePdfThumbnail(buf, asset._id);
+      const thumbBuf = await tryGeneratePdfThumbnail(buf);
       if (thumbBuf) {
         const thumbRef = await previewStorage.storePreviewArtifact({
           assetId: asset._id,
           suffix: 'pdf-thumb',
           buffer: thumbBuf,
           resourceType: 'image',
+          contentType: 'image/png',
         });
         out.previews.thumbnail = thumbRef;
       } else {
@@ -191,6 +194,7 @@ async function processPreviewJob(fileAssetId, options = {}) {
           suffix: 'poster',
           buffer: posterBuf,
           resourceType: 'image',
+          contentType: 'image/jpeg',
         });
         out.previews.poster = posterRef;
         out.previews.thumbnail = posterRef;

@@ -1,5 +1,5 @@
 const { isRedisConfigured } = require('../utils/bullmqConnection');
-const { isCloudinaryConfigured } = require('../utils/cloudinary');
+const { isObjectStorageConfigured } = require('../config/providers');
 const { getWorkerStatus } = require('./jobQueue.service');
 const { isPublicRegistrationDisabled } = require('./securityPolicy.service');
 
@@ -48,7 +48,7 @@ function getSecurityPosture() {
     ),
     check(
       'Cloud file storage',
-      storageProvider === 'cloudinary' || isCloudinaryConfigured(),
+      storageProvider === 'cloudinary' || isObjectStorageConfigured(),
       `STORAGE_PROVIDER=${storageProvider}`
     ),
     check(

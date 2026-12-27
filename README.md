@@ -78,7 +78,7 @@ MySl8te is a full-featured platform for educators and institutions: course shell
 
 - Institution grading policy in system settings; **ops dashboard** (`GET /api/ops/dashboard`).
 - **Export / restore** — `npm run export:institution` / `npm run restore:institution` with manifests, checksums, and verification scripts (`verify:data-integrity`, `verify:restore`, and related).
-- **Providers** — `STORAGE_PROVIDER`, `CACHE_PROVIDER`, `QUEUE_PROVIDER` via `config/providers.js` (local/Cloudinary, memory/Redis, inline/BullMQ).
+- **Providers** — `STORAGE_PROVIDER`, `CACHE_PROVIDER`, `QUEUE_PROVIDER` via `config/providers.js` (local/Cloudinary/R2, memory/Redis, inline/BullMQ).
 
 ### Student management
 
@@ -155,7 +155,7 @@ MySl8te is a full-featured platform for educators and institutions: course shell
 
 - **MongoDB Atlas** or self-hosted MongoDB
 - **Railway / Render** (API), **Vercel** (frontend) — see `vercel.json` and deployment docs
-- **Cloudinary** or local storage via provider adapters
+- **Cloudinary**, **Cloudflare R2** or local storage via provider adapters
 - **Redis** — Sockets, BullMQ, optional cache
 - **Docker** — `Dockerfile`, `docker-compose.prod.yml`
 - **Prometheus / Grafana** — `monitoring/docker-compose.observability.yml`
@@ -233,7 +233,7 @@ lms/
 │
 ├── adapters/                            # Phase P providers (wired from config/providers.js)
 │   ├── cache/                           # memory vs Redis
-│   ├── storage/                         # local disk vs Cloudinary
+│   ├── storage/                         # local disk, Cloudinary, R2
 │   └── jobs/                            # inline vs BullMQ
 │
 ├── config/

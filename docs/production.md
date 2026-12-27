@@ -64,7 +64,7 @@ npm run worker:grading-jobs   # BullMQ worker (requires REDIS_URL)
 | `METRICS_TOKEN` | Protects `/metrics` in production |
 | `CLAMAV_ENABLED` | Virus scan uploads (`CLAMAV_HOST` / `CLAMAV_PORT`) |
 | `MESSAGE_SANITIZER` | Set `dompurify` for inbox/message HTML |
-| `STORAGE_PROVIDER` | `cloudinary` (or S3) — not local disk in production |
+| `STORAGE_PROVIDER` | `r2` or `cloudinary` — not local disk in production |
 | `DISABLE_PUBLIC_REGISTRATION` | Optional; onboard users via admin only |
 
 Path overrides: see [architecture.md](./architecture.md).

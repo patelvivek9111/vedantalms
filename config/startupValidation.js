@@ -2,7 +2,7 @@
  * Fail-fast validation for production deployments (Phase M + P5).
  */
 const { paths } = require('./paths');
-const { getActiveProviders } = require('./providers');
+const { getActiveProviders, isObjectStorageConfigured, resolveStorageProvider } = require('./providers');
 const fs = require('fs');
 
 function validateStartupEnv() {
@@ -37,13 +37,13 @@ function validateStartupEnv() {
       errors.push('REDIS_URL is required when REQUIRE_REDIS=true');
     }
     if (process.env.FORCE_OBJECT_STORAGE === 'true') {
-      const { isCloudinaryConfigured } = require('../utils/cloudinary');
-      if (!isCloudinaryConfigured()) {
-        errors.push('FORCE_OBJECT_STORAGE=true but Cloudinary credentials are missing');
+      if (!isObjectStorageConfigured()) {
+        const name = resolveStorageProvider() === 'r2' ? 'R2' : 'Cloudinary';
+        errors.push(`FORCE_OBJECT_STORAGE=true but ${name} credentials are missing`);
       }
     }
     if ((process.env.STORAGE_PROVIDER || 'auto') === 'local') {
-      warnings.push('STORAGE_PROVIDER=local in production — use cloudinary for 2500+ concurrent users');
+      warnings.push('STORAGE_PROVIDER=local in production — use r2 or cloudinary for 2500+ concurrent users');
     }
     if (process.env.PREVIEW_STORAGE === 'cloudinary') {
       const { isCloudinaryConfigured } = require('../utils/cloudinary');
@@ -53,7 +53,14 @@ function validateStartupEnv() {
     }
   }
 
-  const allowedStorage = ['auto', 'local', 'cloudinary'];
+  if (process.env.STORAGE_PROVIDER === 'r2' || process.env.PREVIEW_STORAGE === 'r2') {
+    const { isR2Configured } = require('../utils/r2');
+    if (!isR2Configured()) {
+      errors.push('R2 storage is selected but R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID or R2_SECRET_ACCESS_KEY is missing');
+    }
+  }
+
+  const allowedStorage = ['auto', 'local', 'cloudinary', 'r2'];
   if (!allowedStorage.includes(process.env.STORAGE_PROVIDER || 'auto')) {
     errors.push(`STORAGE_PROVIDER must be one of: ${allowedStorage.join(', ')}`);
   }
