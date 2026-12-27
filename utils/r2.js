@@ -113,7 +113,19 @@ async function deletePrefix(prefix) {
   } while (token);
 }
 
+/** Writes, reads and deletes one small test file. Throws when any step fails. */
+async function verifyAccess() {
+  const key = `setup-check/${Date.now()}.txt`;
+  const text = 'MySl8te R2 check';
+  await putObject(key, Buffer.from(text), { contentType: 'text/plain' });
+  const read = (await getObjectBuffer(key)).toString();
+  await deleteObject(key);
+  if (read !== text) throw new Error('The test file came back different');
+  if (await objectExists(key)) throw new Error('The test file could not be deleted');
+}
+
 module.exports = {
+  verifyAccess,
   isR2Configured,
   r2Bucket,
   putObject,
