@@ -47,6 +47,17 @@ function isMarketingHost(host) {
   return marketingHostsFromEnv().has(normalized);
 }
 
+/** Loopback names only work on the machine running the app, never on a phone. */
+function isLoopbackHost(host) {
+  const normalized = AccountDomain.normalizeHost(host);
+  return (
+    normalized === 'localhost' ||
+    normalized === '127.0.0.1' ||
+    normalized === '::1' ||
+    normalized.endsWith('.localhost')
+  );
+}
+
 function pickPrimaryDomain(domains) {
   if (!domains?.length) return null;
   const primary = domains.find((d) => d.isPrimary) || domains[0];
@@ -160,6 +171,9 @@ function buildCrossHostLoginUrl(institution, { currentHost, protocol = 'https' }
   const schoolHost = AccountDomain.normalizeHost(institution?.primaryHost);
   const here = AccountDomain.normalizeHost(currentHost);
   if (!schoolHost || !here || schoolHost === here) return null;
+  // A school left on localhost must stay on the public site. Sending the phone
+  // to http://localhost opens the phone itself, so the school cannot be selected.
+  if (isLoopbackHost(schoolHost) && !isLoopbackHost(here)) return null;
 
   const isLocal = schoolHost === 'localhost' || schoolHost.endsWith('.localhost');
   const scheme = isLocal ? 'http' : protocol === 'http' ? 'http' : 'https';
@@ -171,6 +185,7 @@ module.exports = {
   DEFAULT_CODE,
   marketingHostsFromEnv,
   isMarketingHost,
+  isLoopbackHost,
   searchInstitutions,
   getInstitutionByCode,
   findRootAccountByCode,

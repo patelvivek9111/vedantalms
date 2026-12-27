@@ -146,6 +146,19 @@ describe('institutionDirectory.service', () => {
         buildCrossHostLoginUrl(institution, { currentHost: 'mysl8te.com', protocol: 'https' })
       ).toBe('https://lincoln.mysl8te.com/login?account=LINCOLN');
     });
+
+    it('keeps a public visitor on the current site when the school host is localhost', () => {
+      const institution = {
+        code: 'DEFAULT',
+        primaryHost: 'localhost',
+      };
+      expect(
+        buildCrossHostLoginUrl(institution, { currentHost: 'mysl8te.com', protocol: 'https' })
+      ).toBeNull();
+      expect(
+        buildCrossHostLoginUrl(institution, { currentHost: 'www.mysl8te.com', protocol: 'https' })
+      ).toBeNull();
+    });
   });
 
   describe('marketingHostsFromEnv', () => {

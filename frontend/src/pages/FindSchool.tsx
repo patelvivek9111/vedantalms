@@ -5,6 +5,7 @@ import {
   getInstitutionByCode,
   schoolLoginHref,
   searchInstitutions,
+  visibleSchoolHost,
   type PublicInstitution,
 } from '../services/institutionDirectory';
 import { getStoredInstitutionCode, setStoredInstitutionCode } from '../utils/institutionSession';
@@ -153,6 +154,7 @@ const FindSchool: React.FC = () => {
               {results.map((school) => {
                 const label = school.brand?.displayName || school.brand?.wordmark || school.name;
                 const logoSrc = schoolLogoSrc(school);
+                const hostLabel = visibleSchoolHost(school.primaryHost);
                 return (
                   <li key={school.code} className="border-b border-ms-line last:border-0">
                     <button type="button" onClick={() => void continueToSchool(school)} className={`${ms.listRow} group`}>
@@ -180,7 +182,7 @@ const FindSchool: React.FC = () => {
                         <span className="block text-[17px] font-semibold leading-snug text-ms-ink">{label}</span>
                         <span className="block break-words text-[15px] leading-normal text-ms-muted">
                           {school.code}
-                          {school.primaryHost ? ` · ${school.primaryHost}` : ''}
+                          {hostLabel ? ` · ${hostLabel}` : ''}
                         </span>
                       </span>
                       <ChevronRight
