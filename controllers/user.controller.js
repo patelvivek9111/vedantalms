@@ -189,13 +189,6 @@ exports.uploadProfilePicture = async (req, res) => {
     const fileAssetService = require('../services/fileAsset.service');
     const currentUser = await User.findById(req.user._id);
 
-    if (currentUser?.profilePicture) {
-      const oldMatch = String(currentUser.profilePicture).match(/\/api\/files\/([a-f0-9]{24})\//i);
-      if (oldMatch) {
-        await fileAssetService.deleteFileAsset(oldMatch[1], req.user, { ip: req.ip }).catch(() => {});
-      }
-    }
-
     const asset = await fileAssetService.createFileAsset({
       file: req.file,
       uploadedBy: req.user,
@@ -211,6 +204,8 @@ exports.uploadProfilePicture = async (req, res) => {
     let profilePictureUrl;
     if (asset.provider === 'cloudinary' && asset.metadata?.providerUrl) {
       profilePictureUrl = asset.metadata.providerUrl;
+    } else if (asset.provider === 'r2') {
+      profilePictureUrl = require('../services/publicImage.service').publicImageUrl(asset);
     } else {
       profilePictureUrl = `/uploads/${asset.storageKey}`;
     }
@@ -220,6 +215,13 @@ exports.uploadProfilePicture = async (req, res) => {
       { profilePicture: profilePictureUrl },
       { returnDocument: 'after', runValidators: true }
     ).select('-password');
+
+    // Remove the old picture only once the new one is saved.
+    const oldMatch = String(currentUser?.profilePicture || '').match(/\/api\/files\/([a-f0-9]{24})\//i);
+    if (oldMatch) {
+      await fileAssetService.deleteFileAsset(oldMatch[1], req.user, { ip: req.ip }).catch(() => {});
+    }
+
     res.json({ success: true, user: updatedUser });
   } catch (err) {
     console.error('Profile picture upload error:', err);

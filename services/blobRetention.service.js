@@ -64,7 +64,7 @@ async function quarantineBlob(asset, audit = {}) {
     throw err;
   }
 
-  if (asset.provider === 'cloudinary') {
+  if (asset.provider === 'cloudinary' || asset.provider === 'r2') {
     await deleteStoredBlob(asset);
     const filePreviewJob = require('./filePreviewJob.service');
     await filePreviewJob.purgePreviewArtifacts(asset._id).catch(() => {});
@@ -82,7 +82,7 @@ async function quarantineBlob(asset, audit = {}) {
       action: 'blob_deleted_remote',
       severity: 'info',
       ip: audit.ip,
-      metadata: { provider: 'cloudinary' },
+      metadata: { provider: asset.provider },
     }).catch(() => {});
     return { quarantined: true, remote: true };
   }

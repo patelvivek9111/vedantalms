@@ -10,8 +10,7 @@ const {
 const { LocalStorageAdapter } = require('./localStorageAdapter');
 
 /**
- * Current cloud object storage (Cloudinary) with local fallback for dev.
- * Future S3/R2 adapters implement the same surface without controller changes.
+ * Cloudinary object storage with local fallback for dev.
  */
 class CloudStorageAdapter {
   constructor() {

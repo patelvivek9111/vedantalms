@@ -1,12 +1,14 @@
 const { resolveStorageProvider } = require('../../config/providers');
 const { LocalStorageAdapter } = require('../../adapters/storage/localStorageAdapter');
 const { CloudStorageAdapter } = require('../../adapters/storage/cloudStorageAdapter');
+const { R2StorageAdapter } = require('../../adapters/storage/r2StorageAdapter');
 const { paths } = require('../../config/paths');
 
 let storageInstance = null;
 
 function createStorageAdapter(providerKey) {
   if (providerKey === 'cloudinary') return new CloudStorageAdapter();
+  if (providerKey === 'r2') return new R2StorageAdapter();
   return new LocalStorageAdapter(paths.uploads);
 }
 

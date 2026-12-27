@@ -2,6 +2,9 @@ const path = require('path');
 const crypto = require('crypto');
 const fs = require('fs');
 const { getStorageService } = require('./storage');
+const r2 = require('../utils/r2');
+const { isCloudinaryConfigured } = require('../utils/cloudinary');
+const { CloudStorageAdapter } = require('../adapters/storage/cloudStorageAdapter');
 const { paths, isPathInside } = require('../config/paths');
 
 /**
@@ -30,7 +33,7 @@ async function storeMulterFile(file, options = {}) {
   return {
     storageKey,
     provider: uploadResult.provider || storage.provider,
-    bucket: options.bucket || '',
+    bucket: uploadResult.bucket || options.bucket || '',
     path: uploadResult.path || storageKey,
     size: file.size || uploadResult.metadata?.bytes || 0,
     providerUrl: uploadResult.url || null,
@@ -39,6 +42,7 @@ async function storeMulterFile(file, options = {}) {
 }
 
 async function readStoredContent(fileAsset) {
+  if (fileAsset.provider === 'r2') return r2.getObjectBuffer(fileAsset.path);
   const storage = getStorageService();
   if (fileAsset.provider === 'cloudinary' && fileAsset.metadata?.providerUrl) {
     const res = await fetch(fileAsset.metadata.providerUrl);
@@ -62,7 +66,9 @@ async function readStoredContent(fileAsset) {
   return fs.readFileSync(resolved);
 }
 
+/** Stream for files on this machine; null when the file is in object storage or missing. */
 function createReadStreamForAsset(fileAsset) {
+  if (fileAsset.provider === 'r2') return null;
   const relative = fileAsset.storageKey || fileAsset.path;
   const localPath = path.join(paths.uploads, String(relative).replace(/^\/uploads\//, ''));
   const resolved = path.resolve(localPath);
@@ -77,6 +83,17 @@ function createReadStreamForAsset(fileAsset) {
 }
 
 async function deleteStoredBlob(fileAsset) {
+  if (fileAsset.provider === 'r2') {
+    await r2.deleteObject(fileAsset.path);
+    // A file copied over from Cloudinary still has its original there until that account is closed.
+    const original = fileAsset.metadata?.cloudinaryOriginalUrl;
+    if (original && isCloudinaryConfigured()) {
+      await new CloudStorageAdapter().deleteByUrl(original).catch((err) => {
+        console.error('Error deleting Cloudinary original:', err.message);
+      });
+    }
+    return;
+  }
   const storage = getStorageService();
   if (fileAsset.provider === 'cloudinary') {
     const url = fileAsset.metadata?.providerUrl;

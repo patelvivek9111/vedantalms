@@ -32,7 +32,11 @@ function legacyPathVariants(profilePicture) {
   return [...variants];
 }
 
-function cloudinaryDisplayUrl(asset) {
+function cloudDisplayUrl(asset) {
+  if (asset?.provider === 'r2') {
+    const { isPublicImage, publicImageUrl } = require('../services/publicImage.service');
+    return isPublicImage(asset) ? `${getPublicApiBase()}${publicImageUrl(asset)}` : null;
+  }
   if (asset?.provider === 'cloudinary' && asset.metadata?.providerUrl) {
     const signed =
       getSignedCloudinaryUrl(asset.metadata.providerUrl, {
@@ -106,8 +110,8 @@ async function resolveProfilePictureUrl(profilePicture, { userId } = {}) {
   }
 
   const asset = await findProfileAsset(raw);
-  const cloudinary = cloudinaryDisplayUrl(asset);
-  if (cloudinary) return cloudinary;
+  const cloudUrl = cloudDisplayUrl(asset);
+  if (cloudUrl) return cloudUrl;
 
   if (asset?.storageKey) {
     const assetLocal = path.join(paths.uploads, asset.storageKey);
@@ -117,7 +121,7 @@ async function resolveProfilePictureUrl(profilePicture, { userId } = {}) {
       const apiBase = getPublicApiBase();
       return apiBase ? `${apiBase}${servedPath}` : servedPath;
     }
-    const cloudinaryFromAsset = cloudinaryDisplayUrl(asset);
+    const cloudinaryFromAsset = cloudDisplayUrl(asset);
     if (cloudinaryFromAsset) return cloudinaryFromAsset;
   }
 
@@ -179,8 +183,8 @@ async function mapUsersWithResolvedProfilePictures(users) {
       const match = raw.match(FILE_ASSET_ID_RE);
       if (match) {
         const asset = assetsById.get(match[1]);
-        const cloudinary = cloudinaryDisplayUrl(asset);
-        if (cloudinary) return { ...user, profilePicture: cloudinary };
+        const cloudUrl = cloudDisplayUrl(asset);
+        if (cloudUrl) return { ...user, profilePicture: cloudUrl };
         if (asset?.storageKey) {
           const assetLocal = path.join(paths.uploads, asset.storageKey);
           if (fs.existsSync(assetLocal)) {

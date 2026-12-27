@@ -1,9 +1,11 @@
 const multer = require('multer');
 const path = require('path');
 const { isCloudinaryConfigured } = require('../utils/cloudinary');
+const { isR2Configured } = require('../utils/r2');
 const { loadUploadSettings, DEFAULT_MAX_BYTES, DEFAULT_ALLOWED_MIMES } = require('../utils/fileSettings');
 
-const useObjectStorage = isCloudinaryConfigured() && process.env.FORCE_OBJECT_STORAGE !== 'false';
+const useObjectStorage =
+  (isCloudinaryConfigured() || isR2Configured()) && process.env.FORCE_OBJECT_STORAGE !== 'false';
 
 function buildDiskStorage() {
   return multer.diskStorage({

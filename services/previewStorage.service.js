@@ -5,8 +5,12 @@ const {
   uploadBufferToCloudinary,
   deletePreviewFolder,
 } = require('../utils/cloudinary');
+const r2 = require('../utils/r2');
+const { resolveStorageProvider } = require('../config/providers');
 const { paths, isPathInside } = require('../config/paths');
 
+/** Manifest references to R2 objects are stored as r2:<key>. */
+const R2_REF_PREFIX = 'r2:';
 const PREVIEW_DIR = path.join(paths.uploads, '_previews');
 
 function ensurePreviewDir() {
@@ -14,22 +18,38 @@ function ensurePreviewDir() {
 }
 
 /**
- * auto | cloudinary → Cloudinary when configured; local → disk only.
- * Production with Cloudinary uses cloud previews so all API replicas share cache.
+ * auto → same object storage as uploads; cloudinary | r2 → that one when configured; local → disk only.
+ * Production uses cloud previews so all API replicas share cache.
  */
-function useCloudPreviewStorage() {
+function previewProvider() {
   const mode = (process.env.PREVIEW_STORAGE || 'auto').toLowerCase();
-  if (mode === 'local') return false;
-  if (mode === 'cloudinary') return isCloudinaryConfigured();
-  return isCloudinaryConfigured();
+  if (mode === 'local') return 'local';
+  if (mode === 'r2' || (mode !== 'cloudinary' && resolveStorageProvider() === 'r2')) {
+    return r2.isR2Configured() ? 'r2' : 'local';
+  }
+  return isCloudinaryConfigured() ? 'cloudinary' : 'local';
+}
+
+function useCloudPreviewStorage() {
+  return previewProvider() !== 'local';
+}
+
+function r2PreviewPrefix(assetId) {
+  return `previews/${assetId}/`;
 }
 
 function isRemotePreviewRef(ref) {
   return typeof ref === 'string' && /^https?:\/\//i.test(ref);
 }
 
-async function storePreviewArtifact({ assetId, suffix, buffer, resourceType = 'auto' }) {
-  if (useCloudPreviewStorage()) {
+async function storePreviewArtifact({ assetId, suffix, buffer, resourceType = 'auto', contentType }) {
+  const provider = previewProvider();
+  if (provider === 'r2') {
+    const key = `${r2PreviewPrefix(assetId)}${suffix}`;
+    await r2.putObject(key, buffer, { contentType });
+    return `${R2_REF_PREFIX}${key}`;
+  }
+  if (provider === 'cloudinary') {
     const result = await uploadBufferToCloudinary(buffer, {
       folder: `lms/previews/${assetId}`,
       public_id: suffix,
@@ -52,6 +72,7 @@ async function storePreviewJson({ assetId, suffix, data }) {
     suffix,
     buffer: payload,
     resourceType: 'raw',
+    contentType: 'application/json',
   });
 }
 
@@ -61,6 +82,7 @@ async function storePreviewText({ assetId, suffix, text }) {
     suffix,
     buffer: Buffer.from(String(text).slice(0, 100000), 'utf8'),
     resourceType: 'raw',
+    contentType: 'text/plain; charset=utf-8',
   });
 }
 
@@ -80,7 +102,9 @@ async function invalidatePreviewCache(fileAssetId) {
   }
 
   if (useCloudPreviewStorage()) {
+    // Clear both: a file's previews may predate a change of storage provider.
     await deletePreviewFolder(fileAssetId);
+    if (r2.isR2Configured()) await r2.deletePrefix(r2PreviewPrefix(prefix));
   }
 }
 
@@ -91,6 +115,10 @@ function resolveSecurePreviewRef(manifest, kind = 'thumbnail') {
       ? manifest.previewPath
       : manifest.thumbnailPath || manifest.previewPath || manifest.posterPath;
   if (!ref) return null;
+
+  if (ref.startsWith(R2_REF_PREFIX)) {
+    return { type: 'r2', key: ref.slice(R2_REF_PREFIX.length) };
+  }
 
   if (isRemotePreviewRef(ref)) {
     return { type: 'remote', url: ref };
@@ -105,7 +133,9 @@ function resolveSecurePreviewRef(manifest, kind = 'thumbnail') {
 module.exports = {
   PREVIEW_DIR,
   ensurePreviewDir,
+  previewProvider,
   useCloudPreviewStorage,
+  r2PreviewPrefix,
   storePreviewArtifact,
   storePreviewJson,
   storePreviewText,

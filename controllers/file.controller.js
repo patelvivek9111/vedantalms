@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const { Readable } = require('stream');
+const { pipeline } = require('stream');
+const FileAsset = require('../models/fileAsset.model');
 const fileAccessService = require('../services/fileAccess.service');
 const { createReadStreamForAsset, readStoredContent } = require('../services/fileStorage.service');
 const academicAuditService = require('../services/academicAudit.service');
@@ -11,6 +12,7 @@ const { buildDownloadPathForUser } = require('../services/fileAsset.service');
 const { ZIP_DIR } = require('../services/bulkDownload.service');
 const { isPathInside } = require('../config/paths');
 const { getSignedCloudinaryUrl } = require('../utils/cloudinary');
+const r2 = require('../utils/r2');
 
 function redirectToRemotePreview(res, url, { download = false, fileName } = {}) {
   const signed = getSignedCloudinaryUrl(url, { download, resourceType: 'auto', fileName });
@@ -26,6 +28,16 @@ function pipeLocalPreviewFile(res, filePath, contentType) {
     else res.destroy();
   });
   stream.pipe(res);
+}
+
+/** Headers are set only once the object is found, so an error response never inherits them. */
+async function pipeR2Object(res, key, setHeaders) {
+  const object = await r2.getObjectStream(key);
+  res.setHeader('Content-Type', object.contentType || 'application/octet-stream');
+  setHeaders();
+  if (object.size != null) res.setHeader('Content-Length', object.size);
+  // Closes the R2 request if the browser goes away.
+  pipeline(object.stream, res, () => {});
 }
 
 exports.getFileMetadata = async (req, res) => {
@@ -103,6 +115,19 @@ async function streamAssetToResponse(req, res, asset, { download = true, allowRe
     if (signedUrl) {
       return res.redirect(302, signedUrl);
     }
+  }
+
+  if (asset.provider === 'r2') {
+    try {
+      await pipeR2Object(res, asset.path, () => applyFileResponseHeaders(res, asset, { download }));
+    } catch (err) {
+      if (err.statusCode !== 404) console.error('R2 read failed:', err.message);
+      res.status(err.statusCode === 404 ? 404 : 502).json({
+        success: false,
+        message: err.statusCode === 404 ? 'File not found' : 'File storage is unavailable. Please try again.',
+      });
+    }
+    return;
   }
 
   const localStream = createReadStreamForAsset(asset);
@@ -203,6 +228,27 @@ exports.streamFile = async (req, res) => {
     } else {
       res.destroy();
     }
+  }
+};
+
+/** Profile pictures and school branding: loaded by <img> tags, so no sign-in. */
+exports.getPublicImage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isPublicImage, loadPublicImage } = require('../services/publicImage.service');
+    const asset = /^[a-f0-9]{24}$/i.test(id) ? await FileAsset.findById(id).lean() : null;
+    if (!isPublicImage(asset)) {
+      return res.status(404).json({ success: false, message: 'Image not found' });
+    }
+    const image = await loadPublicImage(asset);
+    res.setHeader('Content-Type', image.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // An original we could not re-encode is never opened as a page; <img> still shows it.
+    if (!image.resized) res.setHeader('Content-Disposition', 'attachment');
+    return res.end(image.body);
+  } catch (error) {
+    return res.status(error.statusCode || 502).json({ success: false, message: 'Image unavailable' });
   }
 };
 
@@ -331,6 +377,11 @@ exports.streamPreviewThumbnail = async (req, res) => {
     if (ref.type === 'remote') {
       return redirectToRemotePreview(res, ref.url, { download: false });
     }
+    if (ref.type === 'r2') {
+      return await pipeR2Object(res, ref.key, () => {
+        res.setHeader('Cache-Control', 'private, max-age=3600');
+      });
+    }
     pipeLocalPreviewFile(res, ref.path, asset.mimeType || 'application/octet-stream');
   } catch (error) {
     if (!res.headersSent) res.status(error.statusCode || 500).json({ success: false, message: error.message });
@@ -349,6 +400,11 @@ exports.streamPreviewContent = async (req, res) => {
     }
     if (ref.type === 'remote') {
       return redirectToRemotePreview(res, ref.url, { download: false });
+    }
+    if (ref.type === 'r2') {
+      return await pipeR2Object(res, ref.key, () => {
+        res.setHeader('Cache-Control', 'private, max-age=3600');
+      });
     }
     const ext = require('path').extname(ref.path).toLowerCase();
     const type = ext === '.pdf' ? 'application/pdf' : 'text/plain; charset=utf-8';

@@ -140,10 +140,9 @@ exports.uploadBrandAsset = async (req, res) => {
       metadata: { ip: req.ip, requestId: req.requestId, brandingKind: req.params.kind },
     });
 
-    const url =
-      asset.provider === 'cloudinary' && asset.metadata?.providerUrl
-        ? asset.metadata.providerUrl
-        : `/uploads/${asset.storageKey}`;
+    let url = `/uploads/${asset.storageKey}`;
+    if (asset.provider === 'cloudinary' && asset.metadata?.providerUrl) url = asset.metadata.providerUrl;
+    if (asset.provider === 'r2') url = require('../services/publicImage.service').publicImageUrl(asset);
 
     const brand = await AccountBrand.getForRoot(rootAccountId);
     brand[field] = url;

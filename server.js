@@ -366,6 +366,7 @@ try {
 }
 process.env.JWT_EXPIRE = process.env.JWT_EXPIRE || '30d';
 const { isCloudinaryConfigured } = require('./utils/cloudinary');
+const { isObjectStorageConfigured, resolveStorageProvider } = require('./config/providers');
 
 const validateProductionSetup = () => {
   if (process.env.NODE_ENV !== 'production') return;
@@ -380,8 +381,8 @@ const validateProductionSetup = () => {
     process.exit(1);
   }
 
-  if (process.env.FORCE_OBJECT_STORAGE === 'true' && !isCloudinaryConfigured()) {
-    console.error('❌ Production startup blocked: FORCE_OBJECT_STORAGE=true but Cloudinary credentials are missing');
+  if (process.env.FORCE_OBJECT_STORAGE === 'true' && !isObjectStorageConfigured()) {
+    console.error(`❌ Production startup blocked: FORCE_OBJECT_STORAGE=true but ${resolveStorageProvider() === 'r2' ? 'R2' : 'Cloudinary'} credentials are missing`);
     process.exit(1);
   }
 
@@ -842,8 +843,8 @@ app.get('/health/dependencies', metricsAuth, async (req, res) => {
 app.get('/health/ready', async (req, res) => {
   const mongoConnected = mongoose.connection.readyState === 1;
   const mongoStartupComplete = lifecycle.mongoStartupComplete;
-  const objectStorageReady = isCloudinaryConfigured();
-  const objectStorageMode = objectStorageReady ? 'cloudinary' : 'local';
+  const objectStorageReady = isObjectStorageConfigured();
+  const objectStorageMode = objectStorageReady ? resolveStorageProvider() : 'local';
   const redisRequired = process.env.REQUIRE_REDIS === 'true';
   const objectStorageRequired = process.env.FORCE_OBJECT_STORAGE === 'true';
   const redisReady = redisAdapterEnabled || !redisRequired;

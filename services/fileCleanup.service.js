@@ -75,7 +75,7 @@ async function detectOrphans(options = {}) {
       unattachedStaged.push({ ...asset, reason: 'superseded_submission_version' });
     }
 
-    if (asset.provider === 'local' || !asset.metadata?.providerUrl) {
+    if (asset.provider === 'local' || (asset.provider !== 'r2' && !asset.metadata?.providerUrl)) {
       const local = resolveLocalPathFromUrl(asset.path) || path.join(paths.uploads, asset.storageKey);
       if (!fs.existsSync(local)) {
         missingBlobs.push({ fileAssetId: String(asset._id), storageKey: asset.storageKey });
