@@ -118,6 +118,48 @@ async function addDocument(ctx, studentId, body = {}, file = null) {
   return doc.toObject();
 }
 
+/** Admission paper types under the names used on the student record. A photo has no type of its own there. */
+const ADMISSION_PAPERS = {
+  birth_certificate: 'Birth certificate',
+  address_proof: 'Address proof',
+  transfer_certificate: 'Transfer certificate',
+  previous_report_card: 'Previous report card',
+  aadhaar: 'Aadhaar card',
+  caste_certificate: 'Caste certificate',
+  income_certificate: 'Income certificate',
+  disability_certificate: 'Disability certificate',
+  medical_certificate: 'Medical certificate',
+};
+
+/** Copy the papers of an admission application onto the new student record, with what has come in so far. */
+async function copyFromAdmission(ctx, tenantId, studentId, papers = []) {
+  if (!papers.length) return 0;
+  const assets = await FileAsset.find({ _id: { $in: papers.map((p) => p.fileAssetId).filter(Boolean) } }).select('originalName size mimeType').lean();
+  const assetById = new Map(assets.map((a) => [String(a._id), a]));
+  await StudentDocument.insertMany(
+    papers.map((p) => {
+      const type = ADMISSION_PAPERS[p.type] || 'Other';
+      const label = p.type === 'photo' ? 'Photo' : '';
+      const asset = assetById.get(String(p.fileAssetId || ''));
+      return {
+        rootAccountId: tenantId,
+        accountId: tenantId,
+        studentId,
+        type,
+        label,
+        // A paper the school turned down still has to come in again.
+        status: ['received', 'verified'].includes(p.status) ? p.status : 'pending',
+        note: [label, p.status === 'rejected' ? 'Not accepted at admission' : '', p.note].filter(Boolean).join('. ').slice(0, 300),
+        ...(asset ? { fileAssetId: asset._id, fileName: asset.originalName, fileSize: asset.size, mimeType: asset.mimeType } : {}),
+        addedBy: ctx.actorId,
+        updatedBy: ctx.actorId,
+      };
+    })
+  );
+  await audit(ctx, tenantId, studentId, 'sis.student.document_saved', { type: 'Papers from admission', count: papers.length });
+  return papers.length;
+}
+
 async function updateDocument(ctx, docId, body = {}) {
   const tenantId = asOffice(ctx);
   const d = await StudentDocument.findOne({ rootAccountId: tenantId, _id: oid(docId, 'paper') });
@@ -306,4 +348,4 @@ async function siblings(ctx, studentId) {
     .sort((a, b) => String(a.student.classLevel).localeCompare(String(b.student.classLevel), undefined, { numeric: true }));
 }
 
-module.exports = { listDocuments, addDocument, updateDocument, removeDocument, documentFile, setPhoto, removePhoto, photoFile, history, siblings, diff };
+module.exports = { listDocuments, addDocument, copyFromAdmission, updateDocument, removeDocument, documentFile, setPhoto, removePhoto, photoFile, history, siblings, diff };

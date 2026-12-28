@@ -47,7 +47,7 @@ export function FeesDesk({ standalone = false }: { standalone?: boolean }) {
       <div className={`${ru.tabRow} print:hidden`} role="tablist">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? ru.tabActive : ru.tab} onClick={() => (setTab(t.id), setOpenStudent(undefined))}>
-            {t.label}
+            {t.id === 'collect' && !canWrite ? 'Find a student' : t.label}
           </button>
         ))}
       </div>

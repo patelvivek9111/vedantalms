@@ -245,7 +245,9 @@ export function RegistrarAdmissions() {
             {rows.map((a) => (
               <li key={a._id} className={`${ru.listItem} flex items-center justify-between gap-3`}>
                 <div className="min-w-0">
-                  <div className="font-medium text-gray-900 dark:text-gray-100">{applicantName(a)}</div>
+                  <Link to={`/registrar/admissions/${a._id}`} className="font-medium text-ms-ink underline-offset-4 hover:underline">
+                    {applicantName(a)}
+                  </Link>
                   <div className={ru.muted}>
                     {a.applicationNumber} · Class {a.classLevel} · {QUOTA_LABELS[a.quota] || a.quota}
                     {a.guardian?.phone ? ` · ${a.guardian.phone}` : ''}

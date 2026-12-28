@@ -2,10 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ru } from './registrarUi';
 import { errorMessage } from './sisPeopleApi';
+import { AdmitPanel, AdmitResult } from './AdmitPanel';
 import {
+  Admitted,
   Application,
   Cycle,
   DOCUMENT_LABELS,
+  MOVE_LABELS,
   QUOTA_LABELS,
   SOURCE_LABELS,
   STAGE_LABELS,
@@ -25,8 +28,8 @@ export function RegistrarAdmissionDetail() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const [section, setSection] = useState('');
-  const [admissionNumber, setAdmissionNumber] = useState('');
+  const [admitting, setAdmitting] = useState(false);
+  const [admitted, setAdmitted] = useState<Admitted | null>(null);
   const [pendingOverride, setPendingOverride] = useState<{ to: Stage; message: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -35,7 +38,6 @@ export function RegistrarAdmissionDetail() {
       setApp(res.data.application);
       setCycle(res.data.cycle);
       setAllowed(res.data.allowedStages);
-      setSection(res.data.application.offer?.section || '');
     } catch (err) {
       setError(errorMessage(err, 'Could not load this application'));
     }
@@ -64,7 +66,7 @@ export function RegistrarAdmissionDetail() {
 
   const move = async (to: Stage, force = false) => {
     const failed = await run(
-      () => admissionsApi.move(applicationId, { to, force, note: force ? 'Override after warning' : undefined, offer: to === 'offered' ? { section } : undefined }),
+      () => admissionsApi.move(applicationId, { to, force, note: force ? 'Override after warning' : undefined }),
       `Moved to ${STAGE_LABELS[to]}`
     );
     if (failed && ['SEATS_FULL', 'DOCUMENTS_PENDING'].includes(failed.code || '')) setPendingOverride({ to, message: failed.message });
@@ -83,7 +85,8 @@ export function RegistrarAdmissionDetail() {
     );
   }
 
-  const canEnroll = ['offered', 'accepted'].includes(app.stage);
+  const seatHeld = ['offered', 'accepted'].includes(app.stage);
+  const canAdmit = !['enrolled', 'rejected', 'withdrawn'].includes(app.stage);
 
   return (
     <div className={ru.page}>
@@ -108,7 +111,7 @@ export function RegistrarAdmissionDetail() {
           <p>{pendingOverride.message}</p>
           <div className="mt-2 flex gap-2">
             <button type="button" className={ru.btnPrimary} disabled={busy} onClick={() => void move(pendingOverride.to, true)}>
-              Override and move to {STAGE_LABELS[pendingOverride.to]}
+              {MOVE_LABELS[pendingOverride.to]} anyway
             </button>
             <button type="button" className={ru.btnGhost} onClick={() => setPendingOverride(null)}>
               Cancel
@@ -117,7 +120,9 @@ export function RegistrarAdmissionDetail() {
         </div>
       )}
 
-      {app.stage === 'enrolled' && app.studentRecordId ? (
+      {admitted ? (
+        <AdmitResult name={app.applicant.firstName} result={admitted} />
+      ) : app.stage === 'enrolled' && app.studentRecordId ? (
         <div className={ru.alertOk}>
           Enrolled.{' '}
           <Link className={ru.link} to={`/registrar/records/${app.studentRecordId}`}>
@@ -125,54 +130,41 @@ export function RegistrarAdmissionDetail() {
           </Link>
         </div>
       ) : (
-        <section className={ru.card} aria-label="Next step">
-          <h3 className={ru.sectionTitle}>Next step</h3>
-          <div className="flex flex-wrap items-end gap-2">
-            {(allowed.includes('offered') || canEnroll) && (
-              <label className={`${ru.label} w-28`}>
-                Section
-                <input className={ru.input} value={section} onChange={(e) => setSection(e.target.value)} />
-              </label>
-            )}
-            {allowed.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={['rejected', 'withdrawn'].includes(s) ? ru.btnDanger : ru.btnSecondary}
-                disabled={busy}
-                onClick={() => void move(s)}
-              >
-                {STAGE_LABELS[s]}
-              </button>
-            ))}
-          </div>
-          {canEnroll && (
-            <form
-              className="mt-4 flex flex-wrap items-end gap-2 border-t border-gray-200 pt-4 dark:border-gray-700"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const failed = await run(
-                  () => admissionsApi.enroll(applicationId, { section, admissionNumber: admissionNumber.trim() || undefined }),
-                  'Enrolled. The student record is ready.'
-                );
-                if (failed) setError(failed.message);
+        <>
+          {canAdmit && (admitting || seatHeld) && (
+            <AdmitPanel
+              app={app}
+              onAdmitted={(result) => {
+                setNotice('');
+                setAdmitted(result);
+                void load();
               }}
-            >
-              <label className={`${ru.label} w-56`}>
-                Admission number
-                <input
-                  className={ru.input}
-                  placeholder={`Automatic (${cycle?.admissionNumberPrefix || 'ADM-'}…)`}
-                  value={admissionNumber}
-                  onChange={(e) => setAdmissionNumber(e.target.value)}
-                />
-              </label>
-              <button type="submit" className={ru.btnPrimary} disabled={busy}>
-                Enrol student
-              </button>
-            </form>
+            />
           )}
-        </section>
+          {(allowed.length > 0 || canAdmit) && (
+            <section className={ru.card} aria-label="Next step">
+              <h3 className={ru.sectionTitle}>{seatHeld ? 'Something else happened?' : 'Next step'}</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                {canAdmit && !seatHeld && !admitting && (
+                  <button type="button" className={ru.btnPrimary} disabled={busy} onClick={() => setAdmitting(true)}>
+                    Admit now
+                  </button>
+                )}
+                {allowed.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className={['rejected', 'withdrawn'].includes(s) ? ru.btnDanger : ru.btnSecondary}
+                    disabled={busy}
+                    onClick={() => void move(s)}
+                  >
+                    {MOVE_LABELS[s]}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">

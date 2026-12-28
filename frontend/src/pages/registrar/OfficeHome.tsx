@@ -103,7 +103,7 @@ function buildTodos(
 const QUICK_ACTIONS: { to: string; label: string; hint: string }[] = [
   { to: '/registrar/records', label: 'Student records', hint: 'Add or find a student' },
   { to: '/registrar/admissions', label: 'Admissions', hint: 'Applications and offers' },
-  { to: '/registrar/fees', label: 'Fees', hint: 'Collect a payment' },
+  { to: '/registrar/fees', label: 'Fees', hint: 'See bills and dues' },
   { to: '/registrar/attendance', label: 'Attendance', hint: 'Today’s registers' },
   { to: '/registrar/circulars', label: 'Notices', hint: 'Send a circular' },
   { to: '/help/desk', label: 'Help desk', hint: 'Answer students, parents and staff' },
@@ -224,7 +224,7 @@ function SchoolOfficeHome({ role }: { role: string }) {
             <li key={a.to}>
               <Link to={a.to} className={`${ms.listRow} flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between`}>
                 <span className="text-[16px] font-semibold text-ms-ink">{a.label}</span>
-                <span className="text-[15px] text-ms-muted">{a.hint}</span>
+                <span className="text-[15px] text-ms-muted">{a.to === '/registrar/fees' && role === 'admin' ? 'Collect a payment' : a.hint}</span>
               </Link>
             </li>
           ))}

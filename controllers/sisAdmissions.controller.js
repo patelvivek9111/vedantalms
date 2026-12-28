@@ -37,4 +37,5 @@ exports.updateApplication = handle((req, ctx) => admissions.updateApplication(ct
 exports.setDocument = handle((req, ctx) => admissions.setDocument(ctx, req.params.id, req.body));
 exports.addNote = handle((req, ctx) => admissions.addNote(ctx, req.params.id, req.body?.text));
 exports.moveStage = handle((req, ctx) => admissions.moveStage(ctx, req.params.id, req.body));
+exports.admitPlan = handle((req, ctx) => admissions.admitPlan(ctx, req.params.id));
 exports.enroll = handle((req, ctx) => admissions.enroll(ctx, req.params.id, req.body), { created: true });
