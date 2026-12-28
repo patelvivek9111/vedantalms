@@ -1142,6 +1142,7 @@ if (process.env.NODE_ENV !== 'test') {
           }
         }
         startApiSchedulers();
+        require('./services/support/supportSweep.service').startSupportSweep();
         const { ensureBullmqRedis } = require('./utils/bullmqConnection');
         const { startEmbeddedGradingWorkerIfNeeded } = require('./services/jobQueue.service');
         const redisReady = await ensureBullmqRedis();

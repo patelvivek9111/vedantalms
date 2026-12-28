@@ -108,7 +108,7 @@ describe('asking for help', () => {
   it.each(['parent', 'accountant', 'teacher', 'office'])('lets a %s ask and see their own request', async (name) => {
     const made = await ask(u[name]);
     const mine = await as(u[name]).get('/requests');
-    expect(mine.body.data.map((r) => r.id)).toEqual([made.id]);
+    expect(mine.body.data.requests.map((r) => r.id)).toEqual([made.id]);
     expect((await as(u[name]).get(`/requests/${made.id}`)).status).toBe(200);
   });
 

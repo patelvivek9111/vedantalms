@@ -19,6 +19,9 @@ export function sessionHomePath(role: string | undefined | null): string {
   return homePathForRole(role);
 }
 
+/** Parents and accountants have their own one-screen apps, without the bar at the bottom of the LMS. */
+export const hasOwnApp = (role: string | undefined | null): boolean => ['parent', 'accountant'].includes(String(role));
+
 /** Help pages are open to everyone, signed in or not. */
 export const isHelpPath = (pathname: string): boolean => pathname === '/help' || pathname.startsWith('/help/');
 

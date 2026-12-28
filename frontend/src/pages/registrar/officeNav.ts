@@ -98,6 +98,12 @@ export const OFFICE_GROUPS: OfficeGroup[] = [
     items: [{ id: 'circulars', to: '/registrar/circulars', label: 'Notices', roles: OFFICE }],
   },
   {
+    // Lives in the help section, which has its own page frame.
+    id: 'help-desk',
+    label: 'Help desk',
+    items: [{ id: 'help-desk', to: '/help/desk', label: 'Help desk', roles: OFFICE }],
+  },
+  {
     id: 'campus',
     label: 'Campus',
     items: [

@@ -20,6 +20,8 @@ describe('laptopOnlyBlock', () => {
     expect(laptopOnlyBlock('/assignments/abc/peer-reviews/pr1', 'student')).not.toBeNull();
     expect(laptopOnlyBlock('/quizwave/join', 'student')).toBeNull();
     expect(laptopOnlyBlock('/registrar/records', 'registrar')).not.toBeNull();
+    expect(laptopOnlyBlock('/registrar', 'registrar')?.instead?.to).toBe('/help/desk');
+    expect(laptopOnlyBlock('/registrar', 'department_admin')?.instead).toBeUndefined();
     expect(laptopOnlyBlock('/inbox', 'registrar')).toBeNull();
   });
 });

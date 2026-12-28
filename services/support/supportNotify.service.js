@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const User = require('../../models/user.model');
 const { createNotification } = require('../notification/notificationCreate.service');
+const { configFor } = require('./deskConfig.service');
 const { sendPlatformMail, DEFAULT_RECIPIENT } = require('../../utils/contactFormMail');
 
 /** These roles have no notification bell in their app, and school admins may not be signed in. */
@@ -47,10 +48,14 @@ async function notifyUsers(ids, { title, message, link, eventKey }) {
 }
 
 async function deskUserIds(request) {
+  if (request.assignee) {
+    // Someone who left or was suspended since cannot answer, so the whole desk hears instead.
+    const active = await User.exists({ _id: request.assignee, accountStatus: { $ne: 'suspended' } });
+    if (active) return [request.assignee];
+  }
   if (request.level === 'platform') {
     return (await User.find({ role: 'platform_admin' }).select('_id').limit(20).lean()).map((u) => u._id);
   }
-  if (request.assignee) return [request.assignee];
   const roles = request.requesterRole === 'admin' ? ['admin'] : ['admin', 'registrar'];
   const staff = await User.find({
     rootAccountId: request.rootAccountId,
@@ -61,18 +66,22 @@ async function deskUserIds(request) {
   return staff.map((u) => u._id);
 }
 
+/** Tells named staff about a request. */
+async function tellPeople(ids, request, { title, eventKey }) {
+  await notifyUsers(ids, { title, message: `Request ${request.number}: ${request.subject}`, link: `/help/desk/${request._id}`, eventKey });
+}
+
 /** Tells the desk about a new request or a new message from the person who asked. */
 async function tellDesk(request, { title, eventKey, actorId = null }) {
   const ids = (await deskUserIds(request)).filter((id) => String(id) !== String(actorId || ''));
-  await notifyUsers(ids, {
-    title,
-    message: `Request ${request.number}: ${request.subject}`,
-    link: `/help/desk/${request._id}`,
-    eventKey,
-  });
-  if (request.level === 'platform') {
+  await tellPeople(ids, request, { title, eventKey });
+  const config = await configFor(request.level === 'platform' ? null : request.rootAccountId);
+  const inbox =
+    config.alertEmail ||
+    (request.level === 'platform' ? (process.env.SUPPORT_RECIPIENT || process.env.CONTACT_INQUIRY_RECIPIENT || DEFAULT_RECIPIENT).trim() : '');
+  if (inbox) {
     await mail(
-      (process.env.SUPPORT_RECIPIENT || process.env.CONTACT_INQUIRY_RECIPIENT || DEFAULT_RECIPIENT).trim(),
+      inbox,
       `${title} (${request.number})`,
       `${title}. Request number ${request.number}.`,
       `${frontendBase()}/help/desk/${request._id}`,
@@ -107,4 +116,4 @@ function inBackground(work) {
     .catch((err) => console.error('Support notice failed:', err.message));
 }
 
-module.exports = { guestTokenFor, readGuestToken, guestLink, tellDesk, tellRequester, inBackground };
+module.exports = { guestTokenFor, readGuestToken, guestLink, notifyUsers, tellPeople, tellDesk, tellRequester, inBackground };

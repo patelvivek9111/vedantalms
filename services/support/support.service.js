@@ -3,16 +3,24 @@ const SupportRequest = require('../../models/support/supportRequest.model');
 const SupportCounter = require('../../models/support/supportCounter.model');
 const SupportSettings = require('../../models/support/supportSettings.model');
 const SupportNotice = require('../../models/support/supportNotice.model');
+const SupportSavedReply = require('../../models/support/supportSavedReply.model');
 const HelpFeedback = require('../../models/support/helpFeedback.model');
 const Account = require('../../models/account.model');
 const FileAsset = require('../../models/fileAsset.model');
 const User = require('../../models/user.model');
 const { permissionRole, roleLabel } = require('../../utils/roles');
 const notify = require('./supportNotify.service');
+const { configFor, pickAssignee, startClock, stopClock } = require('./deskConfig.service');
+const { workingMinutesBetween } = require('./workingTime');
+const {
+  EMAIL, deskFilter, deskOf, escapeRegex, fail, fullName, isDesk, isPlatform, load, needText, same, staffAt, staffOnly, text,
+} = require('./supportShared');
 
-const { TOPICS, STATUSES, IMPACTS, MAX_MESSAGES } = SupportRequest;
-const DESK_ROLES = new Set(['admin', 'registrar']);
+const { TOPICS, STATUSES, IMPACTS, PRIORITIES, MAX_MESSAGES, MAX_HISTORY } = SupportRequest;
 const PAGE_SIZE = 25;
+const MAX_TAGS = 8;
+/** A person's own words about how much a problem affects them set the first priority. */
+const PRIORITY_FOR = Object.freeze({ many: 'urgent', blocked: 'high', question: 'normal' });
 const FILE_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -24,52 +32,22 @@ const FILE_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
 
-function fail(status, message) {
-  const err = new Error(message);
-  err.status = status;
-  return err;
+/** A person's other requests, as far as this desk may see them. */
+async function othersFrom(doc, viewer) {
+  const who = doc.requester ? { requester: doc.requester } : { requester: null, 'guest.email': doc.guest?.email || '-' };
+  const scope = viewer === 'platform' ? { level: 'platform' } : { rootAccountId: doc.rootAccountId };
+  const filter = { ...who, ...scope, _id: { $ne: doc._id } };
+  const latest = (status) =>
+    SupportRequest.find({ ...filter, status }).select('number subject status level mergedInto').sort({ lastActivityAt: -1 }).limit(5).lean();
+  const [active, solved, total] = await Promise.all([latest({ $ne: 'solved' }), latest('solved'), SupportRequest.countDocuments(filter)]);
+  const rows = [...active, ...solved].slice(0, 5);
+  return {
+    total,
+    recent: rows.map((o) => ({ id: String(o._id), number: o.number, subject: o.subject, status: o.status, canMerge: o.status !== 'solved' && !o.mergedInto && o.level === doc.level })),
+  };
 }
 
-const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-
-function needText(value, max, message) {
-  if (typeof value !== 'string' || !value.trim()) throw fail(400, message);
-  if (value.trim().length > max) throw fail(400, `That is too long. The limit is ${max} characters.`);
-  return value.trim();
-}
-
-const escapeRegex = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const same = (a, b) => Boolean(a && b) && String(a) === String(b);
-const isPlatform = (user) => permissionRole(user) === 'platform_admin';
-const isDesk = (user) => DESK_ROLES.has(permissionRole(user)) && Boolean(user.rootAccountId);
-const fullName = (user) => [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
-
-/** What a school's desk may see. Requests from its admins stay with its admins. */
-function schoolFilter(user) {
-  const filter = { rootAccountId: user.rootAccountId };
-  if (permissionRole(user) !== 'admin') filter.requesterRole = { $ne: 'admin' };
-  return filter;
-}
-
-/**
- * How this person may act on a request: as staff, as the person who asked, or not at all (null).
- * Staff who raised the request themselves act as the person who asked.
- */
-function viewerOf(user, request) {
-  if (same(request.requester, user._id)) return 'requester';
-  if (isPlatform(user)) return request.level === 'platform' ? 'platform' : null;
-  if (!isDesk(user) || !same(request.rootAccountId, user.rootAccountId)) return null;
-  if (request.requesterRole === 'admin' && permissionRole(user) !== 'admin') return null;
-  return 'school';
-}
-
-async function load(user, id) {
-  const request = mongoose.isValidObjectId(id) ? await SupportRequest.findById(id) : null;
-  const viewer = request && viewerOf(user, request);
-  // The same answer for "not yours" and "not there", so ids cannot be probed.
-  if (!viewer) throw fail(404, 'We could not find that request.');
-  return { request, viewer };
-}
+const ratingOut = (rating) => (typeof rating?.good === 'boolean' ? { good: rating.good, comment: rating.comment || '' } : null);
 
 async function serialize(request, viewer) {
   const doc = request.toObject ? request.toObject() : request;
@@ -80,11 +58,14 @@ async function serialize(request, viewer) {
     return viewer === 'platform' || (viewer === 'school' && m.from !== 'platform');
   });
   const fileIds = messages.flatMap((m) => m.files || []);
-  const [files, account, requester, assignee] = await Promise.all([
+  const [files, account, requester, assignee, target, others, config] = await Promise.all([
     fileIds.length ? FileAsset.find({ _id: { $in: fileIds }, isDeleted: false }).select('originalName mimeType size').lean() : [],
     doc.rootAccountId ? Account.findById(doc.rootAccountId).select('name code').lean() : null,
     staff && doc.requester ? User.findById(doc.requester).select('firstName lastName email role').lean() : null,
     staff && doc.assignee ? User.findById(doc.assignee).select('firstName lastName').lean() : null,
+    doc.mergedInto ? SupportRequest.findById(doc.mergedInto).select('number').lean() : null,
+    staff ? othersFrom(doc, viewer) : null,
+    !staff && doc.dueAt ? configFor(deskOf(doc)) : null,
   ]);
   const fileById = new Map(files.map((f) => [String(f._id), f]));
   return {
@@ -101,6 +82,11 @@ async function serialize(request, viewer) {
     lastActivityAt: doc.lastActivityAt,
     school: account ? { name: account.name, code: account.code } : null,
     viewer,
+    version: doc.__v,
+    // A signed-out person's link opens one request, so they only get the number of the joined one.
+    mergedInto: target ? { number: target.number, id: doc.requester || staff ? String(target._id) : null } : null,
+    rating: ratingOut(doc.rating),
+    replyBy: config?.showTarget && doc.dueAt > new Date() ? doc.dueAt : null,
     messages: messages.map((m) => ({
       id: String(m._id),
       from: m.from,
@@ -119,9 +105,18 @@ async function serialize(request, viewer) {
         : { name: doc.guest?.name || 'Removed account', email: doc.guest?.email || '', role: doc.guest?.email ? '' : roleLabel(doc.requesterRole), signedIn: !doc.guest?.email },
       assignee: assignee ? { id: String(assignee._id), name: fullName(assignee) } : null,
       context: doc.context || {},
+      priority: doc.priority,
+      tags: doc.tags || [],
+      dueAt: doc.dueAt,
+      loggedBy: doc.loggedBy || '',
+      history: (doc.history || []).filter((h) => viewer === 'platform' || h.side !== 'platform').map(({ at, byName, what, to }) => ({ at, byName, what, to })),
+      others,
     }),
   };
 }
+
+const pageOf = (query) => Math.max(1, Math.min(10_000, parseInt(query.page, 10) || 1));
+const pagesOf = (total) => Math.max(1, Math.ceil(total / PAGE_SIZE));
 
 function summary(doc) {
   return {
@@ -162,25 +157,31 @@ async function storeFiles(user, files, meta) {
 /** A school's own desk answers first when it has someone else to answer; MySl8te otherwise. */
 async function firstLevel(rootAccountId, role, askerId = null) {
   if (!rootAccountId || role === 'admin' || role === 'platform_admin') return 'platform';
-  const someone = await User.exists({
-    _id: { $ne: askerId },
-    rootAccountId,
-    role: { $in: [...DESK_ROLES] },
-    accountStatus: { $ne: 'suspended' },
-    branchAccountId: null,
-  });
-  return someone ? 'school' : 'platform';
+  const staff = await staffAt(rootAccountId);
+  return staff.some((s) => !same(s._id, askerId)) ? 'school' : 'platform';
 }
 
 function readForm(body = {}) {
   if (!TOPICS.includes(body.topic)) throw fail(400, 'Choose what this is about.');
+  const impact = IMPACTS.includes(body.impact) ? body.impact : 'question';
   return {
     topic: body.topic,
-    impact: IMPACTS.includes(body.impact) ? body.impact : 'question',
+    impact,
+    priority: PRIORITY_FOR[impact],
     subject: needText(body.subject, 160, 'Write a short summary.'),
     message: needText(body.message, 5000, 'Tell us what happened.'),
     context: { page: text(body.page, 300), browser: text(body.browser, 300), screen: text(body.screen, 40) },
   };
+}
+
+/** Numbers, times and assigns a new request by the rules of the desk it goes to, then saves it. */
+async function open(fields) {
+  const request = new SupportRequest({ ...fields, number: await SupportCounter.next() });
+  const config = await configFor(deskOf(request));
+  await startClock(request, new Date(), config);
+  if (!request.assignee) request.assignee = (await pickAssignee(request, config))?._id || null;
+  await request.save();
+  return request;
 }
 
 async function createRequest(user, body, files = [], meta = {}) {
@@ -188,13 +189,14 @@ async function createRequest(user, body, files = [], meta = {}) {
   const role = permissionRole(user) === 'admin' ? 'admin' : user.role;
   const level = await firstLevel(user.rootAccountId, role, user._id);
   const fileIds = await storeFiles(user, files, meta);
-  const request = await SupportRequest.create({
-    number: await SupportCounter.next(),
+  const request = await open({
     rootAccountId: user.rootAccountId || null,
     requester: user._id,
     requesterRole: role,
+    askerEmail: user.email,
     topic: form.topic,
     impact: form.impact,
+    priority: form.priority,
     subject: form.subject,
     level,
     messages: [{ author: user._id, authorName: fullName(user), from: 'requester', body: form.message, files: fileIds }],
@@ -208,18 +210,18 @@ async function createGuestRequest(body = {}) {
   const form = readForm(body);
   const name = needText(body.name, 120, 'Enter your name.');
   const email = needText(body.email, 254, 'Enter your email address.').toLowerCase();
-  if (!/^[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']+$/.test(email)) throw fail(400, 'Enter a valid email address.');
+  if (!EMAIL.test(email)) throw fail(400, 'Enter a valid email address.');
   let account = null;
   if (body.schoolCode) {
     account = await require('../tenancy/institutionDirectory.service').findRootAccountByCode(text(body.schoolCode, 60));
     if (!account) throw fail(400, 'We could not find that school. Search for it again.');
   }
-  const request = await SupportRequest.create({
-    number: await SupportCounter.next(),
+  const request = await open({
     rootAccountId: account?._id || null,
     guest: { name, email },
     topic: form.topic,
     impact: form.impact,
+    priority: form.priority,
     subject: form.subject,
     level: await firstLevel(account?._id, 'guest'),
     messages: [{ authorName: name, from: 'requester', body: form.message }],
@@ -241,9 +243,20 @@ async function guestRequest(token) {
 
 const getGuestRequest = async (token) => serialize(await guestRequest(token), 'requester');
 
-async function listMine(user) {
-  const rows = await SupportRequest.find({ requester: user._id }).select('-messages').sort({ lastActivityAt: -1 }).limit(100).lean();
-  return rows.map(summary);
+/** A person's own requests, newest activity first. */
+async function listMine(user, query = {}) {
+  const page = pageOf(query);
+  const filter = { requester: user._id };
+  if (query.show === 'open') filter.status = { $ne: 'solved' };
+  if (query.show === 'solved') filter.status = 'solved';
+  const q = text(query.q, 100);
+  if (q) filter.search = new RegExp(escapeRegex(q.toLowerCase()));
+  const [rows, total, all] = await Promise.all([
+    SupportRequest.find(filter).select('-messages -history').sort({ lastActivityAt: -1, _id: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean(),
+    SupportRequest.countDocuments(filter),
+    SupportRequest.countDocuments({ requester: user._id }),
+  ]);
+  return { page, pages: pagesOf(total), total, all, requests: rows.map(summary) };
 }
 
 const getRequest = async (user, id) => {
@@ -259,9 +272,19 @@ function addMessage(request, message) {
   request.lastActivityAt = new Date();
 }
 
-function setStatus(request, status) {
+/** Notes a change for the staff timeline. */
+function record(request, user, side, what, to = '') {
+  if (request.history.length < MAX_HISTORY) request.history.push({ byName: user ? fullName(user) : '', side, what, to: String(to).slice(0, 300) });
+}
+
+/** Moves a request to a status and starts or stops the wait for a reply to match. */
+async function setStatus(request, status, { now = new Date(), config = null } = {}) {
+  if (status !== 'solved') request.solvedAt = null;
+  else if (request.status !== 'solved') request.solvedAt = now;
   request.status = status;
-  request.solvedAt = status === 'solved' ? new Date() : null;
+  if (status !== 'open') stopClock(request);
+  // Someone who writes twice has been waiting since the first message.
+  else if (!request.waitingSince) await startClock(request, now, config);
 }
 
 /** Saves only if nobody changed the request in between, so two replies cannot overwrite each other. */
@@ -277,10 +300,15 @@ async function save(request) {
 
 const lastKey = (request) => `msg:${request.messages[request.messages.length - 1]._id}`;
 
+function notMerged(request) {
+  if (request.mergedInto) throw fail(400, 'This request was joined with another one. Write there instead.');
+}
+
 async function requesterReply(request, { user = null, body, solved, files = [], meta }) {
+  notMerged(request);
   if (solved === true || solved === 'true') {
     if (text(body, 5000)) addMessage(request, { author: user?._id, authorName: user ? fullName(user) : request.guest.name, from: 'requester', body: text(body, 5000) });
-    setStatus(request, 'solved');
+    await setStatus(request, 'solved');
     request.lastActivityAt = new Date();
     await save(request);
     return serialize(request, 'requester');
@@ -288,7 +316,7 @@ async function requesterReply(request, { user = null, body, solved, files = [], 
   const message = needText(body, 5000, 'Write a message first.');
   const fileIds = user ? await storeFiles(user, files, meta) : [];
   addMessage(request, { author: user?._id, authorName: user ? fullName(user) : request.guest.name, from: 'requester', body: message, files: fileIds });
-  setStatus(request, 'open');
+  await setStatus(request, 'open');
   await save(request);
   notify.inBackground(() => notify.tellDesk(request, { title: 'New reply on a help request', eventKey: lastKey(request), actorId: user?._id }));
   return serialize(request, 'requester');
@@ -298,18 +326,32 @@ async function guestReply(token, body = {}) {
   return requesterReply(await guestRequest(token), { body: body.body, solved: body.solved });
 }
 
+const countUse = (user, savedReplyId) =>
+  SupportSavedReply.updateOne({ _id: savedReplyId, rootAccountId: isPlatform(user) ? null : user.rootAccountId }, { $inc: { uses: 1 } });
+
 async function reply(user, id, body = {}, files = [], meta = {}) {
   const { request, viewer } = await load(user, id);
   if (viewer === 'requester') return requesterReply(request, { user, body: body.body, solved: body.solved, files, meta });
 
+  notMerged(request);
   const internal = body.internal === true || body.internal === 'true';
   const message = needText(body.body, 5000, 'Write a message first.');
   const status = body.status || (internal ? request.status : 'waiting');
   if (!STATUSES.includes(status)) throw fail(400, 'Choose a status from the list.');
   const fileIds = await storeFiles(user, files, meta);
   addMessage(request, { author: user._id, authorName: fullName(user), from: viewer, body: message, internal, files: fileIds });
-  if (!internal && !request.assignee) request.assignee = user._id;
-  if (status !== request.status) setStatus(request, status);
+  if (!internal) {
+    const now = new Date();
+    const config = await configFor(deskOf(request));
+    if (!request.assignee) request.assignee = user._id;
+    if (!request.firstReplyAt) {
+      request.firstReplyAt = now;
+      request.firstReplyMinutes = workingMinutesBetween(request.createdAt, now, config);
+    }
+    stopClock(request);
+    await setStatus(request, status, { now, config });
+    if (body.savedReplyId && mongoose.isValidObjectId(body.savedReplyId)) await countUse(user, body.savedReplyId);
+  } else if (status !== request.status) await setStatus(request, status);
   await save(request);
   if (!internal) {
     const title = status === 'solved' ? 'Your help request was answered and marked solved' : 'You have a reply to your help request';
@@ -318,42 +360,88 @@ async function reply(user, id, body = {}, files = [], meta = {}) {
   return serialize(request, viewer);
 }
 
-function staffOnly(viewer) {
-  if (viewer === 'requester') throw fail(403, 'Only the people answering this request can do that.');
+const STATUS_WORDS = { open: 'Needs a reply', waiting: 'Waiting for them', solved: 'Solved' };
+
+function readTags(tags) {
+  if (!Array.isArray(tags)) throw fail(400, 'Check the tags and try again.');
+  const clean = [...new Set(tags.map((t) => text(t, 60).toLowerCase().replace(/\s+/g, ' ')).filter(Boolean))];
+  if (clean.length > MAX_TAGS) throw fail(400, `A request can have up to ${MAX_TAGS} tags.`);
+  if (clean.some((t) => t.length > 30)) throw fail(400, 'Keep each tag to 30 characters.');
+  return clean;
 }
 
 async function updateRequest(user, id, body = {}) {
   const { request, viewer } = await load(user, id);
   staffOnly(viewer);
+  notMerged(request);
   let solvedNow = false;
-  if (body.status !== undefined) {
-    if (!STATUSES.includes(body.status)) throw fail(400, 'Choose a status from the list.');
-    solvedNow = body.status === 'solved' && request.status !== 'solved';
-    setStatus(request, body.status);
-  }
-  if (body.topic !== undefined) {
+  let handedTo = null;
+  if (body.topic !== undefined && body.topic !== request.topic) {
     if (!TOPICS.includes(body.topic)) throw fail(400, 'Choose a topic from the list.');
     request.topic = body.topic;
+    record(request, user, viewer, 'topic', body.topic);
   }
-  if (body.assigneeId !== undefined) {
-    if (!body.assigneeId) request.assignee = null;
-    else {
-      const allowed = await listStaff(user, request);
-      if (!allowed.some((s) => s.id === String(body.assigneeId))) throw fail(400, 'That person cannot answer this request.');
-      request.assignee = body.assigneeId;
+  if (body.priority !== undefined && body.priority !== request.priority) {
+    if (!PRIORITIES.includes(body.priority)) throw fail(400, 'Choose a priority from the list.');
+    request.priority = body.priority;
+    record(request, user, viewer, 'priority', body.priority);
+    if (request.waitingSince) await startClock(request, request.waitingSince);
+  }
+  if (body.tags !== undefined || body.addTag !== undefined) {
+    const tags = readTags(body.tags !== undefined ? body.tags : [...request.tags, body.addTag]);
+    if (tags.join() !== request.tags.join()) {
+      request.tags = tags;
+      record(request, user, viewer, 'tags', tags.join(', '));
     }
   }
-  await save(request);
-  if (solvedNow) {
-    notify.inBackground(() => notify.tellRequester(request, { title: 'Your help request was marked solved', eventKey: `solved:${request._id}:${request.solvedAt.getTime()}` }));
+  if (body.status !== undefined && body.status !== request.status) {
+    if (!STATUSES.includes(body.status)) throw fail(400, 'Choose a status from the list.');
+    solvedNow = body.status === 'solved';
+    await setStatus(request, body.status);
+    record(request, user, viewer, 'status', STATUS_WORDS[body.status]);
   }
+  if (body.assigneeId !== undefined && String(body.assigneeId || '') !== String(request.assignee || '')) {
+    let name = '';
+    if (body.assigneeId) {
+      const person = (await listStaff(request)).find((s) => s.id === String(body.assigneeId));
+      if (!person) throw fail(400, 'That person cannot answer this request.');
+      name = person.name;
+      if (!same(body.assigneeId, user._id)) handedTo = body.assigneeId;
+    }
+    request.assignee = body.assigneeId || null;
+    record(request, user, viewer, 'assignee', name);
+  }
+  if (!request.isModified()) return serialize(request, viewer);
+  await save(request);
+  notify.inBackground(async () => {
+    if (solvedNow) await notify.tellRequester(request, { title: 'Your help request was marked solved', eventKey: `solved:${request._id}:${request.solvedAt.getTime()}` });
+    if (handedTo) await notify.tellPeople([handedTo], request, { title: `${fullName(user)} asked you to answer a help request`, eventKey: `handed:${request._id}:${request.__v}` });
+  });
   return serialize(request, viewer);
 }
+
+async function rate(request, body = {}) {
+  if (request.status !== 'solved') throw fail(400, 'You can rate a request once it is solved.');
+  notMerged(request);
+  if (typeof body.good !== 'boolean') throw fail(400, 'Choose yes or no.');
+  request.rating = { good: body.good, comment: text(body.comment, 1000), at: new Date() };
+  await save(request);
+  return serialize(request, 'requester');
+}
+
+async function rateRequest(user, id, body) {
+  const { request, viewer } = await load(user, id);
+  if (viewer !== 'requester') throw fail(403, 'Only the person who asked can rate the answer.');
+  return rate(request, body);
+}
+
+const rateGuest = async (token, body) => rate(await guestRequest(token), body);
 
 /** Passes a request between the school's desk and MySl8te. The note stays between the two desks. */
 async function moveRequest(user, id, to, body = {}) {
   const { request, viewer } = await load(user, id);
   staffOnly(viewer);
+  notMerged(request);
   if ((to === 'platform') !== (viewer === 'school') || request.level === to) throw fail(400, 'This request is already there.');
   if (to === 'school' && !request.rootAccountId) throw fail(400, 'This request is not from a school, so it cannot be sent to one.');
   const note = needText(body.note, 5000, to === 'platform' ? 'Tell MySl8te what you have tried.' : 'Tell the school what to do next.');
@@ -363,7 +451,10 @@ async function moveRequest(user, id, to, body = {}) {
   request.level = to;
   request.assignee = null;
   if (to === 'platform') request.escalatedAt = new Date();
-  setStatus(request, 'open');
+  // The other desk has its own hours and reply times, so its wait starts now.
+  stopClock(request);
+  await setStatus(request, 'open');
+  request.assignee = (await pickAssignee(request))?._id || null;
   await save(request);
   notify.inBackground(() =>
     notify.tellDesk(request, { title: to === 'platform' ? 'A school passed on a help request' : 'MySl8te sent back a help request', eventKey: lastKey(request), actorId: user._id })
@@ -384,89 +475,122 @@ async function getFile(user, id, fileId) {
   return asset;
 }
 
-function deskFilter(user) {
-  if (isPlatform(user)) return { level: 'platform' };
-  if (isDesk(user)) return schoolFilter(user);
-  throw fail(403, 'Only school admins and office staff can open the help desk.');
-}
-
 const viewFilters = (user) => {
   const atDesk = isPlatform(user) ? {} : { level: 'school' };
   return {
     open: { ...atDesk, status: 'open' },
+    late: { ...atDesk, status: 'open', dueAt: { $lt: new Date() } },
+    unassigned: { ...atDesk, status: 'open', assignee: null },
     mine: { assignee: user._id, status: { $ne: 'solved' } },
     waiting: { ...atDesk, status: 'waiting' },
     ...(isPlatform(user) ? {} : { platform: { level: 'platform', status: { $ne: 'solved' } } }),
     solved: { status: 'solved' },
+    all: {},
   };
 };
+/** Totals beside these views would only ever grow, and counting them is slow on a busy desk. */
+const UNCOUNTED = new Set(['solved', 'all']);
+const SORTS = Object.freeze({
+  due: { dueAt: 1, _id: 1 },
+  newest: { createdAt: -1, _id: -1 },
+  oldest: { createdAt: 1, _id: 1 },
+  active: { lastActivityAt: -1, _id: -1 },
+  priority: { rank: 1, dueAt: 1, _id: 1 },
+});
 
-async function listDesk(user, query = {}) {
+/** The filter behind a desk list, from its address bar. */
+function deskQuery(user, query = {}) {
   const base = deskFilter(user);
   const views = viewFilters(user);
   const view = Object.hasOwn(views, String(query.view)) ? String(query.view) : 'open';
   const and = [base, views[view]];
   if (TOPICS.includes(query.topic)) and.push({ topic: query.topic });
-  const q = text(query.q, 100);
-  if (q) {
-    const rx = new RegExp(escapeRegex(q), 'i');
-    const people = await User.find({
-      ...(isPlatform(user) ? {} : { rootAccountId: user.rootAccountId }),
-      $or: [{ firstName: rx }, { lastName: rx }, { email: rx }],
-    }).select('_id').limit(200).lean();
-    const or = [{ subject: rx }, { 'guest.name': rx }, { 'guest.email': rx }, { requester: { $in: people.map((p) => p._id) } }];
-    if (/^\d+$/.test(q)) or.push({ number: Number(q) });
-    and.push({ $or: or });
-  }
-  const page = Math.max(1, Math.min(1000, parseInt(query.page, 10) || 1));
-  const filter = { $and: and };
-  const names = Object.keys(views);
+  if (PRIORITIES.includes(query.priority)) and.push({ priority: query.priority });
+  if (query.assignee === 'none') and.push({ assignee: null });
+  else if (query.assignee && mongoose.isValidObjectId(query.assignee)) and.push({ assignee: new mongoose.Types.ObjectId(String(query.assignee)) });
+  if (isPlatform(user) && query.school && mongoose.isValidObjectId(query.school)) and.push({ rootAccountId: new mongoose.Types.ObjectId(String(query.school)) });
+  const tag = text(query.tag, 30).toLowerCase();
+  if (tag) and.push({ tags: tag });
+  const q = text(query.q, 100).toLowerCase();
+  if (/^#?\d{4,}$/.test(q)) and.push({ $or: [{ number: Number(q.replace('#', '')) }, { search: new RegExp(escapeRegex(q)) }] });
+  // Every word must appear, in any order.
+  else for (const word of q.split(/\s+/).filter(Boolean).slice(0, 8)) and.push({ search: new RegExp(escapeRegex(word)) });
+  const sort = Object.hasOwn(SORTS, String(query.sort)) ? String(query.sort) : ['open', 'late', 'unassigned'].includes(view) ? 'due' : 'active';
+  return { base, views, view, filter: { $and: and }, sort };
+}
+
+const deskRow = (r) => ({
+  ...summary(r),
+  priority: r.priority,
+  tags: r.tags || [],
+  dueAt: r.dueAt,
+  solvedAt: r.solvedAt,
+  from: r.requester ? fullName(r.requester) : r.guest?.name || 'Removed account',
+  role: r.requester ? roleLabel(r.requester.role) : r.guest?.email ? 'Not signed in' : '',
+  assignee: r.assignee ? fullName(r.assignee) : null,
+  school: r.rootAccountId?.name || null,
+});
+
+const findRows = (filter, sort) =>
+  SupportRequest.find(filter)
+    .select('-messages -history -search')
+    .sort(SORTS[sort])
+    .populate('requester', 'firstName lastName role')
+    .populate('assignee', 'firstName lastName')
+    .populate('rootAccountId', 'name')
+    .lean();
+
+async function listDesk(user, query = {}) {
+  const { base, views, view, filter, sort } = deskQuery(user, query);
+  const page = pageOf(query);
+  const names = Object.keys(views).filter((n) => !UNCOUNTED.has(n));
   const [rows, total, ...counts] = await Promise.all([
-    SupportRequest.find(filter)
-      .select('-messages')
-      // Oldest first where someone is waiting on the desk, newest first elsewhere.
-      .sort({ lastActivityAt: view === 'open' ? 1 : -1, _id: 1 })
-      .skip((page - 1) * PAGE_SIZE)
-      .limit(PAGE_SIZE)
-      .populate('requester', 'firstName lastName role')
-      .populate('assignee', 'firstName lastName')
-      .populate('rootAccountId', 'name')
-      .lean(),
+    findRows(filter, sort).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE),
     SupportRequest.countDocuments(filter),
     ...names.map((n) => SupportRequest.countDocuments({ $and: [base, views[n]] })),
   ]);
   return {
     view,
+    sort,
     page,
-    pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    pages: pagesOf(total),
     total,
     counts: Object.fromEntries(names.map((n, i) => [n, counts[i]])),
-    requests: rows.map((r) => ({
-      ...summary(r),
-      from: r.requester ? fullName(r.requester) : r.guest?.name || 'Removed account',
-      role: r.requester ? roleLabel(r.requester.role) : 'Not signed in',
-      assignee: r.assignee ? fullName(r.assignee) : null,
-      school: r.rootAccountId?.name || null,
-    })),
+    requests: rows.map(deskRow),
   };
 }
 
-async function listStaff(user, request = null) {
-  const filter = isPlatform(user)
-    ? { role: 'platform_admin' }
-    : {
-        rootAccountId: user.rootAccountId,
-        role: { $in: request?.requesterRole === 'admin' ? ['admin'] : [...DESK_ROLES] },
-        branchAccountId: null,
-      };
-  const rows = await User.find({ ...filter, accountStatus: { $ne: 'suspended' } }).select('firstName lastName').sort({ firstName: 1 }).limit(100).lean();
+/** The choices for the desk's filters. */
+async function deskChoices(user) {
+  const base = deskFilter(user);
+  const [staff, tags, schools] = await Promise.all([
+    staffAt(isPlatform(user) ? null : user.rootAccountId),
+    SupportRequest.aggregate([
+      { $match: { ...base, 'tags.0': { $exists: true } } },
+      { $unwind: '$tags' },
+      { $group: { _id: '$tags', n: { $sum: 1 } } },
+      { $sort: { n: -1, _id: 1 } },
+      { $limit: 100 },
+    ]),
+    isPlatform(user) ? SupportRequest.distinct('rootAccountId', base) : [],
+  ]);
+  const accounts = schools.length ? await Account.find({ _id: { $in: schools } }).select('name').sort({ name: 1 }).limit(500).lean() : [];
+  return {
+    staff: staff.map((s) => ({ id: String(s._id), name: fullName(s) })),
+    tags: tags.map((t) => t._id),
+    schools: accounts.map((a) => ({ id: String(a._id), name: a.name })),
+  };
+}
+
+async function listStaff(request) {
+  const rows = await staffAt(deskOf(request), { adminsOnly: request.requesterRole === 'admin' });
   return rows.map((u) => ({ id: String(u._id), name: fullName(u) }));
 }
 
 async function getStaff(user, id) {
   const { request, viewer } = await load(user, id);
   staffOnly(viewer);
-  return listStaff(user, request);
+  return listStaff(request);
 }
 
 const SETTINGS_FIELDS = ['contactName', 'email', 'phone', 'hours', 'note'];
@@ -492,7 +616,7 @@ async function putSettings(user, body = {}) {
   const limits = { contactName: 120, email: 254, phone: 40, hours: 160, note: 600 };
   const set = { updatedBy: user._id };
   for (const field of SETTINGS_FIELDS) set[field] = text(body[field], limits[field]);
-  if (set.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(set.email)) throw fail(400, 'Enter a valid email address.');
+  if (set.email && !EMAIL.test(set.email)) throw fail(400, 'Enter a valid email address.');
   const links = Array.isArray(body.links) ? body.links.slice(0, 6) : [];
   set.links = links
     .map((l) => ({ label: text(l?.label, 80), url: text(l?.url, 500) }))
@@ -595,9 +719,23 @@ module.exports = {
   getRequest,
   reply,
   updateRequest,
+  rateRequest,
+  rateGuest,
   moveRequest,
   getFile,
   listDesk,
+  deskChoices,
+  deskQuery,
+  deskRow,
+  findRows,
+  open,
+  serialize,
+  setStatus,
+  record,
+  save,
+  addMessage,
+  notMerged,
+  readForm,
   getStaff,
   getSettings,
   putSettings,

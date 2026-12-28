@@ -66,20 +66,18 @@ async function readStoredContent(fileAsset) {
   return fs.readFileSync(resolved);
 }
 
+/** Where a file is on this machine; null when it is in object storage or missing. */
+function localPathForAsset(fileAsset) {
+  if (fileAsset.provider === 'r2') return null;
+  const inUploads = (stored) => path.join(paths.uploads, String(stored || '').replace(/^\/uploads\//, ''));
+  const candidates = [inUploads(fileAsset.storageKey || fileAsset.path), inUploads(fileAsset.path)];
+  return candidates.find((p) => isPathInside(paths.uploads, p) && fs.existsSync(p)) || null;
+}
+
 /** Stream for files on this machine; null when the file is in object storage or missing. */
 function createReadStreamForAsset(fileAsset) {
-  if (fileAsset.provider === 'r2') return null;
-  const relative = fileAsset.storageKey || fileAsset.path;
-  const localPath = path.join(paths.uploads, String(relative).replace(/^\/uploads\//, ''));
-  const resolved = path.resolve(localPath);
-  if (!isPathInside(paths.uploads, resolved) || !fs.existsSync(resolved)) {
-    const legacy = path.resolve(paths.uploads, String(fileAsset.path || '').replace(/^\/uploads\//, ''));
-    if (fs.existsSync(legacy) && isPathInside(paths.uploads, legacy)) {
-      return fs.createReadStream(legacy);
-    }
-    return null;
-  }
-  return fs.createReadStream(resolved);
+  const localPath = localPathForAsset(fileAsset);
+  return localPath ? fs.createReadStream(localPath) : null;
 }
 
 async function deleteStoredBlob(fileAsset) {
@@ -100,11 +98,11 @@ async function deleteStoredBlob(fileAsset) {
     if (url) await storage.uploads.deleteByUrl(url);
     return;
   }
-  const stream = createReadStreamForAsset(fileAsset);
-  if (!stream) return;
-  const resolved = stream.path;
+  // Only the path: a stream opened here could fail after the file is gone and crash the server.
+  const localPath = localPathForAsset(fileAsset);
+  if (!localPath) return;
   try {
-    await fs.promises.unlink(resolved);
+    await fs.promises.unlink(localPath);
   } catch {
     /* ignore */
   }

@@ -6,6 +6,7 @@ import { insightsApi, inr, type Overview } from './insightsApi';
 import { registrarGet } from './registrarApi';
 import { RegistrarDashboard } from './RegistrarDashboard';
 import { ru } from './registrarUi';
+import { helpApi } from '../help/helpApi';
 import { ms } from '../../styles/ms';
 import { buildOfficeMenu } from './officeNav';
 import { useRegistrarMode } from './useRegistrarMode';
@@ -25,9 +26,18 @@ function buildTodos(
   d: DashboardCounts | null,
   can: (to: string) => boolean,
   noLogin = 0,
-  unplaced: { label: string; studentCount: number }[] = []
+  unplaced: { label: string; studentCount: number }[] = [],
+  help: { open: number; late: number } | null = null
 ): Todo[] {
   const todos: Todo[] = [];
+  if (help && help.open > 0) {
+    todos.push({
+      key: 'help-desk',
+      text: `${help.open} help request${help.open === 1 ? '' : 's'} waiting for a reply${help.late ? `, ${help.late} late` : ''}`,
+      to: '/help/desk',
+      action: 'Answer',
+    });
+  }
   const st = o?.admissions?.stages || {};
   const waiting = (st.applied || 0) + (st.under_review || 0) + (st.test_scheduled || 0);
   if (waiting > 0) {
@@ -96,6 +106,7 @@ const QUICK_ACTIONS: { to: string; label: string; hint: string }[] = [
   { to: '/registrar/fees', label: 'Fees', hint: 'Collect a payment' },
   { to: '/registrar/attendance', label: 'Attendance', hint: 'Today’s registers' },
   { to: '/registrar/circulars', label: 'Notices', hint: 'Send a circular' },
+  { to: '/help/desk', label: 'Help desk', hint: 'Answer students, parents and staff' },
   { to: '/registrar/certificates', label: 'Certificates', hint: 'Issue a document' },
 ];
 
@@ -108,6 +119,7 @@ function SchoolOfficeHome({ role }: { role: string }) {
   const [counts, setCounts] = useState<DashboardCounts | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [noLogin, setNoLogin] = useState(0);
+  const [help, setHelp] = useState<{ open: number; late: number } | null>(null);
   const [unplaced, setUnplaced] = useState<{ label: string; studentCount: number }[]>([]);
 
   const allowed = useMemo(
@@ -123,10 +135,12 @@ function SchoolOfficeHome({ role }: { role: string }) {
       registrarGet<{ data: DashboardCounts }>('/api/registrar/dashboard').then((r) => r.data).catch(() => null),
       sisPeople.list({ status: 'enrolled', login: 'none', limit: 1 }).then((r) => r.pagination?.total || 0).catch(() => 0),
       timetableApi.unplacedClasses(currentAcademicYear()).then((r) => r.data || []).catch(() => []),
-    ]).then(([o, d, n, u]) => {
+      helpApi.desk({}).then(({ counts: c }) => ({ open: c.open ?? 0, late: c.late ?? 0 })).catch(() => null),
+    ]).then(([o, d, n, u, h]) => {
       if (cancelled) return;
       setNoLogin(n);
       setUnplaced(u);
+      setHelp(h);
       setOverview(o);
       setCounts(d);
       setLoaded(true);
@@ -136,7 +150,7 @@ function SchoolOfficeHome({ role }: { role: string }) {
     };
   }, []);
 
-  const todos = buildTodos(overview, counts, can, noLogin, unplaced);
+  const todos = buildTodos(overview, counts, can, noLogin, unplaced, help);
   const firstName = user?.firstName || 'there';
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 

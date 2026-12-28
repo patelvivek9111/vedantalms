@@ -5,10 +5,12 @@ import { Laptop, Smartphone } from 'lucide-react';
 export function ComputerRequired({
   title,
   message,
+  instead,
   homePath = '/dashboard',
 }: {
   title: string;
   message: string;
+  instead?: { label: string; to: string };
   homePath?: string;
 }) {
   return (
@@ -31,6 +33,11 @@ export function ComputerRequired({
         >
           Back
         </Link>
+        {instead && (
+          <Link to={instead.to} className="mt-2 inline-flex w-full items-center justify-center px-4 py-3 text-base font-medium text-gray-900 underline underline-offset-4 dark:text-gray-100">
+            {instead.label}
+          </Link>
+        )}
       </div>
     </div>
   );

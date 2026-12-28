@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ms } from '../../styles/ms';
-import { findGuide } from './guides';
-import { formatDay, formatDayTime, helpApi, helpError, NOTICE_STATE, type FeedbackReport, type NoticeState, type StatusNotice, type SupportSettings } from './helpApi';
-import { helpUi } from './helpUi';
-import { SchoolContact } from './SchoolContact';
+import { ms } from '../../../styles/ms';
+import { findGuide } from '../guides';
+import { formatDay, formatDayTime, helpApi, helpError, NOTICE_STATE, type FeedbackReport, type NoticeState, type StatusNotice, type SupportSettings } from '../helpApi';
+import { helpUi } from '../helpUi';
+import { SchoolContact } from '../SchoolContact';
 
 const MAX_LINKS = 6;
 

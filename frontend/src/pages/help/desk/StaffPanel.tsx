@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ms } from '../../styles/ms';
-import { DESK_STATUS, helpApi, helpError, IMPACTS, REQUEST_TOPICS, type RequestDetail, type RequestStatus } from './helpApi';
-import { helpUi } from './helpUi';
-import { WhoHasIt } from './WhoHasIt';
+import { Link, useNavigate } from 'react-router-dom';
+import { X } from 'lucide-react';
+import { useAuth } from '../../../contexts/AuthContext';
+import { ms } from '../../../styles/ms';
+import { DESK_STATUS, helpApi, helpError, IMPACTS, PRIORITIES, REQUEST_TOPICS, type DeskChange, type Priority, type RequestDetail, type RequestStatus } from '../helpApi';
+import { helpUi } from '../helpUi';
+import { DueTime } from './DeskMarks';
+import { WhoHasIt } from '../WhoHasIt';
 
 /** "Chrome 131 on Windows" from a browser string, with the raw text as the fallback. */
 export function browserName(ua = ''): string {
@@ -86,11 +89,132 @@ function PassOn({ request, onChange }: { request: RequestDetail; onChange: (r: R
   );
 }
 
+function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => Promise<void> }) {
+  const [text, setText] = useState('');
+  const [known, setKnown] = useState<string[]>([]);
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    const tag = text.trim().toLowerCase();
+    if (tag && !tags.includes(tag)) void onChange([...tags, tag]);
+    setText('');
+  };
+  return (
+    <form onSubmit={add}>
+      <label htmlFor="tag" className={ms.label}>
+        Tags
+      </label>
+      {tags.length > 0 && (
+        <ul className="mt-1.5 flex flex-wrap gap-2">
+          {tags.map((t) => (
+            <li key={t} className="flex max-w-full items-center rounded-md bg-ms-sunk pl-3 text-[15px]">
+              <span className="min-w-0 break-words py-1">{t}</span>
+              <button type="button" aria-label={`Remove the tag ${t}`} className="flex h-9 w-9 shrink-0 items-center justify-center p-0 text-ms-muted hover:text-ms-ink" onClick={() => void onChange(tags.filter((x) => x !== t))}>
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-1.5 flex gap-2">
+        <input
+          id="tag"
+          list="known-tags"
+          maxLength={30}
+          autoComplete="off"
+          placeholder="Add a tag"
+          value={text}
+          onFocus={() => {
+            if (known.length === 0) helpApi.deskChoices().then((c) => setKnown(c.tags)).catch(() => undefined);
+          }}
+          onChange={(e) => setText(e.target.value)}
+          className={`${helpUi.field} !mt-0 min-w-0`}
+        />
+        <datalist id="known-tags">
+          {known.filter((t) => !tags.includes(t)).map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+        {text.trim() && (
+          <button type="submit" className={`${ms.btnSecondary} !px-4`}>
+            Add
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** What else this person has asked, and a way to join a request that says the same thing twice. */
+function OtherRequests({ request }: { request: RequestDetail }) {
+  const navigate = useNavigate();
+  const [joining, setJoining] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const { others } = request;
+  if (!others || others.total === 0) return null;
+  const join = async (id: string) => {
+    setBusy(true);
+    setError('');
+    try {
+      const into = await helpApi.merge(request.id, id);
+      navigate(`/help/desk/${into.id}`);
+    } catch (err) {
+      setError(helpError(err, 'We could not join these requests. Please try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="border-t border-ms-line pt-5 text-[16px]">
+      <h2 className={helpUi.h3}>
+        {others.total === 1 ? '1 other request' : `${others.total} other requests`} from {request.requester?.name}
+      </h2>
+      <ul className="mt-1">
+        {others.recent.map((o) => (
+          <li key={o.id} className="border-b border-ms-line py-3 last:border-0">
+            <Link to={`/help/desk/${o.id}`} className={`${helpUi.link} break-words`}>
+              {o.subject}
+            </Link>
+            <p className={ms.small}>
+              {o.number} · {DESK_STATUS[o.status]}
+            </p>
+            {o.canMerge && !request.mergedInto && (
+              joining === o.id ? (
+                <div className="mt-2">
+                  <p className="text-[15px]">This moves every message here into request {o.number} and closes this one. It cannot be undone.</p>
+                  <div className="mt-1 flex gap-5">
+                    <button type="button" disabled={busy} className={`${helpUi.link} min-h-10`} onClick={() => void join(o.id)}>
+                      {busy ? 'Joining…' : 'Join them'}
+                    </button>
+                    <button type="button" className={`${helpUi.link} min-h-10`} onClick={() => setJoining('')}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" className={`${helpUi.link} min-h-9 text-[15px]`} aria-label={`Join with this one, request ${o.number}`} onClick={() => setJoining(o.id)}>
+                  Join with this one
+                </button>
+              )
+            )}
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className={`${helpUi.error} mt-2`}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Everything about a request except the conversation: who asked, whose turn it is, and what to change. */
 export function StaffPanel({ request, onChange }: { request: RequestDetail; onChange: (r: RequestDetail) => void }) {
   const { requester, context, assignee } = request;
   const [staff, setStaff] = useState<{ id: string; name: string }[]>([]);
   const [error, setError] = useState('');
+  const me = useAuth().user?._id;
 
   useEffect(() => {
     let gone = false;
@@ -100,7 +224,7 @@ export function StaffPanel({ request, onChange }: { request: RequestDetail; onCh
     };
   }, [request.id]);
 
-  const update = async (body: Parameters<typeof helpApi.update>[1]) => {
+  const update = async (body: DeskChange) => {
     setError('');
     try {
       onChange(await helpApi.update(request.id, body));
@@ -111,7 +235,7 @@ export function StaffPanel({ request, onChange }: { request: RequestDetail; onCh
 
   const people = assignee && !staff.some((s) => s.id === assignee.id) ? [assignee, ...staff] : staff;
   const facts = [
-    ['Affects', IMPACTS.find((i) => i.id === request.impact)?.label],
+    ['Affects', IMPACTS.find((i) => i.id === request.impact)?.theirs],
     ['Page', context?.page],
     ['Browser', context?.browser ? browserName(context.browser) : ''],
     ['Screen', context?.screen],
@@ -122,6 +246,11 @@ export function StaffPanel({ request, onChange }: { request: RequestDetail; onCh
       <WhoHasIt level={request.level} status={request.status} viaSchool={Boolean(request.school)} schoolName={request.school?.name} asker={requester?.name} />
 
       <div className="space-y-4">
+        {request.dueAt && (
+          <p className="text-[16px]">
+            <DueTime at={request.dueAt} />
+          </p>
+        )}
         <div>
           <label htmlFor="status" className={ms.label}>
             Status
@@ -135,14 +264,33 @@ export function StaffPanel({ request, onChange }: { request: RequestDetail; onCh
           </select>
         </div>
         <div>
-          <label htmlFor="assignee" className={ms.label}>
-            Answering
-          </label>
+          <div className="flex items-baseline justify-between gap-3">
+            <label htmlFor="assignee" className={ms.label}>
+              Answering
+            </label>
+            {me && assignee?.id !== me && staff.some((s) => s.id === me) && (
+              <button type="button" className={`${helpUi.link} text-[15px]`} onClick={() => void update({ assigneeId: me })}>
+                Give to me
+              </button>
+            )}
+          </div>
           <select id="assignee" value={assignee?.id ?? ''} onChange={(e) => void update({ assigneeId: e.target.value || null })} className={helpUi.field}>
             <option value="">Nobody yet</option>
             {people.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="priority" className={ms.label}>
+            Priority
+          </label>
+          <select id="priority" value={request.priority} onChange={(e) => void update({ priority: e.target.value as Priority })} className={helpUi.field}>
+            {PRIORITIES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
               </option>
             ))}
           </select>
@@ -159,6 +307,7 @@ export function StaffPanel({ request, onChange }: { request: RequestDetail; onCh
             ))}
           </select>
         </div>
+        <TagEditor tags={request.tags ?? []} onChange={(tags) => update({ tags })} />
         {error && (
           <p role="alert" className={helpUi.error}>
             {error}
@@ -177,11 +326,14 @@ export function StaffPanel({ request, onChange }: { request: RequestDetail; onCh
               </a>
             </p>
           )}
+          {request.loggedBy && <p className={`${ms.small} mt-2`}>Written down by {request.loggedBy}.</p>}
           {!requester.signedIn && (
             <p className={`${ms.small} mt-2`}>Wrote without signing in, so we cannot be sure who this is. Check before you share anything about an account.</p>
           )}
         </div>
       )}
+
+      <OtherRequests request={request} />
 
       {facts.length > 0 && (
         <dl className="space-y-2 border-t border-ms-line pt-5 text-[16px]">
@@ -194,7 +346,7 @@ export function StaffPanel({ request, onChange }: { request: RequestDetail; onCh
         </dl>
       )}
 
-      <PassOn request={request} onChange={onChange} />
+      {!request.mergedInto && <PassOn request={request} onChange={onChange} />}
     </aside>
   );
 }

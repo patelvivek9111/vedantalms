@@ -20,6 +20,7 @@ export function PhoneCapabilityGate({ children }: { children: React.ReactNode })
     <ComputerRequired
       title={block.title}
       message={block.message}
+      instead={block.instead}
       homePath={sessionHomePath(user.role)}
     />
   );

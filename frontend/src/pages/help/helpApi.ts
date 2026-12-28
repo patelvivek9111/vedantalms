@@ -19,11 +19,21 @@ export const REQUEST_TOPICS: { id: RequestTopic; label: string }[] = [
 
 export const topicLabel = (id: string) => REQUEST_TOPICS.find((t) => t.id === id)?.label ?? 'Something else';
 
-export const IMPACTS: { id: Impact; label: string; short: string }[] = [
-  { id: 'question', label: 'I have a question', short: 'Question' },
-  { id: 'blocked', label: 'I cannot do my work', short: 'Cannot work' },
-  { id: 'many', label: 'Several people have this problem', short: 'Several people' },
+/** `theirs` is the same thing in the words staff read. */
+export const IMPACTS: { id: Impact; label: string; theirs: string; short: string }[] = [
+  { id: 'question', label: 'I have a question', theirs: 'They have a question', short: 'Question' },
+  { id: 'blocked', label: 'I cannot do my work', theirs: 'They cannot do their work', short: 'Cannot work' },
+  { id: 'many', label: 'Several people have this problem', theirs: 'Several people have this problem', short: 'Several people' },
 ];
+
+export type Priority = 'urgent' | 'high' | 'normal' | 'low';
+export const PRIORITIES: { id: Priority; label: string }[] = [
+  { id: 'urgent', label: 'Urgent' },
+  { id: 'high', label: 'High' },
+  { id: 'normal', label: 'Normal' },
+  { id: 'low', label: 'Low' },
+];
+export const priorityLabel = (id?: string) => PRIORITIES.find((p) => p.id === id)?.label ?? 'Normal';
 
 export type RequestFile = { id: string; name: string; type: string; size: number };
 
@@ -49,27 +59,110 @@ export type RequestSummary = {
   lastActivityAt: string;
 };
 
+export type RequestEvent = {
+  at: string;
+  byName: string;
+  what: 'status' | 'assignee' | 'priority' | 'topic' | 'tags' | 'logged' | 'merged';
+  to: string;
+};
+
 export type RequestDetail = RequestSummary & {
   viewer: 'requester' | 'school' | 'platform';
   school: { name: string; code: string } | null;
   escalatedAt: string | null;
   solvedAt: string | null;
   messages: RequestMessage[];
+  /** Goes up with every saved change, so an open page can tell that it is out of date. */
+  version: number;
+  mergedInto: { number: number; id: string | null } | null;
+  rating: { good: boolean; comment: string } | null;
+  /** When a reply is expected, if the desk shares its reply times. */
+  replyBy: string | null;
   requester?: { name: string; email: string; role: string; signedIn: boolean };
   assignee?: { id: string; name: string } | null;
   context?: { page?: string; browser?: string; screen?: string };
+  priority?: Priority;
+  tags?: string[];
+  dueAt?: string | null;
+  loggedBy?: string;
+  history?: RequestEvent[];
+  others?: { total: number; recent: { id: string; number: number; subject: string; status: RequestStatus; canMerge: boolean }[] };
 };
 
-export type DeskView = 'open' | 'mine' | 'waiting' | 'platform' | 'solved';
+export type DeskView = 'open' | 'late' | 'unassigned' | 'mine' | 'waiting' | 'platform' | 'solved' | 'all';
+export type DeskSort = 'due' | 'newest' | 'oldest' | 'active' | 'priority';
+
+export type DeskRow = RequestSummary & {
+  priority: Priority;
+  tags: string[];
+  dueAt: string | null;
+  solvedAt: string | null;
+  from: string;
+  role: string;
+  assignee: string | null;
+  school: string | null;
+};
+
+export type DeskQuery = Partial<Record<'view' | 'q' | 'topic' | 'priority' | 'assignee' | 'tag' | 'school' | 'sort' | 'page', string>>;
 
 export type DeskList = {
   view: DeskView;
+  sort: DeskSort;
   page: number;
   pages: number;
   total: number;
   counts: Partial<Record<DeskView, number>>;
-  requests: (RequestSummary & { from: string; role: string; assignee: string | null; school: string | null })[];
+  requests: DeskRow[];
 };
+
+export type Named = { id: string; name: string };
+export type DeskChoices = { staff: Named[]; tags: string[]; schools: Named[] };
+export type DeskPerson = Named & { email: string; role: string };
+export type DeskChange = { status?: RequestStatus; priority?: Priority; topic?: string; assigneeId?: string | null; tags?: string[]; addTag?: string };
+export type SavedReply = { id: string; title: string; body: string; uses: number };
+
+export type DeskConfig = {
+  canEdit: boolean;
+  saved: boolean;
+  timezone: string;
+  allDay: boolean;
+  /** Sunday first. */
+  days: { open: boolean; from: string; to: string }[];
+  holidays: string[];
+  /** Working minutes. */
+  targets: Record<Priority, number>;
+  showTarget: boolean;
+  lateReminders: boolean;
+  shareEvenly: boolean;
+  topicOwners: { topic: string; userId: string }[];
+  autoSolveDays: number;
+  alertEmail: string;
+  staff: Named[];
+};
+
+export type ReportTotals = {
+  asked: number;
+  solved: number;
+  firstReplyMinutes: number | null;
+  onTime: number | null;
+  solveMinutes: number | null;
+  rated: number;
+  good: number;
+};
+
+export type DeskReport = {
+  open: number;
+  late: number;
+  totals: ReportTotals;
+  before: ReportTotals;
+  askedAt: number[];
+  solvedAt: number[];
+  topics: { topic: string; n: number }[];
+  people: (Named & { solved: number; rated: number; good: number; firstReplyMinutes: number | null })[] | null;
+  schools: (Named & { asked: number; passedOn: number; open: number; late: number })[] | null;
+};
+
+export type MyRequests = { page: number; pages: number; total: number; all: number; requests: RequestSummary[] };
 
 export type SupportSettings = {
   schoolName: string;
@@ -141,23 +234,43 @@ export const helpApi = {
   guestRequest: (token: string) => data<RequestDetail>(api.get('/support/guest', guest(token))),
   guestReply: (token: string, body: { body: string; solved?: boolean }) =>
     data<RequestDetail>(api.post('/support/guest/messages', body, guest(token))),
+  guestRating: (token: string, body: { good: boolean; comment?: string }) =>
+    data<RequestDetail>(api.post('/support/guest/rating', body, guest(token))),
 
   settings: () => data<SupportSettings>(api.get('/support/settings')),
   saveSettings: (body: Partial<SupportSettings>) => data<SupportSettings>(api.put('/support/settings', body)),
-  mine: () => data<RequestSummary[]>(api.get('/support/requests')),
+  mine: (params: { show?: string; q?: string; page?: string } = {}) => data<MyRequests>(api.get('/support/requests', { params })),
   create: (form: RequestForm, files: File[]) => data<RequestDetail>(post('/support/requests', form, files)),
   request: (id: string) => data<RequestDetail>(api.get(`/support/requests/${id}`)),
-  reply: (id: string, fields: { body: string; internal?: boolean; status?: RequestStatus; solved?: boolean }, files: File[] = []) =>
+  reply: (id: string, fields: { body: string; internal?: boolean; status?: RequestStatus; solved?: boolean; savedReplyId?: string }, files: File[] = []) =>
     data<RequestDetail>(post(`/support/requests/${id}/messages`, fields, files)),
-  update: (id: string, body: { status?: RequestStatus; topic?: string; assigneeId?: string | null }) =>
+  update: (id: string, body: DeskChange) =>
     data<RequestDetail>(api.patch(`/support/requests/${id}`, body)),
   staff: (id: string) => data<{ id: string; name: string }[]>(api.get(`/support/requests/${id}/staff`)),
   escalate: (id: string, note: string) => data<RequestDetail>(api.post(`/support/requests/${id}/escalate`, { note })),
   sendBack: (id: string, note: string) => data<{ moved: true }>(api.post(`/support/requests/${id}/send-back`, { note })),
   file: async (id: string, fileId: string) =>
     (await api.get(`/support/requests/${id}/files/${fileId}`, { responseType: 'blob' })).data as Blob,
-  desk: (params: { view: DeskView; q: string; topic: string; page: number }) =>
-    data<DeskList>(api.get('/support/desk', { params })),
+  rate: (id: string, body: { good: boolean; comment?: string }) => data<RequestDetail>(api.post(`/support/requests/${id}/rating`, body)),
+  pulse: (id: string, body: { typing?: boolean; leaving?: boolean }) =>
+    data<{ version: number; others: { name: string; typing: boolean }[] }>(api.post(`/support/requests/${id}/pulse`, body)),
+  merge: (id: string, intoId: string) => data<RequestDetail>(api.post(`/support/requests/${id}/merge`, { intoId })),
+
+  desk: (params: DeskQuery) => data<DeskList>(api.get('/support/desk', { params })),
+  deskChoices: () => data<DeskChoices>(api.get('/support/desk/choices')),
+  deskPeople: (q: string) => data<DeskPerson[]>(api.get('/support/desk/people', { params: { q } })),
+  deskCreate: (body: { personId: string; topic: string; impact: Impact; subject: string; message: string }) =>
+    data<RequestDetail>(api.post('/support/desk/requests', body)),
+  deskBulk: (ids: string[], change: DeskChange) =>
+    data<{ done: number; failed: { id: string; message: string }[] }>(api.post('/support/desk/bulk', { ids, change })),
+  deskExport: async (params: DeskQuery) => (await api.get('/support/desk/export', { params, responseType: 'blob' })).data as Blob,
+  deskReport: (from: Date, to: Date) => data<DeskReport>(api.get('/support/desk/report', { params: { from: from.toISOString(), to: to.toISOString() } })),
+  deskConfig: () => data<DeskConfig>(api.get('/support/desk/config')),
+  saveDeskConfig: (body: DeskConfig) => data<DeskConfig>(api.put('/support/desk/config', body)),
+  savedReplies: () => data<SavedReply[]>(api.get('/support/desk/saved-replies')),
+  addSavedReply: (body: { title: string; body: string }) => data<SavedReply>(api.post('/support/desk/saved-replies', body)),
+  updateSavedReply: (id: string, body: { title: string; body: string }) => data<SavedReply>(api.put(`/support/desk/saved-replies/${id}`, body)),
+  removeSavedReply: (id: string) => data(api.delete(`/support/desk/saved-replies/${id}`)),
 
   createNotice: (body: Pick<StatusNotice, 'title' | 'message' | 'state'>) => data<StatusNotice>(api.post('/support/notices', body)),
   updateNotice: (id: string, body: Pick<StatusNotice, 'title' | 'message' | 'state'>) =>

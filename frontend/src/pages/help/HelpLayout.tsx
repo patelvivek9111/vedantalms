@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { getStoredInstitutionCode } from '../../utils/institutionSession';
-import { sessionHomePath } from '../../utils/loginRedirect';
+import { hasOwnApp, sessionHomePath } from '../../utils/loginRedirect';
 import { ms } from '../../styles/ms';
 import '../../styles/msTheme.css';
 import { helpUi } from './helpUi';
@@ -38,11 +38,11 @@ export function HelpLayout() {
   const code = getStoredInstitutionCode();
   const signIn = code ? `/login?account=${encodeURIComponent(code)}` : '/find-school';
   const links = [
-    { to: '/help', label: 'Guides', short: 'Guides', end: true },
+    ...(canUseDesk(user?.role) ? [{ to: '/help/desk', label: 'Help desk', short: 'Help desk' }] : []),
     { to: '/help/contact', label: 'Contact support', short: 'Contact' },
     ...(user && user.role !== 'platform_admin' ? [{ to: '/help/requests', label: 'Your requests', short: 'Requests' }] : []),
-    ...(canUseDesk(user?.role) ? [{ to: '/help/desk', label: 'Help desk', short: 'Help desk' }] : []),
     { to: '/help/status', label: 'Service status', short: 'Status' },
+    { to: '/help', label: 'Guides', short: 'Guides', end: true },
   ].filter((l) => !(user?.role === 'platform_admin' && l.to === '/help/contact'));
 
   return (
@@ -61,14 +61,16 @@ export function HelpLayout() {
             <span className="mysl8te-wordmark text-[18px] max-[359px]:hidden sm:text-[20px]">MYSL8TE</span>
             <span className="border-l border-ms-line pl-2 text-[17px] sm:pl-3 font-medium text-ms-muted">Help</span>
           </Link>
-          {user ? (
+          {!user && (
+            <Link to={signIn} className={`${ms.btnSecondary} shrink-0 whitespace-nowrap`}>
+              Sign in
+            </Link>
+          )}
+          {/* Everyone else goes back with the bar at the bottom of the screen. */}
+          {user && hasOwnApp(user.role) && (
             <Link to={pageBeforeHelp() || sessionHomePath(user.role)} className={`${ms.btnSecondary} shrink-0 whitespace-nowrap`}>
               <span className="sm:hidden">Back</span>
               <span className="hidden sm:inline">Back to MySl8te</span>
-            </Link>
-          ) : (
-            <Link to={signIn} className={`${ms.btnSecondary} shrink-0 whitespace-nowrap`}>
-              Sign in
             </Link>
           )}
         </div>

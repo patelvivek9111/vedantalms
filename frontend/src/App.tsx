@@ -29,7 +29,7 @@ import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useMessagingSocketConnection } from './hooks/inbox/useMessagingSocketConnection';
 import { useNotificationSocketConnection } from './hooks/notifications/useNotificationSocketConnection';
 import { useNotificationCrossTabSync } from './hooks/notifications/useNotificationCrossTabSync';
-import { loginRedirectPath, sessionHomePath, isPlatformAdminAllowedPath, isParentAllowedPath, isAccountantAllowedPath } from './utils/loginRedirect';
+import { loginRedirectPath, sessionHomePath, isPlatformAdminAllowedPath, isParentAllowedPath, isAccountantAllowedPath, hasOwnApp } from './utils/loginRedirect';
 import { usePhoneDevice } from './utils/adminPhoneAccess';
 import { AdminPhoneGate } from './components/admin/AdminPhoneGate';
 import { PhoneCapabilityGate } from './components/common/PhoneCapabilityGate';
@@ -318,11 +318,10 @@ function AppContent() {
   const dockPinned = location.pathname === '/dashboard' || location.pathname === '/';
 
   // Parent and Accountant logins are not allowed on live sockets yet.
-  const socketUserId = user && !['parent', 'accountant'].includes(String(user.role)) ? user._id : undefined;
+  const socketUserId = user && !hasOwnApp(user.role) ? user._id : undefined;
   const isParent = user?.role === 'parent';
   const isAccountant = user?.role === 'accountant';
-  // Parents and accountants have their own one-screen apps, without the LMS sidebar.
-  const ownApp = isParent || isAccountant;
+  const ownApp = hasOwnApp(user?.role);
   useMessagingSocketConnection(socketUserId, token);
   useNotificationSocketConnection(socketUserId, token);
   useNotificationCrossTabSync(user?._id);
