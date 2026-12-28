@@ -20,6 +20,7 @@ import { NavCustomizationModal, NavItem } from '../layout/NavCustomizationModal'
 import { ChangeUserModal } from '../modals/ChangeUserModal';
 import { NotificationPreferencesPanel } from '../notifications/NotificationPreferencesPanel';
 import { performLogout } from '../../utils/authLogout';
+import { WaitingCount } from '../../pages/help/WaitingCount';
 
 interface BurgerMenuProps {
   showBurgerMenu: boolean;
@@ -650,6 +651,7 @@ export const BurgerMenu: React.FC<BurgerMenuProps> = ({
               >
                 <HelpCircle className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                 <span>Help</span>
+                <WaitingCount show={(count) => <span className="ml-auto text-[15px] font-semibold tabular-nums" aria-hidden>{count > 99 ? '99+' : count}</span>} />
               </button>
               <button
                 onClick={() => {

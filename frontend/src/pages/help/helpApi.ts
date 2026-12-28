@@ -257,6 +257,7 @@ export const helpApi = {
   merge: (id: string, intoId: string) => data<RequestDetail>(api.post(`/support/requests/${id}/merge`, { intoId })),
 
   desk: (params: DeskQuery) => data<DeskList>(api.get('/support/desk', { params })),
+  deskWaiting: () => data<{ open: number }>(api.get('/support/desk/waiting')),
   deskChoices: () => data<DeskChoices>(api.get('/support/desk/choices')),
   deskPeople: (q: string) => data<DeskPerson[]>(api.get('/support/desk/people', { params: { q } })),
   deskCreate: (body: { personId: string; topic: string; impact: Impact; subject: string; message: string }) =>

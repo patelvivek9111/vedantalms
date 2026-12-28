@@ -73,6 +73,21 @@ function addWorkingMinutes(from, minutes, hours) {
   return new Date(start + minutes * MINUTE);
 }
 
+/** The same time of day `count` open days after `from`, or closing time when that day closes earlier. */
+function addWorkingDays(from, count, hours) {
+  const start = new Date(from).getTime();
+  if (hours.allDay) return new Date(start + count * DAY);
+  let passed = -1;
+  let intoDay = 0;
+  for (const [open, close] of openPeriods(start, hours)) {
+    if (close < start) continue;
+    passed += 1;
+    if (passed === 0) intoDay = Math.max(0, start - open);
+    if (passed === count) return new Date(Math.min(close, open + intoDay));
+  }
+  return new Date(start + count * DAY);
+}
+
 /** Whole working minutes between two moments. */
 function workingMinutesBetween(from, to, hours) {
   const start = new Date(from).getTime();
@@ -87,4 +102,4 @@ function workingMinutesBetween(from, to, hours) {
   return Math.round(total / MINUTE);
 }
 
-module.exports = { addWorkingMinutes, workingMinutesBetween, isTimezone, minutesOf };
+module.exports = { addWorkingMinutes, addWorkingDays, workingMinutesBetween, isTimezone, minutesOf };

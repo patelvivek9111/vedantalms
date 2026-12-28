@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal } from 'lucide-react';
 import { ms } from '../../../styles/ms';
@@ -6,6 +7,7 @@ import {
   DESK_STATUS, formatDayTime, helpApi, helpError, PRIORITIES, REQUEST_TOPICS, topicLabel, type DeskChange, type DeskChoices, type DeskList, type DeskQuery, type DeskRow, type DeskView,
 } from '../helpApi';
 import { helpUi } from '../helpUi';
+import { WAITING_KEY } from '../WaitingCount';
 import { DueTime, PriorityMark } from './DeskMarks';
 import { rememberList } from './deskTrail';
 
@@ -119,6 +121,7 @@ function BulkBar({ count, staff, busy, onChange, onClear }: { count: number; sta
 }
 
 export function DeskQueue({ platform }: { platform: boolean }) {
+  const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const view = (VIEWS.find((v) => v.id === params.get('view')) ?? VIEWS[0]).id;
   const q = params.get('q') ?? '';
@@ -169,6 +172,7 @@ export function DeskQueue({ platform }: { platform: boolean }) {
         const next = await helpApi.desk(JSON.parse(queryKey) as DeskQuery);
         if (mine !== asked.current) return;
         setList(next);
+        void queryClient.invalidateQueries({ queryKey: WAITING_KEY });
         setError('');
       } catch (err) {
         // A failed refresh in the background leaves the list as it was.
@@ -177,7 +181,7 @@ export function DeskQueue({ platform }: { platform: boolean }) {
         if (mine === asked.current) setLoading(false);
       }
     },
-    [queryKey]
+    [queryKey, queryClient]
   );
 
   useEffect(() => {

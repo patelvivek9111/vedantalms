@@ -59,7 +59,7 @@ function Check({ checked, onChange, label, hint }: { checked: boolean; onChange:
 }
 
 /** Opening hours, reply times and who answers what. Admins change them; office staff can read them. */
-export function DeskSettings() {
+export function DeskSettings({ platform }: { platform: boolean }) {
   const [form, setForm] = useState<DeskConfig | null>(null);
   const [holiday, setHoliday] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -170,7 +170,7 @@ export function DeskSettings() {
           )}
         </Section>
 
-        <Section title="Reply times" text="How long someone should wait for each reply, in open hours.">
+        <Section title="Reply times" text={`How long someone should wait for each reply, in open hours.${platform ? '' : ' A request that is late for 2 of your open days goes to MySl8te.'}`}>
           <ul className="divide-y divide-ms-line border-y border-ms-line">
             {PRIORITIES.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-4 py-3 text-[16px]">
@@ -188,7 +188,7 @@ export function DeskSettings() {
               </li>
             ))}
           </ul>
-          <Check checked={form.lateReminders} onChange={(lateReminders) => set({ lateReminders })} label="Remind us when a reply is late" hint="Goes to the person answering, or to everyone at the desk when nobody is." />
+          <Check checked={form.lateReminders} onChange={(lateReminders) => set({ lateReminders })} label="Remind us when a reply is late" hint="Goes to the email address you add under Email and closing." />
           <Check checked={form.showTarget} onChange={(showTarget) => set({ showTarget })} label="Tell people when to expect a reply" hint="Shows the time on their request until you answer." />
         </Section>
 
@@ -218,7 +218,7 @@ export function DeskSettings() {
           <Check checked={form.shareEvenly} onChange={(shareEvenly) => set({ shareEvenly })} label="Share the other requests evenly" hint="Each one goes to the person with the fewest waiting for a reply." />
         </Section>
 
-        <Section title="Email and closing" text="Everyone at the desk also gets a notice inside MySl8te.">
+        <Section title="Email and closing" text="The Help menu shows how many requests are waiting. Add an address to get an email too.">
           <div>
             <label htmlFor="alert-email" className={ms.label}>
               Send new requests and replies to this email address <span className="font-normal text-ms-muted">(optional)</span>

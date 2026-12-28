@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const { user, api } = vi.hoisted(() => ({
@@ -17,11 +18,13 @@ import type { RequestDetail } from '@/pages/help/helpApi';
 const reply = (data: unknown) => Promise.resolve({ data: { success: true, data } });
 const open = (path: string) =>
   render(
+    <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/help/*" element={<HelpCenter />} />
       </Routes>
     </MemoryRouter>
+    </QueryClientProvider>
   );
 
 const staff = [{ id: 'u1', name: 'Asha Nair' }, { id: 'u2', name: 'Ravi Iyer' }];
@@ -54,6 +57,7 @@ beforeEach(() => {
     '/support/desk/choices': { staff, tags: ['exam'], schools: [] },
     '/support/desk/config': config,
     '/support/desk/saved-replies': [{ id: 's1', title: 'Link sent', body: 'Hello {name}, see {number}. {other}', uses: 3 }],
+    '/support/desk/waiting': { open: 2 },
     '/support/desk/people': [{ id: 'p1', name: 'Priya Sharma', email: 'p@example.com', role: 'Student' }],
     '/support/desk/report': { open: 2, late: 1, totals, before: { ...totals, asked: 1 }, askedAt: [Date.now()], solvedAt: [], topics: [{ topic: 'fees', n: 4 }], people: null, schools: null },
     '/support/requests/r1': detail(),
@@ -74,6 +78,11 @@ describe('request list', () => {
     expect(first).toHaveTextContent('Nobody yet');
     expect(first).toHaveTextContent(/Late by/);
     expect(first).toHaveAttribute('href', '/help/desk/r1');
+  });
+
+  it('says in the menu how many are waiting', async () => {
+    open('/help/desk');
+    expect(await screen.findByRole('link', { name: /Help desk.*2 requests waiting/ })).toHaveAttribute('href', '/help/desk');
   });
 
   it('changes several requests only when Apply is pressed', async () => {

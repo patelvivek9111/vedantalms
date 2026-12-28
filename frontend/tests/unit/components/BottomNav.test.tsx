@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 import { Gauge, BookOpen } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,6 +14,8 @@ vi.mock('@/contexts/AuthContext', () => ({
 vi.mock('@/hooks/useUnreadMessages', () => ({
   useUnreadMessages: vi.fn(),
 }));
+
+vi.mock('@/services/api', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: { data: { open: 1 } } })) } }));
 
 vi.mock('@/utils/logger', () => ({
   default: {
@@ -198,11 +201,16 @@ describe('BottomNav', () => {
     // Should update with new items
     expect(localStorage.getItem('bottomNavItems')).toBeTruthy();
   });
+
+  it('gives MySl8te staff Help with the number waiting', async () => {
+    mockedUseAuth.mockReturnValue({ user: { _id: '1', role: 'platform_admin' } });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BrowserRouter>
+          <BottomNav />
+        </BrowserRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByRole('link', { name: /1 request waiting/ })).toHaveAttribute('href', '/help');
+  });
 });
-
-
-
-
-
-
-

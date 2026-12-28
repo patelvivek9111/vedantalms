@@ -7,9 +7,7 @@ import { ms } from '../../styles/ms';
 import '../../styles/msTheme.css';
 import { helpUi } from './helpUi';
 import { pageBeforeHelp } from './cameFrom';
-
-export const canUseDesk = (role: string | undefined) =>
-  ['admin', 'registrar', 'platform_admin'].includes(String(role));
+import { canUseDesk, WaitingCount } from './WaitingCount';
 
 /** Header and navigation shared by every help page, for visitors and signed-in people. */
 export function HelpLayout() {
@@ -80,13 +78,23 @@ export function HelpLayout() {
               key={l.to}
               to={l.to}
               end={l.end}
-              aria-label={l.label}
               className={({ isActive }) =>
                 helpUi.tab(isActive || (l.to === '/help' && pathname.startsWith('/help/articles')))
               }
             >
-              <span className="sm:hidden">{l.short}</span>
-              <span className="hidden sm:inline">{l.label}</span>
+              <span className="sm:hidden" aria-hidden>
+                {l.short}
+              </span>
+              <span className="max-sm:sr-only">{l.label}</span>
+              {l.to === '/help/desk' && (
+                <WaitingCount
+                  show={(count) => (
+                    <span className="ml-1.5 font-semibold tabular-nums text-ms-accent" aria-hidden>
+                      {count > 99 ? '99+' : count}
+                    </span>
+                  )}
+                />
+              )}
             </NavLink>
           ))}
         </nav>

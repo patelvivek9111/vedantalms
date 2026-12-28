@@ -378,7 +378,7 @@ export function HelpContact() {
           <h2 className={helpUi.h2}>Who will read it</h2>
           <p className={`${ms.body} mt-1.5`}>
             {toSchool
-              ? `${(user ? settings?.schoolName : school?.brand?.displayName || school?.name) || 'Your school'} reads it first. The office can fix most things about accounts, classes and fees, and can pass it on to MySl8te.`
+              ? `${(user ? settings?.schoolName : school?.brand?.displayName || school?.name) || 'Your school'} reads it first. The office can fix most things about accounts, classes and fees, and can pass it on to MySl8te. If nobody there answers in time, MySl8te gets it.`
               : user && !settings
                 ? 'Your school or MySl8te, depending on your role.'
                 : 'MySl8te support.'}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ms } from '../../styles/ms';
 import { AskerReply } from './AskerReply';
@@ -11,6 +12,7 @@ import { helpUi } from './helpUi';
 import { useTitle } from './HelpLayout';
 import { RateAnswer } from './RateAnswer';
 import { useLiveRequest } from './useLiveRequest';
+import { WAITING_KEY } from './WaitingCount';
 import { WhoHasIt } from './WhoHasIt';
 
 /** Steps through the list this request was opened from. */
@@ -54,6 +56,7 @@ export function RequestPage() {
   const [request, setRequest] = useState<RequestDetail | null>(null);
   const [error, setError] = useState('');
   const [typing, setTyping] = useState(false);
+  const queryClient = useQueryClient();
   const { others, updated } = useLiveRequest(request, setRequest, typing);
   useTitle(request ? `Request ${request.number}` : 'Request');
 
@@ -70,6 +73,12 @@ export function RequestPage() {
     };
   }, [id]);
   useEffect(load, [load]);
+
+  // A reply, a new status or a hand-over changes how many are waiting.
+  const version = request?.version;
+  useEffect(() => {
+    if (version !== undefined) void queryClient.invalidateQueries({ queryKey: WAITING_KEY });
+  }, [queryClient, version]);
 
   if (error) {
     return (

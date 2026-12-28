@@ -24,6 +24,7 @@ import { useOptionalTenant } from '../../contexts/TenantContext';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { getImageUrl } from '../../services/api';
 import { NavCountBadge } from '../common/NavCountBadge';
+import { WaitingBadge } from '../../pages/help/WaitingCount';
 import { performLogout } from '../../utils/authLogout';
 import '../../styles/msTheme.css';
 
@@ -486,6 +487,11 @@ export default function GlobalSidebar() {
               <span className={sidebarNavLabel}>
                 {label}
               </span>
+              {label === 'Help' && (
+                <span className="absolute left-1/2 top-2 ml-2.5">
+                  <WaitingBadge variant="sidebar" />
+                </span>
+              )}
             </Link>
           );
         })}

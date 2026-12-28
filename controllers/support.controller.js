@@ -48,6 +48,10 @@ exports.desk = handle((req) => {
   sweepIfDue();
   return svc.listDesk(req.user, req.query);
 });
+exports.deskWaiting = handle((req) => {
+  sweepIfDue();
+  return svc.deskWaiting(req.user);
+});
 exports.deskChoices = handle((req) => svc.deskChoices(req.user));
 exports.deskPeople = handle((req) => tools.findPeople(req.user, req.query));
 exports.deskCreate = handle((req) => tools.createFor(req.user, req.body), 201);

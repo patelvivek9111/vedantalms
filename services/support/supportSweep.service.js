@@ -3,7 +3,7 @@ const SupportCounter = require('../../models/support/supportCounter.model');
 const User = require('../../models/user.model');
 const core = require('./support.service');
 const notify = require('./supportNotify.service');
-const { configFor, startClock } = require('./deskConfig.service');
+const { configFor, passOnTime, startClock } = require('./deskConfig.service');
 const { deskOf } = require('./supportShared');
 
 const EVERY_MS = 5 * 60 * 1000;
@@ -19,6 +19,21 @@ function configs() {
     if (!cache.has(key)) cache.set(key, configFor(id));
     return cache.get(key);
   };
+}
+
+/** Gives MySl8te the requests that schools left late for too long. */
+async function passOnLate(now) {
+  // Never due before the reply itself, so `dueAt` lets this use an index.
+  const rows = await SupportRequest.find({ level: 'school', status: 'open', dueAt: { $lt: now }, passOnAt: { $lte: now } }).select('_id').limit(BATCH).lean();
+  let passed = 0;
+  for (const row of rows) {
+    try {
+      if (await core.passOnLate(row._id, now)) passed += 1;
+    } catch (err) {
+      if (!err.status) throw err; // Otherwise it changed a moment ago. The next sweep looks again.
+    }
+  }
+  return passed;
 }
 
 /** One reminder for each late reply, to whoever is answering, or the whole desk when nobody is. */
@@ -100,6 +115,12 @@ async function fillOld(configOf) {
       if (!err.status) throw err;
     });
   }
+  // Requests that were already waiting before late ones went to MySl8te by themselves.
+  const waiting = await SupportRequest.find({ level: 'school', status: 'open', dueAt: { $ne: null }, passOnAt: null }).select('rootAccountId level dueAt').limit(BATCH).lean();
+  for (const request of waiting) {
+    const passOnAt = passOnTime(request, await configOf(request));
+    await SupportRequest.updateOne({ _id: request._id, dueAt: request.dueAt, passOnAt: null }, { $set: { passOnAt } }, { timestamps: false });
+  }
   return rows.length;
 }
 
@@ -108,6 +129,7 @@ let announcedFor = '';
 async function sweep(now = new Date()) {
   const configOf = configs();
   const filled = await fillOld(configOf);
+  const passedOn = await passOnLate(now);
   const late = await remindLate(now, configOf);
   const closed = await closeQuiet(now, configOf);
   const today = now.toISOString().slice(0, 10);
@@ -115,7 +137,7 @@ async function sweep(now = new Date()) {
     await announceReports(now);
     announcedFor = today;
   }
-  return { filled, late, closed };
+  return { filled, passedOn, late, closed };
 }
 
 let last = 0;

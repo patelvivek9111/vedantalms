@@ -8,14 +8,16 @@ import { NavItem, ALL_NAV_OPTIONS, getDefaultNavItemIds } from '../layout/NavCus
 import { hapticNavigation } from '../../utils/hapticFeedback';
 import SwipeableContainer from '../common/SwipeableContainer';
 import { NavCountBadge } from '../common/NavCountBadge';
+import { WaitingBadge } from '../../pages/help/WaitingCount';
 import '../../styles/msTheme.css';
 import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 function filterBottomNavForRole(items: NavItem[], role?: string, isPhone = false): NavItem[] {
   return items.filter((item) => {
     if (role === 'platform_admin') {
-      return ['institutions', 'account'].includes(item.id);
+      return ['institutions', 'help', 'account'].includes(item.id);
     }
+    if (item.id === 'help') return false;
     if (item.id === 'institutions') return false;
     if (item.id === 'report') return false;
     if (item.id.startsWith('admin-') && role !== 'admin') return false;
@@ -198,6 +200,7 @@ const BottomNav: React.FC = () => {
                 {showBadge && badgeCount != null && (
                   <NavCountBadge count={badgeCount} variant="light" />
                 )}
+                {item.id === 'help' && <WaitingBadge variant="light" />}
               </div>
               <span className="max-w-full truncate text-[13px] font-medium leading-none">{item.label}</span>
             </Link>

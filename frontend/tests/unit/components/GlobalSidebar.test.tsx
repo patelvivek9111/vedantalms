@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 import GlobalSidebar from '@/components/layout/GlobalSidebar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,6 +21,7 @@ vi.mock('@/hooks/useUnreadMessages', () => ({
 }));
 
 vi.mock('@/services/api', () => ({
+  default: { get: vi.fn(() => Promise.resolve({ data: { data: { open: 3 } } })) },
   getImageUrl: vi.fn((url) => `/uploads/${url}`),
 }));
 
@@ -64,20 +66,23 @@ describe('GlobalSidebar', () => {
     expect(screen.getByText('Calendar')).toBeInTheDocument();
   });
 
-  it('should show admin-specific items for admin', () => {
+  it('should show admin-specific items for admin', async () => {
     mockedUseAuth.mockReturnValue({
       user: { _id: '1', firstName: 'Admin', lastName: 'User', role: 'admin' },
       logout: vi.fn(),
     });
 
     render(
-      <BrowserRouter>
-        <GlobalSidebar />
-      </BrowserRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <BrowserRouter>
+          <GlobalSidebar />
+        </BrowserRouter>
+      </QueryClientProvider>
     );
 
     expect(screen.getByText('Users')).toBeInTheDocument();
     expect(screen.getByText('Settings')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Help.*3 requests waiting/ })).toHaveAttribute('href', '/help');
   });
 
   it('should show teacher-specific items for teacher', () => {
