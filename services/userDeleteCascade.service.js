@@ -131,6 +131,8 @@ async function deleteUserAndRelatedData(userId, { actorId = null } = {}) {
   summary.deleted.supportRequests = deletedCount(
     await SupportRequest.deleteMany({ requester: userObjectId })
   );
+  // Requests this person was answering go back to their desk.
+  await SupportRequest.updateMany({ assignee: userObjectId }, { $set: { assignee: null } });
 
   summary.deleted.fileAssets = deletedCount(
     await FileAsset.updateMany(
