@@ -298,6 +298,7 @@ describe('copying from Cloudinary', () => {
       await runR2StartupTasks();
       expect(getR2Status().copy).toEqual({
         state: 'finished', found: 2, copied: 2, failed: 0, previewsFailed: 0, cloudinaryLinksLeft: 0,
+        failureReasons: {}, linksLeftIn: {},
       });
       r2.verifyAccess = async () => {
         throw Object.assign(new Error('secret detail'), { name: 'NoSuchBucket' });
@@ -307,6 +308,27 @@ describe('copying from Cloudinary', () => {
     } finally {
       delete process.env.R2_COPY_ON_START;
     }
+  });
+
+  test('the public status explains leftovers without names, ids or addresses', async () => {
+    const { runR2StartupTasks, getR2Status } = require('../../services/r2Startup.service');
+    const { doc } = await seed();
+    serveFromCloudinary({ [picUrl]: photo });
+    await mongoose.connection.db
+      .collection('pages')
+      .insertOne({ content: `<img src="${docUrl}">`, answers: { 'Asha Patel 9': docUrl } });
+    r2.verifyAccess = async () => {};
+    process.env.R2_COPY_ON_START = 'true';
+    try {
+      await runR2StartupTasks();
+    } finally {
+      delete process.env.R2_COPY_ON_START;
+    }
+    const { copy } = getR2Status();
+    expect(copy.failureReasons).toEqual({ 'assignment: Cloudinary returned HTTP 404': 1 });
+    expect(copy.linksLeftIn).toMatchObject({ 'pages.content': 1, 'pages.answers.*': 1 });
+    const shown = JSON.stringify(copy);
+    for (const secret of ['notes', 'Asha', String(doc._id), 'cloudinary.com']) expect(shown).not.toContain(secret);
   });
 
   test('deleting a copied file also deletes the Cloudinary original', async () => {
