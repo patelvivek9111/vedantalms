@@ -1,5 +1,8 @@
 import { ms } from '../../styles/ms';
 
+/** A row of tabs that slides sideways on phones, with no scrollbar drawn over it. */
+const sideScroll = 'overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+
 /** Classes shared by the help pages, on top of `ms`. */
 export const helpUi = {
   /** `px-0` keeps index.css from padding links inside sentences on phones. */
@@ -13,9 +16,10 @@ export const helpUi = {
   fieldset: 'border-t border-ms-line px-5 py-6 first:border-t-0 sm:px-7',
   btn: ms.btnPrimary,
   btnQuiet: ms.btnSecondary,
-  tabs: 'flex gap-x-6 overflow-x-auto border-b border-ms-line',
+  tabs: `flex gap-x-5 border-b border-ms-line sm:gap-x-6 ${sideScroll}`,
+  sideScroll,
   tab: (on: boolean) =>
-    `-mb-px flex min-h-11 shrink-0 items-center gap-2 border-b-2 text-[16px] transition-colors focus-visible:-outline-offset-2 ${
+    `flex min-h-11 shrink-0 items-center gap-2 border-b-2 text-[16px] transition-colors focus-visible:-outline-offset-2 ${
       on ? 'border-ms-accent font-semibold text-ms-ink' : 'border-transparent text-ms-muted hover:text-ms-ink'
     }`,
 } as const;

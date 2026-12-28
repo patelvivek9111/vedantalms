@@ -38,18 +38,18 @@ export function HelpLayout() {
   const code = getStoredInstitutionCode();
   const signIn = code ? `/login?account=${encodeURIComponent(code)}` : '/find-school';
   const links = [
-    { to: '/help', label: 'Guides', end: true },
-    { to: '/help/contact', label: 'Contact support' },
-    ...(user && user.role !== 'platform_admin' ? [{ to: '/help/requests', label: 'Your requests' }] : []),
-    ...(canUseDesk(user?.role) ? [{ to: '/help/desk', label: 'Help desk' }] : []),
-    { to: '/help/status', label: 'Service status' },
+    { to: '/help', label: 'Guides', short: 'Guides', end: true },
+    { to: '/help/contact', label: 'Contact support', short: 'Contact' },
+    ...(user && user.role !== 'platform_admin' ? [{ to: '/help/requests', label: 'Your requests', short: 'Requests' }] : []),
+    ...(canUseDesk(user?.role) ? [{ to: '/help/desk', label: 'Help desk', short: 'Help desk' }] : []),
+    { to: '/help/status', label: 'Service status', short: 'Status' },
   ].filter((l) => !(user?.role === 'platform_admin' && l.to === '/help/contact'));
 
   return (
     <div className={`ms-theme flex min-h-dvh flex-1 flex-col bg-ms-page text-ms-ink ${user ? 'ms-app ms-app-page' : ''}`}>
       <header className="border-b border-ms-line print:hidden">
         <div className={`${ms.container} flex items-center justify-between gap-4 pt-4`}>
-          <Link to="/help" className="flex min-h-10 items-center gap-3 rounded-md py-1 pr-2" aria-label="MySl8te help">
+          <Link to="/help" className="flex min-h-10 min-w-0 items-center gap-2 rounded-md px-0 py-1 sm:gap-3 sm:pr-2" aria-label="MySl8te help">
             <img
               src={`${import.meta.env.BASE_URL}assets/Vedanta_logo.png`}
               alt=""
@@ -58,31 +58,33 @@ export function HelpLayout() {
               height={64}
               decoding="async"
             />
-            <span className="mysl8te-wordmark text-[18px] sm:text-[20px]">MYSL8TE</span>
-            <span className="border-l border-ms-line pl-3 text-[17px] font-medium text-ms-muted">Help</span>
+            <span className="mysl8te-wordmark text-[18px] max-[359px]:hidden sm:text-[20px]">MYSL8TE</span>
+            <span className="border-l border-ms-line pl-2 text-[17px] sm:pl-3 font-medium text-ms-muted">Help</span>
           </Link>
           {user ? (
-            <Link to={pageBeforeHelp() || sessionHomePath(user.role)} className={ms.btnSecondary}>
+            <Link to={pageBeforeHelp() || sessionHomePath(user.role)} className={`${ms.btnSecondary} shrink-0 whitespace-nowrap`}>
               <span className="sm:hidden">Back</span>
               <span className="hidden sm:inline">Back to MySl8te</span>
             </Link>
           ) : (
-            <Link to={signIn} className={ms.btnSecondary}>
+            <Link to={signIn} className={`${ms.btnSecondary} shrink-0 whitespace-nowrap`}>
               Sign in
             </Link>
           )}
         </div>
-        <nav ref={nav} aria-label="Help" className={`relative ${ms.container} mt-2 flex gap-x-6 overflow-x-auto`}>
+        <nav ref={nav} aria-label="Help" className={`relative ${ms.container} mt-2 flex gap-x-5 sm:gap-x-6 ${helpUi.sideScroll}`}>
           {links.map((l) => (
             <NavLink
               key={l.to}
               to={l.to}
               end={l.end}
+              aria-label={l.label}
               className={({ isActive }) =>
                 helpUi.tab(isActive || (l.to === '/help' && pathname.startsWith('/help/articles')))
               }
             >
-              {l.label}
+              <span className="sm:hidden">{l.short}</span>
+              <span className="hidden sm:inline">{l.label}</span>
             </NavLink>
           ))}
         </nav>
