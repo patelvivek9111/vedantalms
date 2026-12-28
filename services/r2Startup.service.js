@@ -2,13 +2,22 @@ const r2 = require('../utils/r2');
 
 /**
  * Runs the R2 check, and the Cloudinary copy when asked, inside the server itself, for hosts
- * without a shell. /health/ready shows the status, so it holds counts and error codes only;
- * details go to the server log.
+ * without a shell. /health/ready shows the status, so it holds counts, reasons and
+ * field names only; file names and ids go to the server log.
  */
 const status = { check: null, copy: null };
 
 function getR2Status() {
   return status.check ? status : null;
+}
+
+function countFailureReasons(failures) {
+  const counts = {};
+  for (const failure of failures) {
+    const label = `${failure.category}: ${failure.publicReason}`;
+    counts[label] = (counts[label] || 0) + 1;
+  }
+  return counts;
 }
 
 async function runCopy() {
@@ -34,6 +43,8 @@ async function runCopy() {
     status.copy = {
       ...summarize('finished', report),
       cloudinaryLinksLeft: Object.values(remaining).reduce((sum, count) => sum + count, 0),
+      failureReasons: countFailureReasons(report.failures),
+      linksLeftIn: remaining,
     };
   } catch (err) {
     console.error('[r2] copy stopped:', err.message);

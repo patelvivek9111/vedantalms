@@ -6,7 +6,7 @@ const PreviewManifest = require('../models/previewManifest.model');
 const User = require('../models/user.model');
 const AccountBrand = require('../models/accountBrand.model');
 const r2 = require('../utils/r2');
-const { getSignedCloudinaryUrl } = require('../utils/cloudinary');
+const { getSignedCloudinaryUrl, isCloudinaryConfigured } = require('../utils/cloudinary');
 const { resolveStorageProvider } = require('../config/providers');
 const { previewProvider } = require('./previewStorage.service');
 const { isPublicImage, publicImageUrl } = require('./publicImage.service');
@@ -23,14 +23,19 @@ function sha256(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
 }
 
+/** An error whose message is safe to show publicly: no file names, ids or addresses. */
+function copyError(message) {
+  return Object.assign(new Error(message), { publicReason: message });
+}
+
 async function downloadFromCloudinary(url) {
   let res = await fetch(url);
   if (!res.ok) {
     // Accounts can block plain PDF/ZIP links; a signed link still works.
-    const signed = getSignedCloudinaryUrl(url, { download: true });
+    const signed = isCloudinaryConfigured() && getSignedCloudinaryUrl(url, { download: true });
     if (signed) res = await fetch(signed);
   }
-  if (!res.ok) throw new Error(`Cloudinary returned HTTP ${res.status}`);
+  if (!res.ok) throw copyError(`Cloudinary returned HTTP ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
 }
 
@@ -51,16 +56,16 @@ async function copyAsset(asset) {
   const source = await downloadFromCloudinary(url);
   const checksum = sha256(source);
   if (asset.checksumSha256 && asset.checksumSha256 !== checksum) {
-    throw new Error('Cloudinary file does not match the checksum recorded at upload');
+    throw copyError('Cloudinary file does not match the checksum recorded at upload');
   }
   if (!source.length || (asset.size && asset.size !== source.length)) {
-    throw new Error(`Cloudinary file is ${source.length} bytes, expected ${asset.size}`);
+    throw copyError(`Cloudinary file is ${source.length} bytes, expected ${asset.size}`);
   }
 
   const key = `migrated/${asset._id}${path.extname(asset.originalName || '').toLowerCase()}`;
   await r2.putObject(key, source, { contentType: asset.mimeType });
   if (sha256(await r2.getObjectBuffer(key)) !== checksum) {
-    throw new Error('R2 copy does not match the original');
+    throw copyError('R2 copy does not match the original');
   }
 
   // The filter skips the switch if the file was deleted or changed while it was being copied.
@@ -128,7 +133,7 @@ async function copyCloudinaryToR2({ apply = false, limit, onProgress = () => {} 
         report.bytesListed += asset.size || 0;
         if (!apply) continue;
         try {
-          if (!asset.metadata?.providerUrl) throw new Error('No Cloudinary address recorded');
+          if (!asset.metadata?.providerUrl) throw copyError('No Cloudinary address recorded');
           const result = await copyAsset(asset);
           if (result.skipped) {
             report.changedDuringCopy += 1;
@@ -139,7 +144,13 @@ async function copyCloudinaryToR2({ apply = false, limit, onProgress = () => {} 
             if (result.previewFailed) report.previewFailures.push(String(asset._id));
           }
         } catch (err) {
-          report.failures.push({ fileAssetId: String(asset._id), name: asset.originalName, error: err.message });
+          report.failures.push({
+            fileAssetId: String(asset._id),
+            name: asset.originalName,
+            category: asset.category,
+            error: err.message,
+            publicReason: err.publicReason || err.name || 'Error',
+          });
         }
         onProgress(report);
       }
@@ -188,7 +199,9 @@ function collectCloudinaryPaths(value, prefix, found) {
   } else if (value && Object.getPrototypeOf(value) === Object.prototype) {
     for (const [key, item] of Object.entries(value)) {
       if (key === 'cloudinaryOriginalUrl' || key === 'cloudinaryOriginalPath') continue;
-      collectCloudinaryPaths(item, prefix ? `${prefix}.${key}` : key, found);
+      // Keys that are data rather than field names (ids, typed text) are not repeated in the report.
+      const label = /^[A-Za-z_]+$/.test(key) && key.length <= 40 ? key : '*';
+      collectCloudinaryPaths(item, prefix ? `${prefix}.${label}` : label, found);
     }
   }
 }
