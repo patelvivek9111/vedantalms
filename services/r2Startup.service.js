@@ -21,7 +21,11 @@ function countFailureReasons(failures) {
 }
 
 async function runCopy() {
-  const { copyCloudinaryToR2, findRemainingCloudinaryLinks } = require('./r2Migration.service');
+  const {
+    copyCloudinaryToR2,
+    findRemainingCloudinaryLinks,
+    DELETED_FILE_LABEL,
+  } = require('./r2Migration.service');
   const summarize = (state, report) => ({
     state,
     found: report.found,
@@ -42,7 +46,10 @@ async function runCopy() {
     console.log('[r2] records that still point at Cloudinary', JSON.stringify(remaining));
     status.copy = {
       ...summarize('finished', report),
-      cloudinaryLinksLeft: Object.values(remaining).reduce((sum, count) => sum + count, 0),
+      // Links of deleted files are listed below but need no action.
+      cloudinaryLinksLeft: Object.entries(remaining)
+        .filter(([label]) => !label.endsWith(DELETED_FILE_LABEL))
+        .reduce((sum, [, count]) => sum + count, 0),
       failureReasons: countFailureReasons(report.failures),
       linksLeftIn: remaining,
     };
