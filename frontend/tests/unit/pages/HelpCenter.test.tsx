@@ -155,6 +155,17 @@ describe('help center', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/support/requests/r1/messages', { body: 'Checked', internal: true }));
   });
 
+  it('puts the help desk first and the guides last in the menu', () => {
+    const menu = () => within(screen.getByRole('navigation', { name: 'Help' })).getAllByRole('link').map((l) => l.getAttribute('aria-label'));
+    as('registrar');
+    const staff = open('/help');
+    expect(menu()).toEqual(['Help desk', 'Contact support', 'Your requests', 'Service status', 'Guides']);
+    staff.unmount();
+    as(null);
+    open('/help');
+    expect(menu()).toEqual(['Contact support', 'Service status', 'Guides']);
+  });
+
   it('says when the service cannot be reached', async () => {
     answers['/support/status'] = () => Promise.reject(new Error('Network Error'));
     open('/help/status');

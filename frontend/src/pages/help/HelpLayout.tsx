@@ -38,11 +38,11 @@ export function HelpLayout() {
   const code = getStoredInstitutionCode();
   const signIn = code ? `/login?account=${encodeURIComponent(code)}` : '/find-school';
   const links = [
-    { to: '/help', label: 'Guides', short: 'Guides', end: true },
+    ...(canUseDesk(user?.role) ? [{ to: '/help/desk', label: 'Help desk', short: 'Help desk' }] : []),
     { to: '/help/contact', label: 'Contact support', short: 'Contact' },
     ...(user && user.role !== 'platform_admin' ? [{ to: '/help/requests', label: 'Your requests', short: 'Requests' }] : []),
-    ...(canUseDesk(user?.role) ? [{ to: '/help/desk', label: 'Help desk', short: 'Help desk' }] : []),
     { to: '/help/status', label: 'Service status', short: 'Status' },
+    { to: '/help', label: 'Guides', short: 'Guides', end: true },
   ].filter((l) => !(user?.role === 'platform_admin' && l.to === '/help/contact'));
 
   return (
