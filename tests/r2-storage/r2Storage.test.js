@@ -4,6 +4,8 @@ const mongoose = require('mongoose');
 const { Readable } = require('stream');
 
 process.env.STORAGE_PROVIDER = 'r2';
+// The setup file can load this module first, before the line above takes effect.
+require('../../config/providers').PROVIDERS.storage = 'r2';
 process.env.PREVIEW_STORAGE = 'r2';
 
 // In-memory stand-in for the bucket. The Jest setup file loads the storage adapters before
@@ -329,6 +331,83 @@ describe('copying from Cloudinary', () => {
     expect(copy.linksLeftIn).toMatchObject({ 'pages.content': 1, 'pages.answers.*': 1 });
     const shown = JSON.stringify(copy);
     for (const secret of ['notes', 'Asha', String(doc._id), 'cloudinary.com']) expect(shown).not.toContain(secret);
+  });
+
+  test('older links without a file record are copied and repointed', async () => {
+    const url = (name) => `${CLOUD}/image/upload/v1/lms/${name}`;
+    const db = mongoose.connection.db;
+    const ids = Object.fromEntries(
+      ['student', 'teacher', 'assignment', 'submission'].map((k) => [k, new mongoose.Types.ObjectId()])
+    );
+    await User.collection.insertMany([
+      { _id: ids.student, email: 's@b.c', profilePicture: url('face.jpg') },
+      { _id: ids.teacher, email: 't@b.c', profilePicture: 'https://evil.example/cloudinary.com/x.jpg' },
+    ]);
+    await db.collection('submissions').insertOne({
+      _id: ids.submission,
+      student: ids.student,
+      assignment: ids.assignment,
+      gradedBy: ids.teacher,
+      files: ['/api/files/other/download', url('essay.pdf')],
+      teacherFeedbackFiles: [{ url: url('marks_x1.pdf'), name: 'marks.pdf' }],
+    });
+    serveFromCloudinary({
+      [url('face.jpg')]: photo,
+      [url('essay.pdf')]: Buffer.from('essay'),
+      [url('marks_x1.pdf')]: Buffer.from('marks'),
+    });
+
+    const report = await copyCloudinaryToR2({ apply: true });
+    expect(report).toMatchObject({ found: 4, copied: 3, referencesUpdated: 3 });
+    expect(report.failures.map((f) => f.publicReason)).toEqual(['Not a Cloudinary file address']);
+    expect(global.fetch.mock.calls.flat().join()).not.toContain('evil.example');
+
+    const face = await FileAsset.findOne({ category: 'profile' }).lean();
+    expect((await User.collection.findOne({ _id: ids.student })).profilePicture).toBe(`/api/files/${face._id}/public`);
+    expect((await request(app).get(`/api/files/${face._id}/public`)).status).toBe(200);
+
+    const essay = await FileAsset.findOne({ category: 'submission' }).lean();
+    const marks = await FileAsset.findOne({ category: 'feedback' }).lean();
+    expect(essay).toMatchObject({ uploadedBy: ids.student, submissionId: ids.submission, mimeType: 'application/pdf', visibility: 'course' });
+    expect(marks).toMatchObject({ uploadedBy: ids.teacher, submissionId: ids.submission, originalName: 'marks.pdf' });
+    expect((await readStoredContent(marks)).toString()).toBe('marks');
+    expect(await db.collection('submissions').findOne({ _id: ids.submission })).toMatchObject({
+      files: ['/api/files/other/download', `/api/files/${essay._id}/download`],
+      fileAssets: [essay._id],
+      teacherFeedbackFiles: [`/api/files/${marks._id}/download`],
+      teacherFeedbackFileAssets: [marks._id],
+    });
+    expect(await findRemainingCloudinaryLinks()).toEqual({ 'users.profilePicture': 1 });
+  });
+
+  test('a blocked document is fetched through the account download address', async () => {
+    const { doc } = await seed();
+    global.fetch = jest.fn(async (url) =>
+      new URL(url).hostname === 'api.cloudinary.com' || url === picUrl
+        ? new Response(url === picUrl ? photo : 'hello')
+        : new Response('blocked', { status: 401 })
+    );
+    const { cloudinary } = require('../../utils/cloudinary');
+    const keys = { CLOUDINARY_CLOUD_NAME: 'demo', CLOUDINARY_API_KEY: 'k', CLOUDINARY_API_SECRET: 's' };
+    Object.assign(process.env, keys);
+    cloudinary.config({ cloud_name: 'demo', api_key: 'k', api_secret: 's' });
+    try {
+      expect(await copyCloudinaryToR2({ apply: true })).toMatchObject({ copied: 2, failures: [] });
+    } finally {
+      Object.keys(keys).forEach((key) => delete process.env[key]);
+    }
+    const used = new URL(global.fetch.mock.calls.flat().find((u) => u.includes('api.cloudinary.com')));
+    expect(used.searchParams.get('public_id')).toBe('lms/notes.txt');
+    expect((await FileAsset.findById(doc._id)).provider).toBe('r2');
+  });
+
+  test('previews of deleted files are labelled as needing no action', async () => {
+    const gone = await makeAsset({ isDeleted: true, metadata: { providerUrl: docUrl } });
+    await PreviewManifest.create({ fileAssetId: gone._id, status: 'ready', thumbnailPath: docUrl });
+    expect(await findRemainingCloudinaryLinks()).toEqual({
+      'fileassets.metadata.providerUrl (deleted file)': 1,
+      'previewmanifests.thumbnailPath (deleted file)': 1,
+    });
   });
 
   test('deleting a copied file also deletes the Cloudinary original', async () => {
