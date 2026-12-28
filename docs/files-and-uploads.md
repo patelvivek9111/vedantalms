@@ -55,8 +55,8 @@ Each `FileAsset` records its own `provider`, so Cloudinary and R2 files work sid
 
 1. `npm run verify:r2` with the `R2_*` settings in place.
 2. Set `STORAGE_PROVIDER=r2` and `PREVIEW_STORAGE=r2` and restart. New files go to R2; old ones still load from Cloudinary.
-3. `npm run migrate:r2:dry-run`, then `npm run migrate:r2`. Each file is copied, read back and compared before it is switched. Failures stay on Cloudinary; run it again to retry them.
-4. `npm run migrate:r2:scan` lists records that still point at Cloudinary. Close the Cloudinary account only when nothing in use is left.
+3. `npm run migrate:r2:dry-run`, then `npm run migrate:r2`. Each file is copied, read back and compared before it is switched. Older profile pictures and submission files saved as a bare Cloudinary link get a file record and are copied too. Failures stay on Cloudinary; run it again to retry them.
+4. `npm run migrate:r2:scan` lists records that still point at Cloudinary. Close the Cloudinary account only when nothing in use is left; entries marked `(deleted file)` need no action.
 
 **Without a shell** (for example Render's free plan): the server runs the check itself on every start and reports it as `checks.r2.check` at `/health/ready`. For steps 2 to 4, also set `R2_COPY_ON_START=true` along with the two provider settings. Progress, failure reasons and the record types that still link to Cloudinary appear under `checks.r2.copy`; file names are only in the server log. Remove the setting when the copy has finished.
 
