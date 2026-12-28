@@ -10,6 +10,8 @@ type Props = {
   schoolName?: string | null;
   /** Set for the people answering, who see the asker's name instead of "You". */
   asker?: string;
+  /** When a reply is expected, if the desk shares its reply times. */
+  replyBy?: string | null;
   /** Play the line from the asker to the desk, for a request that was sent a moment ago. */
   justSent?: boolean;
 };
@@ -18,7 +20,7 @@ type Props = {
  * Shows whose turn it is: the person who asked, their school, or MySl8te. The finished state is in
  * the markup. GSAP only draws the line when the request moves, and is loaded for that alone.
  */
-export function WhoHasIt({ level, status, viaSchool, schoolName, asker, justSent = false }: Props) {
+export function WhoHasIt({ level, status, viaSchool, schoolName, asker, replyBy, justSent = false }: Props) {
   const line = useRef<HTMLSpanElement>(null);
   const stops = [
     { id: 'you', label: asker || 'You' },
@@ -88,6 +90,11 @@ export function WhoHasIt({ level, status, viaSchool, schoolName, asker, justSent
         ))}
       </div>
       <p className={`${ms.small} mt-3 !text-[16px]`}>{sentence}</p>
+      {status === 'open' && replyBy && (
+        <p className="mt-1 text-[16px] font-medium text-ms-ink">
+          They aim to reply by {new Date(replyBy).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.
+        </p>
+      )}
     </div>
   );
 }

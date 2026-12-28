@@ -15,7 +15,7 @@ import { SchoolContact } from './SchoolContact';
 import { WhoHasIt } from './WhoHasIt';
 
 type Field = 'topic' | 'subject' | 'message' | 'name' | 'email';
-type Sent = { number: number; level: RequestLevel; school: string | null; to: string; guestLink?: string; email?: string };
+type Sent = { number: number; level: RequestLevel; school: string | null; to: string; guestLink?: string; email?: string; replyBy?: string | null };
 
 const DRAFT = 'help:draft';
 
@@ -102,7 +102,7 @@ function SentPanel({ sent, onAgain }: { sent: Sent; onAgain: () => void }) {
         Your request number is <strong className="font-semibold tabular-nums text-ms-ink">{sent.number}</strong>.
       </p>
       <div className={`${ms.sheet} mt-7 p-5 sm:p-7`}>
-        <WhoHasIt level={sent.level} status="open" viaSchool={viaSchool} schoolName={sent.school} justSent />
+        <WhoHasIt level={sent.level} status="open" viaSchool={viaSchool} schoolName={sent.school} replyBy={sent.replyBy} justSent />
       </div>
       {sent.guestLink && (
         <div className="mt-8">
@@ -227,7 +227,7 @@ export function HelpContact() {
     try {
       if (user) {
         const made = await helpApi.create(form, files);
-        setSent({ number: made.number, level: made.level, school: made.school?.name ?? null, to: `/help/requests/${made.id}` });
+        setSent({ number: made.number, level: made.level, school: made.school?.name ?? null, to: `/help/requests/${made.id}`, replyBy: made.replyBy });
       } else {
         const made = await helpApi.createGuest({ ...form, ...person, name: person.name.trim(), email: person.email.trim(), schoolCode: school?.code });
         const to = `/help/track#${made.token}`;

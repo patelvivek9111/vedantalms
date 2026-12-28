@@ -19,6 +19,31 @@ status page. The API is `/api/support`.
 Both sides get a notification or an email when there is a new reply. Requester
 links open `/help/requests/<id>`. Staff links open `/help/desk/<id>`.
 
+## The desk
+
+| | Registrar | School admin | MySl8te support |
+| --- | --- | --- | --- |
+| Answer, tag, join and write down requests | yes | yes | yes, once passed on |
+| Requests from school admins | no | yes | yes |
+| Saved replies | yes | yes | own list |
+| Reports | yes | yes, with who answered | yes, with counts per school |
+| Hours and rules | read | change | change own |
+
+- **Reply times** (`workingTime.js`, `deskConfig.service.js`). Each priority has a
+  target in working minutes. The clock starts when the person writes and stops
+  when the desk answers. A request without a reply by `dueAt` is late.
+- **Regular work** (`supportSweep.service.js`). Every five minutes, and when
+  someone opens the desk, it sends one reminder per late reply, closes answered
+  requests nobody wrote back to, and tells admins once a month that the report
+  is ready. If the server sleeps, as on a free Render plan, this happens when it
+  wakes up. Late requests still show as late in the list.
+- **Two people at once.** An open request asks the server every 20 seconds
+  whether it changed and who else has it open (`supportPresence`, gone after two
+  minutes).
+- **Search** looks through one lowercase field, `search`, that is built on save.
+  It holds the number, subject, name, email, tags and the start of the first
+  message. It does not look through replies.
+
 ## Settings
 
 All are optional.

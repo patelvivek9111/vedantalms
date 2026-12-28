@@ -6,6 +6,7 @@ import { Conversation } from './Conversation';
 import { helpApi, helpError, type RequestDetail } from './helpApi';
 import { helpUi } from './helpUi';
 import { useTitle } from './HelpLayout';
+import { RateAnswer } from './RateAnswer';
 import { WhoHasIt } from './WhoHasIt';
 
 /**
@@ -58,10 +59,18 @@ export function HelpTrack() {
           status={request.status}
           viaSchool={request.level === 'school' || Boolean(request.escalatedAt)}
           schoolName={request.school?.name}
+          replyBy={request.replyBy}
         />
       </div>
       <Conversation request={request} />
-      <AskerReply request={request} allowFiles={false} onSend={async (body, solved) => setRequest(await helpApi.guestReply(token, { body, solved }))} />
+      {request.mergedInto ? (
+        <p className={`${ms.body} mt-6`}>This was joined with your request {request.mergedInto.number}. Open the private link for that one to go on.</p>
+      ) : (
+        <>
+          {request.status === 'solved' && <RateAnswer request={request} onRate={async (body) => setRequest(await helpApi.guestRating(token, body))} />}
+          <AskerReply request={request} allowFiles={false} onSend={async (body, solved) => setRequest(await helpApi.guestReply(token, { body, solved }))} />
+        </>
+      )}
     </div>
   );
 }

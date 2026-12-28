@@ -37,13 +37,13 @@ async function othersFrom(doc, viewer) {
   const who = doc.requester ? { requester: doc.requester } : { requester: null, 'guest.email': doc.guest?.email || '-' };
   const scope = viewer === 'platform' ? { level: 'platform' } : { rootAccountId: doc.rootAccountId };
   const filter = { ...who, ...scope, _id: { $ne: doc._id } };
-  const [rows, total] = await Promise.all([
-    SupportRequest.find(filter).select('number subject status level mergedInto').sort({ lastActivityAt: -1 }).limit(5).lean(),
-    SupportRequest.countDocuments(filter),
-  ]);
+  const latest = (status) =>
+    SupportRequest.find({ ...filter, status }).select('number subject status level mergedInto').sort({ lastActivityAt: -1 }).limit(5).lean();
+  const [active, solved, total] = await Promise.all([latest({ $ne: 'solved' }), latest('solved'), SupportRequest.countDocuments(filter)]);
+  const rows = [...active, ...solved].slice(0, 5);
   return {
     total,
-    recent: rows.map((o) => ({ id: String(o._id), number: o.number, subject: o.subject, status: o.status, canMerge: !o.mergedInto && o.level === doc.level })),
+    recent: rows.map((o) => ({ id: String(o._id), number: o.number, subject: o.subject, status: o.status, canMerge: o.status !== 'solved' && !o.mergedInto && o.level === doc.level })),
   };
 }
 
@@ -526,7 +526,7 @@ const deskRow = (r) => ({
   dueAt: r.dueAt,
   solvedAt: r.solvedAt,
   from: r.requester ? fullName(r.requester) : r.guest?.name || 'Removed account',
-  role: r.requester ? roleLabel(r.requester.role) : 'Not signed in',
+  role: r.requester ? roleLabel(r.requester.role) : r.guest?.email ? 'Not signed in' : '',
   assignee: r.assignee ? fullName(r.assignee) : null,
   school: r.rootAccountId?.name || null,
 });

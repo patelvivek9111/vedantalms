@@ -13,7 +13,7 @@ vi.mock('@/services/api', () => ({ default: { get, post, patch, put: vi.fn(), de
 
 import { HelpCenter } from '@/pages/help/HelpCenter';
 import { rememberPage } from '@/pages/help/cameFrom';
-import { browserName } from '@/pages/help/StaffPanel';
+import { browserName } from '@/pages/help/desk/StaffPanel';
 import { homePathForRole, isAccountantAllowedPath, isParentAllowedPath, isPlatformAdminAllowedPath } from '@/utils/loginRedirect';
 
 const reply = (data: unknown) => Promise.resolve({ data: { success: true, data } });
@@ -34,7 +34,7 @@ const open = (path: string) =>
 const settings = { schoolName: 'Greenfield School', goesTo: 'school', canAnswer: false, contactName: 'School office', email: '', phone: '+91 22 5550 0100', hours: '', note: '', links: [] };
 const detail = (over: object = {}) => ({
   id: 'r1', number: 1001, subject: 'Cannot upload', topic: 'files', impact: 'blocked', status: 'open', level: 'school', viewer: 'requester',
-  createdAt: '2026-12-01T10:00:00Z', lastActivityAt: '2026-12-01T10:00:00Z', escalatedAt: null, solvedAt: null,
+  version: 1, createdAt: '2026-12-01T10:00:00Z', lastActivityAt: '2026-12-01T10:00:00Z', escalatedAt: null, solvedAt: null,
   school: { name: 'Greenfield School', code: 'GF' },
   messages: [{ id: 'm1', from: 'requester', authorName: 'Asha Rao', body: 'It stops.', internal: false, createdAt: '2026-12-01T10:00:00Z', files: [] }],
   ...over,
@@ -48,11 +48,11 @@ beforeEach(() => {
   answers = {
     '/support/status': () => reply({ checkedAt: '2026-12-01T10:00:00Z', services: { app: true, database: true }, current: [], past: [] }),
     '/support/settings': () => reply(settings),
-    '/support/requests': () => reply([]),
+    '/support/requests': () => reply({ page: 1, pages: 1, total: 0, all: 0, requests: [] }),
     '/support/requests/r1': () => reply(detail()),
   };
   get.mockImplementation((url: string) => (answers[url] ? answers[url]() : reply([])));
-  post.mockImplementation(() => reply({}));
+  post.mockImplementation(() => reply({ version: 1, others: [] }));
   as(null);
 });
 
@@ -145,9 +145,9 @@ describe('help center', () => {
 
   it('lets staff write an internal note without changing the status', async () => {
     as('registrar');
-    const forStaff = detail({ viewer: 'school', requester: { name: 'Asha Rao', email: 'a@example.com', role: 'Student', signedIn: true }, assignee: null, context: {} });
+    const forStaff = detail({ viewer: 'school', requester: { name: 'Asha Rao', email: 'a@example.com', role: 'Student', signedIn: true }, assignee: null, context: {}, priority: 'normal', tags: [], history: [] });
     answers['/support/requests/r1'] = () => reply(forStaff);
-    post.mockImplementation(() => reply(forStaff));
+    post.mockImplementation((url: string) => reply(url.endsWith('/pulse') ? { version: 1, others: [] } : forStaff));
     open('/help/desk/r1');
     fireEvent.click(await screen.findByRole('button', { name: 'Internal note' }));
     fireEvent.change(screen.getByLabelText('Internal note'), { target: { value: 'Checked' } });

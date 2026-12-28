@@ -51,7 +51,7 @@ export function HelpHome() {
     helpApi.status().then((s) => !gone && setNotices(s.current)).catch(() => undefined);
     if (userId) {
       helpApi.settings().then((s) => !gone && setSettings(s)).catch(() => undefined);
-      helpApi.mine().then((r) => !gone && setRequests(r.filter((x) => x.status !== 'solved'))).catch(() => undefined);
+      helpApi.mine({ show: 'open' }).then((r) => !gone && setRequests(r.requests)).catch(() => undefined);
     }
     return () => {
       gone = true;

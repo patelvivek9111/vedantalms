@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PrivateRoute } from '../../components/common/PrivateRoute';
+import { DeskNewRequest } from './desk/DeskNewRequest';
 import { HelpArticle } from './HelpArticle';
 import { HelpContact } from './HelpContact';
 import { HelpHome } from './HelpHome';
@@ -9,7 +10,7 @@ import { HelpRequests } from './HelpRequests';
 import { HelpStatus } from './HelpStatus';
 import { HelpTrack } from './HelpTrack';
 import { RequestPage } from './RequestPage';
-import { SupportDesk } from './SupportDesk';
+import { SupportDesk } from './desk/SupportDesk';
 
 /** Everything under /help. Guides, contact, tracking and status work without signing in. */
 export function HelpCenter() {
@@ -28,6 +29,14 @@ export function HelpCenter() {
           element={
             <PrivateRoute allowedRoles={['admin', 'registrar', 'platform_admin']}>
               <SupportDesk />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="desk/new"
+          element={
+            <PrivateRoute allowedRoles={['admin', 'registrar', 'platform_admin']}>
+              <DeskNewRequest />
             </PrivateRoute>
           }
         />

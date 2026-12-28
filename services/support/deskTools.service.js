@@ -88,7 +88,6 @@ async function mergeRequest(user, id, body = {}) {
   const waitingSince = a.waitingSince;
   core.addMessage(b, { from: 'system', body: `Request ${a.number} was joined with this one: ${a.subject}` });
   for (const m of a.messages) b.messages.push({ ...m.toObject(), _id: new mongoose.Types.ObjectId() });
-  core.record(b, user, into.viewer, 'merged', `Request ${a.number}`);
   if (wasOpen && b.status !== 'open') await core.setStatus(b, 'open', { now: waitingSince || new Date() });
 
   await core.save(b);

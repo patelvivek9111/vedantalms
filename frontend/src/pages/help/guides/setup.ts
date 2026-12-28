@@ -177,17 +177,30 @@ export const setupGuides: Guide[] = [
     summary: 'Reply to students, parents and staff, and pass on what you cannot fix.',
     topic: 'setup',
     audience: ['admin', 'office'],
-    keywords: 'support desk ticket queue escalate assign internal note contact details help desk',
+    keywords: 'support desk ticket queue escalate assign priority tag late internal note phone call help desk',
     open: { label: 'Open the help desk', to: '/help/desk' },
     needsComputer: false,
     sections: [
       {
         steps: [
-          'Open **Help**, then **Help desk**. The oldest unanswered request is first.',
-          'Open a request and read it. You see who asked, their role and the page they were on.',
-          'Write a reply. It becomes yours, and the person is told about your answer.',
-          'Mark it as solved when it is settled. The person can open it again by replying.',
+          'Open **Help**, then **Help desk**. The request with the earliest due reply is first, and late ones are in red.',
+          'Open a request. You see who asked, the page they were on and their other requests.',
+          'Write a reply, or choose **Use a saved reply**. The person is told about your answer.',
+          'Choose **Send and mark solved** when it is settled. The person can open it again by replying.',
         ],
+      },
+      {
+        heading: 'When there are many requests',
+        points: [
+          'Use **Late**, **Nobody answering** and **Mine** to see one part of the list. Search finds a number, a name, an email address or words from the request.',
+          'Select several requests to change who answers, the priority or a tag for all of them.',
+          'If a colleague is writing on the same request, you see their name at the top.',
+          'If someone sent the same problem twice, choose **Join with this one** beside their other request.',
+        ],
+      },
+      {
+        heading: 'Someone calls or visits',
+        text: ['Choose **Write down a request**, find the person and write what happened. They can follow it under Your requests.'],
       },
       {
         heading: 'Notes and passing on',
@@ -197,14 +210,46 @@ export const setupGuides: Guide[] = [
           'Requests from school admins are seen only by admins and go straight to MySl8te.',
         ],
       },
-      {
-        heading: 'Show people how to reach you',
-        text: [
-          'Under **Contact details** in the help desk, an admin can add a name, phone number, email address, office hours and up to six links. Everyone at the school sees them on the help page.',
-        ],
-      },
     ],
     image: { name: 'help-desk', alt: 'The help desk with a list of open requests from students and parents' },
-    related: ['set-up-your-school', 'contact-support'],
+    related: ['set-up-the-help-desk', 'contact-support'],
+  },
+  {
+    slug: 'set-up-the-help-desk',
+    title: 'Set up your school’s help desk',
+    summary: 'Set opening hours and reply times, choose who answers what, and see how you are doing.',
+    topic: 'setup',
+    audience: ['admin'],
+    keywords: 'support desk hours holidays sla reply time target saved replies template canned report monthly statistics auto close assign contact details',
+    open: { label: 'Open hours and rules', to: '/help/desk?area=settings' },
+    needsComputer: false,
+    sections: [
+      {
+        heading: 'Hours and rules',
+        steps: [
+          'In the help desk, open **Hours and rules**.',
+          'Choose your time zone, the days and times you are open, and your days off. Reply times count only while the desk is open.',
+          'Set how fast each priority should get a reply.',
+          'Choose who answers each topic, or share requests evenly.',
+          'Choose **Save settings**.',
+        ],
+      },
+      {
+        heading: 'Saved replies',
+        text: ['Under **Saved replies**, write the answers you give often. {name} becomes the first name of the person who asked, and {number} becomes the request number.'],
+      },
+      {
+        heading: 'Reports',
+        text: [
+          'Under **Reports** you see how many people asked, how fast the first reply was, and how many said their problem was solved. Choose **Print or save as PDF** to share it. At the start of each month, admins get a notice that last month’s report is ready.',
+        ],
+      },
+      {
+        heading: 'Show people how to reach you',
+        text: ['Under **Contact details**, add a name, phone number, email address, office hours and up to six links. Everyone at the school sees them on the help page.'],
+      },
+    ],
+    image: { name: 'help-desk-hours', alt: 'Opening hours, reply times and who answers each topic' },
+    related: ['answer-help-requests', 'set-up-your-school'],
   },
 ];
