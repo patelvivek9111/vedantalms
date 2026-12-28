@@ -183,7 +183,7 @@ export const setupGuides: Guide[] = [
     sections: [
       {
         steps: [
-          'Open **Help**, then **Help desk**. The request with the earliest due reply is first, and late ones are in red.',
+          'Open **Office**, then **Help desk**. On a phone, open Help, then **Help desk**. The request with the earliest due reply is first, and late ones are in red.',
           'Open a request. You see who asked, the page they were on and their other requests.',
           'Write a reply, or choose **Use a saved reply**. The person is told about your answer.',
           'Choose **Send and mark solved** when it is settled. The person can open it again by replying.',

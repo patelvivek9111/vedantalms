@@ -1,6 +1,8 @@
 export type PhoneBlock = {
   title: string;
   message: string;
+  /** Something this person can do on a phone instead. */
+  instead?: { label: string; to: string };
 };
 
 const TEACHER_ROLES = new Set(['teacher', 'teaching_assistant', 'admin']);
@@ -42,12 +44,13 @@ function studentLaptopBlock(pathname: string): PhoneBlock | null {
   return null;
 }
 
-function officeLaptopBlock(pathname: string): PhoneBlock | null {
+function officeLaptopBlock(pathname: string, role: string): PhoneBlock | null {
   if (pathname === '/registrar' || pathname.startsWith('/registrar/')) {
     return {
       title: 'Office work needs a computer',
       message:
         'Student records, admissions, enrolment, fees, timetables, grade sign-off, and reports need a laptop or desktop. On a phone you can still use Inbox and Account.',
+      ...(role === 'registrar' && { instead: { label: 'Answer help requests', to: '/help/desk' } }),
     };
   }
   return null;
@@ -57,7 +60,7 @@ function officeLaptopBlock(pathname: string): PhoneBlock | null {
 export function laptopOnlyBlock(pathname: string, role?: string | null): PhoneBlock | null {
   const currentRole = String(role || '');
   if (OFFICE_ROLES.has(currentRole)) {
-    const office = officeLaptopBlock(pathname);
+    const office = officeLaptopBlock(pathname, currentRole);
     if (office) return office;
   }
   if (TEACHER_ROLES.has(currentRole)) {
