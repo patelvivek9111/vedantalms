@@ -598,6 +598,7 @@ app.use('/api', require('./middleware/maintenanceMode'));
 app.use('/api', require('./routes/platform.routes'));
 app.use('/api/institutions', require('./routes/institutionDirectory.routes'));
 app.use('/api/contact', contactInquiryLimiter, require('./routes/contact.routes'));
+app.use('/api/support', require('./routes/support.routes'));
 app.use('/api/student-activation', studentActivationLimiter, require('./routes/studentActivation.routes'));
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/auth', require('./routes/sso.routes'));

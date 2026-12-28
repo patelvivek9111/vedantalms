@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 vi.mock('@/pages/registrar/registrarApi', () => ({
@@ -259,7 +260,7 @@ describe('Parent report card', () => {
   it('shows the published card and upcoming exams', async () => {
     auth.user.role = 'parent';
     parentGet(async () => ({ data: card() }));
-    render(<ParentHome />);
+    render(<ParentHome />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole('tab', { name: 'Report card' }));
     expect(await screen.findByText('Report Card · 2026-27')).toBeTruthy();
     expect(screen.getByText(/Science \(Annual\)/)).toBeTruthy();
@@ -268,7 +269,7 @@ describe('Parent report card', () => {
   it('explains a fee hold instead of the card', async () => {
     auth.user.role = 'parent';
     parentGet(async () => Promise.reject({ response: { status: 423, data: { code: 'FEE_HOLD', message: 'The report card is held by the school office. Please contact the office.' } } }));
-    render(<ParentHome />);
+    render(<ParentHome />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole('tab', { name: 'Report card' }));
     expect(await screen.findByText('The report card is held by the school office. Please contact the office.')).toBeTruthy();
     expect(screen.queryByText('Report Card · 2026-27')).toBeNull();

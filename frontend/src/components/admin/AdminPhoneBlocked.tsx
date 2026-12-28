@@ -1,5 +1,6 @@
 import React from 'react';
 import { Laptop, LogOut, Smartphone } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 
 export function AdminPhoneBlocked() {
@@ -35,6 +36,13 @@ export function AdminPhoneBlocked() {
           <LogOut className="h-4 w-4" aria-hidden />
           Sign out
         </button>
+        <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">
+          You can still read guides and{' '}
+          <Link to="/help/desk" className="px-0 font-medium underline underline-offset-4">
+            answer help requests
+          </Link>{' '}
+          here.
+        </p>
       </div>
     </div>
   );

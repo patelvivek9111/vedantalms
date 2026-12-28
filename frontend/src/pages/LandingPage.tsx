@@ -17,6 +17,7 @@ const NAV = [
   { label: 'Features', to: '#features' },
   { label: 'About', to: '#about' },
   { label: 'Catalog', to: '/catalog' },
+  { label: 'Help', to: '/help' },
 ] as const;
 
 const features = [
@@ -354,6 +355,11 @@ const LandingPage: React.FC = () => {
                   <li>
                     <Link to="/find-school" className={footerLinkClass}>
                       Sign in
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/help" className={footerLinkClass}>
+                      Help
                     </Link>
                   </li>
                   <li>

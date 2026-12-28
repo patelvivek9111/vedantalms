@@ -1,5 +1,6 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { rememberPage } from './pages/help/cameFrom';
 import { Routes, Route, Navigate, useParams, useLocation, Link } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { TenantProvider } from './contexts/TenantContext';
@@ -38,6 +39,7 @@ const Signup = lazyWithRetry(() => import('./pages/Signup').then((m) => ({ defau
 const AcceptInvite = lazyWithRetry(() =>
   import('./pages/AcceptInvite').then((m) => ({ default: m.AcceptInvite }))
 );
+const HelpCenter = lazyWithRetry(() => import('./pages/help/HelpCenter').then((m) => ({ default: m.HelpCenter })));
 const PrivacyPolicy = lazyWithRetry(() =>
   import('./pages/PrivacyPolicy').then((m) => ({ default: m.PrivacyPolicy }))
 );
@@ -325,6 +327,11 @@ function AppContent() {
   useNotificationSocketConnection(socketUserId, token);
   useNotificationCrossTabSync(user?._id);
 
+  // Lets a help request say which page the person was on.
+  useEffect(() => {
+    if (isAuthenticated) rememberPage(location.pathname);
+  }, [isAuthenticated, location.pathname]);
+
   if (
     user?.role === 'platform_admin' &&
     !isPlatformAdminAllowedPath(location.pathname)
@@ -381,6 +388,7 @@ function AppContent() {
             element={withRouteLoader(<AcceptInvite />)}
           />
           <Route path="/privacy" element={withRouteLoader(<PrivacyPolicy />)} />
+          <Route path="/help/*" element={withRouteLoader(<HelpCenter />)} />
           <Route path="/apply/:token" element={withRouteLoader(<AdmissionApply />)} />
           <Route path="/verify/:code" element={withRouteLoader(<VerifyCertificate />)} />
           <Route path="/bus/:token" element={withRouteLoader(<BusTracker />)} />

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
@@ -71,9 +72,14 @@ export function ParentHome() {
           <h1 className="ms-display text-[32px] leading-none text-ms-ink sm:text-[44px]">{name ? `Hello, ${name}` : 'Parent'}</h1>
           <p className="mt-2 text-[16px] text-ms-muted sm:text-[17px]">Your child’s school day, in one place.</p>
         </div>
-        <button className={`${ru.btnSecondary} shrink-0`} onClick={() => void logout()}>
-          Sign out
-        </button>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <Link to="/help" className={ru.btnSecondary}>
+            Help
+          </Link>
+          <button className={ru.btnSecondary} onClick={() => void logout()}>
+            Sign out
+          </button>
+        </div>
       </header>
       {error && <div className={ru.alertError}>{error}</div>}
       {!kids && !error && <p className={ru.muted}>Loading your children…</p>}

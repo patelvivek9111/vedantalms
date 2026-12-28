@@ -1,0 +1,405 @@
+import type { Guide } from './types';
+
+export const officeGuides: Guide[] = [
+  {
+    slug: 'import-students',
+    title: 'Import students from a spreadsheet',
+    summary: 'Upload one file with every student and up to two guardians each.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'bulk upload csv excel xlsx fedena entab migrate move old system admission number template',
+    needsComputer: true,
+    open: { label: 'Open student records', to: '/registrar/records' },
+    sections: [
+      {
+        steps: [
+          'Open **Office**, then **Students**, then **Student records**.',
+          'Choose **Import**, then **Download template**.',
+          'Fill in one student per row. Write dates as DD/MM/YYYY.',
+          'Choose where the file comes from: our template, Fedena or Entab.',
+          'Choose the file, then choose **Check file**. Nothing is saved yet.',
+          'Read the list of problems, fix them in your spreadsheet, and check again.',
+          'Choose **Import**.',
+        ],
+      },
+      {
+        heading: 'Good to know',
+        points: [
+          'A row with an admission number you already have updates that student. Blank cells leave the old value alone.',
+          'Two students with the same guardian phone number share that guardian, so brothers and sisters stay linked.',
+          'Add your classes under **Timetable** first, so students can be placed in them.',
+        ],
+      },
+    ],
+    image: { name: 'office-import', alt: 'The import panel in Student records with Download template, Choose file, Check file and Import' },
+    related: ['add-a-student-record', 'give-students-logins', 'set-up-timetable'],
+  },
+  {
+    slug: 'add-a-student-record',
+    title: 'Add or update one student',
+    summary: 'Create the record, then add guardians, documents and consent.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'new admission student profile guardian parent details edit aadhaar apaar withdraw transfer',
+    needsComputer: true,
+    open: { label: 'Open student records', to: '/registrar/records' },
+    sections: [
+      {
+        steps: [
+          'Open **Student records** and choose **Add student**.',
+          'Enter the name, class and date of birth. Leave the admission number blank to use the next one.',
+          'Choose **Save and open**.',
+          'Fill in contact details, then choose **Add guardian** for each parent or guardian.',
+          'Choose **Save student record**.',
+        ],
+      },
+      {
+        heading: 'Find a student later',
+        text: ['Search by name, admission number, class such as 6-A, or APAAR ID. Choose **Show all students** to see the full list.'],
+      },
+      {
+        heading: 'Record or sign-in account?',
+        text: [
+          'The record holds admission details and guardians. The sign-in account lets the student use MySl8te. A student can have a record without an account, and you can [add a login](/help/articles/give-students-logins) at any time.',
+        ],
+      },
+    ],
+    related: ['import-students', 'give-students-logins', 'give-parents-access'],
+  },
+  {
+    slug: 'give-students-logins',
+    title: 'Give a student a login',
+    summary: 'Create the account from the student’s record and send a link to set the password.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'account username password student cannot sign in invite link send again',
+    needsComputer: true,
+    open: { label: 'Open student records', to: '/registrar/records' },
+    sections: [
+      {
+        steps: [
+          'Open the student’s record and find **Student login**.',
+          'Choose **Give student login**.',
+          'Enter the address they will sign in with. It can be a new school address.',
+          'Enter an address they can open now. The link to set a password goes there.',
+          'Choose **Create login**.',
+        ],
+      },
+      {
+        heading: 'If the student already has an account',
+        text: ['Choose **Link existing login** so their marks and attendance reach the record.'],
+      },
+      {
+        heading: 'If the student lost the link or password',
+        text: ['Open the record again and choose **Send password link**.'],
+      },
+      {
+        heading: 'See who still needs a login',
+        text: ['In **Student records**, set the **Login** filter to **No login yet**.'],
+      },
+    ],
+    related: ['give-parents-access', 'add-a-student-record', 'activate-your-account'],
+  },
+  {
+    slug: 'give-parents-access',
+    title: 'Give parents access to the app',
+    summary: 'Send each guardian a link from the student’s record.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'parent login guardian invite link whatsapp resend remove access custody',
+    needsComputer: true,
+    open: { label: 'Open student records', to: '/registrar/records' },
+    sections: [
+      {
+        steps: [
+          'Open the student’s record and find **Parents and guardians**.',
+          'Check that the guardian has an email address.',
+          'Choose **Give parent app access**. The link goes to that address.',
+          'You can also choose **Copy link** and send it yourself.',
+        ],
+      },
+      {
+        heading: 'Good to know',
+        points: [
+          'The link works for 7 days. Choose **Resend app link** for a new one.',
+          'One login shows every child that guardian is linked to.',
+          'Choose **Remove app access** when someone should no longer see the child.',
+          'Use the custody note for pick-up or court restrictions. It does not block the app by itself.',
+        ],
+      },
+    ],
+    related: ['parent-first-login', 'add-a-student-record', 'send-a-circular'],
+  },
+  {
+    slug: 'set-up-timetable',
+    title: 'Set up classes and the timetable',
+    summary: 'Add classes and subjects, set the school day, then place each subject.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'sections bell schedule period break cover substitute class teacher subject room',
+    needsComputer: true,
+    open: { label: 'Open the timetable', to: '/registrar/timetable' },
+    sections: [
+      {
+        steps: [
+          'Open **Office**, then **Classes**, then **Timetable**, and choose the academic year.',
+          'In **Classes and subjects**, enter your classes and sections, and choose **Add classes**.',
+          'Choose **Set up** beside a class. Set the class teacher, then add each subject with its teacher.',
+          'In **Bell schedule**, set the start and end of each period and the breaks. Choose **Save bell schedule**.',
+          'In **Timetable**, choose a class and pick a subject for each period. Choose **Save timetable**.',
+        ],
+      },
+      {
+        heading: 'When a teacher is away',
+        text: ['Open **Cover**, choose the date and tick who is away. Then choose a free teacher for each period.'],
+      },
+      { text: ['Teachers, students and parents see the saved timetable straight away.'] },
+    ],
+    related: ['add-terms', 'attendance-office', 'timetable-and-calendar'],
+  },
+  {
+    slug: 'add-terms',
+    title: 'Add terms or semesters',
+    summary: 'Create each term with its dates, so courses and grades have somewhere to go.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'academic year semester trimester dates session start end enrolment',
+    needsComputer: true,
+    open: { label: 'Open terms', to: '/registrar/terms' },
+    sections: [
+      {
+        steps: [
+          'Open **Office**, then **Classes**, then **Terms**.',
+          'Choose the season and the academic year. The name and code fill in for you, and you can change them.',
+          'Enter the start and end dates.',
+          'Add enrolment and grading dates if they differ from the term dates.',
+          'Choose **Create term**.',
+        ],
+      },
+      { text: ['Teachers can then choose the term when they create a course.'] },
+    ],
+    related: ['create-a-course', 'finalize-grades', 'set-up-timetable'],
+  },
+  {
+    slug: 'attendance-office',
+    title: 'Check attendance across the school',
+    summary: 'See which registers are taken, who is absent, and who is below the limit.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'absent register month percentage 75% shortage leave export',
+    needsComputer: true,
+    open: { label: 'Open attendance', to: '/registrar/attendance' },
+    sections: [
+      {
+        points: [
+          '**Today** shows how many registers are taken and lists absent students.',
+          '**Below 75%** lists students under the limit. You can change the percentage.',
+          '**Month register** shows a class for the month, and can be exported.',
+          '**Leave** is where you approve requests or record leave yourself.',
+        ],
+      },
+      {
+        heading: 'If a teacher has not taken the register',
+        text: ['You can take it for them. Choose **Take a register** and pick the class.'],
+      },
+    ],
+    related: ['class-register', 'set-up-timetable'],
+  },
+  {
+    slug: 'run-admissions',
+    title: 'Run an admissions intake',
+    summary: 'Open an intake, share the application form, and move each applicant to enrolment.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'enquiry application form offer seat waitlist quota rte test new student intake',
+    needsComputer: true,
+    open: { label: 'Open admissions', to: '/registrar/admissions' },
+    sections: [
+      {
+        heading: 'Open an intake',
+        steps: [
+          'Open **Office**, then **Students**, then **Admissions**, and choose **New intake**.',
+          'Name it, for example with the year, and set the seats for each class.',
+          'Turn on **Online application form** if families should apply from a link.',
+          'Choose **Save intake**, then copy the link to your website or messages.',
+        ],
+      },
+      {
+        heading: 'Work through applications',
+        steps: [
+          'Open an application. Check the documents, and add notes or a follow-up date.',
+          'Under **Next step**, choose the stage it moves to, such as **Under review** or **Offered**.',
+          'After the family accepts, choose **Enrol student**. Their student record is created for you.',
+        ],
+      },
+      { text: ['For a phone or walk-in enquiry, choose **New enquiry** and fill in the details yourself.'] },
+    ],
+    related: ['add-a-student-record', 'set-up-fees', 'give-parents-access'],
+  },
+  {
+    slug: 'send-a-circular',
+    title: 'Send a notice to the school',
+    summary: 'Write to everyone, some classes or staff, and see who has read it.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'circular announcement parents message whole school template read receipt sms',
+    needsComputer: true,
+    open: { label: 'Open notices', to: '/registrar/circulars' },
+    sections: [
+      {
+        steps: [
+          'Open **Office**, then **Notices**, and choose **Write**.',
+          'Enter a title and message, or start from a template.',
+          'Choose who gets it: the whole school, or some classes.',
+          'Choose **Save draft** to finish later, or **Send now**.',
+        ],
+      },
+      {
+        heading: 'See who read it',
+        text: ['Open the notice in the list. You can show people who have not read it, and people without an app login.'],
+      },
+      { text: ['A notice cannot be changed after it is sent. If something is wrong, send a correction.'] },
+    ],
+    image: { name: 'circulars', alt: 'The Write tab in Notices with a title, message and choice of who gets it' },
+    related: ['give-parents-access', 'post-an-announcement'],
+  },
+  {
+    slug: 'set-up-fees',
+    title: 'Set up fees and bill students',
+    summary: 'Add fee heads, build a fee structure, then create the bills.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'fee structure instalment tuition late fine gst sibling discount concession bill charge',
+    needsComputer: true,
+    open: { label: 'Open fees', to: '/registrar/fees' },
+    sections: [
+      {
+        steps: [
+          'Open **Office**, then **Fees and money**, then **Fees**, and choose **Set up**.',
+          'Under **Fee heads**, add each kind of fee, such as tuition or transport.',
+          'Choose **New structure**. Enter the year, the classes, the instalments with due dates, and any late fee.',
+          'Choose **Save structure**.',
+          'Check it, then choose **Bill students**. Each student in those classes gets a bill.',
+        ],
+      },
+      {
+        heading: 'Receipts',
+        text: ['In the same place, enter the name, address and number style to print on receipts, then choose **Save settings**.'],
+      },
+      {
+        heading: 'Moving from another system',
+        text: [
+          'Under **Dues from your old system**, download the template, fill in what each student still owes, and choose **Check file**. Then choose **Add the bills**. Uploading the same file twice does not double anything.',
+        ],
+      },
+    ],
+    image: { name: 'fees-setup', alt: 'The Set up tab in Fees with fee heads, structures and receipt details' },
+    related: ['collect-a-fee', 'see-fees'],
+  },
+  {
+    slug: 'collect-a-fee',
+    title: 'Take a payment and print a receipt',
+    summary: 'Find the student, record what they paid, and print the receipt.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'cash cheque upi bounced refund concession waive cancel receipt dues reminder overdue accountant',
+    needsComputer: true,
+    open: { label: 'Open fees', to: '/registrar/fees' },
+    sections: [
+      {
+        steps: [
+          'Open **Fees** and choose **Collect**.',
+          'Search by name, admission number or class, and choose the student.',
+          'Under **Take a payment**, enter the amount, how it was paid and the date.',
+          'Choose **Record**, then **Print receipt**.',
+        ],
+      },
+      {
+        heading: 'Common changes',
+        points: [
+          'Cheque returned: choose **Bounced** beside the receipt. The amount becomes due again.',
+          'Discount: use **Add concession**, and write the reason.',
+          'One-off cost, such as a lost ID card: use **Add charge**.',
+        ],
+      },
+      {
+        heading: 'Remind parents',
+        text: ['Open **Dues**, choose a class or tick students, and choose the remind button. Anyone reminded in the last day is skipped.'],
+      },
+    ],
+    related: ['set-up-fees', 'see-fees'],
+  },
+  {
+    slug: 'issue-a-certificate',
+    title: 'Issue a certificate',
+    summary: 'Print a bonafide, transfer, character or migration certificate that anyone can check.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'tc transfer certificate leaving bonafide character migration verify qr duplicate',
+    needsComputer: true,
+    open: { label: 'Open certificates', to: '/registrar/certificates' },
+    sections: [
+      {
+        steps: [
+          'Open **Office**, then **Students**, then **Certificates**.',
+          'Find the student and choose the certificate.',
+          'Fill in the details, then choose the **Issue** button.',
+          'Print it. The QR code on it opens a page that shows whether it is real.',
+        ],
+      },
+      {
+        heading: 'Before you issue a transfer certificate',
+        text: ['It takes the student off the roll. If fees are still due, you must give a reason to continue.'],
+      },
+      { text: ['Every certificate stays in the register on the same page. If one was issued by mistake, open it and cancel it with a reason.'] },
+    ],
+    related: ['add-a-student-record', 'collect-a-fee'],
+  },
+  {
+    slug: 'finalize-grades',
+    title: 'Sign off grades for a term',
+    summary: 'Check that every course has posted grades, then finalize the term.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'finalise lock marks transcript term end posted amendment results gpa',
+    needsComputer: true,
+    open: { label: 'Open grade sign-off', to: '/registrar/grades' },
+    sections: [
+      {
+        steps: [
+          'Open **Office**, then **Results**, then **Grade sign-off**, and choose the term.',
+          'Read **Status matrix**. It lists each course and whether its grades are posted.',
+          'Ask teachers who have not posted to finish. See [post final grades](/help/articles/post-grades).',
+          'Open **Term finalize** and choose **Preview**. It lists anything that still blocks the term.',
+          'Choose **Finalize term**.',
+        ],
+      },
+      {
+        text: ['After this, grades are official and appear on transcripts. Later changes are kept in **Amendments**, so preview carefully first.'],
+      },
+    ],
+    related: ['post-grades', 'add-terms', 'see-your-transcript'],
+  },
+  {
+    slug: 'bulk-enrol',
+    title: 'Enrol many students in a course',
+    summary: 'Pick a course and students, or paste a list, and check the rules first.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'bulk enroll csv paste roster course section waitlist hold transfer',
+    needsComputer: true,
+    open: { label: 'Open enrolment tools', to: '/registrar/operations' },
+    sections: [
+      {
+        steps: [
+          'Open **Office**, then **Reports and setup**, then **Enrolment tools**, and choose **Bulk / CSV**.',
+          'Choose the course and the students. You can also paste one line for each: student email, then course code.',
+          'Choose **Preview rules**. It shows anyone who cannot be added, and why.',
+          'Choose **Apply bulk enroll**.',
+        ],
+      },
+      { text: ['Students need a login before you can enrol them.'] },
+    ],
+    related: ['add-students', 'give-students-logins'],
+  },
+];

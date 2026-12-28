@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { ru } from '../registrar/registrarUi';
 import { FeesDesk } from '../fees/FeesDesk';
@@ -30,9 +31,14 @@ export function AccountantHome() {
             </button>
           ))}
         </nav>
-        <button className={ru.btnGhost} onClick={() => void logout()}>
-          Sign out
-        </button>
+        <div className="flex gap-1">
+          <Link to="/help" className={ru.btnGhost}>
+            Help
+          </Link>
+          <button className={ru.btnGhost} onClick={() => void logout()}>
+            Sign out
+          </button>
+        </div>
       </div>
       {area === 'fees' && <FeesDesk />}
       {area === 'payroll' && <PayrollDesk />}
