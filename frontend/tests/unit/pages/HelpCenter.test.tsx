@@ -166,6 +166,18 @@ describe('help center', () => {
     expect(menu()).toEqual(['Contact support', 'Service status', 'Guides']);
   });
 
+  it.each([
+    ['student', false],
+    ['teacher', false],
+    ['registrar', false],
+    ['parent', true],
+    ['accountant', true],
+  ])('for a %s, shows a way back only where there is no bar at the bottom', (role, shown) => {
+    as(role);
+    open('/help');
+    expect(Boolean(screen.queryByRole('link', { name: /Back to MySl8te/ }))).toBe(shown);
+  });
+
   it('says when the service cannot be reached', async () => {
     answers['/support/status'] = () => Promise.reject(new Error('Network Error'));
     open('/help/status');
