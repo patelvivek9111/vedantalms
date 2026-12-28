@@ -80,6 +80,25 @@ describe('GlobalSidebar', () => {
     expect(screen.getByText('Settings')).toBeInTheDocument();
   });
 
+  it('should show only the slim admin dock for admin (no Courses or Calendar)', () => {
+    mockedUseAuth.mockReturnValue({
+      user: { _id: '1', firstName: 'Admin', lastName: 'User', role: 'admin' },
+      logout: vi.fn(),
+    });
+
+    render(
+      <BrowserRouter>
+        <GlobalSidebar />
+      </BrowserRouter>
+    );
+
+    for (const label of ['Account', 'Dashboard', 'Inbox', 'Users', 'Office', 'Settings', 'Security']) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(screen.queryByText('Courses')).not.toBeInTheDocument();
+    expect(screen.queryByText('Calendar')).not.toBeInTheDocument();
+  });
+
   it('should show teacher-specific items for teacher', () => {
     mockedUseAuth.mockReturnValue({
       user: { _id: '1', firstName: 'Teacher', lastName: 'User', role: 'teacher' },
