@@ -19,6 +19,7 @@ describe('Office menu', () => {
       'Fees and money: Fees, Payroll, Accounts',
       'Staff: Staff',
       'Notices: Notices',
+      'Help desk: Help desk',
       'Reports and setup: Reports, Student lists, Govt returns, Enrolment tools, Import and sync, Office settings',
     ]);
     // The old student accounts list stays reachable from Student records.
@@ -51,5 +52,10 @@ describe('Office menu', () => {
   it('hides payroll and accounts from a registrar', () => {
     const m = menuFor('registrar', 'school', undefined);
     expect(labels(m)).toContain('Fees and money: Fees');
+  });
+
+  it('gives a registrar the school help desk', () => {
+    expect(menuFor('registrar', 'college', undefined).allowed.map((i) => i.to)).toContain('/help/desk');
+    expect(menuFor('department_admin', 'college', undefined).allowed.map((i) => i.to)).not.toContain('/help/desk');
   });
 });
