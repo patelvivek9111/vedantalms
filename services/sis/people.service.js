@@ -13,6 +13,7 @@ const User = require('../../models/user.model');
 const SisCounter = require('../../models/sis/sisCounter.model');
 const { recordAuditEvent } = require('../academicAudit.service');
 const schoolAccess = require('./schoolAccess.service');
+const courseEnrollment = require('./courseEnrollment.service');
 
 const STUDENT_FIELDS = [
   'admissionNumber',
@@ -182,6 +183,11 @@ function audit(ctx, entityType, entityId, action, { before = null, after = null,
     requestId: ctx.requestId,
     rootAccountId: ctx.tenantId,
   });
+}
+
+/** Put the student in the courses of their class and approved choices. */
+function syncCourses(ctx, tenantId, studentId) {
+  return courseEnrollment.safely(courseEnrollment.syncStudent({ tenantId, studentId, actorId: ctx.actorId }));
 }
 
 function stripMedical(record) {
@@ -378,6 +384,8 @@ async function grantStudentLogin(ctx, studentId, body = {}) {
   // A child who left and was admitted again gets the same login back.
   if (user.suspendedReason) await schoolAccess.restoreAccess({ tenantId, userId: user._id, actorId: ctx.actorId });
 
+  await syncCourses(ctx, tenantId, record._id);
+
   let inviteUrl = null;
   let notifyEmail = email;
   if (user.pendingPasswordSetup) {
@@ -430,10 +438,12 @@ async function autoLinkLoginByEmail(ctx, studentId) {
   record.updatedBy = ctx.actorId;
   await record.save();
   await syncLoginProfile(record);
+  await syncCourses(ctx, tenantId, record._id);
   return true;
 }
 
-async function createStudent(ctx, body = {}) {
+/** `classYear` is for a child admitted for a later year than this one. */
+async function createStudent(ctx, body = {}, { classYear } = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   await assertAdmissionNumberFree(tenantId, body.admissionNumber);
   const fields = pickFields(body, STUDENT_FIELDS);
@@ -447,6 +457,7 @@ async function createStudent(ctx, body = {}) {
   try {
     doc = await StudentRecord.create({
       ...fields,
+      classYear: classYear || (fields.classLevel ? courseEnrollment.schoolYear() : ''),
       userId: userId || null,
       rootAccountId: tenantId,
       accountId: tenantId,
@@ -457,6 +468,7 @@ async function createStudent(ctx, body = {}) {
     duplicateToHttp(err, 'A student with this admission number or login already exists');
   }
   await syncLoginProfile(doc);
+  await syncCourses(ctx, tenantId, doc._id);
   await audit(ctx, 'sis.student', doc._id, 'sis.student.created', { after: auditView(doc) });
   hook(tenantId, 'student.created', doc);
   return doc.toObject();
@@ -520,6 +532,8 @@ async function updateStudent(ctx, studentId, body = {}) {
   if (userId !== undefined) fields.userId = userId;
   await assertPlace(tenantId, fields, student);
   student.set({ ...fields, updatedBy: ctx.actorId });
+  const classMoved = ['classLevel', 'section'].some((k) => String(before[k] ?? '') !== String(student[k] ?? ''));
+  if (classMoved) student.classYear = student.classLevel ? courseEnrollment.schoolYear() : '';
   try {
     await student.save();
   } catch (err) {
@@ -536,6 +550,9 @@ async function updateStudent(ctx, studentId, body = {}) {
     if (schoolAccess.GONE.includes(student.status)) await schoolAccess.endAccess(access);
     else if (student.status === 'enrolled') await schoolAccess.restoreAccess(access);
   }
+  const loginChanged = String(before.userId || '') !== String(student.userId || '');
+  if (loginChanged && before.userId) await courseEnrollment.safely(courseEnrollment.releaseLogin({ tenantId, userId: before.userId, actorId: ctx.actorId }));
+  if (classMoved || loginChanged || before.status !== student.status) await syncCourses(ctx, tenantId, student._id);
   if (['classLevel', 'section', 'status', 'rollNumber'].some((k) => String(before[k] ?? '') !== String(student[k] ?? ''))) hook(tenantId, 'student.updated', student);
   return student.toObject();
 }

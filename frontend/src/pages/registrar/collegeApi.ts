@@ -178,7 +178,8 @@ export const collegeApi = {
     registrarPost<{ data: ChangeResult }>(`${b}/students/${studentId}/terms/${termId}/registration`, body),
   submit: (studentId: string, termId: string) => registrarPost<{ data: Registration }>(`${b}/students/${studentId}/terms/${termId}/registration/submit`),
   termRegistrations: (termId: string, status?: string) =>
-    registrarGet<{ data: { rows: { _id: string; status: string; semester: number; credits: number; courses: string[]; student: { _id: string; firstName: string; lastName?: string; admissionNumber: string } | null }[]; courseCounts: { courseCode: string; students: number }[] } }>(`${b}/terms/${termId}/registrations`, { status }),
+    registrarGet<{ data: { rows: { _id: string; status: string; semester: number; credits: number; courses: string[]; notEnrolled?: { courseCode: string; reason: 'no_login' | 'no_section' | 'full' | 'removed' }[]; student: { _id: string; firstName: string; lastName?: string; admissionNumber: string } | null }[]; courseCounts: { courseCode: string; students: number }[] } }>(`${b}/terms/${termId}/registrations`, { status }),
+  enroll: (id: string) => registrarPost(`${b}/registrations/${id}/enroll`),
   approve: (id: string) => registrarPost(`${b}/registrations/${id}/approve`),
   audit: (studentId: string, whatIf: { courseCode: string; grade: string }[] = []) => registrarPost<{ data: Audit }>(`${b}/students/${studentId}/audit`, { whatIf }),
   results: (studentId: string) => registrarGet<{ data: StudentResults }>(`${b}/students/${studentId}/results`),

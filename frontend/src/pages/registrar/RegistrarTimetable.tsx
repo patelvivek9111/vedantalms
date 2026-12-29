@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ru } from './registrarUi';
 import { errorMessage } from './sisPeopleApi';
-import { BellSchedule, ClassGroup, ClassSubject, DAY_SHORT, Period, Slot, currentAcademicYear, periodRunsOnDay, timetableApi } from './timetableApi';
+import { BellSchedule, ClassCourseStatus, ClassGroup, ClassSubject, DAY_SHORT, Period, Slot, currentAcademicYear, periodRunsOnDay, timetableApi } from './timetableApi';
 import { CourseMatch, CoursePicker, courseLabel } from './OfficePickers';
 
 type Tab = 'classes' | 'bells' | 'grid' | 'cover';
@@ -189,6 +189,8 @@ function ClassSetup({
   onChooseDays: () => void;
 }) {
   const [subjects, setSubjects] = useState<ClassSubject[]>([]);
+  const [status, setStatus] = useState<ClassCourseStatus | null>(null);
+  const [enrolling, setEnrolling] = useState(false);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<{ subject: string; teacherId: string; periodsPerWeek: string; course: CourseMatch | null }>({
     subject: '',
@@ -199,6 +201,7 @@ function ClassSetup({
 
   const load = useCallback(async () => {
     setSubjects((await timetableApi.subjects(cls._id)).data);
+    setStatus(await timetableApi.courseStatus(cls._id).then((r) => r.data, () => null));
   }, [cls._id]);
   useEffect(() => {
     void load();
@@ -258,8 +261,30 @@ function ClassSetup({
         </label>
       </div>
       <p className={ru.muted}>
-        Add the subject name that should appear on the week grid. Link the teacher’s LMS course (for example Math101) so parents and students use that course. Then choose days on the Timetable tab.
+        Add the subject name that should appear on the week grid. Link the teacher’s LMS course (for example Math101) and every student in the class is enrolled in it. Then choose days on the Timetable tab.
       </p>
+      {status && status.courses > 0 && status.students > 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-gray-700 dark:text-gray-300" role="status">
+          <span>
+            {status.missing === 0 && status.noLogin < status.students && `${status.noLogin ? 'Everyone with a login' : 'Everyone'} in this class is in its courses.`}
+            {status.missing > 0 && `${status.missing} ${status.missing === 1 ? 'student is' : 'students are'} missing from this class’s courses.`}
+            {status.noLogin > 0 && ` ${status.noLogin} ${status.noLogin === 1 ? 'student has' : 'students have'} no login yet and will be enrolled when they get one.`}
+          </span>
+          {status.missing > 0 && (
+            <button
+              type="button"
+              className={ru.btnSecondary}
+              disabled={enrolling}
+              onClick={() => {
+                setEnrolling(true);
+                void act(() => timetableApi.enrollClass(cls._id)).finally(() => setEnrolling(false));
+              }}
+            >
+              {enrolling ? 'Enrolling…' : 'Enroll them'}
+            </button>
+          )}
+        </div>
+      )}
       <div className="space-y-3">
         {subjects.map((s) => {
           const meetings = s.meetings || [];

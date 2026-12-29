@@ -59,4 +59,4 @@ async function restoreAccess({ tenantId, userId, actorId }) {
   for (const course of courses) await activateEnrollment({ course, studentId: userId, actorId, source: 'registrar' });
 }
 
-module.exports = { GONE, coursesLeft, endAccess, restoreAccess };
+module.exports = { GONE, LEFT_REASON, coursesLeft, endAccess, restoreAccess };

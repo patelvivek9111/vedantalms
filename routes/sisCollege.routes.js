@@ -29,6 +29,7 @@ router.post('/college/placements', office, c.placeStudents);
 
 router.get('/college/terms/:termId/registrations', office, c.termRegistrations);
 router.post('/college/registrations/:id/approve', office, c.approveRegistration);
+router.post('/college/registrations/:id/enroll', office, c.enrollRegistration);
 router.get('/college/students/:studentId/terms/:termId/registration', selfOrOffice, c.registration);
 router.post('/college/students/:studentId/terms/:termId/registration', selfOrOffice, c.changeRegistration);
 router.post('/college/students/:studentId/terms/:termId/registration/submit', selfOrOffice, c.submitRegistration);

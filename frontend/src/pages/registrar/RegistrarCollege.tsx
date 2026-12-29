@@ -415,6 +415,8 @@ function StructureTab() {
 
 // ——— Course choice ———
 
+const GAP_TEXT = { no_login: 'the student has no login', no_section: 'no section with a course this term', full: 'every section is full', removed: 'taken off by staff' };
+
 function ChoiceTab({ terms }: { terms: Term[] }) {
   const [termId, setTermId] = useState('');
   const [data, setData] = useState<Awaited<ReturnType<typeof collegeApi.termRegistrations>>['data'] | null>(null);
@@ -528,8 +530,36 @@ function ChoiceTab({ terms }: { terms: Term[] }) {
                   <td>{r.semester}</td>
                   <td>{r.credits}</td>
                   <td className="text-xs">{r.courses.join(', ')}</td>
-                  <td>{r.status}</td>
+                  <td>
+                    {r.status}
+                    {(r.notEnrolled || []).length > 0 && (
+                      <ul className="text-xs text-amber-700 dark:text-amber-400" aria-label={`Not enrolled yet, ${r.student?.admissionNumber}`}>
+                        {(r.notEnrolled || []).map((g) => (
+                          <li key={g.courseCode}>
+                            Not in {g.courseCode}: {GAP_TEXT[g.reason]}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
                   <td className="text-right">
+                    {(r.notEnrolled || []).some((g) => g.reason === 'no_section' || g.reason === 'full') && (
+                      <button
+                        type="button"
+                        className={ru.cardAction}
+                        aria-label={`Try again to enroll ${r.student?.admissionNumber}`}
+                        onClick={async () => {
+                          try {
+                            await collegeApi.enroll(r._id);
+                            load();
+                          } catch (err) {
+                            setError(errorMessage(err, 'Could not enroll'));
+                          }
+                        }}
+                      >
+                        Try again
+                      </button>
+                    )}
                     {r.status !== 'approved' && (
                       <button
                         type="button"
