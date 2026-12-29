@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { ru } from './registrarUi';
 import { errorMessage } from './sisPeopleApi';
-import { studentName } from './attendanceApi';
 import { ClassGroup, currentAcademicYear, timetableApi } from './timetableApi';
-import { EXAM_STATUS_LABEL, Exam, ExamSettings, Grade, NEXT_STATUS, Paper, Progress, Promotion, RESULT_LABEL, examsApi, fmtDate, fmtPct } from './examsApi';
+import { EXAM_STATUS_LABEL, Exam, ExamSettings, Grade, NEXT_STATUS, Paper, Progress, examsApi, fmtDate } from './examsApi';
 import { MarkSheet } from '../exams/MarkSheet';
 import { ClassRecords } from '../exams/ClassRecords';
 import { termsOf } from '../exams/TeacherExams';
@@ -16,7 +16,7 @@ const yearsAround = (y: string) => {
   return [a - 1, a, a + 1].map((n) => `${n}-${String((n + 1) % 100).padStart(2, '0')}`);
 };
 
-/** The Office's exams desk: set up exams and date sheets, follow marks entry, results, promotion and report-card settings. */
+/** The Office's exams desk: set up exams and date sheets, follow marks entry, results and report-card settings. */
 export function RegistrarExams() {
   const [tab, setTab] = useState<Tab>('exams');
   const [year, setYear] = useState(currentAcademicYear());
@@ -36,7 +36,7 @@ export function RegistrarExams() {
       <div className={ru.headerRow}>
         <div>
           <h2 className={ru.title}>Exams and report cards</h2>
-          <p className={ru.subtitle}>Exams and date sheets, marks entry, results, promotion and report cards.</p>
+          <p className={ru.subtitle}>Set up an exam, let teachers enter marks, lock it, then publish. Year end uses these results.</p>
         </div>
         <label className={ru.label}>
           Year
@@ -51,7 +51,7 @@ export function RegistrarExams() {
         {(
           [
             ['exams', 'Exams'],
-            ['results', 'Results and promotion'],
+            ['results', 'Results and report cards'],
             ['settings', 'Report card settings'],
           ] as [Tab, string][]
         ).map(([id, label]) => (
@@ -70,8 +70,8 @@ export function RegistrarExams() {
 
 // ——— Exams ———
 
-type Form = { name: string; term: string; weight: string; classLevels: string; components: { label: string; maxMarks: string; key?: string }[]; papers: Paper[] };
-const blankForm = (): Form => ({ name: '', term: 'Term 1', weight: '1', classLevels: '', components: [{ label: 'Theory', maxMarks: '80' }, { label: 'Internal', maxMarks: '20' }], papers: [] });
+type Form = { name: string; term: string; weight: string; classLevels: string[]; components: { label: string; maxMarks: string; key?: string }[]; papers: Paper[] };
+const blankForm = (): Form => ({ name: '', term: 'Term 1', weight: '1', classLevels: [], components: [{ label: 'Theory', maxMarks: '80' }, { label: 'Internal', maxMarks: '20' }], papers: [] });
 
 function ExamsTab({ year, exams, reload }: { year: string; exams: Exam[]; reload: () => void }) {
   const { user } = useAuth();
@@ -82,17 +82,27 @@ function ExamsTab({ year, exams, reload }: { year: string; exams: Exam[]; reload
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const [levels, setLevels] = useState<string[]>([]);
+  useEffect(() => {
+    timetableApi
+      .classes(year)
+      .then((r) => setLevels([...new Set(r.data.map((c) => c.classLevel))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))))
+      .catch(() => setLevels([]));
+  }, [year]);
+
   const startEdit = (e: Exam) => {
     setEditId(e._id);
     setForm({
       name: e.name,
       term: e.term,
       weight: String(e.weight ?? 1),
-      classLevels: e.classLevels.join(', '),
+      classLevels: e.classLevels,
       components: e.components.map((c) => ({ key: c.key, label: c.label, maxMarks: String(c.maxMarks) })),
       papers: e.papers.map((p) => ({ ...p, date: String(p.date).slice(0, 10) })),
     });
   };
+
+  const classChoices = (f: Form) => [...levels, ...f.classLevels.filter((c) => !levels.includes(c))];
 
   const save = async () => {
     if (!form) return;
@@ -102,7 +112,7 @@ function ExamsTab({ year, exams, reload }: { year: string; exams: Exam[]; reload
       name: form.name.trim(),
       term: form.term.trim(),
       weight: Number(form.weight) || 1,
-      classLevels: form.classLevels.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean),
+      classLevels: form.classLevels,
       components: form.components.filter((c) => c.label.trim()).map((c) => ({ key: c.key, label: c.label.trim(), maxMarks: Number(c.maxMarks) })),
       papers: form.papers.filter((p) => p.subject && p.date),
     };
@@ -144,7 +154,7 @@ function ExamsTab({ year, exams, reload }: { year: string; exams: Exam[]; reload
       ) : form ? (
         <section className={ru.card} aria-label="Exam form">
           <h3 className={ru.cardTitle}>{editId ? 'Edit exam' : 'New exam'}</h3>
-          <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <label className={ru.label}>
               Name
               <input className={ru.input} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Half-yearly" />
@@ -157,11 +167,30 @@ function ExamsTab({ year, exams, reload }: { year: string; exams: Exam[]; reload
               Weight in the term
               <input className={ru.input} inputMode="decimal" value={form.weight} onChange={(e) => setForm({ ...form, weight: e.target.value })} />
             </label>
-            <label className={ru.label}>
-              Classes
-              <input className={ru.input} value={form.classLevels} onChange={(e) => setForm({ ...form, classLevels: e.target.value })} placeholder="6, 7, 8" />
-            </label>
           </div>
+          <fieldset className="mt-4">
+            <legend className="text-[15px] font-medium text-ms-ink">Classes</legend>
+            {classChoices(form).length === 0 && (
+              <p className={ru.muted}>
+                No classes are set up for {year}.{' '}
+                <Link className={ru.link} to="/registrar/timetable">
+                  Set them up in Timetable
+                </Link>
+              </p>
+            )}
+            <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2">
+              {classChoices(form).map((c) => (
+                <label key={c} className="flex min-h-[40px] items-center gap-2 text-[16px]">
+                  <input
+                    type="checkbox"
+                    checked={form.classLevels.includes(c)}
+                    onChange={(e) => setForm({ ...form, classLevels: e.target.checked ? [...form.classLevels, c] : form.classLevels.filter((x) => x !== c) })}
+                  />
+                  Class {c}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <fieldset className="mt-4">
             <legend className="text-sm font-semibold">Marks columns</legend>
             {form.components.map((c, i) => (
@@ -191,7 +220,11 @@ function ExamsTab({ year, exams, reload }: { year: string; exams: Exam[]; reload
                 <div key={i} className="mt-2 grid items-end gap-2 sm:grid-cols-7">
                   <label className={ru.label}>
                     Class
-                    <input className={ru.input} value={p.classLevel} onChange={(e) => upd({ classLevel: e.target.value })} />
+                    <select className={ru.select} value={p.classLevel} onChange={(e) => upd({ classLevel: e.target.value })}>
+                      {[...new Set([p.classLevel, ...form.classLevels])].map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
                   </label>
                   <label className={`${ru.label} sm:col-span-2`}>
                     Subject
@@ -218,7 +251,7 @@ function ExamsTab({ year, exams, reload }: { year: string; exams: Exam[]; reload
             <button
               type="button"
               className={`${ru.btnGhost} mt-2`}
-              onClick={() => setForm({ ...form, papers: [...form.papers, { classLevel: form.classLevels.split(/[,\s]+/)[0] || '', subject: '', date: '', start: '09:00', end: '12:00' }] })}
+              onClick={() => setForm({ ...form, papers: [...form.papers, { classLevel: form.classLevels[0] || '', subject: '', date: '', start: '09:00', end: '12:00' }] })}
             >
               + Add paper
             </button>
@@ -317,7 +350,7 @@ function ExamDetail({ exam, onBack }: { exam: Exam; onBack: () => void }) {
         {!progress ? (
           <p className="text-sm text-gray-500">Loading…</p>
         ) : progress.rows.length === 0 ? (
-          <p className="text-sm text-gray-500">No classes with subjects for this exam yet. Set up classes and subjects in Timetable.</p>
+          <p className="text-sm text-gray-500">No classes with subjects for this exam yet. {' '}<Link className={ru.link} to="/registrar/timetable">Set up classes and subjects in Timetable</Link></p>
         ) : (
           <table className="mt-2 w-full text-sm">
             <thead>
@@ -383,12 +416,11 @@ function ExamDetail({ exam, onBack }: { exam: Exam; onBack: () => void }) {
   );
 }
 
-// ——— Results and promotion ———
+// ——— Results ———
 
 function ResultsTab({ year, terms }: { year: string; terms: string[] }) {
   const [classes, setClasses] = useState<ClassGroup[]>([]);
   const [classId, setClassId] = useState('');
-  const [view, setView] = useState<'records' | 'promotion'>('records');
   useEffect(() => {
     timetableApi
       .classes(year)
@@ -413,121 +445,12 @@ function ResultsTab({ year, terms }: { year: string; terms: string[] }) {
             ))}
           </select>
         </label>
-        <div role="tablist" className="flex gap-1">
-          <button role="tab" aria-selected={view === 'records'} className={view === 'records' ? ru.tabActive : ru.tab} onClick={() => setView('records')}>
-            Records and report cards
-          </button>
-          <button role="tab" aria-selected={view === 'promotion'} className={view === 'promotion' ? ru.tabActive : ru.tab} onClick={() => setView('promotion')}>
-            Promotion
-          </button>
-        </div>
+<Link className={`${ru.link} pb-3`} to="/registrar/year-end">
+          Move students up in Year end
+        </Link>
       </div>
-      {classId && view === 'records' && <ClassRecords key={classId} classId={classId} terms={terms} />}
-      {classId && view === 'promotion' && <PromotionPanel key={classId} classId={classId} />}
+      {classId && <ClassRecords key={classId} classId={classId} terms={terms} />}
     </section>
-  );
-}
-
-const MOVES = ['promoted', 'compartment', 'detained', 'graduated'];
-
-function PromotionPanel({ classId }: { classId: string }) {
-  const [data, setData] = useState<Promotion | null>(null);
-  const [choice, setChoice] = useState<Record<string, { result: string; toClass: string }>>({});
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(() => {
-    examsApi
-      .promotion(classId)
-      .then((r) => {
-        setData(r.data);
-        setChoice(Object.fromEntries(r.data.rows.map((x) => [x.student._id, { result: x.suggested, toClass: x.toClass }])));
-      })
-      .catch((err) => setError(errorMessage(err, 'Could not load promotion')));
-  }, [classId]);
-  useEffect(load, [load]);
-
-  const pending = useMemo(() => (data ? data.rows.filter((r) => !r.done) : []), [data]);
-  if (!data) return error ? <p className={ru.alertError}>{error}</p> : <p className="text-sm text-gray-500">Loading…</p>;
-
-  const run = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const moves = pending.map((r) => ({ studentId: r.student._id, result: choice[r.student._id].result, toClass: choice[r.student._id].toClass, toSection: r.toSection, percent: r.percent }));
-      const res = await examsApi.promote(classId, moves);
-      setNotice(`${res.data.moved} student${res.data.moved === 1 ? '' : 's'} moved to ${data.nextYear}.`);
-      load();
-    } catch (err) {
-      setError(errorMessage(err, 'Could not promote'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="space-y-2">
-      <p className="text-sm text-gray-600">
-        Suggested from this year’s results. Change any you need to, then move the class to {data.nextYear}. Students already moved are kept as they are.
-      </p>
-      {error && <p className={ru.alertError}>{error}</p>}
-      {notice && <p className={ru.alertOk}>{notice}</p>}
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs uppercase text-gray-500">
-            <th className="py-2">Student</th>
-            <th>Overall</th>
-            <th>Result</th>
-            <th>Decision</th>
-            <th>To class</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.rows.map((r) => {
-            const c = choice[r.student._id];
-            const name = studentName(r.student);
-            return (
-              <tr key={r.student._id} className="border-t border-gray-100 dark:border-gray-800">
-                <td className="py-1.5 font-medium">{name}</td>
-                <td>{fmtPct(r.percent)}</td>
-                <td>{r.result ? RESULT_LABEL[r.result] : '–'}</td>
-                {r.done ? (
-                  <td colSpan={2} className="text-gray-500">
-                    Done: {RESULT_LABEL[r.done.result]}
-                    {r.done.toClass ? `, class ${r.done.toClass}` : ''}
-                  </td>
-                ) : (
-                  <>
-                    <td>
-                      <select aria-label={`Decision for ${name}`} className={ru.field} value={c?.result} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, result: e.target.value } })}>
-                        {MOVES.map((m) => (
-                          <option key={m} value={m}>
-                            {RESULT_LABEL[m]}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      {c?.result === 'graduated' ? (
-                        '–'
-                      ) : (
-                        <input aria-label={`Next class for ${name}`} className={`w-20 ${ru.field}`} value={c?.toClass || ''} onChange={(e) => setChoice({ ...choice, [r.student._id]: { ...c, toClass: e.target.value } })} />
-                      )}
-                    </td>
-                  </>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {pending.length > 0 && (
-        <button type="button" className={ru.btnPrimary} onClick={run} disabled={busy}>
-          {busy ? 'Moving…' : `Move ${pending.length} student${pending.length === 1 ? '' : 's'} to ${data.nextYear}`}
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -583,8 +506,13 @@ function SettingsTab() {
           <input className={ru.input} inputMode="numeric" value={s.passPercent} onChange={(e) => setS({ ...s, passPercent: Number(e.target.value) || 0 })} />
         </label>
         <label className={ru.label}>
-          Compartment allowed in up to
+          Can sit again if failed in up to (subjects)
           <input className={ru.input} inputMode="numeric" value={s.compartmentSubjects} onChange={(e) => setS({ ...s, compartmentSubjects: Number(e.target.value) || 0 })} />
+        </label>
+        <label className={ru.label}>
+          Suggest staying back from class
+          <input className={ru.input} inputMode="numeric" value={s.stayBackFrom ?? 9} onChange={(e) => setS({ ...s, stayBackFrom: Number(e.target.value) || 1 })} />
+          <span className="mt-1 block font-normal text-ms-muted">Below this class, Year end shows a failed result but still suggests moving up.</span>
         </label>
         {s.format === 'state' && (
           <>

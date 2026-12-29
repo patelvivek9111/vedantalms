@@ -10,6 +10,9 @@ vi.mock('@/pages/registrar/registrarApi', () => ({
   registrarAuthHeaders: () => ({}),
 }));
 
+const auth = { user: { role: 'registrar' }, logout: vi.fn() };
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
+
 import { registrarGet, registrarPatch, registrarPost } from '@/pages/registrar/registrarApi';
 import { RegistrarRecords } from '@/pages/registrar/RegistrarRecords';
 import { RegistrarRecordDetail } from '@/pages/registrar/RegistrarRecordDetail';
@@ -86,11 +89,9 @@ describe('Office student records', () => {
       },
     });
     patch.mockResolvedValue({ data: student });
-    at('/registrar/records/s1');
+    at('/registrar/records/s1?tab=details');
 
-    expect(await screen.findByText('Meera Rao')).toBeTruthy();
-    expect(screen.getByText(/on file: XXXX XXXX 9012/)).toBeTruthy();
-    expect(screen.getByText('Photos in publications: granted')).toBeTruthy();
+    expect(await screen.findByText(/on file: XXXX XXXX 9012/)).toBeTruthy();
     expect(screen.getByDisplayValue('Peanuts')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save student record' }));
@@ -100,6 +101,9 @@ describe('Office student records', () => {
     expect(body.ids.aadhaar).toBeUndefined();
     expect(body.medical.allergies).toBe('Peanuts');
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Family' }));
+    expect(screen.getByText('Meera Rao')).toBeTruthy();
+    expect(screen.getByText('Photos in publications: granted')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Pays fees'));
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/api/sis/guardian-links/l1', { isFeePayer: true }));
   });

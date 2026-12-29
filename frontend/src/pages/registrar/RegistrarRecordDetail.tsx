@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { FeesCollect } from '../fees/FeesCollect';
 import { ru } from './registrarUi';
 import {
   CONSENT_METHODS,
@@ -19,6 +21,7 @@ import { StudentHistory, StudentPapers, StudentPhoto, StudentSiblings } from './
 import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
 import { ClassGroupFields } from './ClassGroupFields';
 import { StudentCollegeCard } from './StudentCollegeCard';
+import { StudentAttendanceTab, StudentCertificates, StudentJourney, StudentOverview, StudentResultsTab, StudentTab, TABS } from './StudentTabs';
 
 const dateInput = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -329,6 +332,16 @@ function StudentLoginCard({ detail, recordId, onChanged }: { detail: StudentDeta
 
 export function RegistrarRecordDetail() {
   const { recordId = '' } = useParams();
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tab: StudentTab = TABS.find((t) => t.id === params.get('tab'))?.id || 'overview';
+  const openTab = (id: StudentTab) => {
+    setNotice('');
+    setParams(id === 'overview' ? {} : { tab: id }, { replace: true });
+  };
+  const [placing, setPlacing] = useState<{ classLevel: string; section: string; rollNumber: string } | null>(null);
+  /** The details as last loaded, so a save elsewhere on the page never wipes what is being typed. */
+  const loaded = useRef<{ id: string; text: string }>({ id: '', text: '' });
   const [detail, setDetail] = useState<StudentDetail | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
@@ -340,8 +353,11 @@ export function RegistrarRecordDetail() {
   const load = useCallback(async () => {
     try {
       const res = await sisPeople.get(recordId);
+      const fresh = toDraft(res.data.student);
+      const before = loaded.current;
+      loaded.current = { id: recordId, text: JSON.stringify(fresh) };
       setDetail(res.data);
-      setDraft(toDraft(res.data.student));
+      setDraft((d) => (d && before.id === recordId && JSON.stringify(d) !== before.text ? d : fresh));
     } catch (err) {
       setError(errorMessage(err, 'Could not load this student'));
     }
@@ -350,6 +366,12 @@ export function RegistrarRecordDetail() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setNotice('');
+    setError('');
+    setPlacing(null);
+  }, [recordId]);
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setError('');
@@ -380,6 +402,8 @@ export function RegistrarRecordDetail() {
   }
 
   const s = detail.student;
+  const unsaved = JSON.stringify(draft) !== loaded.current.text;
+  const role = String(user?.role || '');
   const set = (key: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setDraft((d) => (d ? { ...d, [key]: e.target.value } : d));
   const input = (key: keyof Draft, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -408,361 +432,449 @@ export function RegistrarRecordDetail() {
 
   return (
     <div className={ru.page}>
-      <Link to="/registrar/records" className={ru.link}>
-        ← All student records
-      </Link>
-      <div className={ru.cardHead}>
-        <div className="flex items-center gap-4">
+      <div className="space-y-4 print:hidden">
+        <Link to="/registrar/records" className={ru.link}>
+          ← All student records
+        </Link>
+        <div className="flex flex-wrap items-center gap-4">
           <StudentPhoto studentId={recordId} hasPhoto={Boolean(s.photoFileId)} onChange={() => void load()} />
-          <div>
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-50">{fullName(s)}</h2>
-          <p className={ru.muted}>
-            Adm {s.admissionNumber}
-            {s.classLevel ? ` · Class ${s.classLevel}${s.section ? `-${s.section}` : ''}` : ''}
-          </p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className={ru.title}>{fullName(s)}</h2>
+              <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
+            </div>
+            <p className={ru.muted}>
+              Adm {s.admissionNumber}
+              {s.classLevel ? ` · Class ${s.classLevel}${s.section ? `-${s.section}` : ''}` : ''}
+              {s.rollNumber ? ` · Roll ${s.rollNumber}` : ''}
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Link to={`/registrar/certificates?student=${recordId}`} className={ru.btnSecondary}>
+
+        <StudentJourney student={s} />
+
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/registrar/certificates?student=${recordId}`} className={ru.btnPrimary}>
             Issue certificate
           </Link>
+          {s.status === 'enrolled' && (
+            <button
+              type="button"
+              className={ru.btnSecondary}
+              aria-expanded={Boolean(placing)}
+              onClick={() => setPlacing(placing ? null : { classLevel: s.classLevel || '', section: s.section || '', rollNumber: s.rollNumber || '' })}
+            >
+              Change class
+            </button>
+          )}
           {['enrolled', 'alumni'].includes(s.status) && (
             <Link to={`/registrar/records/${recordId}/leaving`} className={ru.btnSecondary}>
               {s.status === 'alumni' ? 'Leaving certificates' : 'Leaving school'}
             </Link>
           )}
-          <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
         </div>
+
+        {placing && (
+          <form
+            aria-label="Change class"
+            className={`${ru.cardMuted} flex flex-wrap items-end gap-3`}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const next = placing;
+              const ok = await run(() => sisPeople.update(recordId, next), `${s.firstName} is now in class ${next.classLevel}${next.section ? `-${next.section}` : ''}`);
+              if (!ok) return;
+              setPlacing(null);
+              // Details being typed stay as they are, but must not put the old class back when saved.
+              setDraft((d) => (d ? { ...d, ...next } : d));
+            }}
+          >
+            <div className="min-w-[180px]">
+              <ClassGroupFields label="New class" required classLevel={placing.classLevel} section={placing.section} onChange={(c) => setPlacing((p) => (p ? { ...p, ...c } : p))} />
+            </div>
+            <label className={`${ru.label} w-40`}>
+              New roll number
+              <input className={ru.input} value={placing.rollNumber} onChange={(e) => setPlacing((p) => (p ? { ...p, rollNumber: e.target.value } : p))} />
+            </label>
+            <button type="submit" className={ru.btnPrimary} disabled={saving || !placing.classLevel}>
+              {saving ? 'Saving…' : 'Save class'}
+            </button>
+            <button type="button" className={ru.btnGhost} onClick={() => setPlacing(null)}>
+              Cancel
+            </button>
+          </form>
+        )}
+
+        <div className={ru.nav} role="tablist" aria-label="Student">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? ru.navLinkActive : ru.navLink} onClick={() => openTab(t.id)}>
+              {t.label}
+              {t.id === 'details' && unsaved && (
+                <span className="ml-1.5 text-amber-700" title="Not saved yet">
+                  •<span className="sr-only"> not saved yet</span>
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {error && <div className={ru.alertError}>{error}</div>}
+        {notice && (
+          <div className={ru.alertOk} role="status">
+            {notice}
+          </div>
+        )}
       </div>
 
-      {error && <div className={ru.alertError}>{error}</div>}
-      {notice && <div className={ru.alertOk}>{notice}</div>}
+      {tab === 'overview' && <StudentCollegeCard detail={detail} recordId={recordId} onChanged={() => void load()} />}
+      {tab === 'overview' && <StudentOverview detail={detail} openTab={openTab} />}
+      {tab === 'fees' && (
+        <>
+          {role !== 'admin' && <p className={`${ru.muted} print:hidden`}>View only. The accountant or a school admin takes payments.</p>}
+          <FeesCollect key={recordId} embedded canWrite={role === 'admin'} isAdmin={role === 'admin'} initialStudentId={recordId} />
+        </>
+      )}
+      {tab === 'attendance' && <StudentAttendanceTab studentId={recordId} />}
+      {tab === 'results' && <StudentResultsTab studentId={recordId} userId={detail.login?._id || null} openTab={openTab} />}
 
-      <StudentLoginCard detail={detail} recordId={recordId} onChanged={() => void load()} />
-      <StudentCollegeCard detail={detail} recordId={recordId} onChanged={() => void load()} />
+      {tab === 'details' && (
+        <>
+          <StudentLoginCard detail={detail} recordId={recordId} onChanged={() => void load()} />
 
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(() => sisPeople.update(recordId, fromDraft(draft)), 'Student record saved');
-        }}
-      >
-        <section className={ru.card}>
-          <h3 className={ru.sectionTitle}>Student</h3>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {input('firstName', 'First name', { required: true })}
-            {input('middleName', 'Middle name')}
-            {input('lastName', 'Last name')}
-            {input('nameRegional', 'Name in regional script')}
-            {input('dateOfBirth', 'Date of birth', { type: 'date' })}
-            {select('gender', 'Gender', { undisclosed: 'Not stated', female: 'Female', male: 'Male', other: 'Other' })}
-            {select('socialCategory', 'Category', {
-              undisclosed: 'Not stated',
-              general: 'General',
-              obc: 'OBC',
-              sc: 'SC',
-              st: 'ST',
-              ews: 'EWS',
-              other: 'Other',
-            })}
-            {input('bloodGroup', 'Blood group')}
-            {select('status', 'Status', STATUS_LABELS)}
-            {input('admissionDate', 'Admission date', { type: 'date' })}
-            <ClassGroupFields
-              classLevel={draft.classLevel}
-              section={draft.section}
-              onChange={({ classLevel, section }) => setDraft((d) => (d ? { ...d, classLevel, section } : d))}
-            />
-            {input('rollNumber', 'Roll number')}
-            {input('house', 'House')}
-            {input('previousSchool', 'Previous school')}
-          </div>
-        </section>
-
-        <section className={ru.card}>
-          <h3 className={ru.sectionTitle}>Government IDs</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {input('apaarId', 'APAAR ID (12 digits)', { inputMode: 'numeric', pattern: '\\d{12}' })}
-            <div className={ru.label}>
-              APAAR status
-              <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-                {cap((s.ids?.apaarStatus || 'not_started').replace('_', ' '))}
-              </p>
-            </div>
-            {input('pen', 'PEN (UDISE+)', { inputMode: 'numeric' })}
-            {input('boardRegistrationNumber', 'Board registration number')}
-            {input('aadhaar', `Aadhaar${s.ids?.aadhaarLast4 ? ` (on file: XXXX XXXX ${s.ids.aadhaarLast4})` : ''}`, {
-              inputMode: 'numeric',
-              placeholder: 'Only the last 4 digits are kept',
-              autoComplete: 'off',
-            })}
-          </div>
-        </section>
-
-        <section className={ru.card}>
-          <h3 className={ru.sectionTitle}>For UDISE+ and board registration</h3>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {input('motherTongue', 'Mother tongue')}
-            {input('religion', 'Religion')}
-            {input('medium', 'Medium of instruction')}
-            {input('nationality', 'Nationality')}
-            {select('minority', 'Minority', { no: 'No', yes: 'Yes' })}
-            {select('bpl', 'BPL card', { no: 'No', yes: 'Yes' })}
-            {select('aay', 'Antyodaya (AAY) card', { no: 'No', yes: 'Yes' })}
-            {select('cwsn', 'Child with special needs', { no: 'No', yes: 'Yes' })}
-            {draft.cwsn === 'yes' && input('disabilityType', 'Type of impairment')}
-            <label className={`${ru.label} sm:col-span-3`}>
-              Board subjects (code and name, one per line)
-              <textarea className={`${ru.input} min-h-[80px]`} value={draft.boardSubjects} onChange={set('boardSubjects')} placeholder={'184 English Language and Literature\n041 Mathematics Standard'} />
-            </label>
-          </div>
-        </section>
-
-        <section className={ru.card}>
-          <h3 className={ru.sectionTitle}>Contact and address</h3>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {input('phone', 'Phone', { type: 'tel' })}
-            {input('email', 'Email', { type: 'email' })}
-            {input('line1', 'Address')}
-            {input('city', 'City or village')}
-            {input('district', 'District')}
-            {input('state', 'State')}
-            {input('pincode', 'PIN code', { inputMode: 'numeric' })}
-          </div>
-        </section>
-
-        <section className={ru.card}>
-          <h3 className={ru.sectionTitle}>Medical (Office staff and School admin only)</h3>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {(['allergies', 'conditions', 'emergencyNotes'] as const).map((k) => (
-              <label key={k} className={ru.label}>
-                {k === 'allergies' ? 'Allergies' : k === 'conditions' ? 'Conditions' : 'Emergency notes'}
-                <textarea className={`${ru.input} min-h-[80px]`} value={draft[k]} onChange={set(k)} />
-              </label>
-            ))}
-          </div>
-        </section>
-
-        <div className="flex justify-end">
-          <button type="submit" className={ru.btnPrimary} disabled={saving}>
-            {saving ? 'Saving…' : 'Save student record'}
-          </button>
-        </div>
-      </form>
-
-      <section className={ru.card}>
-        <div className={ru.cardHead}>
-          <h3 className={ru.cardTitle}>Parents and guardians</h3>
-          <button type="button" className={ru.cardAction} onClick={() => setGuardianForm(guardianForm ? null : { ...NEW_GUARDIAN })}>
-            {guardianForm ? 'Cancel' : 'Add guardian'}
-          </button>
-        </div>
-        {guardianForm && (
           <form
-            className="mb-4 grid gap-3 sm:grid-cols-3"
-            onSubmit={async (e) => {
+            className="space-y-4"
+            onSubmit={(e) => {
               e.preventDefault();
-              const { relationship, isPrimary, ...guardian } = guardianForm;
-              const ok = await run(
-                () => sisPeople.addGuardian(recordId, { guardian, link: { relationship, isPrimary } }),
-                'Guardian added'
-              );
-              if (ok) setGuardianForm(null);
+              void run(() => sisPeople.update(recordId, fromDraft(draft)), 'Student record saved');
             }}
           >
-            {(['firstName', 'lastName', 'phone', 'email'] as const).map((k) => (
-              <label key={k} className={ru.label}>
-                {{ firstName: 'First name', lastName: 'Last name', phone: 'Phone', email: 'Email' }[k]}
-                <input
-                  className={ru.input}
-                  required={k === 'firstName'}
-                  value={guardianForm[k]}
-                  onChange={(e) => setGuardianForm((g) => (g ? { ...g, [k]: e.target.value } : g))}
+            <section className={ru.card}>
+              <h3 className={ru.sectionTitle}>Student</h3>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {input('firstName', 'First name', { required: true })}
+                {input('middleName', 'Middle name')}
+                {input('lastName', 'Last name')}
+                {input('nameRegional', 'Name in regional script')}
+                {input('dateOfBirth', 'Date of birth', { type: 'date' })}
+                {select('gender', 'Gender', { undisclosed: 'Not stated', female: 'Female', male: 'Male', other: 'Other' })}
+                {select('socialCategory', 'Category', {
+                  undisclosed: 'Not stated',
+                  general: 'General',
+                  obc: 'OBC',
+                  sc: 'SC',
+                  st: 'ST',
+                  ews: 'EWS',
+                  other: 'Other',
+                })}
+                {input('bloodGroup', 'Blood group')}
+                {select('status', 'Status', STATUS_LABELS)}
+                {input('admissionDate', 'Admission date', { type: 'date' })}
+                <ClassGroupFields
+                  classLevel={draft.classLevel}
+                  section={draft.section}
+                  onChange={({ classLevel, section }) => setDraft((d) => (d ? { ...d, classLevel, section } : d))}
                 />
-              </label>
-            ))}
-            <label className={ru.label}>
-              Relationship
-              <select
-                className={ru.select}
-                value={guardianForm.relationship}
-                onChange={(e) => setGuardianForm((g) => (g ? { ...g, relationship: e.target.value } : g))}
-              >
-                {RELATIONSHIPS.map((r) => (
-                  <option key={r} value={r}>
-                    {cap(r)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <input
-                type="checkbox"
-                checked={guardianForm.isPrimary}
-                onChange={(e) => setGuardianForm((g) => (g ? { ...g, isPrimary: e.target.checked } : g))}
-              />
-              Primary contact
-            </label>
-            <div className="sm:col-span-3 flex justify-end">
-              <button type="submit" className={ru.btnPrimary} disabled={saving}>
-                Add guardian
-              </button>
-            </div>
-          </form>
-        )}
-        <ul className="space-y-3">
-          {detail.guardians.map(({ link, guardian }) => (
-            <GuardianCard
-              key={link._id}
-              link={link}
-              guardian={guardian}
-              busy={saving}
-              onLink={(body) => run(() => sisPeople.updateLink(link._id, body), 'Guardian updated')}
-              onSave={async (body) => {
-                const ok = await run(async () => {
-                  await sisPeople.updateGuardian(guardian._id, {
-                    firstName: body.firstName,
-                    lastName: body.lastName,
-                    phone: body.phone,
-                    email: body.email,
-                  });
-                  if (body.relationship !== link.relationship) {
-                    await sisPeople.updateLink(link._id, { relationship: body.relationship });
-                  }
-                }, 'Guardian details saved');
-                return ok;
-              }}
-              onRemove={() => run(() => sisPeople.removeLink(link._id), 'Guardian removed from this student')}
-              onChanged={load}
-            />
-          ))}
-          {!detail.guardians.length && <li className={ru.muted}>No guardians yet.</li>}
-        </ul>
-      </section>
+                {input('rollNumber', 'Roll number')}
+                {input('house', 'House')}
+                {input('previousSchool', 'Previous school')}
+              </div>
+            </section>
 
-      <section className={ru.card}>
-        <div className={ru.cardHead}>
-          <h3 className={ru.cardTitle}>Consent</h3>
-          <button type="button" className={ru.cardAction} onClick={() => setConsentForm(consentForm ? null : { ...NEW_CONSENT })}>
-            {consentForm ? 'Cancel' : 'Record a decision'}
-          </button>
-        </div>
-        <div className="mb-3 flex flex-wrap gap-2">
-          {Object.entries(CONSENT_PURPOSES).map(([p, label]) => {
-            const d = detail.currentConsent[p];
-            if (!d) return null;
-            return (
-              <span key={p} className={d === 'granted' ? ru.pillOk : ru.pillWarn}>
-                {label}: {d}
-              </span>
-            );
-          })}
-        </div>
-        {consentForm && (
-          <form
-            className="mb-4 grid gap-3 sm:grid-cols-3"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const ok = await run(
-                () =>
-                  sisPeople.recordConsent(recordId, {
-                    ...consentForm,
-                    guardianId: consentForm.guardianId || undefined,
-                  }),
-                'Consent decision recorded'
-              );
-              if (ok) setConsentForm(null);
-            }}
-          >
-            <label className={ru.label}>
-              For
-              <select
-                className={ru.select}
-                value={consentForm.purpose}
-                onChange={(e) => setConsentForm((c) => (c ? { ...c, purpose: e.target.value } : c))}
-              >
-                {Object.entries(CONSENT_PURPOSES).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
+            <section className={ru.card}>
+              <h3 className={ru.sectionTitle}>Government IDs</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {input('apaarId', 'APAAR ID (12 digits)', { inputMode: 'numeric', pattern: '\\d{12}' })}
+                <div className={ru.label}>
+                  APAAR status
+                  <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                    {cap((s.ids?.apaarStatus || 'not_started').replace('_', ' '))}
+                  </p>
+                </div>
+                {input('pen', 'PEN (UDISE+)', { inputMode: 'numeric' })}
+                {input('boardRegistrationNumber', 'Board registration number')}
+                {input('aadhaar', `Aadhaar${s.ids?.aadhaarLast4 ? ` (on file: XXXX XXXX ${s.ids.aadhaarLast4})` : ''}`, {
+                  inputMode: 'numeric',
+                  placeholder: 'Only the last 4 digits are kept',
+                  autoComplete: 'off',
+                })}
+              </div>
+            </section>
+
+            <section className={ru.card}>
+              <h3 className={ru.sectionTitle}>For UDISE+ and board registration</h3>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {input('motherTongue', 'Mother tongue')}
+                {input('religion', 'Religion')}
+                {input('medium', 'Medium of instruction')}
+                {input('nationality', 'Nationality')}
+                {select('minority', 'Minority', { no: 'No', yes: 'Yes' })}
+                {select('bpl', 'BPL card', { no: 'No', yes: 'Yes' })}
+                {select('aay', 'Antyodaya (AAY) card', { no: 'No', yes: 'Yes' })}
+                {select('cwsn', 'Child with special needs', { no: 'No', yes: 'Yes' })}
+                {draft.cwsn === 'yes' && input('disabilityType', 'Type of impairment')}
+                <label className={`${ru.label} sm:col-span-3`}>
+                  Board subjects (code and name, one per line)
+                  <textarea className={`${ru.input} min-h-[80px]`} value={draft.boardSubjects} onChange={set('boardSubjects')} placeholder={'184 English Language and Literature\n041 Mathematics Standard'} />
+                </label>
+              </div>
+            </section>
+
+            <section className={ru.card}>
+              <h3 className={ru.sectionTitle}>Contact and address</h3>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {input('phone', 'Phone', { type: 'tel' })}
+                {input('email', 'Email', { type: 'email' })}
+                {input('line1', 'Address')}
+                {input('city', 'City or village')}
+                {input('district', 'District')}
+                {input('state', 'State')}
+                {input('pincode', 'PIN code', { inputMode: 'numeric' })}
+              </div>
+            </section>
+
+            <section className={ru.card}>
+              <h3 className={ru.sectionTitle}>Medical (Office staff and School admin only)</h3>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(['allergies', 'conditions', 'emergencyNotes'] as const).map((k) => (
+                  <label key={k} className={ru.label}>
+                    {k === 'allergies' ? 'Allergies' : k === 'conditions' ? 'Conditions' : 'Emergency notes'}
+                    <textarea className={`${ru.input} min-h-[80px]`} value={draft[k]} onChange={set(k)} />
+                  </label>
                 ))}
-              </select>
-            </label>
-            <label className={ru.label}>
-              Decision
-              <select
-                className={ru.select}
-                value={consentForm.decision}
-                onChange={(e) => setConsentForm((c) => (c ? { ...c, decision: e.target.value } : c))}
-              >
-                <option value="granted">Granted</option>
-                <option value="refused">Refused</option>
-                <option value="withdrawn">Withdrawn</option>
-              </select>
-            </label>
-            <label className={ru.label}>
-              Given by
-              <select
-                className={ru.select}
-                value={consentForm.guardianId}
-                onChange={(e) => setConsentForm((c) => (c ? { ...c, guardianId: e.target.value } : c))}
-              >
-                <option value="">Student (adult)</option>
-                {detail.guardians.map(({ guardian }) => (
-                  <option key={guardian._id} value={guardian._id}>
-                    {fullName(guardian)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={ru.label}>
-              How
-              <select
-                className={ru.select}
-                value={consentForm.method}
-                onChange={(e) => setConsentForm((c) => (c ? { ...c, method: e.target.value } : c))}
-              >
-                {Object.entries(CONSENT_METHODS).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={`${ru.label} sm:col-span-2`}>
-              Note
-              <input
-                className={ru.input}
-                value={consentForm.note}
-                onChange={(e) => setConsentForm((c) => (c ? { ...c, note: e.target.value } : c))}
-              />
-            </label>
-            <div className="sm:col-span-3 flex justify-end">
+              </div>
+            </section>
+
+            <div className="flex justify-end">
               <button type="submit" className={ru.btnPrimary} disabled={saving}>
-                Record decision
+                {saving ? 'Saving…' : 'Save student record'}
               </button>
             </div>
           </form>
-        )}
-        <ul className={ru.list}>
-          {detail.consents.map((c) => (
-            <li key={c._id} className={`${ru.listItem} flex flex-wrap justify-between gap-2`}>
-              <span>
-                <strong>{CONSENT_PURPOSES[c.purpose] || c.purpose}</strong>: {c.decision} by {guardianName(c.guardianId)}
-                {c.note ? ` · ${c.note}` : ''}
-              </span>
-              <span className={ru.muted}>
-                {new Date(c.decidedAt).toLocaleDateString()} · {CONSENT_METHODS[c.method] || c.method}
-              </span>
-            </li>
-          ))}
-          {!detail.consents.length && <li className={ru.empty}>No consent decisions recorded.</li>}
-        </ul>
-      </section>
-      <StudentSiblings studentId={recordId} />
-      <StudentPapers studentId={recordId} />
-      <StudentHistory studentId={recordId} refresh={detail ? 1 : 0} />
+        </>
+      )}
+
+      {tab === 'family' && (
+        <>
+          <section className={ru.card}>
+            <div className={ru.cardHead}>
+              <h3 className={ru.cardTitle}>Parents and guardians</h3>
+              <button type="button" className={ru.cardAction} onClick={() => setGuardianForm(guardianForm ? null : { ...NEW_GUARDIAN })}>
+                {guardianForm ? 'Cancel' : 'Add guardian'}
+              </button>
+            </div>
+            {guardianForm && (
+              <form
+                className="mb-4 grid gap-3 sm:grid-cols-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const { relationship, isPrimary, ...guardian } = guardianForm;
+                  const ok = await run(
+                    () => sisPeople.addGuardian(recordId, { guardian, link: { relationship, isPrimary } }),
+                    'Guardian added'
+                  );
+                  if (ok) setGuardianForm(null);
+                }}
+              >
+                {(['firstName', 'lastName', 'phone', 'email'] as const).map((k) => (
+                  <label key={k} className={ru.label}>
+                    {{ firstName: 'First name', lastName: 'Last name', phone: 'Phone', email: 'Email' }[k]}
+                    <input
+                      className={ru.input}
+                      required={k === 'firstName'}
+                      value={guardianForm[k]}
+                      onChange={(e) => setGuardianForm((g) => (g ? { ...g, [k]: e.target.value } : g))}
+                    />
+                  </label>
+                ))}
+                <label className={ru.label}>
+                  Relationship
+                  <select
+                    className={ru.select}
+                    value={guardianForm.relationship}
+                    onChange={(e) => setGuardianForm((g) => (g ? { ...g, relationship: e.target.value } : g))}
+                  >
+                    {RELATIONSHIPS.map((r) => (
+                      <option key={r} value={r}>
+                        {cap(r)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={guardianForm.isPrimary}
+                    onChange={(e) => setGuardianForm((g) => (g ? { ...g, isPrimary: e.target.checked } : g))}
+                  />
+                  Primary contact
+                </label>
+                <div className="sm:col-span-3 flex justify-end">
+                  <button type="submit" className={ru.btnPrimary} disabled={saving}>
+                    Add guardian
+                  </button>
+                </div>
+              </form>
+            )}
+            <ul className="space-y-3">
+              {detail.guardians.map(({ link, guardian }) => (
+                <GuardianCard
+                  key={link._id}
+                  link={link}
+                  guardian={guardian}
+                  busy={saving}
+                  onLink={(body) => run(() => sisPeople.updateLink(link._id, body), 'Guardian updated')}
+                  onSave={async (body) => {
+                    const ok = await run(async () => {
+                      await sisPeople.updateGuardian(guardian._id, {
+                        firstName: body.firstName,
+                        lastName: body.lastName,
+                        phone: body.phone,
+                        email: body.email,
+                      });
+                      if (body.relationship !== link.relationship) {
+                        await sisPeople.updateLink(link._id, { relationship: body.relationship });
+                      }
+                    }, 'Guardian details saved');
+                    return ok;
+                  }}
+                  onRemove={() => run(() => sisPeople.removeLink(link._id), 'Guardian removed from this student')}
+                  onChanged={load}
+                />
+              ))}
+              {!detail.guardians.length && <li className={ru.muted}>No guardians yet.</li>}
+            </ul>
+          </section>
+
+          <section className={ru.card}>
+            <div className={ru.cardHead}>
+              <h3 className={ru.cardTitle}>Consent</h3>
+              <button type="button" className={ru.cardAction} onClick={() => setConsentForm(consentForm ? null : { ...NEW_CONSENT })}>
+                {consentForm ? 'Cancel' : 'Record a decision'}
+              </button>
+            </div>
+            <div className="mb-3 flex flex-wrap gap-2">
+              {Object.entries(CONSENT_PURPOSES).map(([p, label]) => {
+                const d = detail.currentConsent[p];
+                if (!d) return null;
+                return (
+                  <span key={p} className={d === 'granted' ? ru.pillOk : ru.pillWarn}>
+                    {label}: {d}
+                  </span>
+                );
+              })}
+            </div>
+            {consentForm && (
+              <form
+                className="mb-4 grid gap-3 sm:grid-cols-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const ok = await run(
+                    () =>
+                      sisPeople.recordConsent(recordId, {
+                        ...consentForm,
+                        guardianId: consentForm.guardianId || undefined,
+                      }),
+                    'Consent decision recorded'
+                  );
+                  if (ok) setConsentForm(null);
+                }}
+              >
+                <label className={ru.label}>
+                  For
+                  <select
+                    className={ru.select}
+                    value={consentForm.purpose}
+                    onChange={(e) => setConsentForm((c) => (c ? { ...c, purpose: e.target.value } : c))}
+                  >
+                    {Object.entries(CONSENT_PURPOSES).map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={ru.label}>
+                  Decision
+                  <select
+                    className={ru.select}
+                    value={consentForm.decision}
+                    onChange={(e) => setConsentForm((c) => (c ? { ...c, decision: e.target.value } : c))}
+                  >
+                    <option value="granted">Granted</option>
+                    <option value="refused">Refused</option>
+                    <option value="withdrawn">Withdrawn</option>
+                  </select>
+                </label>
+                <label className={ru.label}>
+                  Given by
+                  <select
+                    className={ru.select}
+                    value={consentForm.guardianId}
+                    onChange={(e) => setConsentForm((c) => (c ? { ...c, guardianId: e.target.value } : c))}
+                  >
+                    <option value="">Student (adult)</option>
+                    {detail.guardians.map(({ guardian }) => (
+                      <option key={guardian._id} value={guardian._id}>
+                        {fullName(guardian)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={ru.label}>
+                  How
+                  <select
+                    className={ru.select}
+                    value={consentForm.method}
+                    onChange={(e) => setConsentForm((c) => (c ? { ...c, method: e.target.value } : c))}
+                  >
+                    {Object.entries(CONSENT_METHODS).map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={`${ru.label} sm:col-span-2`}>
+                  Note
+                  <input
+                    className={ru.input}
+                    value={consentForm.note}
+                    onChange={(e) => setConsentForm((c) => (c ? { ...c, note: e.target.value } : c))}
+                  />
+                </label>
+                <div className="sm:col-span-3 flex justify-end">
+                  <button type="submit" className={ru.btnPrimary} disabled={saving}>
+                    Record decision
+                  </button>
+                </div>
+              </form>
+            )}
+            <ul className={ru.list}>
+              {detail.consents.map((c) => (
+                <li key={c._id} className={`${ru.listItem} flex flex-wrap justify-between gap-2`}>
+                  <span>
+                    <strong>{CONSENT_PURPOSES[c.purpose] || c.purpose}</strong>: {c.decision} by {guardianName(c.guardianId)}
+                    {c.note ? ` · ${c.note}` : ''}
+                  </span>
+                  <span className={ru.muted}>
+                    {new Date(c.decidedAt).toLocaleDateString()} · {CONSENT_METHODS[c.method] || c.method}
+                  </span>
+                </li>
+              ))}
+              {!detail.consents.length && <li className={ru.empty}>No consent decisions recorded.</li>}
+            </ul>
+          </section>
+          <StudentSiblings studentId={recordId} />
+        </>
+      )}
+      {tab === 'papers' && (
+        <>
+          <StudentCertificates studentId={recordId} />
+          <div className="print:hidden">
+            <StudentPapers studentId={recordId} />
+          </div>
+        </>
+      )}
+      {tab === 'history' && <StudentHistory studentId={recordId} startOpen />}
     </div>
   );
 }

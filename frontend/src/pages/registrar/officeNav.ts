@@ -74,7 +74,8 @@ export const OFFICE_GROUPS: OfficeGroup[] = [
     id: 'results',
     label: 'Results',
     items: [
-      // School-wide board/term exams stay with teachers’ course work; Office only signs off grades and issues transcripts.
+      // Class exams and report cards, for schools. Year end reads these results.
+      { id: 'exams', to: '/registrar/exams', label: 'Exams and marks', roles: OFFICE },
       { id: 'grades', to: '/registrar/grades', label: 'Grade sign-off', roles: ALL },
       { id: 'transcripts', to: '/registrar/transcripts', label: 'Transcripts', roles: OFFICE },
     ],

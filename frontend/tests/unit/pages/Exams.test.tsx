@@ -72,22 +72,26 @@ beforeEach(() => {
   patch.mockResolvedValue({ data: {} });
 });
 
+const show = () => render(<MemoryRouter><RegistrarExams /></MemoryRouter>);
+
 describe('Office exams desk', () => {
   it('creates an exam with marks columns and opens marks entry', async () => {
     let exams = [] as ReturnType<typeof exam>[];
     get.mockImplementation(async (path: string) => {
       if (path === '/api/sis/exams') return { data: exams };
+      if (path === '/api/sis/classes') return { data: ['10', '9', '9'].map((classLevel, i) => ({ _id: `c${i}`, label: classLevel, classLevel })) };
       return { data: [] };
     });
     post.mockImplementation(async (path: string, body: Record<string, unknown>) => {
       if (path === '/api/sis/exams') exams = [exam({ name: body.name as string })];
       return { data: {} };
     });
-    render(<RegistrarExams />);
+    show();
     fireEvent.click(await screen.findByRole('button', { name: 'New exam' }));
     const form = screen.getByRole('region', { name: 'Exam form' });
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Half-yearly' } });
-    fireEvent.change(within(form).getByLabelText('Classes'), { target: { value: '9, 10' } });
+    fireEvent.click(await within(form).findByLabelText('Class 9'));
+    fireEvent.click(within(form).getByLabelText('Class 10'));
     fireEvent.click(within(form).getByRole('button', { name: '+ Add paper' }));
     fireEvent.change(within(form).getByLabelText('Subject'), { target: { value: 'Mathematics' } });
     fireEvent.change(within(form).getByLabelText('Date'), { target: { value: '2026-09-20' } });
@@ -106,50 +110,25 @@ describe('Office exams desk', () => {
 
   it('only shows "Take back results" to the school admin', async () => {
     get.mockImplementation(async (path: string) => (path === '/api/sis/exams' ? { data: [exam({ status: 'published' })] } : { data: [] }));
-    const { unmount } = render(<RegistrarExams />);
+    const { unmount } = show();
     await screen.findByText(/Published ·/);
     expect(screen.queryByRole('button', { name: 'Take back results' })).toBeNull();
     unmount();
     auth.user.role = 'admin';
-    render(<RegistrarExams />);
+    show();
     expect(await screen.findByRole('button', { name: 'Take back results' })).toBeTruthy();
   });
 
-  it('suggests promotion from results and moves the class', async () => {
+  it('sends staff to Year end to move students up, so there is one place to do it', async () => {
     get.mockImplementation(async (path: string) => {
-      if (path === '/api/sis/exams') return { data: [exam({ status: 'locked' })] };
       if (path === '/api/sis/classes') return { data: [{ _id: 'c1', label: '9-A', academicYear: '2026-27', classLevel: '9', section: 'A' }] };
       if (path === '/api/sis/classes/c1/assessments') return { data: { class: { _id: 'c1', label: '9-A', academicYear: '2026-27' }, areas: [], domains: [], levels: [], rows: [] } };
-      if (path === '/api/sis/classes/c1/promotion')
-        return {
-          data: {
-            class: { _id: 'c1', label: '9-A', academicYear: '2026-27' },
-            nextYear: '2027-28',
-            rows: [
-              { student: asha, percent: 90, grade: 'A2', result: 'pass', failedSubjects: 0, attendance: 95, suggested: 'promoted', toClass: '10', toSection: 'A', done: null },
-              { student: bilal, percent: 20, grade: 'E', result: 'needs_improvement', failedSubjects: 4, attendance: 60, suggested: 'detained', toClass: '9', toSection: 'A', done: null },
-            ],
-          },
-        };
       return { data: [] };
     });
-    post.mockResolvedValue({ data: { moved: 2 } });
-    render(<RegistrarExams />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Results and promotion' }));
-    fireEvent.click(await screen.findByRole('tab', { name: 'Promotion' }));
-    expect((await screen.findByLabelText('Decision for Bilal') as HTMLSelectElement).value).toBe('detained');
-    fireEvent.change(screen.getByLabelText('Decision for Bilal'), { target: { value: 'compartment' } });
-    fireEvent.change(screen.getByLabelText('Next class for Bilal'), { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Move 2 students to 2027-28' }));
-    await waitFor(() =>
-      expect(post).toHaveBeenCalledWith('/api/sis/classes/c1/promotion', {
-        moves: [
-          expect.objectContaining({ studentId: 's1', result: 'promoted', toClass: '10' }),
-          expect.objectContaining({ studentId: 's2', result: 'compartment', toClass: '10' }),
-        ],
-      })
-    );
-    expect(await screen.findByText('2 students moved to 2027-28.')).toBeTruthy();
+    show();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results and report cards' }));
+    expect(await screen.findByRole('link', { name: 'Move students up in Year end' })).toHaveAttribute('href', '/registrar/year-end');
+    expect(screen.queryByRole('tab', { name: 'Promotion' })).toBeNull();
   });
 });
 

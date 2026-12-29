@@ -298,7 +298,17 @@ async function studentSummary(ctx, studentId, { from, to } = {}) {
   if (from || to) filter.date = { ...(from ? { $gte: dayStart(from) } : {}), ...(to ? { $lte: dayStart(to) } : {}) };
   const registers = await DailyAttendance.find(filter).select('date entries').sort({ date: 1 }).lean();
   const marks = registers.map((r) => ({ date: r.date, status: r.entries.find((e) => String(e.studentId) === String(sid)).status }));
-  return { ...summarise(marks.map((x) => x.status)), recentAbsences: marks.filter((x) => ['absent', 'leave'].includes(x.status)).slice(-10).reverse() };
+  const byMonth = new Map();
+  for (const x of marks) {
+    const m = x.date.toISOString().slice(0, 7);
+    if (!byMonth.has(m)) byMonth.set(m, []);
+    byMonth.get(m).push(x.status);
+  }
+  return {
+    ...summarise(marks.map((x) => x.status)),
+    months: [...byMonth].map(([month, statuses]) => ({ month, ...summarise(statuses) })),
+    recentAbsences: marks.filter((x) => ['absent', 'leave'].includes(x.status)).slice(-10).reverse(),
+  };
 }
 
 /** Today across the school: which classes have taken the register, and who is absent. */

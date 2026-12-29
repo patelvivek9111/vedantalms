@@ -115,8 +115,8 @@ export function RegistrarLayout() {
 
   return (
     <MobileAppShell title="Office" contentClassName="!bg-transparent">
-      <div className={ru.shell}>
-        <header className="hidden border-b border-ms-line bg-ms-page lg:block">
+      <div className={`${ru.shell} print:!min-h-0`}>
+        <header className="hidden border-b border-ms-line bg-ms-page lg:block print:!hidden">
           <div className="mx-auto flex max-w-[1440px] items-center gap-4 px-4 py-4 sm:px-6 lg:px-10">
             <Link
               to="/registrar/dashboard"
@@ -135,7 +135,7 @@ export function RegistrarLayout() {
         </header>
 
         <div className={ru.officeContainer}>
-          <div className="lg:hidden">
+          <div className="lg:hidden print:hidden">
             <button
               type="button"
               className={`${ru.btnSecondary} w-full justify-between`}
@@ -156,8 +156,8 @@ export function RegistrarLayout() {
             )}
           </div>
 
-          <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
-            <aside className="hidden lg:block">
+          <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 print:!block">
+            <aside className="hidden lg:block print:!hidden">
               <nav
                 aria-label="Office sections"
                 className="sticky top-4 overflow-hidden rounded-lg border border-ms-line bg-ms-page"
