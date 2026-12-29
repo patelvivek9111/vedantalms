@@ -49,8 +49,8 @@ export const officeGuides: Guide[] = [
           'Open **Student records** and choose **Add student**.',
           'Enter the name, class and date of birth. Leave the admission number blank to use the next one.',
           'Choose **Save and open**.',
-          'Fill in contact details, then choose **Add guardian** for each parent or guardian.',
-          'Choose **Save student record**.',
+          'Open the **Details** tab, fill in what you have and choose **Save student record**.',
+          'Open the **Family** tab and choose **Add guardian** for each parent or guardian.',
         ],
       },
       {
@@ -67,6 +67,42 @@ export const officeGuides: Guide[] = [
     related: ['import-students', 'give-students-logins', 'give-parents-access'],
   },
   {
+    slug: 'student-page',
+    title: 'See everything about one student',
+    summary: 'Fees, attendance, results, family and papers are all on the student’s page.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'student record profile fees due attendance percent marks result certificate change class section missing overview',
+    needsComputer: true,
+    open: { label: 'Open student records', to: '/registrar/records' },
+    sections: [
+      {
+        steps: [
+          'Open **Student records**, search for the student and open their record.',
+          'Read **Overview**: fees due, attendance, results, who to call and what is still missing.',
+          'Open a tab for more: **Fees**, **Attendance**, **Results**, **Details**, **Family**, **Papers** or **History**.',
+        ],
+      },
+      {
+        heading: 'Do something for the student',
+        points: [
+          '**Issue certificate** opens the certificate form with the student chosen.',
+          '**Change class** moves them to another class or section, with a new roll number.',
+          '**Leaving school** checks dues, issues the certificates and closes the record.',
+        ],
+      },
+      {
+        heading: 'Good to know',
+        points: [
+          'Office staff can see fees. The accountant or a school admin takes payments.',
+          'Course marks show once the student has a login.',
+          'A dot beside **Details** means you have changes there that are not saved.',
+        ],
+      },
+    ],
+    related: ['add-a-student-record', 'give-students-logins', 'student-leaving'],
+  },
+  {
     slug: 'give-students-logins',
     title: 'Give a student a login',
     summary: 'Create the account from the student’s record and send a link to set the password.',
@@ -78,7 +114,7 @@ export const officeGuides: Guide[] = [
     sections: [
       {
         steps: [
-          'Open the student’s record and find **Student login**.',
+          'Open the student’s record, then the **Details** tab, and find **Student login**.',
           'Choose **Give student login**.',
           'Enter the address they will sign in with. It can be a new school address.',
           'Enter an address they can open now. The link to set a password goes there.',
@@ -91,7 +127,7 @@ export const officeGuides: Guide[] = [
       },
       {
         heading: 'If the student lost the link or password',
-        text: ['Open the record again and choose **Send password link**.'],
+        text: ['Open the **Details** tab again and choose **Send password link**.'],
       },
       {
         heading: 'See who still needs a login',
@@ -112,7 +148,7 @@ export const officeGuides: Guide[] = [
     sections: [
       {
         steps: [
-          'Open the student’s record and find **Parents and guardians**.',
+          'Open the student’s record, then the **Family** tab.',
           'Check that the guardian has an email address.',
           'Choose **Give parent app access**. The link goes to that address.',
           'You can also choose **Copy link** and send it yourself.',
