@@ -60,7 +60,7 @@ async function getSettings(ctx) {
 async function saveSettings(ctx, body = {}) {
   const tenantId = tenantOf(ctx);
   const set = {};
-  for (const k of ['format', 'scale', 'passPercent', 'compartmentSubjects', 'coScholasticAreas', 'hpcDomains', 'showRank', 'principalName', 'respectFeeHold']) if (body[k] !== undefined) set[k] = body[k];
+  for (const k of ['format', 'scale', 'passPercent', 'compartmentSubjects', 'stayBackFrom', 'coScholasticAreas', 'hpcDomains', 'showRank', 'principalName', 'respectFeeHold']) if (body[k] !== undefined) set[k] = body[k];
   if (body.divisions !== undefined) {
     const d = body.divisions || {};
     const n = (v) => Number(v);
@@ -172,8 +172,25 @@ async function dateSheet(tenantId, classLevel, academicYear) {
 
 // ——— Marks entry ———
 
+/** Marks count as entered when at least one column is filled or the student was absent. */
+const entered = (m) => Boolean(m) && (m.absent || Object.keys(m.marks || {}).length > 0);
+const ENTERED = { $or: [{ absent: true }, { marks: { $nin: [{}, null] } }] };
+
+/**
+ * The students of a class in that class's own year. After year end, children who have moved on still
+ * belong to last year's class, and the ones who moved into the same class name do not.
+ */
 async function rosterOf(tenantId, cls) {
-  const students = await StudentRecord.find({ rootAccountId: tenantId, status: 'enrolled', classLevel: cls.classLevel, section: cls.section }).select('firstName middleName lastName admissionNumber rollNumber').lean();
+  const fields = 'firstName middleName lastName admissionNumber rollNumber';
+  const section = cls.section || '';
+  const [current, moved] = await Promise.all([
+    StudentRecord.find({ rootAccountId: tenantId, status: 'enrolled', classLevel: cls.classLevel, section }).select(fields).lean(),
+    PromotionRecord.find({ rootAccountId: tenantId, academicYear: cls.academicYear, fromClass: cls.classLevel, fromSection: section }).select('studentId fromRollNumber').lean(),
+  ]);
+  const decided = new Set((await PromotionRecord.distinct('studentId', { rootAccountId: tenantId, academicYear: cls.academicYear, studentId: { $in: current.map((s) => s._id) } })).map(String));
+  const rollThen = new Map(moved.map((m) => [String(m.studentId), m.fromRollNumber || '']));
+  const past = moved.length ? await StudentRecord.find({ rootAccountId: tenantId, _id: { $in: moved.map((m) => m.studentId) } }).select(fields).lean() : [];
+  const students = [...current.filter((s) => !decided.has(String(s._id))), ...past.map((s) => ({ ...s, rollNumber: rollThen.get(String(s._id)) }))];
   return students.sort((a, b) => String(a.rollNumber || '').localeCompare(String(b.rollNumber || ''), undefined, { numeric: true }) || a.firstName.localeCompare(b.firstName));
 }
 
@@ -187,16 +204,21 @@ async function mySheets(ctx, { academicYear } = {}) {
   const byClass = new Map(classes.map((c) => [String(c._id), c]));
   const exams = await Exam.find({ rootAccountId: tenantId, status: { $in: ['marks_open', 'locked', 'published'] }, ...(academicYear ? { academicYear } : {}) }).lean();
   const counts = await ExamMark.aggregate([
-    { $match: { rootAccountId: tenantId, examId: { $in: exams.map((e) => e._id) }, classSubjectId: { $in: subjects.map((s) => s._id) } } },
+    { $match: { rootAccountId: tenantId, examId: { $in: exams.map((e) => e._id) }, classSubjectId: { $in: subjects.map((s) => s._id) }, ...ENTERED } },
     { $group: { _id: { e: '$examId', s: '$classSubjectId' }, n: { $sum: 1 } } },
   ]);
   const n = new Map(counts.map((c) => [`${c._id.e}|${c._id.s}`, c.n]));
+  const sizes = new Map();
+  const sizeOf = async (c) => {
+    if (!sizes.has(String(c._id))) sizes.set(String(c._id), (await rosterOf(tenantId, c)).length);
+    return sizes.get(String(c._id));
+  };
   const out = [];
   for (const e of exams) {
     for (const s of subjects) {
       const c = byClass.get(String(s.classGroupId));
       if (!c || c.academicYear !== e.academicYear || !e.classLevels.includes(c.classLevel)) continue;
-      out.push({ examId: e._id, examName: e.name, status: e.status, classSubjectId: s._id, subject: s.subject, classLabel: label(c), entered: n.get(`${e._id}|${s._id}`) || 0, studentCount: await StudentRecord.countDocuments({ rootAccountId: tenantId, status: 'enrolled', classLevel: c.classLevel, section: c.section }) });
+      out.push({ examId: e._id, examName: e.name, status: e.status, classSubjectId: s._id, subject: s.subject, classLabel: label(c), entered: n.get(`${e._id}|${s._id}`) || 0, studentCount: await sizeOf(c) });
     }
   }
   return out;
@@ -229,7 +251,7 @@ async function getSheet(ctx, examId, classSubjectId) {
     editable: exam.status === 'marks_open',
     rows: students.map((s) => {
       const m = byStudent.get(String(s._id));
-      return { student: s, marks: m ? Object.fromEntries(Object.entries(m.marks || {})) : {}, absent: Boolean(m?.absent), total: m?.total ?? null, remark: m?.remark || '' };
+      return { student: s, marks: m ? Object.fromEntries(Object.entries(m.marks || {})) : {}, absent: Boolean(m?.absent), total: entered(m) ? m.total : null, remark: m?.remark || '' };
     }),
   };
 }
@@ -252,6 +274,11 @@ async function saveSheet(ctx, examId, classSubjectId, { rows = [] } = {}) {
         if (!Number.isFinite(n) || n < 0 || n > c.maxMarks) throw httpError(400, `${c.label} must be between 0 and ${c.maxMarks}`);
         marks[c.key] = Math.round(n * 100) / 100;
       }
+    }
+    // A cleared row is not a zero: without this the student would fail the subject.
+    if (!r.absent && !Object.keys(marks).length && !String(r.remark || '').trim()) {
+      ops.push({ deleteOne: { filter: { rootAccountId: tenantId, examId: exam._id, classSubjectId: subject._id, studentId: oid(sid) } } });
+      continue;
     }
     const total = Object.values(marks).reduce((a, b) => a + b, 0);
     ops.push({
@@ -277,14 +304,14 @@ async function progress(ctx, examId) {
   if (!exam) throw httpError(404, 'Exam not found');
   const classes = await ClassGroup.find({ rootAccountId: tenantId, academicYear: exam.academicYear, classLevel: { $in: exam.classLevels } }).lean();
   const subjects = await ClassSubject.find({ rootAccountId: tenantId, classGroupId: { $in: classes.map((c) => c._id) } }).lean();
-  const counts = await ExamMark.aggregate([{ $match: { rootAccountId: tenantId, examId: exam._id } }, { $group: { _id: '$classSubjectId', n: { $sum: 1 } } }]);
+  const counts = await ExamMark.aggregate([{ $match: { rootAccountId: tenantId, examId: exam._id, ...ENTERED } }, { $group: { _id: '$classSubjectId', n: { $sum: 1 } } }]);
   const n = new Map(counts.map((c) => [String(c._id), c.n]));
   const User = require('../../models/user.model');
   const teachers = await User.find({ _id: { $in: subjects.map((s) => s.teacherId).filter(Boolean) }, rootAccountId: tenantId }).select('firstName lastName').setOptions({ skipTenantScope: true }).lean();
   const tName = new Map(teachers.map((t) => [String(t._id), `${t.firstName} ${t.lastName || ''}`.trim()]));
   const rows = [];
   for (const c of classes) {
-    const size = await StudentRecord.countDocuments({ rootAccountId: tenantId, status: 'enrolled', classLevel: c.classLevel, section: c.section });
+    const size = (await rosterOf(tenantId, c)).length;
     for (const s of subjects.filter((x) => String(x.classGroupId) === String(c._id))) {
       rows.push({ classSubjectId: s._id, classLabel: label(c), subject: s.subject, teacher: tName.get(String(s.teacherId)) || '', entered: n.get(String(s._id)) || 0, students: size });
     }
@@ -357,6 +384,46 @@ async function saveAssessment(ctx, studentId, body = {}) {
 
 // ——— Report cards ———
 
+/** The overall percent, the subjects failed, and what that means under the school's rules. */
+function verdict(rows, settings) {
+  const graded = rows.filter((r) => r.percent !== null);
+  const percent = graded.length ? round1(graded.reduce((a, r) => a + r.percent, 0) / graded.length) : null;
+  const failed = graded.filter((r) => r.percent < settings.passPercent).map((r) => r.subject);
+  const result = !graded.length ? null : !failed.length ? 'pass' : failed.length <= settings.compartmentSubjects ? 'compartment' : 'needs_improvement';
+  return { percent, result, failed };
+}
+
+/** One student's marks as subject rows with term and year percents, and whether they passed. */
+function score(exams, allMarks, settings) {
+  const terms = [...new Set(exams.map((e) => e.term))];
+  const marks = allMarks.filter(entered);
+  const subjects = [...new Set(marks.map((m) => m.subject))].sort();
+  const mk = new Map(marks.map((m) => [`${m.examId}|${m.subject}`, m]));
+  const rows = subjects.map((subject) => {
+    const termResults = terms.map((term) => {
+      const inTerm = exams.filter((e) => e.term === term);
+      let wsum = 0;
+      let acc = 0;
+      const cells = inTerm.map((e) => {
+        const m = mk.get(`${e._id}|${subject}`);
+        const max = e.components.reduce((a, c) => a + c.maxMarks, 0);
+        if (m) {
+          const pct = (m.total / (m.maxTotal || max)) * 100;
+          acc += pct * e.weight;
+          wsum += e.weight;
+        }
+        return { examId: e._id, exam: e.name, marks: m ? Object.fromEntries(Object.entries(m.marks || {})) : null, total: m ? m.total : null, max, absent: Boolean(m?.absent) };
+      });
+      const pct = wsum ? round1(acc / wsum) : null;
+      return { term, cells, percent: pct, grade: gradeFor(pct, settings.scale) };
+    });
+    const done = termResults.filter((t) => t.percent !== null);
+    const percent = done.length ? round1(done.reduce((a, t) => a + t.percent, 0) / done.length) : null;
+    return { subject, terms: termResults, percent, grade: gradeFor(percent, settings.scale), passed: percent === null ? null : percent >= settings.passPercent };
+  });
+  return { terms, rows, ...verdict(rows, settings) };
+}
+
 /**
  * Build one student's report card for a year. Parents (forParent) see only published exams,
  * and nothing while a fee hold is on (when the school chose that).
@@ -397,35 +464,8 @@ async function reportCard(ctx, studentId, { academicYear, forParent } = {}) {
   const exams = await Exam.find(examFilter).sort({ createdAt: 1 }).lean();
   const marks = await ExamMark.find({ rootAccountId: tenantId, studentId: sid, examId: { $in: exams.map((e) => e._id) } }).lean();
 
-  const terms = [...new Set(exams.map((e) => e.term))];
-  const subjects = [...new Set(marks.map((m) => m.subject))].sort();
-  const mk = new Map(marks.map((m) => [`${m.examId}|${m.subject}`, m]));
-  const rows = subjects.map((subject) => {
-    const termResults = terms.map((term) => {
-      const inTerm = exams.filter((e) => e.term === term);
-      let wsum = 0;
-      let acc = 0;
-      const cells = inTerm.map((e) => {
-        const m = mk.get(`${e._id}|${subject}`);
-        const max = e.components.reduce((a, c) => a + c.maxMarks, 0);
-        if (m) {
-          const pct = (m.total / (m.maxTotal || max)) * 100;
-          acc += pct * e.weight;
-          wsum += e.weight;
-        }
-        return { examId: e._id, exam: e.name, marks: m ? Object.fromEntries(Object.entries(m.marks || {})) : null, total: m ? m.total : null, max, absent: Boolean(m?.absent) };
-      });
-      const pct = wsum ? round1(acc / wsum) : null;
-      return { term, cells, percent: pct, grade: gradeFor(pct, settings.scale) };
-    });
-    const done = termResults.filter((t) => t.percent !== null);
-    const percent = done.length ? round1(done.reduce((a, t) => a + t.percent, 0) / done.length) : null;
-    return { subject, terms: termResults, percent, grade: gradeFor(percent, settings.scale), passed: percent === null ? null : percent >= settings.passPercent };
-  });
-  const graded = rows.filter((r) => r.percent !== null);
-  const overall = graded.length ? round1(graded.reduce((a, r) => a + r.percent, 0) / graded.length) : null;
-  const failed = graded.filter((r) => !r.passed).length;
-  const result = !graded.length ? null : failed === 0 ? 'pass' : failed <= settings.compartmentSubjects ? 'compartment' : 'needs_improvement';
+  const { terms, rows, percent: overall, result, failed: failedIn } = score(exams, marks, settings);
+  const failed = failedIn.length;
   const cut = { distinction: 75, first: 60, second: 45, ...(settings.divisions || {}) };
   const division =
     overall === null
@@ -452,7 +492,7 @@ async function reportCard(ctx, studentId, { academicYear, forParent } = {}) {
   let rank = null;
   if (settings.showRank && cls && overall !== null && !forParent) {
     const peers = await ExamMark.aggregate([
-      { $match: { rootAccountId: tenantId, classGroupId: cls._id, examId: { $in: exams.map((e) => e._id) } } },
+      { $match: { rootAccountId: tenantId, classGroupId: cls._id, examId: { $in: exams.map((e) => e._id) }, ...ENTERED } },
       { $group: { _id: '$studentId', got: { $sum: '$total' }, max: { $sum: '$maxTotal' } } },
     ]);
     const mine = peers.find((p) => String(p._id) === String(sid));
@@ -522,24 +562,63 @@ function nextYear(y) {
   return `${n}-${String((n + 1) % 100).padStart(2, '0')}`;
 }
 
-async function promotionPreview(ctx, classGroupId, { finalClass = '12' } = {}) {
-  const res = await classResults(ctx, classGroupId);
-  const tenantId = tenantOf(ctx);
-  const cls = await ClassGroup.findOne({ rootAccountId: tenantId, _id: res.class._id }).lean();
-  const to = nextClass(cls.classLevel, finalClass);
-  const done = await PromotionRecord.find({ rootAccountId: tenantId, academicYear: cls.academicYear, studentId: { $in: res.rows.map((r) => r.student._id) } }).lean();
-  const doneBy = new Map(done.map((d) => [String(d.studentId), d]));
-  return {
-    ...res,
-    nextYear: nextYear(cls.academicYear),
-    rows: res.rows.map((r) => ({
-      ...r,
-      suggested: to === null ? 'graduated' : r.result === 'needs_improvement' ? 'detained' : r.result === 'compartment' ? 'compartment' : 'promoted',
-      toClass: to === null ? '' : r.result === 'needs_improvement' ? cls.classLevel : to,
-      toSection: cls.section,
-      done: doneBy.get(String(r.student._id)) || null,
-    })),
-  };
+/**
+ * Year results for the students of one class, for the year-end decision.
+ * School exams come first. A class with no exam marks uses the signed-off grades of the courses linked to its subjects.
+ * `open` names exams that can still change. `missing` names what a student has no marks for although classmates do.
+ */
+async function yearResults(tenantId, cls, students) {
+  const [settings, exams] = await Promise.all([
+    settingsFor(tenantId),
+    Exam.find({ rootAccountId: tenantId, academicYear: cls.academicYear, classLevels: cls.classLevel }).sort({ createdAt: 1 }).lean(),
+  ]);
+  const out = { source: null, open: exams.filter((e) => ['draft', 'marks_open'].includes(e.status)).map((e) => e.name), stayBackFrom: settings.stayBackFrom ?? 9, byStudent: new Map() };
+  const live = exams.filter((e) => e.status !== 'draft');
+  const roster = await rosterOf(tenantId, cls);
+  const marks = (await ExamMark.find({ rootAccountId: tenantId, examId: { $in: live.map((e) => e._id) }, studentId: { $in: [...roster, ...students].map((s) => s._id) } }).lean()).filter(entered);
+
+  if (marks.length) {
+    out.source = 'exams';
+    const papers = new Map();
+    for (const m of marks) papers.set(`${m.examId}|${m.subject}`, { examId: String(m.examId), subject: m.subject });
+    const complete = new Set(marks.filter((m) => m.absent || live.find((e) => String(e._id) === String(m.examId)).components.every((c) => (m.marks || {})[c.key] !== undefined)).map((m) => `${m.studentId}|${m.examId}|${m.subject}`));
+    const nameOf = new Map(live.map((e) => [String(e._id), e.name]));
+    for (const s of students) {
+      const r = score(live, marks.filter((m) => String(m.studentId) === String(s._id)), settings);
+      const missing = [...papers.values()].filter((p) => !complete.has(`${s._id}|${p.examId}|${p.subject}`)).map((p) => `${p.subject} (${nameOf.get(p.examId)})`);
+      out.byStudent.set(String(s._id), { percent: r.percent, result: r.result, failed: r.failed, missing });
+    }
+    return out;
+  }
+
+  const linked = await ClassSubject.find({ rootAccountId: tenantId, classGroupId: cls._id, lmsCourseId: { $ne: null } }).select('subject lmsCourseId').lean();
+  if (!linked.length) return out;
+  const people = await StudentRecord.find({ rootAccountId: tenantId, _id: { $in: [...roster, ...students].map((s) => s._id) }, userId: { $ne: null } }).select('userId').lean();
+  const start = Number(cls.academicYear.slice(0, 4));
+  const Snapshot = require('../../models/studentCourseGradeSnapshot.model');
+  const grades = await Snapshot.find({
+    student: { $in: people.map((p) => p.userId) },
+    course: { $in: linked.map((l) => l.lmsCourseId) },
+    isCurrent: true,
+    lifecycleStatus: { $in: ['FINALIZED', 'AMENDED'] },
+    year: { $in: [null, start, start + 1] },
+  })
+    .select('student course finalPercent')
+    .lean();
+  if (!grades.length) return out;
+  out.source = 'courses';
+  const userOf = new Map(people.map((p) => [String(p._id), String(p.userId)]));
+  const graded = linked.filter((l) => grades.some((g) => String(g.course) === String(l.lmsCourseId)));
+  for (const s of students) {
+    const mine = grades.filter((g) => String(g.student) === userOf.get(String(s._id)));
+    const rows = graded.map((l) => {
+      const got = mine.filter((g) => String(g.course) === String(l.lmsCourseId));
+      return { subject: l.subject, percent: got.length ? round1(got.reduce((a, g) => a + g.finalPercent, 0) / got.length) : null };
+    });
+    const { percent, result, failed } = verdict(rows, settings);
+    out.byStudent.set(String(s._id), { percent, result, failed, missing: rows.filter((r) => r.percent === null).map((r) => r.subject) });
+  }
+  return out;
 }
 
 /** Move students to their next class (or keep them, or mark them passed out). Office only. */
@@ -608,7 +687,7 @@ module.exports = {
   reportCard,
   reportCardForStaff,
   classResults,
-  promotionPreview,
+  yearResults,
   promote,
   nextClass,
   nextYear,

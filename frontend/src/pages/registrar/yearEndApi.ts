@@ -18,14 +18,29 @@ export type YearEndOverview = {
 
 type Person = { _id: string; firstName: string; middleName?: string; lastName?: string; admissionNumber: string; rollNumber?: string };
 
+export type YearResult = {
+  percent: number | null;
+  /** Subjects below the pass mark. */
+  failed: string[];
+  /** What has no marks for this student although classmates have them. */
+  missing: string[];
+  flag: '' | 'missing' | 'failed' | 'supplementary';
+  /** False in junior classes, where a failed year does not hold a child back. */
+  canStayBack: boolean;
+};
+
 export type YearEndDetail = {
   class: { _id: string; label: string; classLevel: string; academicYear: string };
   /** The class above, null when this class passes out, empty when it cannot be worked out. */
   nextLevel: string | null;
   /** A next-year class id, "out", or empty when staff must choose. */
   suggested: string;
-  waiting: Person[];
-  decided: { student: Person; result: 'promoted' | 'detained' | 'compartment' | 'graduated'; to: string }[];
+  /** exams, courses (signed-off course grades), or null when there are no results. */
+  resultsFrom: 'exams' | 'courses' | null;
+  /** Exams whose marks can still change. */
+  openExams: string[];
+  waiting: (Person & { result: YearResult | null; suggested: string })[];
+  decided: { student: Person; percent: number | null; result: 'promoted' | 'detained' | 'compartment' | 'graduated'; to: string }[];
 };
 
 export type LeavingKind = 'alumni' | 'transferred';
@@ -43,7 +58,7 @@ export const yearEndApi = {
   overview: (year?: string) => registrarGet<{ data: YearEndOverview }>('/api/sis/year-end', { year }),
   copyClasses: (year: string) => registrarPost<{ data: { created: number; year: string } }>('/api/sis/year-end/classes', { year }),
   classDetail: (id: string) => registrarGet<{ data: YearEndDetail }>(`/api/sis/year-end/classes/${id}`),
-  decide: (id: string, moves: { studentId: string; to: string }[]) => registrarPost<{ data: { moved: number } }>(`/api/sis/year-end/classes/${id}`, { moves }),
+  decide: (id: string, moves: { studentId: string; to: string }[], checked = false) => registrarPost<{ data: { moved: number } }>(`/api/sis/year-end/classes/${id}`, { moves, checked }),
   undo: (studentId: string, year: string) => registrarPost<{ data: { undone: boolean } }>(`/api/sis/year-end/students/${studentId}/undo`, { year }),
 };
 

@@ -64,12 +64,11 @@ export function MarkSheet({ examId, classSubjectId, onSaved }: { examId: string;
     setError('');
     setNotice('');
     try {
-      const body = Object.entries(rows)
-        .filter(([, r]) => r.absent || Object.values(r.marks).some((v) => v !== '') || r.remark)
-        .map(([studentId, r]) => ({ studentId, absent: r.absent, remark: r.remark, marks: Object.fromEntries(Object.entries(r.marks).filter(([, v]) => v !== '')) }));
+      // Every row is sent, so marks that were cleared are removed on the server too.
+      const body = Object.entries(rows).map(([studentId, r]) => ({ studentId, absent: r.absent, remark: r.remark, marks: Object.fromEntries(Object.entries(r.marks).filter(([, v]) => v !== '')) }));
       const res = await examsApi.saveSheet(examId, classSubjectId, body);
       take(res.data);
-      setNotice(`Saved marks for ${body.length} student${body.length === 1 ? '' : 's'}.`);
+      setNotice(`Saved marks for ${filled} student${filled === 1 ? '' : 's'}.`);
       onSaved?.();
     } catch (err) {
       setError(errorMessage(err, 'Could not save the marks'));

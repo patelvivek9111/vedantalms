@@ -162,6 +162,21 @@ async function classOr404(tenantId, id) {
   return { ...c, section: c.section || '', label: label(c) };
 }
 
+/**
+ * What a student's year result means for the decision.
+ * `flag`: missing (marks not entered), failed, supplementary (failed few enough subjects to sit again), or empty.
+ * Below the school's "stay back from" class a failed year is shown, but the student still moves up.
+ */
+function readResult(results, student, classLevel) {
+  const r = results.byStudent.get(String(student._id));
+  if (!r) return null;
+  const flag = r.missing.length ? 'missing' : r.result === 'needs_improvement' ? 'failed' : r.result === 'compartment' ? 'supplementary' : '';
+  return { ...r, flag, canStayBack: Number(classLevel) >= results.stayBackFrom };
+}
+
+/** Whether staff must say they have checked before this student moves on. */
+const needsCheck = (r, passesOut) => Boolean(r) && (r.flag === 'missing' || (r.flag === 'failed' && r.canStayBack) || (passesOut && Boolean(r.flag)));
+
 /** One class: who is waiting, with where each would go, and who is decided. */
 async function classDetail(ctx, classId) {
   const tenantId = tenantOf(ctx);
@@ -176,38 +191,68 @@ async function classDetail(ctx, classId) {
   const targets = level ? nextClasses.filter((c) => c.classLevel === level) : [];
   // The same section when next year has it, or the only one. Otherwise staff choose, as when class 10 splits into streams.
   const target = targets.find((c) => c.section === cls.section) || (targets.length === 1 ? targets[0] : null);
+  const suggested = level === null ? 'out' : String(target?._id || '');
+  const sameLevel = nextClasses.filter((c) => c.classLevel === cls.classLevel);
+  const stay = sameLevel.find((c) => c.section === cls.section) || (sameLevel.length === 1 ? sameLevel[0] : null);
+  const results = await exams.yearResults(tenantId, cls, waiting);
+  const suggestFor = (r) => {
+    if (r?.flag === 'missing') return '';
+    if (r?.flag === 'failed' && r.canStayBack) return String(stay?._id || '');
+    return suggested;
+  };
   const people = await StudentRecord.find({ rootAccountId: tenantId, _id: { $in: records.map((r) => r.studentId) } }).select('firstName middleName lastName admissionNumber').lean();
   const personOf = new Map(people.map((p) => [String(p._id), p]));
   return {
     class: { _id: cls._id, label: cls.label, classLevel: cls.classLevel, academicYear: cls.academicYear },
     nextLevel: level,
     /** A next-year class id, "out" for passing out, or empty when staff must choose. */
-    suggested: level === null ? 'out' : String(target?._id || ''),
+    suggested,
+    /** Where the results come from: exams, courses (signed-off course grades), or null when there are none. */
+    resultsFrom: results.source,
+    /** Exams for this class whose marks can still change. */
+    openExams: results.open,
     waiting: waiting
       .sort((a, b) => String(a.rollNumber || '').localeCompare(String(b.rollNumber || ''), undefined, { numeric: true }) || a.firstName.localeCompare(b.firstName))
-      .map((s) => ({ _id: s._id, firstName: s.firstName, middleName: s.middleName, lastName: s.lastName, admissionNumber: s.admissionNumber, rollNumber: s.rollNumber })),
+      .map((s) => {
+        const r = readResult(results, s, cls.classLevel);
+        return { _id: s._id, firstName: s.firstName, middleName: s.middleName, lastName: s.lastName, admissionNumber: s.admissionNumber, rollNumber: s.rollNumber, result: r, suggested: suggestFor(r) };
+      }),
     decided: records
       .filter((r) => personOf.has(String(r.studentId)))
-      .map((r) => ({ student: personOf.get(String(r.studentId)), result: r.result, to: r.result === 'graduated' ? '' : label({ classLevel: r.toClass, section: r.toSection }) }))
+      .map((r) => ({ student: personOf.get(String(r.studentId)), result: r.result, percent: r.percent ?? null, to: r.result === 'graduated' ? '' : label({ classLevel: r.toClass, section: r.toSection }) }))
       .sort((a, b) => a.student.firstName.localeCompare(b.student.firstName)),
   };
 }
 
-/** Move the students of a class. `moves` is [{ studentId, to }], where `to` is a next-year class id or "out". */
-async function decide(ctx, classId, { moves } = {}) {
+/** Move the students of a class. `moves` is [{ studentId, to }], where `to` is a next-year class id or "out".
+ * Students left out of `moves` stay undecided. `checked` says staff looked at the ones moving on without a clear pass. */
+async function decide(ctx, classId, { moves, checked } = {}) {
   const tenantId = tenantOf(ctx);
   const cls = await classOr404(tenantId, classId);
   if (!Array.isArray(moves) || !moves.length) throw httpError(400, 'No students to move');
   const nextClasses = new Map((await classesOf(tenantId, exams.nextYear(cls.academicYear))).map((c) => [String(c._id), c]));
-  const waiting = new Set((await undecided(tenantId, cls.academicYear, { classLevel: cls.classLevel, section: cls.section })).map((s) => String(s._id)));
+  const students = await undecided(tenantId, cls.academicYear, { classLevel: cls.classLevel, section: cls.section });
+  const waiting = new Map(students.map((s) => [String(s._id), s]));
+  const results = await exams.yearResults(tenantId, cls, students);
+  const unclear = [];
   // Check every row before moving anyone.
   const rows = moves.map((m) => {
     if (!waiting.has(String(m.studentId))) throw httpError(409, 'This class changed while you were deciding. Reload the page and try again.', 'CONFLICT');
-    if (m.to === 'out') return { studentId: m.studentId, result: 'graduated' };
+    const r = readResult(results, waiting.get(String(m.studentId)), cls.classLevel);
+    const percent = r?.percent ?? null;
+    if (m.to === 'out') {
+      if (needsCheck(r, true)) unclear.push(m.studentId);
+      return { studentId: m.studentId, result: 'graduated', percent };
+    }
     const to = nextClasses.get(String(m.to || ''));
     if (!to) throw httpError(400, 'Choose where every student goes next year', 'CLASS_REQUIRED');
-    return { studentId: m.studentId, result: to.classLevel === cls.classLevel ? 'detained' : 'promoted', toClass: to.classLevel, toSection: to.section };
+    const stays = to.classLevel === cls.classLevel;
+    if (!stays && needsCheck(r, false)) unclear.push(m.studentId);
+    return { studentId: m.studentId, result: stays ? 'detained' : r?.flag === 'supplementary' ? 'compartment' : 'promoted', percent, toClass: to.classLevel, toSection: to.section };
   });
+  if ((unclear.length || (results.source === 'exams' && results.open.length)) && checked !== true) {
+    throw httpError(409, 'Some results are not a clear pass or can still change. Check them, then confirm again.', 'CHECK_RESULTS');
+  }
   return exams.promote(ctx, classId, { moves: rows });
 }
 

@@ -35,8 +35,6 @@ exports.classAssessments = handle((req, ctx) => exams.classAssessments(ctx, req.
 exports.saveAssessment = handle((req, ctx) => exams.saveAssessment(ctx, req.params.studentId, req.body));
 exports.reportCard = handle((req, ctx) => exams.reportCardForStaff(ctx, req.params.studentId, req.query));
 exports.classResults = handle((req, ctx) => exams.classResults(ctx, req.params.classGroupId));
-exports.promotionPreview = handle((req, ctx) => exams.promotionPreview(ctx, req.params.classGroupId, req.query));
-exports.promote = handle((req, ctx) => exams.promote(ctx, req.params.classGroupId, req.body));
 
 // Parent app
 exports.parentReportCard = handle(async (req, ctx) => {

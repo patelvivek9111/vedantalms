@@ -82,6 +82,17 @@ async function setup() {
 }
 
 const sheet = (rows) => ({ rows });
+/** Year end for the class: `to` maps a first name to a next-year class label. */
+async function yearEnd(cls, to, checked = true) {
+  const t = { rootAccountId: rootA._id, accountId: rootA._id };
+  const ids = {};
+  for (const level of ['9', '10']) {
+    const c = await models.classGroup.findOneAndUpdate({ ...t, academicYear: '2028-29', classLevel: level, section: 'A' }, {}, { upsert: true, returnDocument: 'after' });
+    ids[level] = String(c._id);
+  }
+  const moves = Object.entries(to).map(([studentId, level]) => ({ studentId, to: ids[level] }));
+  return as(u.office.token).post(`/api/sis/year-end/classes/${cls._id}`).send({ moves, checked });
+}
 
 describe('Exams and report cards', () => {
   it('lets only the subject teacher enter marks while the exam is open', async () => {
@@ -109,6 +120,19 @@ describe('Exams and report cards', () => {
     expect(prog.find((r) => r.subject === 'Mathematics')).toMatchObject({ entered: 1, students: 2 });
     // Students and parents cannot reach staff exam routes.
     expect((await as(u.parent.token).get('/api/sis/exams')).status).toBe(403);
+  });
+
+  it('treats a cleared row as not entered, never as a zero', async () => {
+    const { maths, asha, bilal, half } = await setup();
+    const o = as(u.office.token);
+    const url = `/api/sis/exams/${half._id}/marks/${maths._id}`;
+    await o.post(`/api/sis/exams/${half._id}/status`).send({ status: 'marks_open' });
+    await o.put(url).send(sheet([{ studentId: asha._id, marks: { theory: 7 } }, { studentId: bilal._id, marks: {}, remark: 'Ill' }]));
+    const saved = (await o.put(url).send(sheet([{ studentId: asha._id, marks: {} }, { studentId: bilal._id, marks: {}, remark: 'Ill' }]))).body.data;
+    expect(saved.rows.map((r) => r.total)).toEqual([null, null]);
+    expect(await models.examMark.countDocuments({ studentId: asha._id })).toBe(0);
+    expect((await o.get(`/api/sis/exams/${half._id}/progress`)).body.data.rows.find((r) => r.subject === 'Mathematics').entered).toBe(0);
+    expect((await o.get(`/api/sis/students/${bilal._id}/report-card`)).body.data.overall.result).toBeNull();
   });
 
   it('builds a report card across terms with CBSE grades, co-scholastic and holistic records', async () => {
@@ -167,12 +191,13 @@ describe('Exams and report cards', () => {
       { studentId: asha._id, marks: { theory: 72, internal: 18 } },
       { studentId: bilal._id, marks: { theory: 10, internal: 5 } },
     ]));
-    const pv = (await o.get(`/api/sis/classes/${cls._id}/promotion`)).body.data;
-    expect(pv.nextYear).toBe('2028-29');
-    expect(pv.rows.map((r) => [r.student.firstName, r.suggested, r.toClass])).toEqual([['Asha', 'promoted', '10'], ['Bilal', 'compartment', '10']]);
-    expect((await as(u.maths.token).post(`/api/sis/classes/${cls._id}/promotion`).send({ moves: [] })).status).toBe(403);
-    const r = await o.post(`/api/sis/classes/${cls._id}/promotion`).send({ moves: [{ studentId: asha._id, result: 'promoted', toClass: '10' }, { studentId: bilal._id, result: 'detained' }] });
+    const r = await yearEnd(cls, { [asha._id]: '10', [bilal._id]: '9' });
     expect(r.body.data.moved).toBe(2);
+    // The class list for that year still has both, with the marks they got in it.
+    const results = (await o.get(`/api/sis/classes/${cls._id}/results`)).body.data.rows;
+    expect(results.map((x) => [x.student.firstName, x.percent])).toEqual([['Asha', 90], ['Bilal', 15]]);
+    // Year end is the only way to promote.
+    expect((await o.post(`/api/sis/classes/${cls._id}/promotion`).send({ moves: [] })).status).toBe(404);
     const after = await models.studentRecord.find({}).sort({ admissionNumber: 1 }).lean();
     expect(after.map((s) => s.classLevel)).toEqual(['10', '9']);
     // Asha's last year's report card still reads class 9.
@@ -182,7 +207,7 @@ describe('Exams and report cards', () => {
     const fc = await models.classGroup.create({ rootAccountId: otherRoot, accountId: otherRoot, academicYear: YEAR, classLevel: '9', section: 'A' });
     const fs = await models.studentRecord.create({ rootAccountId: otherRoot, accountId: otherRoot, admissionNumber: 'X', firstName: 'Foreign', classLevel: '9', section: 'A' });
     const fe = await models.exam.create({ rootAccountId: otherRoot, accountId: otherRoot, academicYear: YEAR, name: 'X', classLevels: ['9'], createdBy: u.office.user._id });
-    expect((await o.get(`/api/sis/classes/${fc._id}/promotion`)).status).toBe(404);
+    expect((await o.get(`/api/sis/classes/${fc._id}/results`)).status).toBe(404);
     expect((await o.get(`/api/sis/students/${fs._id}/report-card`)).status).toBe(404);
     expect((await o.post(`/api/sis/exams/${fe._id}/status`).send({ status: 'marks_open' })).status).toBe(404);
     expect((await as(u.maths.token).get(`/api/sis/exams/${fe._id}/marks/${maths._id}`)).status).toBe(404);
@@ -210,8 +235,7 @@ describe('Exams and report cards', () => {
     expect(rc.overall.division).toBe('First division');
 
     // Promote to 10-A; next year's 10-A exists but has no exams yet.
-    await o.post(`/api/sis/classes/${cls._id}/promotion`).send({ moves: [{ studentId: asha._id, result: 'promoted', toClass: '10' }] });
-    await models.classGroup.create({ ...t, academicYear: '2028-29', classLevel: '10', section: 'A' });
+    await yearEnd(cls, { [asha._id]: '10' });
     rc = (await o.get(`/api/sis/students/${asha._id}/report-card`)).body.data;
     expect(rc.academicYear).toBe(YEAR);
     expect(rc.student.classLevel).toBe('9');

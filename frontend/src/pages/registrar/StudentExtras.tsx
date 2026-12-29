@@ -222,9 +222,9 @@ export function StudentSiblings({ studentId }: { studentId: string }) {
 }
 
 /** Every change to the record: who, when and what. */
-export function StudentHistory({ studentId, refresh = 0 }: { studentId: string; refresh?: number }) {
+export function StudentHistory({ studentId, refresh = 0, startOpen = false }: { studentId: string; refresh?: number; startOpen?: boolean }) {
   const [rows, setRows] = useState<HistoryRow[] | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   useEffect(() => {
     if (!open) return;
     registrarGet<{ data: HistoryRow[] }>(`/api/sis/students/${studentId}/history`)
