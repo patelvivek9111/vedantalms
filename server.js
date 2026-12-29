@@ -498,6 +498,12 @@ async function runMongoStartupTasks() {
   } catch (err) {
     logger.warn({ err }, 'shard.warm.partial_failure');
   }
+  try {
+    const { createPlatformAdminOnStart } = require('./services/platformAdminStartup.service');
+    await createPlatformAdminOnStart({ rootAccountId: rootAccount._id, logger });
+  } catch (err) {
+    logger.warn({ err }, 'platformAdmin.startup.failed');
+  }
   lifecycle.mongoStartupComplete = true;
   lifecycle.mongoStartupError = null;
   logStartupPhase('mongo.startup.complete');

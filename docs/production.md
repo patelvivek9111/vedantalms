@@ -299,6 +299,12 @@ npm run verify:audit-integrity
 
 ## Institutional onboarding
 
+New schools are created on **Institutions**, which only a MySl8te admin (`platform_admin`) can open. To make that login, run `node scripts/createPlatformAdmin.js`. Without a shell (for example on Render):
+
+1. Set `PLATFORM_ADMIN_EMAIL` (an email no other login uses) and `PLATFORM_ADMIN_PASSWORD` (at least 12 characters, with a letter and a number), then let the server restart.
+2. The server log says `platformAdmin.startup` with the outcome. An existing login is never changed.
+3. Sign in, then remove both settings.
+
 1. Import users/courses via portability bundle (staging first) — see [architecture.md](./architecture.md)
 2. Configure grading policy snapshots per term before finalize window
 3. Train instructors on shared file attachment flows
