@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Paperclip, Eye, X } from 'lucide-react';
 import {
   normalizeLegacyFiles,
   normalizeAttachmentSources,
   isNormalizedFileList,
+  needsFileNameHydration,
   type NormalizedFile,
 } from '../../utils/fileTypes';
+import { fetchFilesMetadataBatch } from '../../services/fileUploadApi';
 import FilePreviewModal from './FilePreviewModal';
 
 interface FileAttachmentChipsProps {
@@ -55,7 +57,33 @@ const FileAttachmentChips: React.FC<FileAttachmentChipsProps> = ({
   removable = false,
   onRemove,
 }) => {
-  const normalized = normalizeChipFiles({ files, attachmentSources });
+  const [names, setNames] = useState<Record<string, string>>({});
+  const attached = normalizeChipFiles({ files, attachmentSources });
+  const unnamedIds = attached
+    .filter(needsFileNameHydration)
+    .map((f) => f.fileAssetId)
+    .join(',');
+
+  // Pages and discussions list attachments by id only, so look up the names to show.
+  useEffect(() => {
+    if (!unnamedIds) return;
+    let cancelled = false;
+    fetchFilesMetadataBatch(unnamedIds.split(','))
+      .then((list) => {
+        if (cancelled) return;
+        const found = list.filter((m) => m.originalName).map((m) => [m.fileAssetId, m.originalName]);
+        setNames((prev) => ({ ...prev, ...Object.fromEntries(found) }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [unnamedIds]);
+
+  const normalized = attached.map((f) => {
+    const name = f.fileAssetId && needsFileNameHydration(f) ? names[f.fileAssetId] : undefined;
+    return name ? { ...f, name } : f;
+  });
   const [preview, setPreview] = useState<NormalizedFile | null>(null);
 
   const openPreview = (file: NormalizedFile, e: React.MouseEvent) => {
