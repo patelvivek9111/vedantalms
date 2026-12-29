@@ -79,6 +79,11 @@ export const OFFICE_GROUPS: OfficeGroup[] = [
     ],
   },
   {
+    id: 'year-end',
+    label: 'Year end',
+    items: [{ id: 'year-end', to: '/registrar/year-end', label: 'Year end', roles: OFFICE }],
+  },
+  {
     id: 'money',
     label: 'Fees and money',
     items: [

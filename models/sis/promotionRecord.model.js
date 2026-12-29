@@ -8,6 +8,7 @@ const promotionRecordSchema = new mongoose.Schema(
     studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'StudentRecord', required: true },
     fromClass: { type: String, default: '' },
     fromSection: { type: String, default: '' },
+    fromRollNumber: { type: String, default: '' },
     toClass: { type: String, default: '' },
     toSection: { type: String, default: '' },
     result: { type: String, enum: ['promoted', 'detained', 'compartment', 'graduated'], required: true },

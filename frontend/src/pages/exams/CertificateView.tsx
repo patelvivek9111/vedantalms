@@ -100,7 +100,7 @@ export function CertificateView({ cert }: { cert: Certificate }) {
       <footer className="flex items-end justify-between pt-8">
         <div className="text-center text-[10px]">
           {cert.verifyUrl && <QRCodeSVG value={cert.verifyUrl} size={84} level="M" aria-label="Verification QR code" />}
-          <p className="mt-1">Scan to check this certificate</p>
+          {cert.verifyUrl && <p className="mt-1">Scan to check this certificate</p>}
           <p className="font-mono">{cert.verifyCode}</p>
         </div>
         <div className="grid grid-cols-2 gap-10 text-center text-xs">

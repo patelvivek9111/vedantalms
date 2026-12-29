@@ -656,6 +656,7 @@ module.exports = {
   setDocument,
   addNote,
   moveStage,
+  yearOf,
   admitPlan,
   enroll,
   funnel,

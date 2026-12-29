@@ -638,6 +638,7 @@ app.use('/api/sis', require('./routes/sisCirculars.routes'));
 app.use('/api/sis', require('./routes/sisExams.routes'));
 app.use('/api/sis', require('./routes/sisGovt.routes'));
 app.use('/api/sis', require('./routes/sisCertificates.routes'));
+app.use('/api/sis', require('./routes/sisYearEnd.routes'));
 app.use('/api/sis', require('./routes/sisCollege.routes'));
 app.use('/api/sis', require('./routes/sisWelfare.routes'));
 app.use('/api/sis', require('./routes/sisTransport.routes'));
