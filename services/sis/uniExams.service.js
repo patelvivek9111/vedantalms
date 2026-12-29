@@ -424,7 +424,8 @@ async function saveMarks(ctx, examId, courseCode, { rows = [] } = {}) {
         studentId: oid(sid),
         examId: exam._id,
         termId: exam.termId,
-        semester: form.semester,
+        // A re-exam counts towards the semester the course was first taken in, not the one the student is in now.
+        semester: previous[0]?.semester || form.semester,
         courseCode: code,
         title: offering.title,
         credits: offering.credits || 0,

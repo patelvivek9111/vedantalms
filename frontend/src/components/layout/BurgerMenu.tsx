@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { 
   Menu, ArrowLeft, User as UserIcon, Settings, Megaphone, ClipboardList, 
-  HelpCircle, LogOut, CheckSquare, Sun, Moon, Users, Shield, BookOpen, BarChart3, Gauge, Check, Database
+  HelpCircle, LogOut, CheckSquare, Sun, Moon, Users, Shield, BookOpen, BarChart3, Gauge, Check, Database, GraduationCap
 } from 'lucide-react';
 
 const SECTION_LABEL =
@@ -19,6 +19,7 @@ import api from '../../services/api';
 import { NavCustomizationModal, NavItem } from '../layout/NavCustomizationModal';
 import { ChangeUserModal } from '../modals/ChangeUserModal';
 import { NotificationPreferencesPanel } from '../notifications/NotificationPreferencesPanel';
+import { useCollegeAcademics } from '../../hooks/useCollegeAcademics';
 import { performLogout } from '../../utils/authLogout';
 import { WaitingCount } from '../../pages/help/WaitingCount';
 
@@ -364,6 +365,7 @@ export const BurgerMenu: React.FC<BurgerMenuProps> = ({
   setCurrentNavItems
 }) => {
   const { user, logout } = useAuth();
+  const college = useCollegeAcademics() === true;
   const navigate = useNavigate();
   const [burgerMenuSection, setBurgerMenuSection] = useState<string | null>(null);
   const [showChangeUserModal, setShowChangeUserModal] = useState(false);
@@ -580,6 +582,20 @@ export const BurgerMenu: React.FC<BurgerMenuProps> = ({
                     <BookOpen className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                     <span>Library</span>
                   </button>
+                  {college && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowBurgerMenu(false);
+                        setBurgerMenuSection(null);
+                        navigate('/my-college');
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors flex items-center gap-3 touch-manipulation"
+                    >
+                      <GraduationCap className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                      <span>My semester</span>
+                    </button>
+                  )}
                 </>
               )}
             </div>

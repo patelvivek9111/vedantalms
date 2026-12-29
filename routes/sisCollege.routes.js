@@ -21,6 +21,12 @@ router.get('/college/programs', office, c.programs);
 router.get('/college/programs/:programId/structure', office, c.structure);
 router.put('/college/programs/:programId/structure', office, c.saveStructure);
 
+router.get('/college/semester-end', office, c.semesterEnd);
+router.get('/college/semester-end/:termId/:programId/:semester', office, c.semesterGroup);
+router.post('/college/semester-end/:termId/:programId/:semester', office, c.decideSemester);
+router.post('/college/semester-end/:termId/students/:studentId/undo', office, c.undoSemester);
+router.post('/college/placements', office, c.placeStudents);
+
 router.get('/college/terms/:termId/registrations', office, c.termRegistrations);
 router.post('/college/registrations/:id/approve', office, c.approveRegistration);
 router.post('/college/registrations/:id/enroll', office, c.enrollRegistration);

@@ -31,10 +31,14 @@ export function ResultsView({ studentId }: { studentId: string }) {
               <tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-1">Course</th>
                 <th>Credits</th>
-                <th>Internal</th>
-                <th>External</th>
+                <th>
+                  <abbr title="Internal marks" className="no-underline">Int.</abbr>
+                </th>
+                <th>
+                  <abbr title="External marks" className="no-underline">Ext.</abbr>
+                </th>
                 <th>Grade</th>
-                <th>Exam</th>
+                <th className="hidden sm:table-cell">Exam</th>
               </tr>
             </thead>
             <tbody>
@@ -50,7 +54,7 @@ export function ResultsView({ studentId }: { studentId: string }) {
                     {r.moderation ? ` (+${r.moderation})` : ''}
                   </td>
                   <td className={r.passed === false ? 'font-semibold text-red-700' : 'font-semibold'}>{r.grade || '–'}</td>
-                  <td className="text-xs">{r.exam}</td>
+                  <td className="hidden text-xs sm:table-cell">{r.exam}</td>
                 </tr>
               ))}
             </tbody>

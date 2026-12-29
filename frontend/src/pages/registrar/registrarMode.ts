@@ -18,6 +18,7 @@ export type RegistrarNavId =
   | 'help-desk'
   | 'exams'
   | 'year-end'
+  | 'semester-end'
   | 'govt'
   | 'certificates'
   | 'welfare'
@@ -117,6 +118,7 @@ const COLLEGE: ModeFlags = {
     'circulars',
     'help-desk',
     'college',
+    'semester-end',
     'certificates',
     'insights',
     'welfare',

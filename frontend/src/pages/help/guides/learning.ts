@@ -188,6 +188,30 @@ export const learningGuides: Guide[] = [
     related: ['take-a-quiz', 'host-a-quizwave-game'],
   },
   {
+    slug: 'my-semester',
+    title: 'Choose courses, fill exam forms and see results at university',
+    summary: 'My semester has your course choice, exam forms, hall tickets, results and degree progress.',
+    topic: 'classwork',
+    audience: ['student'],
+    keywords: 'college university semester register courses credits elective exam form hall ticket sgpa cgpa result backlog degree',
+    open: { label: 'Open My semester', to: '/my-college' },
+    sections: [
+      {
+        points: [
+          '**Course choice**: add your courses while add and drop is open, then choose **Send for approval**.',
+          '**Exams**: choose **Fill exam form** when forms open. Your hall ticket appears here once the office approves the form.',
+          '**Results**: published marks for each semester, with your SGPA and CGPA.',
+          '**Degree progress**: credits you have and credits you still need.',
+        ],
+      },
+      {
+        heading: 'If you can’t see it',
+        text: ['On a phone, open the menu at the top of your dashboard. Only colleges and universities have this page. If it says your programme is not set, ask the office to add it.'],
+      },
+    ],
+    related: ['timetable-and-calendar'],
+  },
+  {
     slug: 'timetable-and-calendar',
     title: 'See your timetable and due dates',
     summary: 'Your timetable shows classes. Your calendar and Up next show work that is due.',

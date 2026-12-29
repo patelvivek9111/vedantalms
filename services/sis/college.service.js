@@ -83,8 +83,8 @@ async function saveCourse(ctx, id, body = {}) {
 async function programs(ctx) {
   const tenantId = tenantOf(ctx);
   const list = await Program.find({ rootAccountId: tenantId, isActive: true }).select('code name level durationTerms requiredCredits').sort({ code: 1 }).lean();
-  const have = new Set((await ProgramStructure.find({ rootAccountId: tenantId }).select('programId').lean()).map((s) => String(s.programId)));
-  return list.map((p) => ({ ...p, hasStructure: have.has(String(p._id)) }));
+  const have = new Map((await ProgramStructure.find({ rootAccountId: tenantId }).select('programId semesters').lean()).map((s) => [String(s.programId), s]));
+  return list.map((p) => ({ ...p, hasStructure: have.has(String(p._id)), semesters: semesterCount(p, have.get(String(p._id))) }));
 }
 
 async function structureFor(tenantId, programId) {
@@ -92,12 +92,32 @@ async function structureFor(tenantId, programId) {
   return ProgramStructure.findOne({ rootAccountId: tenantId, programId }).lean();
 }
 
+/** How many semesters a programme runs for: its rules, else the length set under Programs. */
+function semesterCount(program, structure = null) {
+  const n = Number(structure?.semesters || program?.durationTerms);
+  return n >= 1 && n <= 12 ? n : 8;
+}
+
+/** Check a programme and semester before they go on a student record. `fields` may hold only one of them. */
+async function checkPlace(tenantId, fields, student = null) {
+  const programId = fields.programId === undefined ? student?.programId : fields.programId;
+  const semester = Number((fields.college?.semester === undefined ? student?.college?.semester : fields.college.semester) || 0);
+  if (!Number.isInteger(semester) || semester < 0 || semester > 12) throw httpError(400, 'Semester must be a whole number up to 12', 'BAD_SEMESTER');
+  if (!programId) return;
+  const program = await Program.findOne({ rootAccountId: tenantId, _id: oid(programId, 'programme') }).lean();
+  if (!program) throw httpError(400, 'Programme not found', 'BAD_PROGRAMME');
+  const changed = String(student?.programId || '') !== String(programId);
+  if (changed && !program.isActive) throw httpError(400, `${program.code} is not in use any more`, 'BAD_PROGRAMME');
+  const most = semesterCount(program, await structureFor(tenantId, program._id));
+  if (semester > most) throw httpError(400, `${program.code} has ${most} semesters`, 'BAD_SEMESTER');
+}
+
 async function getStructure(ctx, programId) {
   const tenantId = tenantOf(ctx);
   const program = await Program.findOne({ rootAccountId: tenantId, _id: oid(programId, 'programme') }).lean();
   if (!program) throw httpError(404, 'Programme not found');
   const s = await structureFor(tenantId, program._id);
-  return { program, structure: s || { ...new ProgramStructure({ programId: program._id }).toObject(), _id: undefined } };
+  return { program, structure: s || { ...new ProgramStructure({ programId: program._id, semesters: semesterCount(program) }).toObject(), _id: undefined } };
 }
 
 async function saveStructure(ctx, programId, body = {}) {
@@ -105,7 +125,12 @@ async function saveStructure(ctx, programId, body = {}) {
   const program = await Program.findOne({ rootAccountId: tenantId, _id: oid(programId, 'programme') }).lean();
   if (!program) throw httpError(404, 'Programme not found');
   const set = {};
-  for (const k of ['framework', 'semesters', 'minCreditsPerSemester', 'maxCreditsPerSemester', 'requirements', 'pools', 'compulsory', 'exits', 'passInternalPercent', 'passExternalPercent', 'passTotalPercent', 'reexamGradeCap', 'scale']) if (body[k] !== undefined) set[k] = body[k];
+  for (const k of ['framework', 'semesters', 'minCreditsPerSemester', 'maxCreditsPerSemester', 'requirements', 'pools', 'compulsory', 'exits', 'passInternalPercent', 'passExternalPercent', 'passTotalPercent', 'maxBacklogsToMoveUp', 'reexamGradeCap', 'scale']) if (body[k] !== undefined) set[k] = body[k];
+  if (set.maxBacklogsToMoveUp !== undefined) {
+    const n = set.maxBacklogsToMoveUp;
+    if (n === null || n === '') set.maxBacklogsToMoveUp = null;
+    else if (!Number.isInteger(Number(n)) || Number(n) < 0) throw httpError(400, 'Failed courses allowed must be a whole number, or empty for any number');
+  }
   if (set.requirements) for (const r of set.requirements) if (!CATEGORIES.includes(r.category)) throw httpError(400, `Unknown course type: ${r.category}`);
   if (set.pools) set.pools = set.pools.map((p) => ({ ...p, courseCodes: (p.courseCodes || []).map((c) => String(c).trim().toUpperCase()).filter(Boolean) }));
   if (set.compulsory) set.compulsory = set.compulsory.map((c) => ({ semester: Number(c.semester), courseCode: String(c.courseCode).trim().toUpperCase() }));
@@ -116,7 +141,7 @@ async function saveStructure(ctx, programId, body = {}) {
   }
   const doc = await ProgramStructure.findOneAndUpdate(
     { rootAccountId: tenantId, programId: program._id },
-    { $set: set, $setOnInsert: { rootAccountId: tenantId, accountId: tenantId, programId: program._id } },
+    { $set: set, $setOnInsert: { rootAccountId: tenantId, accountId: tenantId, programId: program._id, ...(set.semesters === undefined ? { semesters: semesterCount(program) } : {}) } },
     { upsert: true, returnDocument: 'after', runValidators: true }
   ).lean();
   await audit(ctx, tenantId, 'sis.program_structure', doc._id, 'sis.college.structure_saved', { after: { program: program.code } });
@@ -226,6 +251,9 @@ async function changeRegistration(ctx, studentId, termId, { add = [], drop = [],
   let reg = await CourseRegistration.findOne({ rootAccountId: tenantId, studentId: student._id, termId: term._id });
   if (!reg) reg = new CourseRegistration({ studentId: student._id, termId: term._id, programId: student.programId, semester, rootAccountId: tenantId, accountId: tenantId });
   if (reg.status === 'approved' && !office) throw httpError(409, 'Your courses are approved. Ask the office to change them.', 'APPROVED');
+
+  // A choice not approved yet follows the student's current programme and semester.
+  if (reg.status !== 'approved') Object.assign(reg, { semester, programId: student.programId });
 
   const addCodes = [...new Set(add.map((c) => String(c).trim().toUpperCase()).filter(Boolean))];
   const dropCodes = new Set(drop.map((c) => String(c).trim().toUpperCase()));
@@ -349,6 +377,17 @@ async function termRegistrations(ctx, termId, { status } = {}) {
 
 // ——— Degree audit ———
 
+/** Credits earned and still needed. The total is the programme's own, else the highest exit it is long enough to reach. */
+function degreeProgress(structure, program, results) {
+  const earnedBy = {};
+  for (const r of results) if (r.passed) earnedBy[r.category || 'other'] = (earnedBy[r.category || 'other'] || 0) + (r.credits || 0);
+  const totalEarned = Object.values(earnedBy).reduce((a, b) => a + b, 0);
+  const requirements = (structure?.requirements || []).map((q) => ({ category: q.category, required: q.minCredits, earned: earnedBy[q.category] || 0, remaining: Math.max(0, q.minCredits - (earnedBy[q.category] || 0)) }));
+  const semesters = semesterCount(program, structure);
+  const programTotal = program?.requiredCredits || (structure?.exits || []).filter((e) => !e.afterSemester || e.afterSemester <= semesters).reduce((m, e) => Math.max(m, e.credits || 0), 0);
+  return { totalEarned, requirements, programTotal };
+}
+
 /**
  * Credits earned against the programme's requirements, by course type, with CGPA and exits.
  * whatIf adds courses the student might take, with a grade they might get.
@@ -376,12 +415,10 @@ async function degreeAudit(ctx, studentId, { whatIf = [] } = {}) {
   const replaced = new Set(extra.map((e) => e.courseCode));
   const combined = [...actual.filter((r) => !replaced.has(r.courseCode)), ...extra];
 
-  const earnedBy = {};
-  for (const r of combined) if (r.passed) earnedBy[r.category || 'other'] = (earnedBy[r.category || 'other'] || 0) + (r.credits || 0);
-  const totalEarned = Object.values(earnedBy).reduce((a, b) => a + b, 0);
-  const requirements = (structure?.requirements || []).map((q) => ({ category: q.category, required: q.minCredits, earned: earnedBy[q.category] || 0, remaining: Math.max(0, q.minCredits - (earnedBy[q.category] || 0)) }));
-  const programTotal = (structure?.exits || []).reduce((m, e) => Math.max(m, e.credits || 0), 0);
-  const exits = (structure?.exits || []).map((e) => ({ ...e, reached: totalEarned >= e.credits }));
+  const program = student.programId ? await Program.findOne({ rootAccountId: tenantId, _id: student.programId }).select('durationTerms requiredCredits').lean() : null;
+  const { totalEarned, requirements, programTotal } = degreeProgress(structure, program, combined);
+  const semesters = semesterCount(program, structure);
+  const exits = (structure?.exits || []).filter((e) => !e.afterSemester || e.afterSemester <= semesters).map((e) => ({ ...e, reached: totalEarned >= e.credits }));
   const backlogs = actual.filter((r) => r.passed === false).map((r) => ({ courseCode: r.courseCode, title: r.title, credits: r.credits, grade: r.grade }));
   return {
     student: { _id: student._id, firstName: student.firstName, lastName: student.lastName, semester: student.college?.semester || 0 },
@@ -406,6 +443,9 @@ module.exports = {
   getStructure,
   saveStructure,
   structureFor,
+  semesterCount,
+  checkPlace,
+  degreeProgress,
   gradeFor,
   gpa,
   latestResults,

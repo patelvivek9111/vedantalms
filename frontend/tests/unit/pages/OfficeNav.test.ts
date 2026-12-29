@@ -65,6 +65,12 @@ describe('Office menu', () => {
     expect(menuFor('registrar', 'college', undefined).allowed.map((i) => i.to)).not.toContain('/registrar/year-end');
   });
 
+  it('gives a college semester end instead, and keeps it out of a school', () => {
+    expect(labels(menuFor('registrar', 'college', undefined))).toContain('Year end: Semester end');
+    expect(menuFor('registrar', 'school', undefined).allowed.map((i) => i.to)).not.toContain('/registrar/semester-end');
+    expect(labels(menuFor('registrar', 'mixed', ['college']))).toContain('Year end: Year end, Semester end');
+  });
+
   it('gives a registrar the school help desk', () => {
     expect(menuFor('registrar', 'college', undefined).allowed.map((i) => i.to)).toContain('/help/desk');
     expect(menuFor('department_admin', 'college', undefined).allowed.map((i) => i.to)).not.toContain('/help/desk');
