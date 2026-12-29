@@ -85,13 +85,22 @@ export const officeGuides: Guide[] = [
       },
       {
         heading: 'Find a student later',
-        text: ['Search by name, admission number, class such as 6-A, or APAAR ID. Choose **Show all students** to see the full list.'],
+        text: ['Everyone is listed when the page opens. Search by name, admission number, class such as 6-A, or APAAR ID. Choose **Show all students** to clear the search.'],
       },
       {
         heading: 'Record or sign-in account?',
         text: [
           'The record holds admission details and guardians. The sign-in account lets the student use MySl8te. A student can have a record without an account, and you can [add a login](/help/articles/give-students-logins) at any time.',
         ],
+      },
+      {
+        heading: 'If students can sign in but have no record',
+        steps: [
+          'Open **Student records**. These students are at the top, under **No Office record yet**.',
+          'Tick the students who are in the same class. You can search for more, and the ticks stay.',
+          'Choose the class, or the programme and semester, then choose **Create records**.',
+        ],
+        text: ['Each record is linked to the login they already have. Their courses and grades stay as they are, and they join the courses of the class you chose.'],
       },
     ],
     related: ['import-students', 'give-students-logins', 'give-parents-access'],

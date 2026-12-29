@@ -11,6 +11,8 @@ router.use(protect, authorize('admin', 'registrar'));
 router.get('/students', c.listStudents);
 router.get('/students/import-template', c.importTemplate);
 router.post('/students/import', c.importStudents);
+router.get('/students/without-record', c.listWithoutRecord);
+router.post('/students/from-logins', c.createFromLogins);
 router.post('/students/end-left-access', c.endLeftAccess);
 router.post('/students', c.createStudent);
 router.get('/students/:id', c.getStudent);

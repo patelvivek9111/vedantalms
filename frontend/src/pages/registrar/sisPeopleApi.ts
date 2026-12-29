@@ -145,7 +145,28 @@ export type AppAccessResult = {
   emailed?: boolean;
 };
 
+/** A student who can sign in but has no student record. */
+export type SignInAccount = {
+  _id: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  admissionNumber?: string;
+  suspended?: boolean;
+  /** A record with no login that is this student (`sure`), or has the same name. */
+  match?: { recordId: string; admissionNumber: string; sure: boolean } | null;
+};
+
+export type RecordsFromLogins = {
+  created: { userId: string; recordId: string; name: string; admissionNumber: string }[];
+  skipped: { userId: string; name: string; reason: string }[];
+};
+
 export const sisPeople = {
+  withoutRecord: (params: Record<string, string | number | undefined>) =>
+    registrarGet<{ data: SignInAccount[]; pagination: { page: number; total: number; totalPages: number } }>('/api/sis/students/without-record', params),
+  createFromLogins: (body: { userIds: string[]; classLevel?: string; section?: string; programId?: string; semester?: number }) =>
+    registrarPost<{ data: RecordsFromLogins }>('/api/sis/students/from-logins', body),
   grantAppAccess: (guardianId: string) => registrarPost<{ data: AppAccessResult }>(`/api/sis/guardians/${guardianId}/app-access`),
   revokeAppAccess: async (guardianId: string) =>
     (await axios.delete(registrarUrl(`/api/sis/guardians/${guardianId}/app-access`), { headers: registrarAuthHeaders() })).data,
