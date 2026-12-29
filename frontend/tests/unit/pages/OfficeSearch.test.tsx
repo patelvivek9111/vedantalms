@@ -134,6 +134,7 @@ describe('Office home', () => {
       '/registrar/admissions', '/registrar/fees', '/registrar/certificates', '/registrar/records?job=class', '/registrar/circulars?tab=write', '/registrar/records?job=leaving',
     ]);
     expect(await screen.findByText('3 enrolled students have no login linked to their record')).toBeTruthy();
+    expect(screen.getByText('3 students who left can still sign in')).toBeTruthy();
   });
 
   it('lets only an admin collect a payment', () => {

@@ -137,6 +137,34 @@ describe('Access after leaving', () => {
   });
 });
 
+describe('Past students who can still sign in', () => {
+  const URL = '/api/sis/students/end-left-access';
+  const listed = async () => (await as('office').get('/api/sis/students?login=left')).body.data.map((s) => s.admissionNumber);
+
+  it('lists them for the Office, and ends only the ones chosen', async () => {
+    expect(await listed()).toEqual([]);
+    // Enrolled, so ending access does nothing.
+    expect((await as('office').post(URL).send({ studentIds: [record._id] })).body.data.ended).toBe(0);
+    expect((await login('asha')).status).toBe(200);
+
+    u.ravi = await makeUser('ravi', 'student');
+    await models.studentRecord.create({ ...t, admissionNumber: 'L-2', firstName: 'Ravi', classLevel: '7', section: 'A', userId: u.ravi.user._id, status: 'withdrawn' });
+    await models.studentRecord.create({ ...t, rootAccountId: new mongoose.Types.ObjectId(), admissionNumber: 'X-1', firstName: 'Other', userId: new mongoose.Types.ObjectId(), status: 'withdrawn' });
+    await models.studentRecord.updateOne({ _id: record._id }, { $set: { status: 'transferred' } });
+    expect((await listed()).sort()).toEqual(['L-1', 'L-2']);
+    expect((await login('asha')).status).toBe(200);
+
+    expect((await as('teacher').get('/api/sis/students?login=left')).status).toBe(403);
+    expect((await as('teacher').post(URL).send({ studentIds: [record._id] })).status).toBe(403);
+    expect((await as('office').post(URL).send({})).status).toBe(400);
+    const done = await as('office').post(URL).send({ studentIds: [record._id] });
+    expect([done.status, done.body.data.ended]).toEqual([200, 1]);
+    expect([(await login('asha')).status, (await login('ravi')).status]).toEqual([403, 200]);
+    expect(await onCourse()).toBe(false);
+    expect(await listed()).toEqual(['L-2']);
+  });
+});
+
 describe('Certificate details', () => {
   it('issues one transfer certificate when two staff press at once, and skips no number', async () => {
     const both = await Promise.all([leave(), leave()]);

@@ -58,6 +58,7 @@ const JOBS: Job[] = [
   { id: 'apaar', label: 'Track APAAR IDs', page: 'govt', to: '/registrar/govt?tab=apaar', words: 'abc id government' },
   { id: 'import', label: 'Import students from a spreadsheet', page: 'records', to: '/registrar/records?do=import', words: 'excel csv upload bulk' },
   { id: 'add-record', label: 'Add a student who has already joined', page: 'records', to: '/registrar/records?do=add', words: 'new record existing' },
+  { id: 'left-access', label: 'See past students who can still sign in', page: 'records', to: '/registrar/records?login=left', words: 'left leavers login access account close end withdrawn' },
   { id: 'sections-on', label: 'Turn transport, hostel, library or stores on', page: 'settings', to: '/registrar/settings', words: 'module bus switch enable settings school college' },
 ];
 

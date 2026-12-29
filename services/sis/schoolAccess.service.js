@@ -5,6 +5,8 @@
  */
 const Course = require('../../models/course.model');
 const Enrollment = require('../../models/enrollment.model');
+const Certificate = require('../../models/sis/certificate.model');
+const StudentRecord = require('../../models/sis/studentRecord.model');
 const User = require('../../models/user.model');
 
 /** Written on each enrollment that ended because the student left, so it can be found again. */
@@ -18,6 +20,25 @@ async function coursesLeft(userId) {
     .select('lmsCourseId statusHistory')
     .lean();
   return rows.filter((r) => r.statusHistory.at(-1).reason === LEFT_REASON).map((r) => r.lmsCourseId);
+}
+
+/**
+ * Students who left but whose login still works. They left before leaving did this by itself.
+ * One school, or every school when no tenantId is given.
+ */
+async function leftWithAccess(tenantId = null) {
+  const skip = { skipTenantScope: true };
+  const school = tenantId ? { rootAccountId: tenantId } : {};
+  const withTc = await Certificate.distinct('studentId', { ...school, type: 'tc', status: 'issued', duplicateOf: null }).setOptions(skip);
+  const records = await StudentRecord.find({ ...school, userId: { $ne: null }, $or: [{ status: { $in: GONE } }, { status: 'alumni', _id: { $in: withTc } }] })
+    .setOptions(skip)
+    .select('userId rootAccountId admissionNumber status')
+    .lean();
+  const open = await User.find({ ...school, _id: { $in: records.map((r) => r.userId) }, role: 'student', accountStatus: { $ne: 'suspended' } })
+    .setOptions(skip)
+    .distinct('_id');
+  const ids = new Set(open.map(String));
+  return records.filter((r) => ids.has(String(r.userId)));
 }
 
 async function endAccess({ tenantId, userId, actorId }) {
@@ -59,4 +80,4 @@ async function restoreAccess({ tenantId, userId, actorId }) {
   for (const course of courses) await activateEnrollment({ course, studentId: userId, actorId, source: 'registrar' });
 }
 
-module.exports = { GONE, LEFT_REASON, coursesLeft, endAccess, restoreAccess };
+module.exports = { GONE, LEFT_REASON, coursesLeft, leftWithAccess, endAccess, restoreAccess };

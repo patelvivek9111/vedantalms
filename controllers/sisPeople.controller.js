@@ -37,6 +37,7 @@ exports.listStudents = async (req, res) => {
     res.status(err.status || 500).json({ success: false, message: err.status ? err.message : 'Something went wrong' });
   }
 };
+exports.endLeftAccess = handle((req, ctx) => people.endLeftAccess(ctx, req.body), { created: false });
 exports.createStudent = handle((req, ctx) => people.createStudent(ctx, req.body));
 exports.getStudent = handle((req, ctx) => people.getStudent(ctx, req.params.id, { includeMedical: true }));
 exports.updateStudent = handle((req, ctx) => people.updateStudent(ctx, req.params.id, req.body));

@@ -26,7 +26,8 @@ function buildTodos(
   can: (to: string) => boolean,
   noLogin = 0,
   unplaced: { label: string; studentCount: number }[] = [],
-  help: { open: number; late: number } | null = null
+  help: { open: number; late: number } | null = null,
+  leftAccess = 0
 ): Todo[] {
   const todos: Todo[] = [];
   if (help && help.open > 0) {
@@ -86,6 +87,14 @@ function buildTodos(
       action: 'Link logins',
     });
   }
+  if (leftAccess > 0) {
+    todos.push({
+      key: 'left-access',
+      text: `${leftAccess} student${leftAccess === 1 ? '' : 's'} who left can still sign in`,
+      to: '/registrar/records?login=left',
+      action: 'See who',
+    });
+  }
   if (unplaced.length) {
     const students = unplaced.reduce((n, c) => n + c.studentCount, 0);
     const labels = unplaced.map((c) => c.label).join(', ');
@@ -117,6 +126,7 @@ function SchoolOfficeHome({ role }: { role: string }) {
   const [counts, setCounts] = useState<DashboardCounts | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [noLogin, setNoLogin] = useState(0);
+  const [leftAccess, setLeftAccess] = useState(0);
   const [help, setHelp] = useState<{ open: number; late: number } | null>(null);
   const [unplaced, setUnplaced] = useState<{ label: string; studentCount: number }[]>([]);
 
@@ -132,11 +142,13 @@ function SchoolOfficeHome({ role }: { role: string }) {
       insightsApi.overview().then((r) => r.data).catch(() => null),
       registrarGet<{ data: DashboardCounts }>('/api/registrar/dashboard').then((r) => r.data).catch(() => null),
       sisPeople.list({ status: 'enrolled', login: 'none', limit: 1 }).then((r) => r.pagination?.total || 0).catch(() => 0),
+      sisPeople.list({ login: 'left', limit: 1 }).then((r) => r.pagination?.total || 0).catch(() => 0),
       timetableApi.unplacedClasses(currentAcademicYear()).then((r) => r.data || []).catch(() => []),
       helpApi.desk({}).then(({ counts: c }) => ({ open: c.open ?? 0, late: c.late ?? 0 })).catch(() => null),
-    ]).then(([o, d, n, u, h]) => {
+    ]).then(([o, d, n, l, u, h]) => {
       if (cancelled) return;
       setNoLogin(n);
+      setLeftAccess(l);
       setUnplaced(u);
       setHelp(h);
       setOverview(o);
@@ -148,7 +160,7 @@ function SchoolOfficeHome({ role }: { role: string }) {
     };
   }, []);
 
-  const todos = buildTodos(overview, counts, can, noLogin, unplaced, help);
+  const todos = buildTodos(overview, counts, can, noLogin, unplaced, help, leftAccess);
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (

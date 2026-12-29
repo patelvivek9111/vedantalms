@@ -254,6 +254,7 @@ async function listStudents(ctx, query = {}) {
   if (query.section) filter.section = String(query.section);
   if (query.login === 'none') filter.userId = null;
   if (query.login === 'linked') filter.userId = { $type: 'objectId' };
+  if (query.login === 'left') filter._id = { $in: (await schoolAccess.leftWithAccess(tenantId)).map((r) => r._id) };
   if (query.search) {
     // Each word must match some part of the student, so "Asha Patel" finds
     // first name Asha and last name Patel instead of looking for that whole
@@ -275,6 +276,19 @@ async function listStudents(ctx, query = {}) {
     StudentRecord.countDocuments(filter),
   ]);
   return { data: rows.map(withLinkedApaar), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+}
+
+/** Ends access for the past students staff chose. Anyone who is back, or already closed, is left alone. */
+async function endLeftAccess(ctx, body = {}) {
+  const tenantId = requireTenant(ctx.tenantId);
+  const chosen = new Set((Array.isArray(body.studentIds) ? body.studentIds : []).map(String));
+  if (!chosen.size) throw httpError(400, 'Choose at least one student', 'STUDENTS_REQUIRED');
+  const leavers = (await schoolAccess.leftWithAccess(tenantId)).filter((r) => chosen.has(String(r._id)));
+  for (const r of leavers) {
+    await schoolAccess.endAccess({ tenantId, userId: r.userId, actorId: ctx.actorId });
+    await recordAuditEvent({ actorId: ctx.actorId, entityType: 'sis.student', entityId: r._id, action: 'sis.students.left_access_ended', after: { status: r.status }, severity: 'warning', ip: ctx.ip, requestId: ctx.requestId, rootAccountId: tenantId });
+  }
+  return { ended: leavers.length };
 }
 
 /** Checked in code as well as by the unique index, so a missing index can never let a duplicate in. */
@@ -714,6 +728,7 @@ module.exports = {
   resendStudentPasswordLink,
   autoLinkLoginByEmail,
   listStudents,
+  endLeftAccess,
   createStudent,
   getStudent,
   updateStudent,
