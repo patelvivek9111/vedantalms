@@ -76,10 +76,4 @@ exports.me = handle(async (req, ctx) => {
 });
 
 /** Courses a teacher teaches (from their sections), for picking a marks sheet. */
-exports.myCourses = handle(async (req, ctx) => {
-  const CourseSection = require('../models/courseSection.model');
-  const CourseOffering = require('../models/courseOffering.model');
-  const sections = await CourseSection.find({ rootAccountId: ctx.tenantId, instructorId: ctx.actorId }).select('offeringId academicTermId').lean();
-  const offs = await CourseOffering.find({ rootAccountId: ctx.tenantId, _id: { $in: sections.map((x) => x.offeringId) } }).select('courseCode title credits').lean();
-  return offs.map((o) => ({ ...o, termIds: sections.filter((x) => String(x.offeringId) === String(o._id)).map((x) => x.academicTermId) }));
-});
+exports.myCourses = handle((req, ctx) => exams.myCourses(ctx));

@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import StudentCourseGradesPanel from '../../components/grades/StudentCourseGradesPanel';
 import { CertificateView } from '../exams/CertificateView';
+import { ResultsView } from '../college/DegreeAudit';
 import { ReportCardView } from '../exams/ReportCardView';
 import { Ledger, dateIn, feesApi, inr } from '../fees/feesApi';
 import type { ParentCourseGradebook } from '../parent/parentApi';
 import { STATUS_LABEL, StudentAttendance, attendanceApi } from './attendanceApi';
 import { CERT_LABEL, Certificate, certificatesApi } from './certificatesApi';
+import { StudentResults, collegeApi } from './collegeApi';
 import { RESULT_LABEL, ReportCard, examsApi } from './examsApi';
 import { registrarGet } from './registrarApi';
 import { ru } from './registrarUi';
@@ -56,11 +58,12 @@ function useStudentData<T>(load: () => Promise<{ data: T }>, deps: unknown[]): {
 export function StudentJourney({ student: s }: { student: StudentRecord }) {
   const cls = s.classLevel ? `${s.classLevel}${s.section ? `-${s.section}` : ''}` : '';
   const admitted = `Admitted${s.admissionDate ? ` ${monthYear(s.admissionDate)}` : ''}`;
+  const place = s.college?.semester ? `Semester ${s.college.semester}` : '';
   const left = { alumni: 'Passed out', transferred: 'Transferred', withdrawn: 'Withdrawn' }[s.status as string];
   const steps: { text: string; state: 'done' | 'now' | 'later' }[] = left
     ? [
         { text: admitted, state: 'done' },
-        { text: cls ? `Last class ${cls}` : 'Studied here', state: 'done' },
+        { text: place ? `Last in ${place.toLowerCase()}` : cls ? `Last class ${cls}` : 'Studied here', state: 'done' },
         { text: `${left}${s.leftDate ? ` ${monthYear(s.leftDate)}` : ''}`, state: 'now' },
       ]
     : s.status === 'applicant'
@@ -71,8 +74,8 @@ export function StudentJourney({ student: s }: { student: StudentRecord }) {
         ]
       : [
           { text: admitted, state: 'done' },
-          { text: cls ? `Class ${cls}, ${currentAcademicYear()}` : 'Not in a class yet', state: 'now' },
-          { text: 'Year end in March', state: 'later' },
+          { text: place || (cls ? `Class ${cls}, ${[currentAcademicYear(), s.classYear || ''].sort().pop()}` : 'Not in a class yet'), state: 'now' },
+          { text: place ? 'Semester end' : 'Year end in March', state: 'later' },
           { text: 'Leaves or passes out', state: 'later' },
         ];
   const bar = { done: 'bg-ms-accent', now: 'bg-amber-400', later: 'bg-ms-line' };
@@ -118,7 +121,9 @@ export function StudentOverview({ detail, openTab }: { detail: StudentDetail; op
   const id = s._id;
   const fees = useStudentData(() => feesApi.ledger(id), [id]);
   const att = useStudentData(() => attendanceApi.student(id, { from: yearStart() }), [id]);
-  const card = useStudentData(() => examsApi.reportCard(id), [id]);
+  const inCollege = Boolean(s.college?.semester);
+  const card = useStudentData<ReportCard | null>(() => (inCollege ? Promise.resolve({ data: null }) : examsApi.reportCard(id)), [id, inCollege]);
+  const uni = useStudentData<StudentResults | null>(() => (inCollege ? collegeApi.results(id) : Promise.resolve({ data: null })), [id, inCollege]);
   const papers = useStudentData(() => registrarGet<{ data: { documents: { type: string; status: string }[] } }>(`/api/sis/students/${id}/documents`), [id]);
 
   const main = detail.guardians.find((g) => g.link.isPrimary) || detail.guardians[0];
@@ -129,7 +134,7 @@ export function StudentOverview({ detail, openTab }: { detail: StudentDetail; op
 
   const missing: { text: string; tab: StudentTab }[] = [];
   if (studying) {
-    if (!s.classLevel || !s.section) missing.push({ text: 'Class and section', tab: 'details' });
+    if (inCollege ? !s.programId : !s.classLevel || !s.section) missing.push({ text: inCollege ? 'Programme' : 'Class and section', tab: inCollege ? 'overview' : 'details' });
     if (!s.dateOfBirth) missing.push({ text: 'Date of birth', tab: 'details' });
     if (!main) missing.push({ text: 'Parent or guardian', tab: 'family' });
     else if (!detail.guardians.some((g) => g.guardian?.userId)) missing.push({ text: 'Parent app access', tab: 'family' });
@@ -185,7 +190,18 @@ export function StudentOverview({ detail, openTab }: { detail: StudentDetail; op
           )}
         </OverviewCard>
         <OverviewCard title="Results" openLabel="Marks" onOpen={() => openTab('results')}>
-          {card.data ? (
+          {inCollege ? (
+            uni.data ? (
+              <>
+                <Big>{uni.data.cgpa === null ? 'No exam results yet' : `CGPA ${uni.data.cgpa}`}</Big>
+                <p className={`${ru.muted} mt-1`}>
+                  {uni.data.semesters.length ? `${uni.data.creditsEarned} credits earned${uni.data.backlogs.length ? ` · Still to pass ${uni.data.backlogs.join(', ')}` : ''}` : 'Results appear once university marks are entered.'}
+                </p>
+              </>
+            ) : (
+              wait(uni)
+            )
+          ) : card.data ? (
             <>
               <Big>{overall?.percent == null ? 'No exam results yet' : `${overall.percent}%${overall.grade ? ` · ${overall.grade}` : ''}`}</Big>
               <p className={`${ru.muted} mt-1`}>
@@ -372,6 +388,19 @@ function CourseMarksSection({ userId }: { userId: string }) {
         </>
       )}
     </section>
+  );
+}
+
+/** University results by semester, for a student on a degree programme. */
+export function CollegeResultsTab({ studentId, userId }: { studentId: string; userId: string | null }) {
+  return (
+    <div className="space-y-4">
+      <section className={ru.card}>
+        <h3 className={ru.sectionTitle}>University exams</h3>
+        <ResultsView studentId={studentId} />
+      </section>
+      {userId && <CourseMarksSection userId={userId} />}
+    </div>
   );
 }
 

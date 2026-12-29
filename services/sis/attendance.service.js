@@ -17,6 +17,7 @@ const Guardian = require('../../models/sis/guardian.model');
 const GuardianLink = require('../../models/sis/guardianLink.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
+const { classFor } = require('./courseEnrollment.service');
 
 const { STATUSES } = DailyAttendance;
 const TEACHER_EDIT_DAYS = 7;
@@ -376,9 +377,9 @@ async function lowAttendance(ctx, { from, to, threshold = 75 } = {}) {
 // ——— Leave ———
 
 async function classTeacherOf(tenantId, studentId) {
-  const s = await StudentRecord.findOne({ _id: studentId, rootAccountId: tenantId }).select('classLevel section').lean();
+  const s = await StudentRecord.findOne({ _id: studentId, rootAccountId: tenantId }).select('classLevel section classYear').lean();
   if (!s) return { student: null, cls: null };
-  const cls = await ClassGroup.findOne({ rootAccountId: tenantId, classLevel: s.classLevel, section: s.section, active: true }).sort({ academicYear: -1 }).lean();
+  const cls = await classFor(tenantId, s);
   return { student: s, cls };
 }
 

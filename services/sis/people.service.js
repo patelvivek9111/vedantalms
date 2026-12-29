@@ -533,7 +533,7 @@ async function updateStudent(ctx, studentId, body = {}) {
   await assertPlace(tenantId, fields, student);
   student.set({ ...fields, updatedBy: ctx.actorId });
   const classMoved = ['classLevel', 'section'].some((k) => String(before[k] ?? '') !== String(student[k] ?? ''));
-  if (classMoved) student.classYear = student.classLevel ? courseEnrollment.schoolYear() : '';
+  if (classMoved) student.classYear = student.classLevel ? await courseEnrollment.yearForNewClass(tenantId, student) : '';
   try {
     await student.save();
   } catch (err) {

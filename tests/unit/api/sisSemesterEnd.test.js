@@ -50,6 +50,7 @@ beforeAll(async () => {
     Move: require('../../../models/sis/semesterMove.model'),
     Cert: require('../../../models/sis/certificate.model'),
     Exam: require('../../../models/sis/uniExam.model'),
+    Section: require('../../../models/courseSection.model'),
     Form: require('../../../models/sis/examForm.model'),
     Cycle: require('../../../models/sis/admissionCycle.model'),
     Application: require('../../../models/sis/admissionApplication.model'),
@@ -193,6 +194,8 @@ describe('Semester end', () => {
     expect((await o.post(path(2)).send({ moves: [{ studentId: asha._id, to: 'up' }] })).status).toBe(400);
     await o.post(path(2)).send({ moves: [{ studentId: asha._id, to: 'finish' }, { studentId: bilal._id, to: 'stay' }] });
     expect(await M.Student.findById(asha._id).lean()).toMatchObject({ status: 'alumni', college: { semester: 2 } });
+    const cert = (await o.post(`/api/sis/students/${asha._id}/leaving/preview`).send({ kind: 'alumni', reason: 'Completed' })).body.data;
+    expect(cert.data).toMatchObject({ programme: 'BSc Physics', semester: 2, subjects: ['MAT201', 'PHY201'], lastResult: 'Passed, CGPA 8', qualifiedForPromotion: 'Completed the programme' });
     const undoUrl = `/api/sis/college/semester-end/${term._id}/students/${asha._id}/undo`;
     const tc = await M.Cert.collection.insertOne({ rootAccountId: rootA._id, studentId: asha._id, type: 'tc', status: 'issued' });
     expect((await o.post(undoUrl)).body.code).toBe('TC_EXISTS');
@@ -210,13 +213,22 @@ describe('Semester end', () => {
   });
 
   it('keeps a re-exam in the semester the course was first taken', async () => {
-    const { o, term, student, took } = await setup();
-    await M.Offering.create({ ...t(), courseCode: 'MAT101', title: 'Maths', credits: 4, category: 'major', semester: 1, internalMax: 30, externalMax: 70 });
+    const { term, next, student, took } = await setup();
+    const offering = await M.Offering.create({ ...t(), courseCode: 'MAT101', title: 'Maths', credits: 4, category: 'major', semester: 1, internalMax: 30, externalMax: 70 });
     const asha = await student('Asha', 2);
     await took(asha, { MAT101: false });
-    const exam = await M.Exam.create({ ...t(), name: 'Re-exam', kind: 'supplementary', termId: term._id, status: 'marks_open', createdBy: u.office.user._id });
+    const exam = await M.Exam.create({ ...t(), name: 'Re-exam', kind: 'supplementary', termId: next._id, status: 'marks_open', createdBy: u.office.user._id });
     await M.Form.create({ ...t(), examId: exam._id, studentId: asha._id, semester: 2, status: 'approved', courses: [{ courseCode: 'MAT101', credits: 4, backlog: true }] });
-    expect((await o.put(`/api/sis/college/exams/${exam._id}/marks/MAT101`).send({ rows: [{ studentId: asha._id, internal: 25, external: 60 }] })).status).toBe(200);
+    // The teacher who taught her the course marks it, though the re-exam is a term later. Nobody else may.
+    const url = `/api/sis/college/exams/${exam._id}/marks/MAT101`;
+    const [mine, other] = [await makeUser('mine', 'teacher'), await makeUser('other', 'teacher')];
+    await M.Section.create({ ...t(), offeringId: offering._id, academicTermId: term._id, sectionNumber: '1', instructorId: mine.user._id });
+    await M.Section.create({ ...t(), offeringId: offering._id, academicTermId: new mongoose.Types.ObjectId(), sectionNumber: '1', instructorId: other.user._id });
+    const examIds = async (who) => (await as(who.token).get('/api/sis/college/my-courses')).body.data[0].examIds;
+    expect([await examIds(mine), await examIds(other)]).toEqual([[String(exam._id)], []]);
+    const body = { rows: [{ studentId: asha._id, internal: 25, external: 60 }] };
+    expect((await as(other.token).put(url).send(body)).status).toBe(403);
+    expect((await as(mine.token).put(url).send(body)).status).toBe(200);
     expect(await M.Result.findOne({ studentId: asha._id, examId: exam._id }).lean()).toMatchObject({ semester: 1, attempt: 2, passed: true });
   });
 });

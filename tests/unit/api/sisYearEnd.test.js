@@ -137,6 +137,25 @@ describe('Year end', () => {
     expect((await detail('8-A')).suggested).toBe(String(nine._id));
   });
 
+  it('keeps this year’s class for a student until they are moved up', async () => {
+    const [six] = await classes(YEAR, [['6', 'A'], ['7', 'A'], ['7', 'B']]);
+    const asha = await student('Asha', '6');
+    const { classFor } = require('../../../services/sis/courseEnrollment.service');
+    const classNow = async () => classFor(rootA._id, await read(asha));
+    await models.exam.create({ ...t, academicYear: YEAR, name: 'Annual', classLevels: ['6'], components: [{ key: 'theory', label: 'Theory', maxMarks: 100 }], status: 'published', createdBy: u.office.user._id });
+    await as('office').post('/api/sis/year-end/classes').send({ year: YEAR });
+    // Next year's 6-A now exists, and it is not her class.
+    expect(String((await classNow())._id)).toBe(String(six._id));
+    expect((await as('office').get(`/api/sis/students/${asha._id}/report-card`)).body.data.academicYear).toBe(YEAR);
+
+    expect((await confirm(await detail('6-A'))).status).toBe(200);
+    expect(await classNow()).toMatchObject({ academicYear: NEXT, classLevel: '7', section: 'A' });
+    // A section changed after year end is still next year's class.
+    const people = require('../../../services/sis/people.service');
+    await people.updateStudent({ tenantId: rootA._id, actorId: u.office.user._id }, asha._id, { section: 'B' });
+    expect(await classNow()).toMatchObject({ academicYear: NEXT, classLevel: '7', section: 'B' });
+  });
+
   it('leaves out children already admitted for next year, and lists students in no class', async () => {
     await classes(YEAR, [['1', 'A']]);
     await classes(NEXT, [['1', 'A'], ['2', 'A']]);
@@ -222,6 +241,11 @@ describe('Year end', () => {
     d = await detail('9-A');
     expect(d.waiting.map((s) => s.firstName)).toEqual(['Dev']);
     expect(d.decided.map((x) => [x.student.firstName, x.result, x.percent])).toEqual([['Asha', 'promoted', 75], ['Bilal', 'promoted', 23.8], ['Chitra', 'compartment', 45]]);
+    // Chitra passes the re-sit, so publishing the exam again leaves nothing due.
+    const science = await models.examMark.find({ examId: exam._id, studentId: chitra._id, total: { $lt: 33 } });
+    for (const m of science) await models.examMark.updateOne({ _id: m._id }, { $set: { marks: { theory: 50 }, total: 50 } });
+    expect((await as('office').post(`/api/sis/exams/${exam._id}/status`).send({ status: 'published' })).status).toBe(200);
+    expect(await models.promotionRecord.findOne({ studentId: chitra._id }).lean()).toMatchObject({ result: 'promoted', percent: 52.5 });
   });
 
   it('keeps junior classes moving up after a failed year, from the class the school sets', async () => {

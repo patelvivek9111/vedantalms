@@ -48,7 +48,7 @@ export function CertificateView({ cert }: { cert: Certificate }) {
 
       {cert.type === 'bonafide' && (
         <p className="leading-7">
-          This is to certify that <strong>{d.name}</strong>, {p.rel} of {parentLine || '–'}, is a bonafide student of this school, studying in class <strong>{d.classLevel}{d.section ? `-${d.section}` : ''}</strong> in the academic year {d.academicYear}. Admission number {d.admissionNumber}. {p.sub === 'They' ? 'Their' : p.pos[0].toUpperCase() + p.pos.slice(1)} date of birth as per school records is {d.dateOfBirth} ({d.dateOfBirthWords}).
+          This is to certify that <strong>{d.name}</strong>, {p.rel} of {parentLine || '–'}, is a bonafide student of this {d.programme ? 'institution' : 'school'}, studying in {d.programme ? <strong>{String(d.programme)}, semester {String(d.semester)}</strong> : <>class <strong>{d.classLevel}{d.section ? `-${d.section}` : ''}</strong></>} in the academic year {d.academicYear}. Admission number {d.admissionNumber}. {p.sub === 'They' ? 'Their' : p.pos[0].toUpperCase() + p.pos.slice(1)} date of birth as per school records is {d.dateOfBirth} ({d.dateOfBirthWords}).
           <br />
           This certificate is issued on request for the purpose of <strong>{String(d.purpose)}</strong>.
         </p>
@@ -77,7 +77,7 @@ export function CertificateView({ cert }: { cert: Certificate }) {
             {row('6. Whether SC/ST/OBC', d.category as string)}
             {row('7. Date of birth (in figures and words)', `${d.dateOfBirth} (${d.dateOfBirthWords})`)}
             {row('8. Date of first admission, with class', [d.admissionDate, d.firstAdmissionClass].filter(Boolean).join(', class '))}
-            {row('9. Class last studied (in figures and words)', `${d.classLevel} (${d.classWords})`)}
+            {d.programme ? row('9. Programme and semester last studied', `${d.programme}, semester ${d.semester}`) : row('9. Class last studied (in figures and words)', `${d.classLevel} (${d.classWords})`)}
             {row('10. Last examination taken, with result', [d.lastExam, d.lastResult].filter(Boolean).join(': '))}
             {row('11. Subjects studied', ((d.subjects as string[]) || []).join(', '))}
             {row('12. Whether qualified for promotion', d.qualifiedForPromotion as string)}

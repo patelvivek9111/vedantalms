@@ -828,12 +828,7 @@ async function studentTimetable(ctx) {
   const tenantId = tenantOf(ctx);
   const student = await StudentRecord.findOne({ rootAccountId: tenantId, userId: oid(ctx.actorId, 'student') }).lean();
   if (!student) return { schedule: null, slots: [] };
-  const cls = await ClassGroup.findOne({
-    rootAccountId: tenantId,
-    classLevel: student.classLevel,
-    section: student.section || '',
-    active: true,
-  }).sort({ academicYear: -1 });
+  const cls = await require('./courseEnrollment.service').classFor(tenantId, student);
   if (!cls) return { schedule: null, slots: [] };
   const view = await classTimetable(ctx, cls._id);
   return { schedule: view.schedule, slots: view.slots };

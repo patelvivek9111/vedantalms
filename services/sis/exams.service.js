@@ -160,8 +160,27 @@ async function setStatus(ctx, id, { status } = {}) {
   doc.status = status;
   if (status === 'published') doc.publishedAt = new Date();
   await doc.save();
+  if (status === 'published') await settleResits(ctx, tenantId, doc);
   await audit(ctx, tenantId, 'sis.exam', doc._id, `sis.exams.${status}`, { severity: status === 'locked' && doc.publishedAt ? 'warning' : 'info' });
   return doc.toObject();
+}
+
+/** Students who moved up with a subject to sit again, and now pass every subject, have nothing left to sit. */
+async function settleResits(ctx, tenantId, exam) {
+  const due = await PromotionRecord.find({ rootAccountId: tenantId, academicYear: exam.academicYear, fromClass: { $in: exam.classLevels }, result: 'compartment' }).lean();
+  const byClass = new Map();
+  for (const p of due) byClass.set(`${p.fromClass}|${p.fromSection || ''}`, [...(byClass.get(`${p.fromClass}|${p.fromSection || ''}`) || []), p]);
+  for (const rows of byClass.values()) {
+    const cls = await ClassGroup.findOne({ rootAccountId: tenantId, academicYear: exam.academicYear, classLevel: rows[0].fromClass, section: rows[0].fromSection || '' }).lean();
+    if (!cls) continue;
+    const { byStudent } = await yearResults(tenantId, cls, rows.map((p) => ({ _id: p.studentId })));
+    for (const p of rows) {
+      const r = byStudent.get(String(p.studentId));
+      if (r?.result !== 'pass' || r.missing.length) continue;
+      await PromotionRecord.updateOne({ rootAccountId: tenantId, _id: p._id, result: 'compartment' }, { $set: { result: 'promoted', percent: r.percent } });
+      await audit(ctx, tenantId, 'sis.student', p.studentId, 'sis.exams.resit_passed', { before: { result: 'compartment', percent: p.percent ?? null }, after: { result: 'promoted', percent: r.percent, exam: exam.name } });
+    }
+  }
 }
 
 /** The date sheet for a class (any signed-in school user; parents through the parent app). */
@@ -445,9 +464,7 @@ async function reportCard(ctx, studentId, { academicYear, forParent } = {}) {
   if (!year) {
     // The class the student is in now. Right after promotion that class may have no exams yet,
     // so show the year just finished (with its promotion result) instead of an empty card.
-    const current = await ClassGroup.findOne({ rootAccountId: tenantId, classLevel: student.classLevel, section: String(student.section || '').toUpperCase(), active: { $ne: false } })
-      .sort({ academicYear: -1 })
-      .lean();
+    const current = await require('./courseEnrollment.service').classFor(tenantId, student);
     year = current?.academicYear;
     const hasExams = year ? await Exam.exists({ rootAccountId: tenantId, academicYear: year, classLevels: student.classLevel, status: visible }) : false;
     if (!hasExams) {

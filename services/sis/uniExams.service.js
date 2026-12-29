@@ -335,8 +335,26 @@ async function planSeating(ctx, examId) {
 async function canEnterMarks(ctx, tenantId, exam, courseCode) {
   if (isOffice(ctx)) return;
   const off = await CourseOffering.findOne({ rootAccountId: tenantId, courseCode }).select('_id').lean();
-  const mine = off && (await CourseSection.exists({ rootAccountId: tenantId, offeringId: off._id, academicTermId: exam.termId, instructorId: ctx.actorId }));
+  // A re-exam is often held in a later term, so whoever taught these candidates the course may mark it too.
+  const candidates = await ExamForm.distinct('studentId', { rootAccountId: tenantId, examId: exam._id, status: 'approved', 'courses.courseCode': courseCode });
+  const earlier = await CourseResult.distinct('termId', { rootAccountId: tenantId, courseCode, studentId: { $in: candidates }, examId: { $ne: exam._id } });
+  const mine = off && (await CourseSection.exists({ rootAccountId: tenantId, offeringId: off._id, academicTermId: { $in: [exam.termId, ...earlier] }, instructorId: ctx.actorId }));
   if (!mine) throw httpError(403, 'Only the course teacher or the office can enter these marks', 'NOT_YOUR_COURSE');
+}
+
+/** Courses this teacher teaches, the terms, and any later exams their students sit again. */
+async function myCourses(ctx) {
+  const tenantId = tenantOf(ctx);
+  const sections = await CourseSection.find({ rootAccountId: tenantId, instructorId: ctx.actorId }).select('offeringId academicTermId').lean();
+  const offs = await CourseOffering.find({ rootAccountId: tenantId, _id: { $in: sections.map((x) => x.offeringId) } }).select('courseCode title credits').lean();
+  return Promise.all(
+    offs.map(async (o) => {
+      const termIds = sections.filter((x) => String(x.offeringId) === String(o._id)).map((x) => x.academicTermId);
+      const taught = await CourseResult.distinct('studentId', { rootAccountId: tenantId, courseCode: o.courseCode, termId: { $in: termIds } });
+      const examIds = await ExamForm.distinct('examId', { rootAccountId: tenantId, status: 'approved', 'courses.courseCode': o.courseCode, studentId: { $in: taught } });
+      return { ...o, termIds, examIds };
+    })
+  );
 }
 
 async function marksSheet(ctx, examId, courseCode) {
@@ -596,6 +614,7 @@ async function nadExport(ctx, examId) {
 }
 
 module.exports = {
+  myCourses,
   listExams,
   saveExam,
   setStatus,

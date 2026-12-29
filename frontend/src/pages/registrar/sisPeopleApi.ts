@@ -24,6 +24,8 @@ export type StudentRecord = {
   section?: string;
   rollNumber?: string;
   house?: string;
+  /** The school year of the class above. Set to next year once year end moves the student up. */
+  classYear?: string;
   programId?: string | null;
   college?: { semester?: number; batch?: string; universityEnrollmentNumber?: string };
   ids?: { apaarId?: string; apaarStatus?: string; pen?: string; aadhaarLast4?: string; boardRegistrationNumber?: string };
