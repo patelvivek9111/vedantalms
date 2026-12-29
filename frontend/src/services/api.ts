@@ -157,7 +157,9 @@ export const getImageUrl = (
   const backendBase = (API_URL || getBackendOrigin()).replace(/\/$/, '');
 
   if (filename.startsWith('/api/files/')) {
-    return `${backendBase}${filename}`;
+    // Private files need the sign-in cookie, which the browser only sends to the site's own address.
+    const isPublicImage = /^\/api\/files\/[^/]+\/public$/.test(filename);
+    return `${isPublicImage ? backendBase : API_URL.replace(/\/$/, '')}${filename}`;
   }
 
   const uploadPath = filename.startsWith('/uploads/')
