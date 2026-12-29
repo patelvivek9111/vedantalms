@@ -93,12 +93,18 @@ router.get('/available/browse', protect, async (req, res) => {
       )
     )
       .populate('instructor', 'firstName lastName')
-      .select('title description instructor catalog published students enrollmentRequests waitlist operationalStatus defaultColor rootAccountId academicTermId sectionId offeringId')
+      .select('title description instructor catalog published students enrollmentRequests waitlist operationalStatus defaultColor rootAccountId academicTermId sectionId offeringId accountId')
+      .populate('accountId', 'name parentAccountId')
       .lean();
 
     const userId = req.user?._id || req.user?.id;
     const viewer = { _id: userId, role: permissionRole(req.user), rootAccountId: req.user.rootAccountId };
-    const data = (await addJoinState(courses, viewer)).map((course) => shapeCatalogCourse(course, userId));
+    const data = (await addJoinState(courses, viewer)).map((course) => ({
+      ...shapeCatalogCourse(course, userId),
+      // A course owned by the institution itself has no department to show.
+      department: course.accountId?.parentAccountId ? course.accountId.name : '',
+      accountId: course.accountId?._id || null,
+    }));
 
     res.json({
       success: true,

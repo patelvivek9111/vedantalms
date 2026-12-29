@@ -46,12 +46,12 @@ async function loadContext(courses, user) {
     status: { $ne: 'cancelled' },
     $or: [{ _id: { $in: courses.map((c) => c.sectionId).filter(Boolean) } }, { lmsCourseId: { $in: courses.map((c) => c._id) } }],
   })
-    .select('enrollmentMethod maxEnrollment lmsCourseId')
+    .select('enrollmentMethod maxEnrollment lmsCourseId meetingPattern')
     .lean();
   const rootAccountId = user?.rootAccountId || courses[0]?.rootAccountId;
   const [terms, offerings, settings] = await Promise.all([
     AcademicTerm.find({ _id: { $in: courses.map((c) => idOf(c.academicTermId)).filter(Boolean) } }).lean(),
-    CourseOffering.find({ _id: { $in: courses.map((c) => c.offeringId).filter(Boolean) } }).select('prerequisites').lean(),
+    CourseOffering.find({ _id: { $in: courses.map((c) => c.offeringId).filter(Boolean) } }).select('prerequisites category').lean(),
     getCatalogSettings(rootAccountId),
   ]);
   const byId = (rows) => new Map(rows.map((row) => [idOf(row), row]));
@@ -186,6 +186,9 @@ async function addJoinState(courses, user, now = new Date()) {
         },
         joinBlock: block ? { state: block.body.joinState, message: block.body.message } : null,
         needsApproval: catalogJoining(course, ctx) === 'approval',
+        term: ctx.termById.get(idOf(course.academicTermId))?.name || '',
+        times: ctx.sectionById.get(idOf(course.sectionId))?.meetingPattern || '',
+        courseType: ctx.offeringById.get(idOf(course.offeringId))?.category || '',
       };
     })
   );
