@@ -51,7 +51,7 @@ function GapList({ rows }: { rows: ExportRow[] }) {
             {r.missing.length > 0 && <span className="text-red-700"> · missing {r.missing.join(', ')}</span>}
             {r.warnings?.length ? <span className="text-amber-700"> · {r.warnings.join(', ')}</span> : null}
           </span>
-          <Link className={ru.cardAction} to={`/registrar/records/${r.studentId}`}>
+          <Link className={ru.cardAction} to={`/registrar/records/${r.studentId}?tab=details`}>
             Fix
           </Link>
         </li>

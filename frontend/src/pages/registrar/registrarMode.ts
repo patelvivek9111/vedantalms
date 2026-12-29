@@ -117,7 +117,6 @@ const COLLEGE: ModeFlags = {
     'circulars',
     'help-desk',
     'college',
-    'exams',
     'certificates',
     'insights',
     'welfare',
@@ -158,8 +157,8 @@ const COLLEGE: ModeFlags = {
 };
 
 const MIXED: ModeFlags = {
-  // Colleges move students by semester, so year end by class is only for schools.
-  nav: [...COLLEGE.nav, 'year-end'],
+  // Class exams and year end by class are only for schools. Colleges mark and move students by semester.
+  nav: [...COLLEGE.nav, 'exams', 'year-end'],
   navLabels: {},
   sectionsTabs: COLLEGE.sectionsTabs,
   gradeTabs: COLLEGE.gradeTabs,

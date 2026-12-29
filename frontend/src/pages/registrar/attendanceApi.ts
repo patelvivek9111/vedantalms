@@ -54,6 +54,14 @@ export type SchoolDay = {
   absentees: StudentLite[];
 };
 
+export type StudentAttendance = {
+  counts: Counts;
+  daysCounted: number;
+  percent: number | null;
+  months: { month: string; counts: Counts; daysCounted: number; percent: number | null }[];
+  recentAbsences: { date: string; status: AttendanceStatus }[];
+};
+
 export type LowRow = { studentId: string; daysCounted: number; percent: number; student: StudentLite };
 
 export type MonthRegister = {
@@ -90,6 +98,7 @@ export const attendanceApi = {
   month: (classId: string, month: string) => registrarGet<{ data: MonthRegister }>(`${base}/classes/${classId}/month`, { month }),
   today: (date?: string) => registrarGet<{ data: SchoolDay }>(`${base}/today`, { date }),
   low: (params: { from?: string; to?: string; threshold?: number }) => registrarGet<{ data: LowRow[] }>(`${base}/low`, params),
+  student: (studentId: string, params: { from?: string; to?: string } = {}) => registrarGet<{ data: StudentAttendance }>(`${base}/students/${studentId}`, params),
   leave: (params: { status?: string; classId?: string } = {}) => registrarGet<{ data: LeaveRequest[] }>(`${base}/leave`, params),
   requestLeave: (body: { studentId: string; fromDate: string; toDate?: string; reason: string; type?: string }) =>
     registrarPost<{ data: LeaveRequest }>(`${base}/leave`, body),

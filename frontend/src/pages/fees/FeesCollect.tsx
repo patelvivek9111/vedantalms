@@ -8,7 +8,7 @@ import { ReceiptView } from './ReceiptView';
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 /** The counter: find a student, see what they owe, take a payment, print the receipt. */
-export function FeesCollect({ canWrite, isAdmin, initialStudentId }: { canWrite: boolean; isAdmin: boolean; initialStudentId?: string }) {
+export function FeesCollect({ canWrite, isAdmin, initialStudentId, embedded = false }: { canWrite: boolean; isAdmin: boolean; initialStudentId?: string; /** On the student's own page: no search box, and the name is already above. */ embedded?: boolean }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<StudentLite[]>([]);
   const [studentId, setStudentId] = useState(initialStudentId || '');
@@ -63,7 +63,7 @@ export function FeesCollect({ canWrite, isAdmin, initialStudentId }: { canWrite:
 
   return (
     <div className="space-y-4">
-      <div className="relative max-w-md">
+      {!embedded && <div className="relative max-w-md">
         <input aria-label="Find student" className={ru.input} placeholder="Name, admission number, or class like 6-A" value={q} onChange={(e) => setQ(e.target.value)} />
         {found.length > 0 && (
           <ul className="absolute z-10 mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
@@ -83,18 +83,22 @@ export function FeesCollect({ canWrite, isAdmin, initialStudentId }: { canWrite:
             ))}
           </ul>
         )}
-      </div>
+      </div>}
       {error && <div className={ru.alertError}>{error}</div>}
       {ledger && (
         <>
           <div className={ru.card}>
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <div className="text-lg font-semibold">{nameOf(ledger.student)}</div>
-                <div className={ru.muted}>
-                  Adm. {ledger.student.admissionNumber} · Class {classOf(ledger.student)}
+              {embedded ? (
+                <h3 className={ru.cardTitle}>Fees</h3>
+              ) : (
+                <div>
+                  <div className="text-lg font-semibold">{nameOf(ledger.student)}</div>
+                  <div className={ru.muted}>
+                    Adm. {ledger.student.admissionNumber} · Class {classOf(ledger.student)}
+                  </div>
                 </div>
-              </div>
+              )}
               {ledger.hold?.onHold && <span className={ru.pillWarn}>Fee hold: certificates and report cards held</span>}
             </div>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -112,7 +116,7 @@ export function FeesCollect({ canWrite, isAdmin, initialStudentId }: { canWrite:
             </div>
           </div>
           <Bills ledger={ledger} isAdmin={isAdmin} onChanged={load} />
-          {canWrite && ledger.summary.balance + ledger.summary.lateFeeDue > 0 && <CollectForm ledger={ledger} onDone={(r) => setReceipt(r)} />}
+          {canWrite && ledger.summary.balance + ledger.summary.lateFeeDue > 0 && <CollectForm key={`${ledger.summary.balance}-${ledger.summary.lateFeeDue}`} ledger={ledger} onDone={(r) => setReceipt(r)} />}
           <Receipts ledger={ledger} canWrite={canWrite} onOpen={(id) => feesApi.receipt(id).then((r) => setReceipt(r.data))} onChanged={load} />
           {canWrite && <StudentExtras ledger={ledger} heads={heads} isAdmin={isAdmin} onChanged={load} />}
         </>

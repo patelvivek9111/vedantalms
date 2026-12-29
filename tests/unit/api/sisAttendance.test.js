@@ -198,6 +198,10 @@ describe('SIS attendance', () => {
     const summary = (await as(u.office.token).get(`/api/sis/attendance/students/${s[2]._id}`)).body.data;
     expect(summary.daysCounted).toBe(3);
     expect(summary.percent).toBe(83.3);
+    const away = (await as(u.office.token).get(`/api/sis/attendance/students/${s[1]._id}`)).body.data;
+    expect(away.months.map((m) => m.month)).toEqual([...new Set([4, 3, 2, 1].map((n) => daysAgo(n).slice(0, 7)))]);
+    expect(away.months.reduce((n, m) => n + m.counts.absent, 0)).toBe(2);
+    expect(away.months.reduce((n, m) => n + m.daysCounted, 0)).toBe(4);
 
     const month = (await as(u.ct.token).get(`/api/sis/attendance/classes/${cls._id}/month?month=${daysAgo(1).slice(0, 7)}`));
     expect(month.status).toBe(200);

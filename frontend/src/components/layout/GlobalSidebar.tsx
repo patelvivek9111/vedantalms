@@ -15,6 +15,7 @@ import {
   Search,
   FileText,
   Clock,
+  ClipboardList,
   MessageSquare,
   HelpCircle,
 } from 'lucide-react';
@@ -30,7 +31,7 @@ import '../../styles/msTheme.css';
 
 const HELP = { label: 'Help', icon: HelpCircle, to: '/help' };
 
-const getNavItems = (userRole: string) => {
+const getNavItems = (userRole: string, institutionMode?: string) => {
   // Platform boss — tenants only, not school LMS / registrar
   if (userRole === 'platform_admin') {
     return [
@@ -70,11 +71,13 @@ const getNavItems = (userRole: string) => {
     ];
   }
 
-  // Teacher dock — keep the day-to-day tools; register/marks/campus live in courses or Office.
+  // Teacher dock — keep the day-to-day tools; register/campus live in courses or Office.
   if (userRole === 'teacher') {
     return [
       ...baseItems,
       { label: 'Timetable', icon: Clock, to: '/my-timetable' },
+      // Class exam mark sheets. Colleges mark by semester instead.
+      ...(institutionMode === 'college' ? [] : [{ label: 'Marks', icon: ClipboardList, to: '/exam-marks' }]),
       { label: 'Welfare', icon: Shield, to: '/welfare' },
       { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
       { label: 'Groups', icon: Users, to: '/groups' },
@@ -336,7 +339,7 @@ export default function GlobalSidebar() {
       </div>
 
       <div className="flex min-w-0 flex-row items-center gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {getNavItems(user?.role || '').map(({ label, icon: Icon, to }) => {
+        {getNavItems(user?.role || '', tenant?.institutionMode).map(({ label, icon: Icon, to }) => {
           // Highlight 'Courses' for any /courses* route (but not /teacher/courses or /admin/courses)
           const isActive =
             (label === 'Courses' && (location.pathname.startsWith('/courses') || location.pathname === '/teacher/courses') && !location.pathname.startsWith('/admin/courses')) ||

@@ -48,6 +48,8 @@ export type ExamSettings = {
   scale: Grade[];
   passPercent: number;
   compartmentSubjects: number;
+  /** Year end suggests staying back for a failed year from this class up. */
+  stayBackFrom?: number;
   divisions?: { distinction: number; first: number; second: number };
   coScholasticAreas: string[];
   hpcDomains: string[];
@@ -114,11 +116,6 @@ export type ReportCard = {
 };
 
 export type ResultRow = { student: StudentLite & { _id: string }; percent: number | null; grade: string; result: ResultKind; failedSubjects: number; attendance: number | null };
-export type Promotion = {
-  class: { _id: string; label: string; academicYear: string };
-  nextYear: string;
-  rows: (ResultRow & { suggested: string; toClass: string; toSection: string; done: { result: string; toClass: string } | null })[];
-};
 
 export type DateSheet = { _id: string; name: string; term: string; papers: Paper[] }[];
 
@@ -143,10 +140,7 @@ export const examsApi = {
     registrarGet<{ data: ClassAssessments }>(`/api/sis/classes/${classId}/assessments`, { term, academicYear }),
   saveAssessment: (studentId: string, body: Partial<Assessment> & { academicYear: string; term: string }) => put(`/api/sis/students/${studentId}/assessment`, body),
   reportCard: (studentId: string, academicYear?: string) => registrarGet<{ data: ReportCard }>(`/api/sis/students/${studentId}/report-card`, { academicYear }),
-  classResults: (classId: string) => registrarGet<{ data: { class: Promotion['class']; rows: ResultRow[] } }>(`/api/sis/classes/${classId}/results`),
-  promotion: (classId: string) => registrarGet<{ data: Promotion }>(`/api/sis/classes/${classId}/promotion`),
-  promote: (classId: string, moves: { studentId: string; result: string; toClass?: string; toSection?: string; percent?: number | null }[]) =>
-    registrarPost<{ data: { moved: number } }>(`/api/sis/classes/${classId}/promotion`, { moves }),
+  classResults: (classId: string) => registrarGet<{ data: { class: { _id: string; label: string; academicYear: string }; rows: ResultRow[] } }>(`/api/sis/classes/${classId}/results`),
 };
 
 export const fmtPct = (n: number | null | undefined) => (n === null || n === undefined ? '–' : `${n}%`);

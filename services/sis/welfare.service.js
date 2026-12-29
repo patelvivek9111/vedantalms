@@ -735,7 +735,7 @@ async function attendanceStats(tenantId, classGroupIds, since) {
 }
 
 async function failingSubjects(tenantId, studentIds) {
-  const marks = await ExamMark.find({ rootAccountId: tenantId, studentId: { $in: studentIds }, absent: false, maxTotal: { $gt: 0 } })
+  const marks = await ExamMark.find({ rootAccountId: tenantId, studentId: { $in: studentIds }, absent: false, marks: { $nin: [{}, null] }, maxTotal: { $gt: 0 } })
     .sort({ updatedAt: -1 })
     .select('studentId subject total maxTotal')
     .limit(20000)

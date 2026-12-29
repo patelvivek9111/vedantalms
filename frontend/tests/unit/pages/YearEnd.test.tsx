@@ -34,8 +34,8 @@ const overview = (over = {}) => ({
   ...over,
 });
 const detail6 = {
-  class: { _id: 'c6', label: '6-B', classLevel: '6', academicYear: '2026-27' }, nextLevel: '7', suggested: 'n7', decided: [],
-  waiting: [{ _id: 's1', firstName: 'Aarav', admissionNumber: 'A1' }, { _id: 's2', firstName: 'Ishaan', admissionNumber: 'A2' }],
+  class: { _id: 'c6', label: '6-B', classLevel: '6', academicYear: '2026-27' }, nextLevel: '7', suggested: 'n7', resultsFrom: null, openExams: [], decided: [],
+  waiting: [{ _id: 's1', firstName: 'Aarav', admissionNumber: 'A1', result: null, suggested: 'n7' }, { _id: 's2', firstName: 'Ishaan', admissionNumber: 'A2', result: null, suggested: 'n7' }],
 };
 
 beforeEach(() => {
@@ -68,8 +68,55 @@ describe('Year end', () => {
     expect(screen.getByText(/1 move to a new class, 1 stay back/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm class 6-B' }));
     await waitFor(() =>
-      expect(post).toHaveBeenCalledWith('/api/sis/year-end/classes/c6', { moves: [{ studentId: 's1', to: 'n7' }, { studentId: 's2', to: 'n6' }] })
+      expect(post).toHaveBeenCalledWith('/api/sis/year-end/classes/c6', { moves: [{ studentId: 's1', to: 'n7' }, { studentId: 's2', to: 'n6' }], checked: false })
     );
+  });
+
+  const result = (over = {}) => ({ percent: 70, failed: [], missing: [], flag: '', canStayBack: true, ...over });
+  const withResults = (over = {}) => ({
+    ...detail6,
+    resultsFrom: 'exams',
+    waiting: [
+      { ...detail6.waiting[0], result: result() },
+      { ...detail6.waiting[1], result: result({ percent: 21, failed: ['Maths', 'Science', 'English'], flag: 'failed' }), suggested: 'n6' },
+      { _id: 's3', firstName: 'Diya', admissionNumber: 'A3', result: result({ percent: 60, missing: ['Science (Annual)'], flag: 'missing' }), suggested: '' },
+    ],
+    ...over,
+  });
+
+  it('shows each result, keeps back who failed, and asks for a check before moving them on', async () => {
+    get.mockImplementation(async (path: string) => ({ data: path.includes('/classes/') ? withResults() : overview() }));
+    post.mockResolvedValue({ data: { moved: 2 } });
+    show();
+    const ishaan = (await screen.findByLabelText('Next year for Ishaan')) as HTMLSelectElement;
+    expect(ishaan.value).toBe('n6');
+    expect(screen.getByText('Did not pass: Maths, Science, English')).toBeTruthy();
+    expect(screen.getByText('Marks missing: Science (Annual)')).toBeTruthy();
+    const confirm = screen.getByRole('button', { name: 'Confirm class 6-B' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Next year for Diya'), { target: { value: 'later' } });
+    expect(confirm).not.toBeDisabled();
+    fireEvent.change(ishaan, { target: { value: 'n7' } });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /without a clear pass: Ishaan/ }));
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/api/sis/year-end/classes/c6', { moves: [{ studentId: 's1', to: 'n7' }, { studentId: 's2', to: 'n7' }], checked: true })
+    );
+    expect(await screen.findByText(/with 1 student left for later/)).toBeTruthy();
+  });
+
+  it('warns while an exam is still open, and says so when there are no results', async () => {
+    let d = withResults({ openExams: ['Annual'], waiting: [{ ...detail6.waiting[0], result: result() }] });
+    get.mockImplementation(async (path: string) => ({ data: path.includes('/classes/') ? d : overview() }));
+    const { unmount } = show();
+    expect(await screen.findByText(/Annual is not locked yet/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Confirm class 6-B' })).toBeDisabled();
+    unmount();
+    d = detail6 as never;
+    show();
+    expect(await screen.findByText(/There are no results for this class/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Confirm class 6-B' })).not.toBeDisabled();
   });
 
   it('lets only an admin make the bills', async () => {

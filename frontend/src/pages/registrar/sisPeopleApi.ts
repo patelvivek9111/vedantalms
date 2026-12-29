@@ -19,6 +19,7 @@ export type StudentRecord = {
   bloodGroup?: string;
   status: StudentStatus;
   admissionDate?: string | null;
+  leftDate?: string | null;
   classLevel?: string;
   section?: string;
   rollNumber?: string;

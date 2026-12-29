@@ -61,7 +61,7 @@ describe('Government returns', () => {
     renderPage();
     expect(await screen.findByText('1 of 2 students complete')).toBeTruthy();
     expect(screen.getByText(/missing Date of birth, Mother tongue/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Fix' }).getAttribute('href')).toBe('/registrar/records/s2');
+    expect(screen.getByRole('link', { name: 'Fix' }).getAttribute('href')).toBe('/registrar/records/s2?tab=details');
     fireEvent.click(screen.getByRole('button', { name: 'Download student file' }));
     expect(csv).toHaveBeenCalledWith('udise-students-29200100101.csv', '"Student PEN","Student name"\r\n"123","ASHA RAO"\r\n"","BILAL"');
   });

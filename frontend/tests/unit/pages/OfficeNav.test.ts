@@ -15,7 +15,7 @@ describe('Office menu', () => {
       'Students: Student records, Admissions, Certificates, Welfare and health',
       'Classes: Classes, Course catalog, Streams, Terms, Timetable',
       'Attendance: Attendance',
-      'Results: Grade sign-off, Report cards',
+      'Results: Exams and marks, Grade sign-off, Report cards',
       'Year end: Year end',
       'Fees and money: Fees, Payroll, Accounts',
       'Staff: Staff',
@@ -53,6 +53,11 @@ describe('Office menu', () => {
   it('hides payroll and accounts from a registrar', () => {
     const m = menuFor('registrar', 'school', undefined);
     expect(labels(m)).toContain('Fees and money: Fees');
+  });
+
+  it('gives schools the Exams screen, and colleges mark by semester instead', () => {
+    const exams = (mode: string) => menuFor('registrar', mode, undefined).allowed.map((i) => i.to).includes('/registrar/exams');
+    expect([exams('school'), exams('mixed'), exams('college')]).toEqual([true, true, false]);
   });
 
   it('leaves year end by class out of a college office', () => {

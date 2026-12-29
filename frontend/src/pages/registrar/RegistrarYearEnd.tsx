@@ -3,10 +3,17 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { feesApi } from '../fees/feesApi';
 import { ru } from './registrarUi';
+import { fmtPct } from './examsApi';
 import { errorMessage } from './sisPeopleApi';
-import { FeePlanProgress, NextClass, YearEndClass, YearEndDetail, YearEndOverview, personName, yearEndApi } from './yearEndApi';
+import { FeePlanProgress, NextClass, YearEndClass, YearEndDetail, YearEndOverview, YearResult, personName, yearEndApi } from './yearEndApi';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const LATER = 'later';
+
+/** Moving on without a clear pass, so staff must say they have checked. The server asks for the same. */
+const needsCheck = (r: YearResult | null, passesOut: boolean) =>
+  Boolean(r) && (r!.flag === 'missing' || (r!.flag === 'failed' && r!.canStayBack) || (passesOut && r!.flag !== ''));
 
 /** The end of the school year, step by step: next year's classes, each class, and the new bills. */
 export function RegistrarYearEnd() {
@@ -44,7 +51,11 @@ export function RegistrarYearEnd() {
     try {
       setNotice(await fn());
       const d = await load(year);
-      if (openNext && d) setOpenId(firstWaiting(d));
+      // The next class still to do. One left part done on purpose is not opened again.
+      if (openNext && d) {
+        const at = d.classes.findIndex((c) => c._id === openId);
+        setOpenId((d.classes.slice(at + 1).find((c) => c.waiting) || d.classes.find((c) => c.waiting && c._id !== openId))?._id || '');
+      }
     } catch (err) {
       setError(errorMessage(err, 'Could not save'));
     } finally {
@@ -199,10 +210,10 @@ export function RegistrarYearEnd() {
                   nextYear={nextYear}
                   nextClasses={nextClasses}
                   busy={busy}
-                  onConfirm={(label, moves) =>
+                  onConfirm={(label, moves, checked, left) =>
                     void run(async () => {
-                      const r = await yearEndApi.decide(open._id, moves);
-                      return `Class ${label} is done. ${plural(r.data.moved, 'student')} decided.`;
+                      const r = await yearEndApi.decide(open._id, moves, checked);
+                      return `${left ? `Class ${label} is saved, with ${plural(left, 'student')} left for later.` : `Class ${label} is done.`} ${plural(r.data.moved, 'student')} decided.`;
                     }, true)
                   }
                   onUndo={(id, name) =>
@@ -249,11 +260,12 @@ function ClassPanel({
   nextYear: string;
   nextClasses: NextClass[];
   busy: boolean;
-  onConfirm: (label: string, moves: { studentId: string; to: string }[]) => void;
+  onConfirm: (label: string, moves: { studentId: string; to: string }[], checked: boolean, left: number) => void;
   onUndo: (studentId: string, name: string) => void;
 }) {
   const [detail, setDetail] = useState<YearEndDetail | null>(null);
   const [to, setTo] = useState<Record<string, string>>({});
+  const [checked, setChecked] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -263,7 +275,7 @@ function ClassPanel({
       .then(({ data }) => {
         if (cancelled) return;
         setDetail(data);
-        setTo(Object.fromEntries(data.waiting.map((s) => [s._id, data.suggested])));
+        setTo(Object.fromEntries(data.waiting.map((s) => [s._id, s.suggested])));
       })
       .catch((err) => !cancelled && setError(errorMessage(err, 'Could not load this class')));
     return () => {
@@ -300,6 +312,7 @@ function ClassPanel({
       <optgroup label="Finishes school here">
         <option value="out">Passes out</option>
       </optgroup>
+      <option value={LATER}>Decide later</option>
       {other.length > 0 && (
         <optgroup label="Another class">
           {other.map((c) => (
@@ -314,7 +327,16 @@ function ClassPanel({
   const missing = detail.waiting.filter((s) => !to[s._id]).length;
   const stays = detail.waiting.filter((s) => same.some((c) => c._id === to[s._id])).length;
   const out = detail.waiting.filter((s) => to[s._id] === 'out').length;
-  const moving = detail.waiting.length - missing - stays - out;
+  const later = detail.waiting.filter((s) => to[s._id] === LATER).length;
+  const moving = detail.waiting.length - missing - stays - out - later;
+  const deciding = detail.waiting.filter((s) => to[s._id] && to[s._id] !== LATER);
+  const unclear = deciding.filter((s) => !same.some((c) => c._id === to[s._id]) && needsCheck(s.result, to[s._id] === 'out'));
+  const mayChange = detail.resultsFrom === 'exams' && detail.openExams.length > 0;
+  const mustCheck = !missing && deciding.length > 0 && (unclear.length > 0 || mayChange);
+  const choose = (next: Record<string, string>) => {
+    setTo(next);
+    setChecked(false);
+  };
 
   return (
     <section className={ru.card} aria-label={`Class ${label}`}>
@@ -326,7 +348,7 @@ function ClassPanel({
             <select
               className={ru.field}
               value=""
-              onChange={(e) => e.target.value && setTo(Object.fromEntries(detail.waiting.map((s) => [s._id, e.target.value])))}
+              onChange={(e) => e.target.value && choose(Object.fromEntries(detail.waiting.map((s) => [s._id, e.target.value])))}
             >
               <option value="">Set all to…</option>
               {options}
@@ -352,17 +374,19 @@ function ClassPanel({
               )}
             </p>
           )}
+          <ResultsNote detail={detail} />
           <ul className={ru.list}>
             {detail.waiting.map((s) => (
               <li key={s._id} className={`${ru.listItem} flex flex-wrap items-center justify-between gap-2`}>
                 <span className="min-w-0">
                   <span className="font-medium">{personName(s)}</span> <span className="text-[15px] text-ms-muted">{s.admissionNumber}</span>
+                  {s.result && <ResultLine result={s.result} />}
                 </span>
                 <select
                   aria-label={`Next year for ${personName(s)}`}
                   className={`${ru.field} w-full sm:w-56 ${same.some((c) => c._id === to[s._id]) ? '!border-amber-400 !bg-amber-50 !text-amber-900' : ''}`}
                   value={to[s._id] || ''}
-                  onChange={(e) => setTo((t) => ({ ...t, [s._id]: e.target.value }))}
+                  onChange={(e) => choose({ ...to, [s._id]: e.target.value })}
                 >
                   <option value="">Choose…</option>
                   {options}
@@ -370,19 +394,28 @@ function ClassPanel({
               </li>
             ))}
           </ul>
+          {mustCheck && (
+            <label className={`${ru.alertWarn} mt-4 flex items-start gap-3`}>
+              <input type="checkbox" className="mt-1.5" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+              <span>
+                {unclear.length > 0 && `Moving on without a clear pass: ${unclear.map((s) => personName(s)).join(', ')}. `}
+                {mayChange && `${detail.openExams.join(', ')} can still change. `}I have checked this and want to go ahead.
+              </span>
+            </label>
+          )}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
               type="button"
               className={ru.btnPrimary}
-              disabled={busy || missing > 0}
-              onClick={() => onConfirm(label, detail.waiting.map((s) => ({ studentId: s._id, to: to[s._id] })))}
+              disabled={busy || missing > 0 || !deciding.length || (mustCheck && !checked)}
+              onClick={() => onConfirm(label, deciding.map((s) => ({ studentId: s._id, to: to[s._id] })), checked, later)}
             >
               {busy ? 'Saving…' : `Confirm class ${label}`}
             </button>
             <p className="text-[15px] text-ms-muted">
               {missing
                 ? `${plural(missing, 'student')} still to choose.`
-                : `${[moving && `${moving} move to a new class`, stays && `${stays} stay back`, out && `${out} pass out`].filter(Boolean).join(', ')}. Nothing changes until you confirm.`}
+                : `${[moving && `${moving} move to a new class`, stays && `${stays} stay back`, out && `${out} pass out`, later && `${later} decided later`].filter(Boolean).join(', ')}. Nothing changes until you confirm.`}
             </p>
           </div>
         </>
@@ -392,12 +425,15 @@ function ClassPanel({
         <div className={detail.waiting.length ? 'mt-6' : ''}>
           <h4 className={ru.sectionTitle}>Decided</h4>
           <ul className={ru.list}>
-            {detail.decided.map(({ student: s, result, to: where }) => (
+            {detail.decided.map(({ student: s, result, percent, to: where }) => (
               <li key={s._id} className={`${ru.listItem} flex flex-wrap items-center justify-between gap-2`}>
-                <span className="font-medium">{personName(s)}</span>
+                <span>
+                  <span className="font-medium">{personName(s)}</span>
+                  {percent !== null && percent !== undefined && <span className="text-[15px] text-ms-muted"> {fmtPct(percent)}</span>}
+                </span>
                 <span className="flex flex-wrap items-center gap-2">
                   <span className={result === 'detained' ? ru.pillWarn : ru.pill}>
-                    {result === 'graduated' ? 'Passed out' : result === 'detained' ? `Stays in ${where}` : `Moved to ${where}`}
+                    {result === 'graduated' ? 'Passed out' : result === 'detained' ? `Stays in ${where}` : result === 'compartment' ? `Moved to ${where}, supplementary exam due` : `Moved to ${where}`}
                   </span>
                   {result === 'graduated' && (
                     <Link className={ru.link} to={`/registrar/records/${s._id}/leaving`}>
@@ -415,6 +451,51 @@ function ClassPanel({
       )}
       {!detail.waiting.length && !detail.decided.length && <p className={ru.muted}>No students were in this class in {year}.</p>}
     </section>
+  );
+}
+
+/** Where this class's results come from, or what to do when there are none. */
+function ResultsNote({ detail }: { detail: YearEndDetail }) {
+  const examsLink = (
+    <Link className={ru.link} to="/registrar/exams">
+      Exams and marks
+    </Link>
+  );
+  if (!detail.resultsFrom)
+    return (
+      <p className={`${ru.alertInfo} mb-3`}>
+        There are no results for this class, so nobody is checked for a pass. Enter marks in {examsLink} first, or decide without them.
+      </p>
+    );
+  const n = (flag: YearResult['flag']) => detail.waiting.filter((s) => s.result?.flag === flag).length;
+  const parts = [`${n('')} passed`, n('supplementary') && `${n('supplementary')} to sit again`, n('failed') && `${n('failed')} did not pass`, n('missing') && `${n('missing')} with marks missing`].filter(Boolean);
+  return (
+    <p className={`${ru.muted} mb-3`}>
+      From {detail.resultsFrom === 'exams' ? 'this year’s exams' : 'signed-off course grades'}: {parts.join(', ')}.
+      {detail.resultsFrom === 'exams' && detail.openExams.length > 0 && (
+        <>
+          {' '}
+          {detail.openExams.join(', ')} is not locked yet, so results can change. Lock it in {examsLink} first.
+        </>
+      )}
+    </p>
+  );
+}
+
+function ResultLine({ result: r }: { result: YearResult }) {
+  const text =
+    r.flag === 'missing'
+      ? `Marks missing: ${r.missing.join(', ')}`
+      : r.flag === 'failed'
+        ? `Did not pass: ${r.failed.join(', ')}`
+        : r.flag === 'supplementary'
+          ? `To sit again: ${r.failed.join(', ')}`
+          : 'Passed';
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-2 text-[15px]">
+      <span className={r.flag ? ru.pillWarn : ru.pillOk}>{text}</span>
+      {r.percent !== null && <span className="text-ms-muted">{fmtPct(r.percent)}</span>}
+    </span>
   );
 }
 
