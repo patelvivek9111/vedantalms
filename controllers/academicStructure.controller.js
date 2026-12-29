@@ -364,6 +364,8 @@ exports.createSection = async (req, res) => {
           },
         }
       );
+      const courseEnrollment = require('../services/sis/courseEnrollment.service');
+      await courseEnrollment.safely(courseEnrollment.syncSection({ tenantId, sectionId: section._id, actorId: req.user._id }));
     }
 
     return res.status(201).json({ success: true, data: section });

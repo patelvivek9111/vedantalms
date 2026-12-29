@@ -636,7 +636,7 @@ async function promote(ctx, classGroupId, { moves = [] } = {}) {
     const toClass = m.result === 'graduated' ? '' : m.result === 'detained' ? cls.classLevel : String(m.toClass || nextClass(cls.classLevel) || '');
     if (m.result !== 'graduated' && !toClass) throw httpError(400, 'Choose the class each student moves to');
     const toSection = m.result === 'graduated' ? '' : String(m.toSection ?? cls.section);
-    const set = m.result === 'graduated' ? { status: 'alumni', leftDate: new Date() } : { classLevel: toClass, section: String(toSection).toUpperCase(), rollNumber: '' };
+    const set = m.result === 'graduated' ? { status: 'alumni', leftDate: new Date() } : { classLevel: toClass, section: String(toSection).toUpperCase(), classYear: nextYear(cls.academicYear), rollNumber: '' };
     // The promotion record and the move happen together, so a student is never half moved.
     // A compartment student moves up but keeps the record of the supplementary exam due.
     await withTransaction(async (session) => {
@@ -664,6 +664,9 @@ async function promote(ctx, classGroupId, { moves = [] } = {}) {
     });
     moved += 1;
   }
+  // This year's courses end as completed, and next year's begin once they are linked to the new class.
+  const courses = require('./courseEnrollment.service');
+  await courses.syncStudents({ tenantId, studentIds: moves.map((m) => oid(m.studentId)), actorId: ctx.actorId });
   await audit(ctx, tenantId, 'sis.class', cls._id, 'sis.exams.promoted', { after: { class: label(cls), moved } });
   return { moved };
 }

@@ -22,6 +22,8 @@ router.patch('/classes/:id', office, c.updateClass);
 router.delete('/classes/:id', office, c.deleteClass);
 router.get('/classes/:id/roster', office, c.classRoster);
 router.get('/classes/:id/subjects', office, c.listSubjects);
+router.get('/classes/:id/course-enrollment', office, c.courseStatus);
+router.post('/classes/:id/course-enrollment', office, c.enrollClass);
 router.post('/classes/:id/subjects', office, c.createSubject);
 router.patch('/subjects/:subjectId', office, c.updateSubject);
 router.delete('/subjects/:subjectId', office, c.deleteSubject);

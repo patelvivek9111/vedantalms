@@ -34,6 +34,7 @@ exports.registration = handle((req, ctx) => college.registrationView(ctx, req.pa
 exports.changeRegistration = handle((req, ctx) => college.changeRegistration(ctx, req.params.studentId, req.params.termId, req.body));
 exports.submitRegistration = handle((req, ctx) => college.submitRegistration(ctx, req.params.studentId, req.params.termId));
 exports.approveRegistration = handle((req, ctx) => college.approveRegistration(ctx, req.params.id));
+exports.enrollRegistration = handle((req, ctx) => college.enrollRegistration(ctx, req.params.id));
 exports.termRegistrations = handle((req, ctx) => college.termRegistrations(ctx, req.params.termId, req.query));
 exports.audit = handle((req, ctx) => college.degreeAudit(ctx, req.params.studentId, { whatIf: (req.body && req.body.whatIf) || [] }));
 

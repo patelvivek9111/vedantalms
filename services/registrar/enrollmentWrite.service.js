@@ -189,7 +189,7 @@ async function deactivateEnrollment({
   return enrollment;
 }
 
-async function concludeEnrollment({ course, studentId, actorId = null }) {
+async function concludeEnrollment({ course, studentId, actorId = null, reason = 'Concluded' }) {
   const doc = await resolveCourseContext(course);
   const enrollment = await Enrollment.findOne({
     rootAccountId: doc.rootAccountId,
@@ -199,7 +199,7 @@ async function concludeEnrollment({ course, studentId, actorId = null }) {
   if (!enrollment) return null;
   enrollment.status = 'completed';
   enrollment.completedAt = new Date();
-  pushHistory(enrollment, 'completed', actorId, 'Concluded');
+  pushHistory(enrollment, 'completed', actorId, reason);
   await enrollment.save();
   return enrollment;
 }
@@ -304,6 +304,8 @@ async function transferEnrollment({
   pushHistory(target, target.status, actorId, `Transferred in from course ${fromCourse._id}: ${reason}`);
   const prior = (source.statusHistory || []).slice(-10);
   target.statusHistory = [...prior, ...(target.statusHistory || [])];
+  // Another section of an approved course still counts as that course.
+  if (source.placement?.kind === 'choice') target.placement = source.placement;
   await target.save();
 
   return {

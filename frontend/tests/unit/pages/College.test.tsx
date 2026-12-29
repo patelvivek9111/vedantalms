@@ -263,6 +263,20 @@ describe('College office desk', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/sis/college/forms/f1/decide', { status: 'approved' }));
   });
 
+  it('lists approved courses a student is not in yet, and tries again', async () => {
+    get.mockImplementation(async (path: string) => {
+      if (path === '/api/academic-structure/terms') return { data: [{ _id: 't1', name: 'Odd 2026' }] };
+      if (path === '/api/sis/college/terms/t1/registrations')
+        return { data: { courseCounts: [], rows: [{ _id: 'r1', status: 'approved', semester: 1, credits: 8, courses: ['PHY101'], notEnrolled: [{ courseCode: 'PHY101', reason: 'full' }], student: { _id: 's1', firstName: 'Asha', admissionNumber: 'S-1' } }] } };
+      return { data: [] };
+    });
+    renderDesk();
+    fireEvent.click(screen.getByRole('tab', { name: 'Course choice' }));
+    expect(await screen.findByText('Not in PHY101: every section is full')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again to enroll S-1' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/sis/college/registrations/r1/enroll'));
+  });
+
   it('hides "Take back results" from office staff', async () => {
     get.mockImplementation(async (path: string) => {
       if (path === '/api/sis/college/exams') return { data: [exam({ status: 'published' })] };

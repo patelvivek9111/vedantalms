@@ -83,6 +83,16 @@ const enrollmentSchema = new mongoose.Schema(
         default: 'system',
       },
     },
+    /**
+     * Set when the student's class or approved course choice put them here, so a change to either
+     * ends only the enrollments it made. `refId` is the class or the course registration.
+     */
+    placement: {
+      kind: { type: String, enum: ['', 'class', 'choice'], default: '' },
+      refId: { type: mongoose.Schema.Types.ObjectId, default: null },
+      year: { type: String, default: '' },
+      courseCode: { type: String, default: '' },
+    },
     sisEnrollmentId: { type: String, default: null, trim: true },
     gradeBasis: { type: String, default: '', trim: true },
     isOfficial: { type: Boolean, default: true },
@@ -119,6 +129,7 @@ enrollmentSchema.index(
   }
 );
 enrollmentSchema.index({ rootAccountId: 1, academicTermId: 1, studentId: 1 });
+enrollmentSchema.index({ rootAccountId: 1, 'placement.refId': 1 }, { partialFilterExpression: { 'placement.refId': { $type: 'objectId' } } });
 enrollmentSchema.index(
   { sisEnrollmentId: 1 },
   { unique: true, sparse: true, partialFilterExpression: { sisEnrollmentId: { $type: 'string' } } }

@@ -44,6 +44,8 @@ const studentRecordSchema = new mongoose.Schema(
     /** Class or year, e.g. "8" or "BSc Year 1". */
     classLevel: { type: String, default: '', trim: true, maxlength: 64 },
     section: { type: String, default: '', trim: true, uppercase: true, maxlength: 32 },
+    /** School year the class above belongs to, e.g. 2026-27. Empty on older records, where it is worked out. */
+    classYear: { type: String, default: '', trim: true, maxlength: 32 },
     rollNumber: { type: String, default: '', trim: true, maxlength: 32 },
     house: { type: String, default: '', trim: true, maxlength: 64 },
     programId: { type: mongoose.Schema.Types.ObjectId, ref: 'Program', default: null },
