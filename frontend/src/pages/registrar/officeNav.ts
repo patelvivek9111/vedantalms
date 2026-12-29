@@ -100,6 +100,7 @@ export const OFFICE_SETS: OfficeSet[] = [
         ],
       },
       { id: 'year-end', label: 'Year end', items: [{ id: 'year-end', to: '/registrar/year-end', label: 'Year end', roles: OFFICE }] },
+      { id: 'semester-end', label: 'Semester end', items: [{ id: 'semester-end', to: '/registrar/semester-end', label: 'Semester end', roles: OFFICE, module: 'college' }] },
     ],
   },
   {

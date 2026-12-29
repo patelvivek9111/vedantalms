@@ -18,11 +18,14 @@ import {
   ClipboardList,
   MessageSquare,
   HelpCircle,
+  GraduationCap,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCourse } from '../../contexts/CourseContext';
 import { useOptionalTenant } from '../../contexts/TenantContext';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
+import { useCollegeAcademics } from '../../hooks/useCollegeAcademics';
 import { getImageUrl } from '../../services/api';
 import { NavCountBadge } from '../common/NavCountBadge';
 import { WaitingBadge } from '../../pages/help/WaitingCount';
@@ -31,7 +34,7 @@ import '../../styles/msTheme.css';
 
 const HELP = { label: 'Help', icon: HelpCircle, to: '/help' };
 
-const getNavItems = (userRole: string, institutionMode?: string) => {
+const getNavItems = (userRole: string, college: boolean, institutionMode?: string) => {
   // Platform boss — tenants only, not school LMS / registrar
   if (userRole === 'platform_admin') {
     return [
@@ -76,6 +79,7 @@ const getNavItems = (userRole: string, institutionMode?: string) => {
     return [
       ...baseItems,
       { label: 'Timetable', icon: Clock, to: '/my-timetable' },
+      ...(college ? [{ label: 'Exam marks', icon: ClipboardCheck, to: '/college-marks' }] : []),
       // Class exam mark sheets. Colleges mark by semester instead.
       ...(institutionMode === 'college' ? [] : [{ label: 'Marks', icon: ClipboardList, to: '/exam-marks' }]),
       { label: 'Welfare', icon: Shield, to: '/welfare' },
@@ -90,6 +94,7 @@ const getNavItems = (userRole: string, institutionMode?: string) => {
   const studentItems = userRole === 'student' 
     ? [
         { label: 'Timetable', icon: Clock, to: '/my-timetable' },
+        ...(college ? [{ label: 'My semester', icon: GraduationCap, to: '/my-college' }] : []),
       ]
     : [];
   return [...baseItems, { label: 'Groups', icon: Users, to: '/groups' }, { label: 'Catalog', icon: Search, to: '/catalog' }, ...studentItems, HELP];
@@ -123,6 +128,7 @@ export default function GlobalSidebar() {
   const { courses } = useCourse();
   const tenant = useOptionalTenant()?.tenant;
   const { unreadCount } = useUnreadMessages();
+  const college = useCollegeAcademics() === true;
   const [showCourseDropdown, setShowCourseDropdown] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [courseDropdownPos, setCourseDropdownPos] = useState({ top: 0, left: 0 });
@@ -339,7 +345,7 @@ export default function GlobalSidebar() {
       </div>
 
       <div className="flex min-w-0 flex-row items-center gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {getNavItems(user?.role || '', tenant?.institutionMode).map(({ label, icon: Icon, to }) => {
+        {getNavItems(user?.role || '', college, tenant?.institutionMode).map(({ label, icon: Icon, to }) => {
           // Highlight 'Courses' for any /courses* route (but not /teacher/courses or /admin/courses)
           const isActive =
             (label === 'Courses' && (location.pathname.startsWith('/courses') || location.pathname === '/teacher/courses') && !location.pathname.startsWith('/admin/courses')) ||

@@ -376,6 +376,14 @@ async function sectionsFor(ctx, cycle, classLevel) {
   return [];
 }
 
+/** Applying to a degree programme by its code or name puts the student in its first semester. */
+async function degreePlace(tenantId, applyingTo, academicYear) {
+  const wanted = String(applyingTo || '').trim().toLowerCase();
+  const programs = await require('../../models/program.model').find({ rootAccountId: tenantId, isActive: true, level: { $ne: 'school' } }).select('code name').lean();
+  const program = programs.find((p) => p.code.toLowerCase() === wanted) || programs.find((p) => p.name.toLowerCase() === wanted);
+  return program ? { programId: program._id, college: { semester: 1, batch: String(academicYear || '').slice(0, 4) } } : {};
+}
+
 async function existingGuardian(tenantId, app) {
   if (!app.guardian?.name || !app.guardian?.phone) return null;
   return require('../../models/sis/guardian.model').findOne({ rootAccountId: tenantId, phone: app.guardian.phone });
@@ -481,6 +489,7 @@ async function enroll(ctx, id, body = {}) {
       previousSchool: app.applicant.previousSchool,
       classLevel: app.classLevel,
       section: place ? place.section : wanted,
+      ...(await degreePlace(tenantId, app.classLevel, yearOf(cycle))),
       status: 'enrolled',
       admissionDate: body.admissionDate || new Date(),
     }, { classYear: [yearOf(cycle), schoolYear()].sort().pop() });

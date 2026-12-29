@@ -94,7 +94,7 @@ export function OfficeSearch({ menu, role }: { menu: OfficeMenu; role: string })
         aria-activedescendant={show && options[at] ? `${id}-${at}` : undefined}
         autoComplete="off"
         className="h-12 w-full rounded-md border border-ms-line bg-ms-page pl-11 pr-4 text-[16px] text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none"
-        placeholder={canFind ? 'Find a student, or a job like “transfer certificate”' : 'Find a job, like “terms”'}
+        placeholder={canFind ? 'Find a student or a job' : 'Find a job'}
         value={text}
         onChange={(e) => {
           setText(e.target.value);

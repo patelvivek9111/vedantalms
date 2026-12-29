@@ -20,6 +20,7 @@ import {
 import { StudentHistory, StudentPapers, StudentPhoto, StudentSiblings } from './StudentExtras';
 import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
 import { ClassGroupFields } from './ClassGroupFields';
+import { StudentCollegeCard } from './StudentCollegeCard';
 import { StudentAttendanceTab, StudentCertificates, StudentJourney, StudentOverview, StudentResultsTab, StudentTab, TABS } from './StudentTabs';
 
 const dateInput = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
@@ -532,6 +533,7 @@ export function RegistrarRecordDetail() {
         )}
       </div>
 
+      {tab === 'overview' && <StudentCollegeCard detail={detail} recordId={recordId} onChanged={() => void load()} />}
       {tab === 'overview' && <StudentOverview detail={detail} openTab={openTab} />}
       {tab === 'fees' && (
         <>

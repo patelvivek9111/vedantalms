@@ -62,6 +62,7 @@ describe('Office search results', () => {
     expect(find('collect payment', [], 'admin')[0].to).toBe('/registrar/fees?tab=collect');
     expect(find('salary')).toEqual([]);
     expect(find('promote', [], 'registrar', 'college').map((r) => r.to)).not.toContain('/registrar/year-end');
+    expect(find('promote', [], 'registrar', 'college')[0].to).toBe('/registrar/semester-end');
     expect(find('certificate', [], 'department_admin')).toEqual([]);
   });
 

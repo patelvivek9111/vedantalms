@@ -1,12 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
-import { CollegeMe, FormPreview, HallTicket, UNI_STATUS_LABEL, collegeApi, rupees } from '../registrar/collegeApi';
+import { CollegeMe, FormPreview, HallTicket, Term, UNI_STATUS_LABEL, collegeApi, rupees } from '../registrar/collegeApi';
 import { CourseChoice } from './CourseChoice';
 import { DegreeAudit, ResultsView } from './DegreeAudit';
 import { HallTicketView } from './HallTicketView';
 
 type Tab = 'courses' | 'exams' | 'results' | 'audit';
+
+/** The term a student most likely came for: one they can choose courses in now, else the one running now. */
+export function currentTerm(terms: Term[], now = Date.now()): Term | undefined {
+  const at = (d?: string) => (d ? new Date(d).getTime() : null);
+  const within = (from: number | null, to: number | null) => (from !== null || to !== null) && (from === null || from <= now) && (to === null || now <= to);
+  return terms.find((t) => within(at(t.enrollmentOpenDate), at(t.enrollmentCloseDate))) || terms.find((t) => within(at(t.startDate), at(t.endDate))) || terms[0];
+}
 
 /** A college student's own page: course choice, exam forms and hall tickets, results and degree audit. */
 export function MyCollege() {
@@ -20,7 +27,7 @@ export function MyCollege() {
       .me()
       .then((r) => {
         setMe(r.data);
-        setTermId(r.data.terms[0]?._id || '');
+        setTermId(currentTerm(r.data.terms)?._id || '');
       })
       .catch((err) => setError(errorMessage(err, 'Could not load your college record')));
   }, []);
@@ -29,14 +36,17 @@ export function MyCollege() {
     <div className={ru.shell}>
       <div className={ru.container}>
         <div>
-          <h1 className={ru.title}>My courses and exams</h1>
+          <h1 className={ru.title}>My semester</h1>
           {me && (
             <p className={ru.subtitle}>
-              {me.name} · semester {me.semester || '–'}
+              {[me.name, me.program?.name, me.semester ? `semester ${me.semester}` : ''].filter(Boolean).join(' · ')}
             </p>
           )}
         </div>
         {error && <p className={ru.alertError}>{error}</p>}
+        {me && !me.semester && (
+          <p className={ru.alertInfo}>The office has not set your programme and semester yet, so you can’t choose courses. Please ask them to add it to your record.</p>
+        )}
         {me && (
           <>
             <div role="tablist" className="flex flex-wrap gap-1">

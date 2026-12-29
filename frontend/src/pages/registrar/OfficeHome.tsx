@@ -158,7 +158,7 @@ function SchoolOfficeHome({ role }: { role: string }) {
         <h2 id="office-jobs" className="ms-display mt-2 text-[36px] leading-none text-ms-ink">
           What do you need to do?
         </h2>
-        <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-3">
           {tiles(role === 'admin')
             .filter((t) => can(t.page))
             .map((t) => (

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ru } from './registrarUi';
+import { useTab } from './useTab';
 import { downloadCsv } from './registrarApi';
 import { errorMessage, sisPeople, StudentRecord } from './sisPeopleApi';
 import { toCsv } from './govtApi';
@@ -31,7 +32,7 @@ type Tab = 'courses' | 'structure' | 'choice' | 'exams';
 
 /** The college office desk: catalog, programme structures, course choice and university exams. */
 export function RegistrarCollege() {
-  const [tab, setTab] = useState<Tab>('courses');
+  const [tab, setTab] = useTab<Tab>(['courses', 'structure', 'choice', 'exams'], 'courses');
   const [terms, setTerms] = useState<Term[]>([]);
   useEffect(() => {
     collegeApi
@@ -308,6 +309,19 @@ function StructureTab() {
             {num('semesters', 'Semesters')}
             {num('minCreditsPerSemester', 'Fewest credits a semester')}
             {num('maxCreditsPerSemester', 'Most credits a semester')}
+            <label className={ru.label}>
+              Failed courses allowed when moving up
+              <input
+                className={ru.input}
+                inputMode="numeric"
+                placeholder="Any number"
+                value={s.maxBacklogsToMoveUp ?? ''}
+                onChange={(e) => {
+                  const n = e.target.value.replace(/\D/g, '');
+                  setS({ ...s, maxBacklogsToMoveUp: n === '' ? null : Number(n) });
+                }}
+              />
+            </label>
             {num('passInternalPercent', 'Pass mark internal %')}
             {num('passExternalPercent', 'Pass mark external %')}
             {num('passTotalPercent', 'Pass mark total %')}

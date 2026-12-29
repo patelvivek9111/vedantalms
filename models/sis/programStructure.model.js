@@ -55,6 +55,8 @@ const programStructureSchema = new mongoose.Schema(
     passInternalPercent: { type: Number, default: 40, min: 0, max: 100 },
     passExternalPercent: { type: Number, default: 40, min: 0, max: 100 },
     passTotalPercent: { type: Number, default: 40, min: 0, max: 100 },
+    /** Most failed courses a student may carry into the next semester; empty means any number. */
+    maxBacklogsToMoveUp: { type: Number, default: null, min: 0, max: 60 },
     /** Highest grade on a re-exam (supplementary) result; empty means no cap. */
     reexamGradeCap: { type: String, default: '' },
     scale: { type: [{ _id: false, min: Number, grade: String, point: Number }], default: UGC_SCALE },

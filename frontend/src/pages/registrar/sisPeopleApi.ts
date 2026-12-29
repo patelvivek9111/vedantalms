@@ -24,6 +24,8 @@ export type StudentRecord = {
   section?: string;
   rollNumber?: string;
   house?: string;
+  programId?: string | null;
+  college?: { semester?: number; batch?: string; universityEnrollmentNumber?: string };
   ids?: { apaarId?: string; apaarStatus?: string; pen?: string; aadhaarLast4?: string; boardRegistrationNumber?: string };
   contact?: { phone?: string; email?: string };
   address?: { line1?: string; line2?: string; city?: string; district?: string; state?: string; pincode?: string };

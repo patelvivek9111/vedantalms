@@ -3,6 +3,7 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { rememberPage } from './pages/help/cameFrom';
 import { Routes, Route, Navigate, useParams, useLocation, Link } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { CollegeOnly } from './pages/college/CollegeOnly';
 import { TenantProvider } from './contexts/TenantContext';
 import { CourseProvider } from './contexts/CourseContext';
 import { ModuleProvider } from './contexts/ModuleContext';
@@ -122,6 +123,8 @@ const MyStaff = lazyWithRetry(() => import('./pages/staff/MyStaff').then(m => ({
 const AccountantHome = lazyWithRetry(() => import('./pages/staff/AccountantHome').then(m => ({ default: m.AccountantHome })));
 const FeesDesk = lazyWithRetry(() => import('./pages/fees/FeesDesk').then(m => ({ default: m.FeesDesk })));
 const RegistrarCollege = lazyWithRetry(() => import('./pages/registrar/RegistrarCollege').then(m => ({ default: m.RegistrarCollege })));
+const RegistrarSemesterEnd = lazyWithRetry(() => import('./pages/registrar/RegistrarSemesterEnd').then(m => ({ default: m.RegistrarSemesterEnd })));
+const MyCollege = lazyWithRetry(() => import('./pages/college/MyCollege').then(m => ({ default: m.MyCollege })));
 const TeacherCollegeMarks = lazyWithRetry(() => import('./pages/college/TeacherCollegeMarks').then(m => ({ default: m.TeacherCollegeMarks })));
 const RegistrarTransport = lazyWithRetry(() => import('./pages/registrar/RegistrarTransport').then(m => ({ default: m.RegistrarTransport })));
 const BusTracker = lazyWithRetry(() => import('./pages/public/BusTracker').then(m => ({ default: m.BusTracker })));
@@ -670,7 +673,7 @@ function AppContent() {
             path="/my-college"
             element={
               <PrivateRoute allowedRoles={['student']}>
-                <Navigate to="/dashboard" replace />
+                <CollegeOnly>{withRouteLoader(<MyCollege />)}</CollegeOnly>
               </PrivateRoute>
             }
           />
@@ -877,6 +880,7 @@ function AppContent() {
             <Route path="hostel" element={withRouteLoader(<RegistrarHostel />)} />
             <Route path="library" element={withRouteLoader(<RegistrarLibrary />)} />
             <Route path="stores" element={withRouteLoader(<RegistrarStores />)} />
+            <Route path="semester-end" element={withRouteLoader(<RegistrarSemesterEnd />)} />
             <Route path="college" element={withRouteLoader(<RegistrarCollege />)} />
             <Route path="fees" element={withRouteLoader(<FeesDesk />)} />
             <Route path="staff" element={withRouteLoader(<StaffDesk />)} />
