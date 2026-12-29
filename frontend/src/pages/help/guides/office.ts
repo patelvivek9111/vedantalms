@@ -354,6 +354,43 @@ export const officeGuides: Guide[] = [
     related: ['student-leaving', 'set-up-fees'],
   },
   {
+    slug: 'semester-end',
+    title: 'Move university students to the next semester',
+    summary: 'Set each student’s programme and semester, then move them up from their results.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'college university semester programme program promote atkt backlog carry credits degree complete graduate batch enrolment number',
+    needsComputer: true,
+    open: { label: 'Open semester end', to: '/registrar/semester-end' },
+    sections: [
+      {
+        heading: 'Set a programme and semester',
+        points: [
+          'One student: open their record and use **Programme and semester**.',
+          'Many students: open **Semester end**. Anyone with no programme or semester is listed first. Tick them and choose where they are now.',
+          'New admissions who applied to a programme start in semester 1 by themselves.',
+        ],
+      },
+      {
+        heading: 'When a term ends',
+        steps: [
+          'Publish the results under **College academics**, then **University exams**.',
+          'Open **Office**, then **Semester end**, and check the term at the top.',
+          'Open a programme and semester. Each student’s results suggest whether they move up, stay or complete the programme.',
+          'Change anyone you need to. Going past a rule needs a reason.',
+          'Choose **Confirm**. Students can then choose courses for the new semester.',
+        ],
+      },
+      {
+        text: [
+          'To limit how many failed courses a student can carry, open **College academics**, then **Programme rules**, and fill in **Failed courses allowed when moving up**.',
+          'Made a mistake? Open the semester again and choose **Undo** beside the student.',
+        ],
+      },
+    ],
+    related: ['student-leaving', 'add-a-student-record'],
+  },
+  {
     slug: 'student-leaving',
     title: 'Close a student’s record when they leave',
     summary: 'Check dues and books, issue the transfer certificate and close the record together.',

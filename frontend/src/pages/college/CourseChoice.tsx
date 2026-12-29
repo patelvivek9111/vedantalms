@@ -88,9 +88,9 @@ export function CourseChoice({ studentId, termId, office = false }: { studentId:
         <thead>
           <tr className="text-left text-xs uppercase text-slate-500">
             <th className="py-2">Course</th>
-            <th>Type</th>
-            <th>Credits</th>
-            <th>Needs</th>
+            <th className="hidden sm:table-cell">Type</th>
+            <th className="hidden sm:table-cell">Credits</th>
+            <th className="hidden sm:table-cell">Needs</th>
             <th />
           </tr>
         </thead>
@@ -104,11 +104,14 @@ export function CourseChoice({ studentId, termId, office = false }: { studentId:
                   <span className="font-medium">{c.courseCode}</span> {c.title}
                   {must && <span className="ml-1 text-xs text-sky-700">compulsory</span>}
                   {poolOf(c.courseCode) && <span className="ml-1 text-xs text-slate-500">{poolOf(c.courseCode)?.name}</span>}
+                  <span className="block text-xs text-slate-500 sm:hidden">
+                    {[CATEGORY_LABEL[c.category], `${c.credits} credits`, c.prerequisites.length > 0 && `after ${c.prerequisites.map((p) => p.courseCode).join(', ')}`].filter(Boolean).join(' · ')}
+                  </span>
                 </td>
-                <td>{CATEGORY_LABEL[c.category] || '–'}</td>
-                <td>{c.credits}</td>
-                <td className="text-xs text-slate-500">{c.prerequisites.map((p) => p.courseCode + (p.minGrade ? ` (${p.minGrade}+)` : '')).join(', ')}</td>
-                <td className="text-right">
+                <td className="hidden sm:table-cell">{CATEGORY_LABEL[c.category] || '–'}</td>
+                <td className="hidden sm:table-cell">{c.credits}</td>
+                <td className="hidden text-xs text-slate-500 sm:table-cell">{c.prerequisites.map((p) => p.courseCode + (p.minGrade ? ` (${p.minGrade}+)` : '')).join(', ')}</td>
+                <td className="py-1.5 pl-2 text-right">
                   {!locked &&
                     (on ? (
                       <button type="button" className={ru.btnGhost} onClick={() => change({ drop: [c.courseCode] })}>

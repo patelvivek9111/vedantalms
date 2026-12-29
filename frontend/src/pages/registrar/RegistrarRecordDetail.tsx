@@ -18,6 +18,7 @@ import {
 import { StudentHistory, StudentPapers, StudentPhoto, StudentSiblings } from './StudentExtras';
 import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
 import { ClassGroupFields } from './ClassGroupFields';
+import { StudentCollegeCard } from './StudentCollegeCard';
 
 const dateInput = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -438,6 +439,7 @@ export function RegistrarRecordDetail() {
       {notice && <div className={ru.alertOk}>{notice}</div>}
 
       <StudentLoginCard detail={detail} recordId={recordId} onChanged={() => void load()} />
+      <StudentCollegeCard detail={detail} recordId={recordId} onChanged={() => void load()} />
 
       <form
         className="space-y-4"

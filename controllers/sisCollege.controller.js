@@ -1,5 +1,7 @@
 const college = require('../services/sis/college.service');
 const exams = require('../services/sis/uniExams.service');
+const semesterEnd = require('../services/sis/semesterEnd.service');
+const Program = require('../models/program.model');
 const AcademicTerm = require('../models/academicTerm.model');
 const UniExam = require('../models/sis/uniExam.model');
 const ExamForm = require('../models/sis/examForm.model');
@@ -56,13 +58,20 @@ exports.abc = handle((req, ctx) => exams.abcExport(ctx, req.params.id));
 exports.abcUploaded = handle((req, ctx) => exams.markAbcUploaded(ctx, req.params.id));
 exports.nad = handle((req, ctx) => exams.nadExport(ctx, req.params.id));
 
+exports.semesterEnd = handle((req, ctx) => semesterEnd.overview(ctx, req.query));
+exports.semesterGroup = handle((req, ctx) => semesterEnd.group(ctx, req.params.termId, req.params.programId, req.params.semester));
+exports.decideSemester = handle((req, ctx) => semesterEnd.decide(ctx, req.params.termId, req.params.programId, req.params.semester, req.body));
+exports.undoSemester = handle((req, ctx) => semesterEnd.undo(ctx, req.params.termId, req.params.studentId));
+exports.placeStudents = handle((req, ctx) => semesterEnd.place(ctx, req.body));
+
 /** A student's own starting point: their record, open terms and exams, and their forms. */
 exports.me = handle(async (req, ctx) => {
   const s = await college.myStudentRecord(ctx);
   const terms = await AcademicTerm.find({ rootAccountId: ctx.tenantId, status: { $ne: 'archived' } }).select('name code enrollmentOpenDate enrollmentCloseDate startDate endDate status').sort({ startDate: -1 }).limit(6).lean();
   const ex = await UniExam.find({ rootAccountId: ctx.tenantId, status: { $ne: 'draft' } }).select('name kind status termId formOpens formCloses').sort({ createdAt: -1 }).limit(10).lean();
   const forms = await ExamForm.find({ rootAccountId: ctx.tenantId, studentId: s._id }).select('examId status hallTicketNumber').lean();
-  return { studentId: s._id, name: [s.firstName, s.lastName].filter(Boolean).join(' '), semester: s.college?.semester || 0, terms, exams: ex, forms };
+  const program = s.programId ? await Program.findOne({ rootAccountId: ctx.tenantId, _id: s.programId }).select('code name').lean() : null;
+  return { studentId: s._id, program, name: [s.firstName, s.lastName].filter(Boolean).join(' '), semester: s.college?.semester || 0, terms, exams: ex, forms };
 });
 
 /** Courses a teacher teaches (from their sections), for picking a marks sheet. */

@@ -308,6 +308,19 @@ function StructureTab() {
             {num('semesters', 'Semesters')}
             {num('minCreditsPerSemester', 'Fewest credits a semester')}
             {num('maxCreditsPerSemester', 'Most credits a semester')}
+            <label className={ru.label}>
+              Failed courses allowed when moving up
+              <input
+                className={ru.input}
+                inputMode="numeric"
+                placeholder="Any number"
+                value={s.maxBacklogsToMoveUp ?? ''}
+                onChange={(e) => {
+                  const n = e.target.value.replace(/\D/g, '');
+                  setS({ ...s, maxBacklogsToMoveUp: n === '' ? null : Number(n) });
+                }}
+              />
+            </label>
             {num('passInternalPercent', 'Pass mark internal %')}
             {num('passExternalPercent', 'Pass mark external %')}
             {num('passTotalPercent', 'Pass mark total %')}

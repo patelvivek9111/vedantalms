@@ -45,11 +45,13 @@ export type Structure = {
   passInternalPercent: number;
   passExternalPercent: number;
   passTotalPercent: number;
+  /** Most failed courses a student may carry into the next semester; null means any number. */
+  maxBacklogsToMoveUp?: number | null;
   reexamGradeCap: string;
   scale: { min: number; grade: string; point: number }[];
 };
-export type Program = { _id: string; code: string; name: string; level: string; hasStructure: boolean };
-export type Term = { _id: string; name: string; code?: string; enrollmentOpenDate?: string; enrollmentCloseDate?: string; status?: string };
+export type Program = { _id: string; code: string; name: string; level: string; hasStructure: boolean; semesters: number };
+export type Term = { _id: string; name: string; code?: string; enrollmentOpenDate?: string; enrollmentCloseDate?: string; startDate?: string; endDate?: string; status?: string };
 
 export type RegCourse = { courseCode: string; title: string; credits: number; category: string; poolName: string; status: 'registered' | 'dropped'; override?: string };
 export type Registration = { _id: string; status: 'draft' | 'submitted' | 'approved'; semester: number; courses: RegCourse[] };
@@ -153,7 +155,7 @@ export type Audit = {
   complete: boolean;
 };
 export type FileExport = { columns: string[]; rows: (string | number)[][]; missingApaar?: string[]; uploadedAt?: string | null; uploadEnabled?: boolean };
-export type CollegeMe = { studentId: string; name: string; semester: number; terms: Term[]; exams: UniExam[]; forms: { _id: string; examId: string; status: string; hallTicketNumber?: string }[] };
+export type CollegeMe = { studentId: string; name: string; semester: number; program?: { code: string; name: string } | null; terms: Term[]; exams: UniExam[]; forms: { _id: string; examId: string; status: string; hallTicketNumber?: string }[] };
 
 async function put<T>(path: string, body: unknown) {
   const res = await axios.put(registrarUrl(path), body, { headers: registrarAuthHeaders() });

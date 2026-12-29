@@ -290,6 +290,13 @@ async function assertApaarFree(tenantId, ids, exceptId = null) {
   if (await StudentRecord.exists(filter)) throw httpError(409, 'Another student already has that APAAR ID. Please check the number.', 'DUPLICATE_APAAR');
 }
 
+/** College students: the programme must be this institution's, and long enough for the semester. */
+async function assertPlace(tenantId, fields, student = null) {
+  if (fields.programId === undefined && fields.college === undefined) return;
+  if (fields.programId === '') fields.programId = null;
+  await require('./college.service').checkPlace(tenantId, fields, student);
+}
+
 const hook = (tenantId, event, s) => require('./webhooks.service').emit(tenantId, event, { studentId: String(s._id), admissionNumber: s.admissionNumber, classLevel: s.classLevel, section: s.section, status: s.status });
 
 /** The school's next free admission number (ADM-0001, ADM-0002, …), shared with Admissions. */
@@ -434,6 +441,7 @@ async function createStudent(ctx, body = {}) {
   if (!String(fields.admissionNumber || '').trim()) fields.admissionNumber = await nextAdmissionNumber(tenantId);
   normaliseIds(fields);
   await assertApaarFree(tenantId, fields.ids);
+  await assertPlace(tenantId, fields);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);
   let doc;
   try {
@@ -510,6 +518,7 @@ async function updateStudent(ctx, studentId, body = {}) {
   if (body.ids?.apaarId !== undefined) await assertApaarFree(tenantId, fields.ids, student._id);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);
   if (userId !== undefined) fields.userId = userId;
+  await assertPlace(tenantId, fields, student);
   student.set({ ...fields, updatedBy: ctx.actorId });
   try {
     await student.save();

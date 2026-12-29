@@ -40,6 +40,7 @@ const ExamMark = require('../models/sis/examMark.model');
 const ReportCardSettings = require('../models/sis/reportCardSettings.model');
 const TermAssessment = require('../models/sis/termAssessment.model');
 const PromotionRecord = require('../models/sis/promotionRecord.model');
+const SemesterMove = require('../models/sis/semesterMove.model');
 const SchoolProfile = require('../models/sis/schoolProfile.model');
 const Certificate = require('../models/sis/certificate.model');
 const ProgramStructure = require('../models/sis/programStructure.model');
@@ -124,6 +125,7 @@ const criticalModels = [
   ReportCardSettings,
   TermAssessment,
   PromotionRecord,
+  SemesterMove,
   SchoolProfile,
   Certificate,
   ProgramStructure,
