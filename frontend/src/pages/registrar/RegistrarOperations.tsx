@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import { useTab } from './useTab';
 import { ru } from './registrarUi';
 import { useAuth } from '../../contexts/AuthContext';
 import { CoursePicker, StudentAccountChips, StudentAccountPicker, type AccountMatch, type CourseMatch } from './OfficePickers';
@@ -78,7 +79,7 @@ export function RegistrarOperations() {
   const canHolds = ['admin', 'registrar', 'platform_admin'].includes(user?.role || '');
   const canSis = canHolds;
 
-  const [tab, setTab] = useState<Tab>('summary');
+  const [tab, setTab] = useTab<Tab>(['summary', 'enrollments', 'bulk', 'waitlist', ...(canHolds ? (['holds', 'sis'] as const) : [])], 'summary');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [holds, setHolds] = useState<Hold[]>([]);
   const [terms, setTerms] = useState<AcademicTerm[]>([]);

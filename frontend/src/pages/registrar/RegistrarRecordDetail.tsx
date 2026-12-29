@@ -347,6 +347,14 @@ export function RegistrarRecordDetail() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  // Search and Home open "Change class" straight away with ?do=class.
+  const startPlacing = params.get('do') === 'class' && detail?.student.status === 'enrolled';
+  useEffect(() => {
+    if (!startPlacing || !detail) return;
+    const { classLevel = '', section = '', rollNumber = '' } = detail.student;
+    setPlacing({ classLevel, section, rollNumber });
+    setParams({}, { replace: true });
+  }, [startPlacing, detail, setParams]);
   const [guardianForm, setGuardianForm] = useState<typeof NEW_GUARDIAN | null>(null);
   const [consentForm, setConsentForm] = useState<typeof NEW_CONSENT | null>(null);
 

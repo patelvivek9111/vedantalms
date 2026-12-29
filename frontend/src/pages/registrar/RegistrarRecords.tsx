@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { registrarGet } from './registrarApi';
 import { ru } from './registrarUi';
 import { RegistrarRecordsImport } from './RegistrarRecordsImport';
 import { ClassGroupFields, ClassLevelFilter } from './ClassGroupFields';
+import { STUDENT_JOBS } from './officeJobs';
 import { STATUS_LABELS, StudentRecord, StudentStatus, errorMessage, fullName, sisPeople } from './sisPeopleApi';
 
 type SignInAccount = {
@@ -16,12 +17,19 @@ type SignInAccount = {
 
 const EMPTY_FORM = { admissionNumber: '', firstName: '', lastName: '', classLevel: '', section: '', dateOfBirth: '' };
 
+/** A new address (another search, or another job) starts the page afresh. */
 export function RegistrarRecords() {
+  const { search } = useLocation();
+  return <Records key={search} />;
+}
+
+function Records() {
   const navigate = useNavigate();
-  // Office home's "Find a student" box opens this page with ?search=; "Link logins" uses ?login=.
+  // ?search= and ?login= fill the filters. ?job= picks a student for a job such as leaving. ?do= opens Add or Import.
   const [params] = useSearchParams();
   const initialSearch = params.get('search') || '';
   const initialLogin = params.get('login') || '';
+  const job = STUDENT_JOBS.find((j) => j.id === params.get('job'));
   const [rows, setRows] = useState<StudentRecord[]>([]);
   const [accounts, setAccounts] = useState<SignInAccount[]>([]);
   const [total, setTotal] = useState(0);
@@ -36,8 +44,8 @@ export function RegistrarRecords() {
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [adding, setAdding] = useState(params.get('do') === 'add');
+  const [importing, setImporting] = useState(params.get('do') === 'import');
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
 
@@ -127,7 +135,13 @@ export function RegistrarRecords() {
 
   return (
     <div className={ru.page}>
-      <div className={ru.headerRow}>
+      {job && (
+        <div>
+          <h2 className={ru.title}>{job.pick}</h2>
+          <p className={ru.subtitle}>Search for the student, then choose them.</p>
+        </div>
+      )}
+      <div className={job ? 'hidden' : ru.headerRow}>
         <div>
           <h2 className={ru.title}>Student records</h2>
           <p className={ru.subtitle}>
@@ -186,6 +200,7 @@ export function RegistrarRecords() {
         <label className={`${ru.label} min-w-[200px] flex-1`}>
           Search
           <input
+            autoFocus={Boolean(job)}
             className={ru.input}
             placeholder="Name, admission number, class like 6-A, or APAAR ID"
             value={search}
@@ -248,7 +263,7 @@ export function RegistrarRecords() {
         </p>
       ) : (
         <>
-          {accounts.length > 0 && (
+          {!job && accounts.length > 0 && (
             <section className={ru.card} aria-label="Sign-in accounts">
               <h3 className={ru.cardTitle}>Sign-in accounts</h3>
               <p className={`${ru.muted} mt-1`}>These students can log in. They do not have an admission record yet.</p>
@@ -287,9 +302,15 @@ export function RegistrarRecords() {
                 <div className="flex shrink-0 items-center gap-3">
                   {!s.userId && <span className={ru.pillWarn}>No login</span>}
                   <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
-                  <Link className={ru.link} to={`/registrar/records/${s._id}`}>
-                    Open
-                  </Link>
+                  {!job ? (
+                    <Link className={ru.link} to={`/registrar/records/${s._id}`}>
+                      Open
+                    </Link>
+                  ) : !job.statuses || job.statuses.includes(s.status) ? (
+                    <Link className={ru.link} to={job.open(s._id)} aria-label={`Choose ${fullName(s)}`}>
+                      Choose
+                    </Link>
+                  ) : null}
                 </div>
               </li>
             ))}

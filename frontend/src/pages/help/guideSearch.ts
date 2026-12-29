@@ -1,4 +1,7 @@
 import { GUIDES, type Audience, type Guide } from './guides';
+import { oneTypoApart } from '../../utils/oneTypoApart';
+
+export { oneTypoApart };
 
 const STOP = new Set(
   'a an and are at be but by can could do does doing dont for from get have how i if in into is isnt it its me my not of on or our please so that the their there this to unable us was we what when where which who why will with wont you your'.split(' ')
@@ -41,19 +44,6 @@ const words = (value: string): string[] =>
     .replace(/[’']/g, '')
     .split(/[^a-z0-9\u0900-\u0dff]+/)
     .filter(Boolean);
-
-/** True when two words differ by one typed letter: missing, extra, wrong or swapped. */
-export function oneTypoApart(a: string, b: string): boolean {
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
-  if (a.length === b.length) {
-    return (
-      a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
-    );
-  }
-  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
-}
 
 function wordScore(term: string, candidate: string): number {
   if (candidate === term) return 1;

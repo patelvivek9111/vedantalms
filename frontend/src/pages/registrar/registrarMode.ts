@@ -16,6 +16,7 @@ export type RegistrarNavId =
   | 'attendance'
   | 'circulars'
   | 'help-desk'
+  | 'overview'
   | 'exams'
   | 'year-end'
   | 'semester-end'
@@ -61,6 +62,7 @@ type ModeFlags = {
 const SCHOOL: ModeFlags = {
   nav: [
     'dashboard',
+    'overview',
     'records',
     'admissions',
     'timetable',
@@ -95,7 +97,6 @@ const SCHOOL: ModeFlags = {
   ],
   navLabels: {
     programs: 'Streams',
-    sections: 'Classes',
     transcripts: 'Report cards',
   },
   sectionsTabs: ['sections'],
@@ -111,6 +112,7 @@ const SCHOOL: ModeFlags = {
 const COLLEGE: ModeFlags = {
   nav: [
     'dashboard',
+    'overview',
     'records',
     'admissions',
     'timetable',

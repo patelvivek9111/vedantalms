@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/pages/registrar/registrarApi', () => ({
   registrarGet: vi.fn(),
@@ -46,7 +47,7 @@ beforeEach(() => {
 
 describe('Circulars (Office)', () => {
   it('lists sent circulars with read counts and opens the delivery log', async () => {
-    render(<RegistrarCirculars />);
+    render(<RegistrarCirculars />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByText('Diwali holidays'));
     expect(await screen.findByRole('table', { name: 'Delivery log' })).toBeInTheDocument();
     expect(screen.getByText('12/40')).toBeInTheDocument();
@@ -55,7 +56,7 @@ describe('Circulars (Office)', () => {
 
   it('writes from a template, previews the audience and sends', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<RegistrarCirculars />);
+    render(<RegistrarCirculars />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole('tab', { name: 'Write' }));
     fireEvent.change(await screen.findByLabelText('Template'), { target: { value: 't1' } });
     expect(screen.getByLabelText('Title')).toHaveValue('Parent-teacher meeting');
@@ -70,7 +71,7 @@ describe('Circulars (Office)', () => {
 
   it('gives class teachers only their own classes and no staff or templates tab', async () => {
     auth.user.role = 'teacher';
-    render(<RegistrarCirculars />);
+    render(<RegistrarCirculars />, { wrapper: MemoryRouter });
     expect(screen.queryByRole('tab', { name: 'Templates' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Write' }));
     expect(await screen.findByLabelText('6-A')).toBeInTheDocument();

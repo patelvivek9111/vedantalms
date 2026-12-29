@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTab } from './useTab';
 import { ru } from './registrarUi';
 import { errorMessage } from './sisPeopleApi';
 import { BellSchedule, ClassCourseStatus, ClassGroup, ClassSubject, DAY_SHORT, Period, Slot, currentAcademicYear, periodRunsOnDay, timetableApi } from './timetableApi';
@@ -8,7 +9,7 @@ type Tab = 'classes' | 'bells' | 'grid' | 'cover';
 type Teacher = { _id: string; name: string };
 
 export function RegistrarTimetable() {
-  const [tab, setTab] = useState<Tab>('classes');
+  const [tab, setTab] = useTab<Tab>(['classes', 'bells', 'grid', 'cover'], 'classes');
   const [year, setYear] = useState(currentAcademicYear());
   const [classes, setClasses] = useState<ClassGroup[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
