@@ -22,9 +22,10 @@ interface CatalogCourseDialogProps {
   onClose: () => void;
   onEnroll: () => void;
   onLeave: () => void;
+  onLeaveWaitlist: () => void;
 }
 
-const JOIN_LABEL = { enroll: 'Enroll', waitlist: 'Join waitlist', override: 'Enroll anyway' };
+const JOIN_LABEL = { enroll: 'Enroll', request: 'Ask to join', waitlist: 'Join waitlist', override: 'Enroll anyway' };
 
 function statusText(course: CatalogCourse, viewer: CatalogCourseDialogProps['viewer']) {
   if (course.isEnrolled) return "You're enrolled in this course.";
@@ -34,7 +35,10 @@ function statusText(course: CatalogCourse, viewer: CatalogCourseDialogProps['vie
   }
   if (course.hasEnrollmentRequest) return 'Your request to join is waiting for the instructor.';
   if (isClosed(course)) return `Enrollment closed on ${courseDate(course.catalog?.enrollmentDeadline)}.`;
+  // A teacher this course doesn't take gets the plain sentence below.
+  if (course.joinBlock && course.joinBlock.state !== 'teacher_enrollment_not_allowed') return `${course.joinBlock.message}.`;
   const action = joinAction(course, viewer);
+  if (action === 'request') return 'The teacher approves each student who asks to join.';
   if (action === 'waitlist') return 'This course is full. You can join the waitlist.';
   if (action === 'override') return 'This course is full. Enrolling takes it over its limit.';
   if (!action) return "Teachers can't enroll in this course.";
@@ -42,7 +46,7 @@ function statusText(course: CatalogCourse, viewer: CatalogCourseDialogProps['vie
 }
 
 /** Everything about one catalog course, with the button to join or leave it. */
-export function CatalogCourseDialog({ course, viewer, busy, onClose, onEnroll, onLeave }: CatalogCourseDialogProps) {
+export function CatalogCourseDialog({ course, viewer, busy, onClose, onEnroll, onLeave, onLeaveWaitlist }: CatalogCourseDialogProps) {
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const { catalog } = course;
   const action = joinAction(course, viewer);
@@ -114,6 +118,11 @@ export function CatalogCourseDialog({ course, viewer, busy, onClose, onEnroll, o
                 Leave course
               </button>
             )}
+            {course.isOnWaitlist && !course.isEnrolled && (
+              <button type="button" onClick={onLeaveWaitlist} disabled={busy} className={ms.btnSecondary}>
+                {busy ? 'Leaving…' : 'Leave waitlist'}
+              </button>
+            )}
             {canOpen && (
               <Link to={`/courses/${course._id}`} className={action ? ms.btnSecondary : ms.btnPrimary}>
                 Open course
@@ -121,7 +130,7 @@ export function CatalogCourseDialog({ course, viewer, busy, onClose, onEnroll, o
             )}
             {action && (
               <button type="button" onClick={onEnroll} disabled={busy} className={ms.btnPrimary}>
-                {busy ? 'Enrolling…' : JOIN_LABEL[action]}
+                {busy ? 'Joining…' : JOIN_LABEL[action]}
               </button>
             )}
           </>

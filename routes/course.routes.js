@@ -27,6 +27,7 @@ const announcementController = require('../controllers/announcement.controller')
 const upload = require('../middleware/upload');
 const mongoose = require('mongoose');
 const { courseSelfEnroll, ensureEnrollmentQrToken, ensureEnrollmentJoinCode } = require('../utils/courseSelfEnroll');
+const { catalogFilter, addJoinState, leaveWaitlist, promoteNext } = require('../services/courseJoin.service');
 const { shapeCatalogCourse } = require('../services/catalogBrowse.service');
 
 // Validation middleware for creating courses (requires title and description)
@@ -86,16 +87,18 @@ router.get('/available/browse', protect, async (req, res) => {
         {
           'catalog.startDate': { $exists: true, $ne: null },
           'catalog.endDate': { $exists: true, $ne: null },
+          $and: [catalogFilter(req.user._id)],
         },
         rootAccountIdFromRequest(req) || req.user?.rootAccountId
       )
     )
       .populate('instructor', 'firstName lastName')
-      .select('title description instructor catalog published students enrollmentRequests waitlist operationalStatus defaultColor')
+      .select('title description instructor catalog published students enrollmentRequests waitlist operationalStatus defaultColor rootAccountId academicTermId sectionId offeringId')
       .lean();
 
     const userId = req.user?._id || req.user?.id;
-    const data = courses.map((course) => shapeCatalogCourse(course, userId));
+    const viewer = { _id: userId, role: permissionRole(req.user), rootAccountId: req.user.rootAccountId };
+    const data = (await addJoinState(courses, viewer)).map((course) => shapeCatalogCourse(course, userId));
 
     res.json({
       success: true,
@@ -157,7 +160,7 @@ router.post('/enroll-by-qr', protect, async (req, res) => {
 });
 
 // Add new route to get enrollment requests for a course
-router.get('/:courseId/enrollment-requests', protect, async (req, res) => {
+router.get('/:courseId/enrollment-requests', protect, requireCourseStaff(fromParam('courseId')), async (req, res) => {
   try {
     const { courseId } = req.params;
     
@@ -181,15 +184,6 @@ router.get('/:courseId/enrollment-requests', protect, async (req, res) => {
     }
     
 
-    // Check if user has access to the course (instructor or admin)
-    if (permissionRole(req.user) === 'student' && 
-        !course.students.some(student => student._id.toString() === req.user.id) &&
-        course.instructor.toString() !== req.user.id) {
-      return res.status(403).json({
-        success: false,
-        message: 'Not authorized to access this course'
-      });
-    }
 
     // Filter to only show pending requests
     const pendingRequests = course.enrollmentRequests.filter(request => request.status === 'pending');
@@ -207,7 +201,7 @@ router.get('/:courseId/enrollment-requests', protect, async (req, res) => {
 });
 
 // Add new route to get waitlist for a course
-router.get('/:courseId/waitlist', protect, async (req, res) => {
+router.get('/:courseId/waitlist', protect, requireCourseStaff(fromParam('courseId')), async (req, res) => {
   try {
     const { courseId } = req.params;
     
@@ -229,15 +223,6 @@ router.get('/:courseId/waitlist', protect, async (req, res) => {
       });
     }
     
-    // Check if user has access to the course (instructor or admin)
-    if (permissionRole(req.user) === 'student' && 
-        !course.students.some(student => student._id.toString() === req.user.id) &&
-        course.instructor.toString() !== req.user.id) {
-      return res.status(403).json({
-        success: false,
-        message: 'Not authorized to access this course'
-      });
-    }
     
     res.json({
       success: true,
@@ -464,52 +449,9 @@ router.post('/:courseId/unenroll-self', protect, async (req, res) => {
       });
     }
 
-    // Remove student from course
-    course.students = course.students.filter(id => id.toString() !== studentId);
-    
-    // Check if there are students on the waitlist and promote the first one
-    if (course.waitlist && course.waitlist.length > 0) {
-      try {
-        const promotedStudent = course.waitlist.shift(); // Remove first student from waitlist
-        
-        // Add them to the course
-        course.students.push(promotedStudent.student);
-        
-        // Update positions for remaining waitlist students
-        course.waitlist.forEach((waitlistEntry, index) => {
-          waitlistEntry.position = index + 1;
-        });
-        
-        // Create todo notification for teacher about the promotion
-        const Todo = require('../models/todo.model');
-        const User = require('../models/user.model');
-        
-        const promotedUser = await User.findById(promotedStudent.student).select('firstName lastName');
-        
-        if (promotedUser) {
-          await Todo.create({
-            title: `Student ${promotedUser.firstName} ${promotedUser.lastName} has been promoted from waitlist to "${course.title}"`,
-            dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000), // 1 day from now
-            user: course.instructor._id,
-            type: 'waitlist_promotion',
-            courseId: course._id,
-            studentId: promotedStudent.student,
-            action: 'completed'
-          });
-        }
-      } catch (waitlistError) {
-        console.error('Error during waitlist promotion:', waitlistError);
-        // Continue with unenrollment even if waitlist promotion fails
-      }
-    }
-    
-    await course.save();
-
+    const { deactivateEnrollment } = require('../services/registrar/enrollmentWrite.service');
+    await Course.updateOne({ _id: course._id }, { $pull: { students: studentId } });
     try {
-      const {
-        deactivateEnrollment,
-        syncEnrollmentsFromCourseStudents,
-      } = require('../services/registrar/enrollmentWrite.service');
       await deactivateEnrollment({
         course,
         studentId,
@@ -518,19 +460,20 @@ router.post('/:courseId/unenroll-self', protect, async (req, res) => {
         reason: 'Self unenroll',
         mirrorCourseStudents: false,
       });
-      await syncEnrollmentsFromCourseStudents(course);
     } catch (dwErr) {
       console.warn('Enrollment dual-write (unenroll-self) failed:', dwErr.message);
     }
+    const promoted = await promoteNext(course._id, studentId);
+    const fresh = await Course.findById(course._id);
 
     // Refresh instructor enrollment to-dos (no roster-count card; one row for waitlist + pending joins)
     const Todo = require('../models/todo.model');
-    await removeEnrollmentSummaryTodos(course, Todo);
-    await syncEnrollmentAttentionTodo(course, Todo);
+    await removeEnrollmentSummaryTodos(fresh, Todo);
+    await syncEnrollmentAttentionTodo(fresh, Todo);
 
     res.json({
       success: true,
-      message: 'Successfully unenrolled from the course' + (course.waitlist && course.waitlist.length > 0 ? '. A student has been promoted from the waitlist.' : '')
+      message: 'Successfully unenrolled from the course' + (promoted ? '. A student has been promoted from the waitlist.' : ''),
     });
   } catch (err) {
     console.error('Self unenrollment error:', err);
@@ -539,6 +482,27 @@ router.post('/:courseId/unenroll-self', protect, async (req, res) => {
       message: 'Server error while unenrolling',
       error: err.message
     });
+  }
+});
+
+// A student gives up their place on the waitlist
+router.post('/:courseId/leave-waitlist', protect, async (req, res) => {
+  try {
+    const { courseId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(courseId)) {
+      return res.status(400).json({ success: false, message: 'Invalid course ID format' });
+    }
+    const course = await leaveWaitlist(courseId, req.user._id);
+    if (!course) {
+      return res.status(404).json({ success: false, message: 'You are not on the waitlist for this course' });
+    }
+    const Todo = require('../models/todo.model');
+    await removeEnrollmentSummaryTodos(course, Todo);
+    await syncEnrollmentAttentionTodo(course, Todo);
+    return res.json({ success: true, message: 'You left the waitlist.' });
+  } catch (err) {
+    console.error('Leave waitlist error:', err);
+    return res.status(500).json({ success: false, message: 'Server error while leaving the waitlist' });
   }
 });
 

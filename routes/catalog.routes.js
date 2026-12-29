@@ -1,7 +1,9 @@
+const { permissionRole } = require('../utils/roles');
 const express = require('express');
 const router = express.Router();
 const Course = require('../models/course.model');
 const AcademicTerm = require('../models/academicTerm.model');
+const { catalogFilter, addJoinState } = require('../services/courseJoin.service');
 const { shapeCatalogCourse } = require('../services/catalogBrowse.service');
 const { withTenantFilter, rootAccountIdFromRequest } = require('../utils/tenantContext');
 const { accountSubtreeFilter } = require('../services/tenancy/academicStructure.service');
@@ -48,6 +50,7 @@ router.get('/', async (req, res) => {
         'catalog.endDate': { $exists: true, $ne: null },
       };
     }
+    filter.$and = [catalogFilter(user?._id)];
     if (req.query.termId) {
       filter.academicTermId = req.query.termId;
     }
@@ -57,13 +60,14 @@ router.get('/', async (req, res) => {
       .populate('instructor', 'firstName lastName')
       .populate('academicTermId', 'name code status enrollmentOpenDate enrollmentCloseDate')
       .select(
-        'title description instructor catalog published students enrollmentRequests waitlist operationalStatus academicTermId sectionNumber accountId'
+        'title description instructor catalog published students enrollmentRequests waitlist operationalStatus academicTermId sectionNumber accountId rootAccountId sectionId offeringId'
       )
       .lean();
 
     const userId = user?._id || user?.id;
     const now = new Date();
-    const shaped = courses.map((course) => {
+    const viewer = user && { _id: user._id, role: permissionRole(user), rootAccountId: user.rootAccountId };
+    const shaped = (await addJoinState(courses, viewer, now)).map((course) => {
       const row = shapeCatalogCourse(course, userId);
       const term = course.academicTermId;
       row.academicTerm = term

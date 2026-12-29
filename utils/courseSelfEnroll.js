@@ -8,12 +8,17 @@
  * @param {(course: object, Todo: object) => Promise<void>} removeEnrollmentSummaryTodos
  * @param {(course: object, Todo: object) => Promise<void>} syncEnrollmentAttentionTodo
  */
+const DAY = 24 * 60 * 60 * 1000;
+
 /**
  * Who may self-enroll at all (access-audit gap 4). Returns a refusal or null.
  * - Only users of the course's own school (another school's course looks missing).
  * - Teachers joining from the catalog need the course's "Allow teacher enrollment"
  *   setting. A join code or QR from the instructor is an explicit invite and is
  *   not affected.
+ * - The catalog only takes people into courses it lists: published, not archived,
+ *   "Public in catalog" on. A join code still works for a course that is
+ *   not listed.
  * - No self-enrollment after the course's enrollment deadline (the whole
  *   deadline day still counts).
  */
@@ -23,6 +28,15 @@ function selfEnrollRefusal({ userRole, userRootAccountId, course, enrollmentSour
   const userSchool = userRootAccountId ? String(userRootAccountId._id || userRootAccountId) : null;
   if (courseSchool && userSchool && courseSchool !== userSchool) {
     return { statusCode: 404, body: { success: false, joinState: 'not_found', message: 'Course not found' } };
+  }
+  const refuse = (joinState, message) => ({ statusCode: 403, body: { success: false, joinState, message } });
+  if (course.operationalStatus === 'archived') {
+    return refuse('course_archived', 'This course is archived');
+  }
+  if (enrollmentSource === 'catalog') {
+    if (!course.published || !course.catalog?.isPublic) {
+      return refuse('not_in_catalog', "This course isn't open to join from the catalog. Ask the teacher for a join code.");
+    }
   }
   if (userRole === 'teacher' && enrollmentSource === 'catalog' && !course.catalog?.allowTeacherEnrollment) {
     return {
@@ -35,7 +49,7 @@ function selfEnrollRefusal({ userRole, userRootAccountId, course, enrollmentSour
     };
   }
   const deadline = course.catalog?.enrollmentDeadline ? new Date(course.catalog.enrollmentDeadline) : null;
-  if (deadline && !Number.isNaN(deadline.getTime()) && now.getTime() >= deadline.getTime() + 24 * 60 * 60 * 1000) {
+  if (deadline && !Number.isNaN(deadline.getTime()) && now.getTime() >= deadline.getTime() + DAY) {
     return {
       statusCode: 403,
       body: {
@@ -55,82 +69,17 @@ async function courseSelfEnroll(
   removeEnrollmentSummaryTodos,
   syncEnrollmentAttentionTodo
 ) {
-  const refusal = selfEnrollRefusal({ userRole, userRootAccountId, course, enrollmentSource });
-  if (refusal) return refusal;
+  const { joinCheck, claimSeat, joinWaitlist } = require('../services/courseJoin.service');
+  const check = await joinCheck(
+    course,
+    { _id: userId, role: userRole, rootAccountId: userRootAccountId },
+    { enrollmentSource }
+  );
+  if (check.refusal) return check.refusal;
 
   await migrateExistingNotifications();
 
-  // Phase 3: institution term enrollment window
-  if (course.academicTermId) {
-    try {
-      const { assertTermEnrollmentOpen } = require('../services/tenancy/academicStructure.service');
-      const gate = await assertTermEnrollmentOpen(course.academicTermId);
-      if (!gate.ok) {
-        return {
-          statusCode: 403,
-          body: {
-            success: false,
-            joinState: 'term_enrollment_closed',
-            message: gate.message,
-          },
-        };
-      }
-    } catch (err) {
-      console.warn('Term enrollment check skipped:', err.message);
-    }
-  }
-
-  // Phase 4: registration holds
-  if (course.rootAccountId && (userRole === 'student' || enrollmentSource === 'catalog' || enrollmentSource === 'qr')) {
-    try {
-      const StudentHold = require('../models/studentHold.model');
-      const hold = await StudentHold.hasBlockingHold(course.rootAccountId, userId, {
-        registration: true,
-      });
-      if (hold) {
-        return {
-          statusCode: 403,
-          body: {
-            success: false,
-            joinState: 'hold_blocks_registration',
-            message: `Registration hold: ${hold.reason}`,
-            holdType: hold.holdType,
-          },
-        };
-      }
-    } catch (err) {
-      console.warn('Hold check skipped:', err.message);
-    }
-  }
-
-  // R7: enforce CourseSection.enrollmentMethod on self-enroll
-  let forceApprovalRequest = false;
-  if (course.sectionId && userRole === 'student') {
-    try {
-      const CourseSection = require('../models/courseSection.model');
-      const section = await CourseSection.findById(course.sectionId).select('enrollmentMethod').lean();
-      const method = section?.enrollmentMethod || 'open';
-      if (method === 'sis_only' || method === 'registrar_only') {
-        return {
-          statusCode: 403,
-          body: {
-            success: false,
-            joinState: 'enrollment_method_blocked',
-            message:
-              method === 'sis_only'
-                ? 'This section only accepts enrollments from SIS'
-                : 'This section only accepts registrar-managed enrollments',
-            enrollmentMethod: method,
-          },
-        };
-      }
-      if (method === 'approval') {
-        forceApprovalRequest = true;
-      }
-    } catch (err) {
-      console.warn('enrollmentMethod check skipped:', err.message);
-    }
-  }
+  const forceApprovalRequest = check.needsApproval;
 
   const refreshInstructorEnrollmentTodos = async (doc) => {
     await removeEnrollmentSummaryTodos(doc, Todo);
@@ -183,24 +132,25 @@ async function courseSelfEnroll(
     };
   }
 
-  const existingWaitlistedRequest = course.enrollmentRequests.find(
-    (request) => request.student.toString() === sid && request.status === 'waitlisted'
-  );
-  if (existingWaitlistedRequest) {
+  const courseFull = check.limit && course.students.length >= check.limit;
+
+  const addToWaitlist = async () => {
+    const waiting = await joinWaitlist(course._id, userId);
+    if (!waiting) {
+      return { statusCode: 400, body: { success: false, joinState: 'already_joined', message: 'You have already joined this course or its waitlist' } };
+    }
+    await refreshInstructorEnrollmentTodos(waiting);
+    const { position } = waiting.waitlist.find((entry) => entry.student.toString() === sid);
     return {
-      statusCode: 400,
+      statusCode: 200,
       body: {
-        success: false,
-        joinState: 'already_waitlist',
-        message: fromQr
-          ? "You're already on the instructor's waitlist for this course. Please wait — scanning the QR code again won't change your place."
-          : 'You are already on the waitlist for this course',
+        success: true,
+        message: `This course is full. You are number ${position} on the waitlist.`,
+        waitlisted: true,
+        position,
       },
     };
-  }
-
-  const maxStudents = course.catalog?.maxStudents;
-  const courseFull = maxStudents && course.students.length >= maxStudents;
+  };
 
   if (courseFull) {
     if (userRole === 'teacher') {
@@ -215,28 +165,7 @@ async function courseSelfEnroll(
         },
       };
     }
-    const waitlistPosition = course.waitlist.length + 1;
-    course.waitlist.push({
-      student: userId,
-      position: waitlistPosition,
-      addedDate: new Date(),
-    });
-    course.enrollmentRequests.push({
-      student: userId,
-      status: 'waitlisted',
-      requestDate: new Date(),
-    });
-    await course.save();
-    await refreshInstructorEnrollmentTodos(course);
-    return {
-      statusCode: 200,
-      body: {
-        success: true,
-        message: `Course is full. You have been added to the waitlist at position ${waitlistPosition}. Teacher approval required.`,
-        waitlisted: true,
-        position: waitlistPosition,
-      },
-    };
+    return addToWaitlist();
   }
 
   const needsQrApproval =
@@ -265,8 +194,11 @@ async function courseSelfEnroll(
     };
   }
 
-  await enrollViaWritePrimary(course, userId, userId, 'self');
-  await refreshInstructorEnrollmentTodos(course);
+  // Someone else may have taken the last place since the course was read.
+  const joined = await claimSeat(course._id, userId, check.limit);
+  if (!joined) return addToWaitlist();
+  await enrollViaWritePrimary(joined, userId, userId, 'self');
+  await refreshInstructorEnrollmentTodos(joined);
   return {
     statusCode: 200,
     body: { success: true, message: 'Successfully enrolled in the course!' },

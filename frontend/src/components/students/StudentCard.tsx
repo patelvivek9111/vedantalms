@@ -68,7 +68,10 @@ const StudentCard: React.FC<StudentCardProps> = ({
       )}
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <div className="truncate text-[11px] font-semibold text-gray-900 dark:text-gray-100 sm:text-xs">
+          <div
+            title={student.email || undefined}
+            className="truncate text-[11px] font-semibold text-gray-900 dark:text-gray-100 sm:text-xs"
+          >
             {student.firstName} {student.lastName}
           </div>
           {student.isTestStudent ? (

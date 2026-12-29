@@ -103,7 +103,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
     // Catalog fields
     subject: '',
     catalogDescription: '',
-    prerequisites: [] as string[],
+    prerequisites: '',
     maxStudents: '',
     creditHours: '3',
     enrollmentDeadline: '',
@@ -254,7 +254,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
           courseCode: course.catalog?.courseCode || '',
           subject: course.catalog?.subject || '',
           catalogDescription: course.catalog?.description || '',
-          prerequisites: course.catalog?.prerequisites || [],
+          prerequisites: (course.catalog?.prerequisites || []).join(', '),
           maxStudents: course.catalog?.maxStudents?.toString() || '',
           creditHours: course.catalog?.creditHours?.toString() || '3',
           enrollmentDeadline: course.catalog?.enrollmentDeadline ? new Date(course.catalog.enrollmentDeadline).toISOString().split('T')[0] : '',
@@ -424,7 +424,10 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
         subject: formData.subject,
         description: formData.catalogDescription,
         courseCode: formData.courseCode,
-        prerequisites: formData.prerequisites,
+        prerequisites: String(formData.prerequisites)
+          .split(',')
+          .map((code) => code.trim().toUpperCase())
+          .filter(Boolean),
         maxStudents: formData.maxStudents ? parseInt(formData.maxStudents) : null,
         creditHours: formData.creditHours
           ? parseInt(formData.creditHours, 10)
@@ -528,7 +531,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
       courseCode: '',
       subject: '',
       catalogDescription: '',
-      prerequisites: [],
+      prerequisites: '',
       maxStudents: '',
       creditHours: '3',
       enrollmentDeadline: '',
@@ -789,6 +792,16 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
                     : 'Number of credit hours for this course'
                 }
               />
+              <FloatingLabelInput
+                id="prerequisites"
+                name="prerequisites"
+                type="text"
+                label="Prerequisites"
+                value={formData.prerequisites}
+                onChange={handleChange}
+                placeholder="e.g., BIO101, CHEM101"
+                helperText="Course codes students must take first, separated by commas"
+              />
               </div>
           </FormFieldGroup>
 
@@ -802,8 +815,8 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
                 id="isPublic"
                 checked={formData.isPublic}
                 onChange={(e) => setFormData((prev) => ({ ...prev, isPublic: e.target.checked }))}
-                title="Public in catalog"
-                description="Make this course visible in the public course catalog."
+                title="List in the course catalog"
+                description="Students can find and join this course themselves once it is published and has dates. When this is off, they need a join code or you add them."
               />
               <FormCheckboxOption
                 id="allowTeacherEnrollment"

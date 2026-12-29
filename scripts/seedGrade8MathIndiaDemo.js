@@ -354,7 +354,7 @@ async function main() {
     published: true,
     semester: { term: SEMESTER.term, year: SEMESTER.year },
     catalog: {
-      isPublic: false,
+      isPublic: true,
       subject: 'Mathematics',
       description: COURSE_DESCRIPTION,
       courseCode: COURSE_CODE,

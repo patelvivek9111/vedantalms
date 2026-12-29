@@ -1,11 +1,11 @@
 const { permissionRole } = require('../../utils/roles');
-const mongoose = require('mongoose');
 const User = require('../../models/user.model');
 const Enrollment = require('../../models/enrollment.model');
 const AcademicTerm = require('../../models/academicTerm.model');
 const CourseSection = require('../../models/courseSection.model');
 const CourseOffering = require('../../models/courseOffering.model');
 const StudentHold = require('../../models/studentHold.model');
+const { prerequisitesOf, completedCourseIds, unmetPrerequisites } = require('./prerequisites.service');
 
 const DEFAULT_CHECKS = [
   'account_active',
@@ -176,85 +176,13 @@ async function checkEnrollmentRules({
   }
 
   if (checkSet.has('prerequisites_met')) {
-    let prereqs = [];
-    if (course.offeringId) {
-      const offering = await CourseOffering.findById(course.offeringId).select('prerequisites').lean();
-      prereqs = offering?.prerequisites || [];
-    }
-    if (!prereqs.length && Array.isArray(course.catalog?.prerequisites)) {
-      prereqs = course.catalog.prerequisites
-        .filter(Boolean)
-        .map((code) => ({ courseCode: String(code).trim().toUpperCase(), minGrade: '' }));
-    }
+    const offering = course.offeringId
+      ? await CourseOffering.findById(course.offeringId).select('prerequisites').lean()
+      : null;
+    const prereqs = prerequisitesOf(course, offering);
     if (prereqs.length) {
-      const codes = prereqs.map((p) => String(p.courseCode || '').toUpperCase()).filter(Boolean);
-      const met = await Enrollment.aggregate([
-        {
-          $match: {
-            rootAccountId: new mongoose.Types.ObjectId(String(rootAccountId)),
-            studentId: new mongoose.Types.ObjectId(String(studentId)),
-            status: { $in: ['active', 'completed'] },
-          },
-        },
-        {
-          $lookup: {
-            from: 'courses',
-            localField: 'lmsCourseId',
-            foreignField: '_id',
-            as: 'course',
-          },
-        },
-        { $unwind: '$course' },
-        {
-          $project: {
-            code: { $toUpper: { $ifNull: ['$course.catalog.courseCode', ''] } },
-            lmsCourseId: 1,
-            status: 1,
-          },
-        },
-        { $match: { code: { $in: codes } } },
-      ]);
-      const metCodes = new Set(met.map((m) => m.code));
-      const courseIdsByCode = new Map();
-      for (const m of met) {
-        if (!courseIdsByCode.has(m.code)) courseIdsByCode.set(m.code, []);
-        courseIdsByCode.get(m.code).push(m.lmsCourseId);
-      }
-      const missing = codes.filter((c) => !metCodes.has(c));
-
-      const belowMinGrade = [];
-      const needsGrade = prereqs.filter((p) => String(p.minGrade || '').trim());
-      if (needsGrade.length) {
-        const StudentCourseGradeSnapshot = require('../../models/studentCourseGradeSnapshot.model');
-        const { getGradePoints } = require('./transcriptGpa.service');
-        for (const p of needsGrade) {
-          const code = String(p.courseCode || '').toUpperCase();
-          const minGrade = String(p.minGrade || '').trim().toUpperCase();
-          if (!code || !minGrade || !metCodes.has(code)) continue;
-          const courseIds = courseIdsByCode.get(code) || [];
-          const snaps = await StudentCourseGradeSnapshot.find({
-            student: studentId,
-            course: { $in: courseIds },
-            lifecycleStatus: { $in: ['FINALIZED', 'AMENDED', 'POSTED'] },
-          })
-            .select('letterGrade')
-            .lean();
-          if (!snaps.length) {
-            belowMinGrade.push({ courseCode: code, minGrade, earned: null });
-            continue;
-          }
-          const best = snaps.reduce((a, b) =>
-            getGradePoints(a.letterGrade) >= getGradePoints(b.letterGrade) ? a : b
-          );
-          if (getGradePoints(best.letterGrade) < getGradePoints(minGrade)) {
-            belowMinGrade.push({
-              courseCode: code,
-              minGrade,
-              earned: best.letterGrade,
-            });
-          }
-        }
-      }
+      const completed = await completedCourseIds(studentId, rootAccountId);
+      const { missing, belowMinGrade } = await unmetPrerequisites(prereqs, completed, studentId);
 
       if (missing.length || belowMinGrade.length) {
         const parts = [];
