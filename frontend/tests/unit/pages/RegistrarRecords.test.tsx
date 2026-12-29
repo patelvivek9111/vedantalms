@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('@/pages/registrar/registrarApi', () => ({
@@ -47,19 +47,15 @@ function at(path: string) {
 describe('Office student records', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('does not list students until Show all, then opens a new record after adding one', async () => {
+  it('lists students straight away, and opens a new record after adding one', async () => {
     get.mockImplementation(async (path: string) => {
+      if (path === '/api/sis/students/without-record') return { data: [], pagination: { page: 1, total: 0, totalPages: 0 } };
       if (path === '/api/sis/students') return { data: [student], pagination: { page: 1, total: 1, totalPages: 1 } };
       return { data: { student: { ...student, _id: 's2', admissionNumber: 'ADM-8' }, guardians: [], consents: [], currentConsent: {} } };
     });
     post.mockResolvedValue({ data: { _id: 's2' } });
     at('/registrar/records');
 
-    expect(screen.queryByText('Asha Rao')).toBeNull();
-    expect(get).not.toHaveBeenCalledWith('/api/sis/students', expect.anything());
-    expect(screen.getByText(/Search for a student/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show all students' }));
     expect(await screen.findByText('Asha Rao')).toBeTruthy();
     expect(screen.getByText(/Adm ADM-7 · Class 8-A/)).toBeTruthy();
     expect(get).toHaveBeenCalledWith('/api/sis/students', expect.objectContaining({ status: 'enrolled', page: 1 }));
@@ -72,6 +68,50 @@ describe('Office student records', () => {
 
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/sis/students', expect.objectContaining({ admissionNumber: 'ADM-8', firstName: 'Ravi' })));
     expect(await screen.findByText(/Adm ADM-8/)).toBeTruthy();
+  });
+
+  it('starts from a search when picking a student for a job', () => {
+    at('/registrar/records?job=leaving');
+    expect(screen.getByText(/Search for a student/)).toBeTruthy();
+    expect(get).not.toHaveBeenCalledWith('/api/sis/students', expect.anything());
+  });
+
+  it('lists students who only have a login, and creates records for the ticked ones in a class', async () => {
+    const login = (id: string, firstName: string, extra = {}) => ({ _id: id, firstName, lastName: 'Patel', email: `${id}@school.test`, match: null, ...extra });
+    let waiting = [
+      login('u1', 'Vivek'),
+      login('u2', 'Meera'),
+      login('u3', 'Ravi', { match: { recordId: 's9', admissionNumber: 'ADM-9', sure: true } }),
+      login('u4', 'Zoya', { match: { recordId: 's8', admissionNumber: 'ADM-8', sure: false } }),
+    ];
+    get.mockImplementation(async (path: string) => {
+      if (path === '/api/sis/students/without-record') return { data: waiting, pagination: { page: 1, total: waiting.length, totalPages: 1 } };
+      if (path === '/api/sis/students') return { data: [], pagination: { page: 1, total: 0, totalPages: 0 } };
+      if (path.includes('/classes')) return { data: [{ _id: 'c1', classLevel: '8', section: 'A', label: '8-A', academicYear: '2026-27' }] };
+      return { data: [] };
+    });
+    post.mockImplementation(async () => {
+      waiting = waiting.slice(2);
+      return { data: { created: [{ userId: 'u1', recordId: 'r1', name: 'Vivek Patel', admissionNumber: 'ADM-1' }], skipped: [{ userId: 'u2', name: 'Meera Patel', reason: 'their login is suspended' }] } };
+    });
+    at('/registrar/records');
+
+    expect(await screen.findByText('No Office record yet (4)')).toBeTruthy();
+    expect(screen.queryByText(/No student records yet/)).toBeNull();
+    expect(screen.getByText('Link to record ADM-9').getAttribute('href')).toBe('/registrar/records/s9?tab=details');
+    expect((screen.getByLabelText(/Tick Ravi Patel/) as HTMLInputElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByLabelText('Tick everyone'));
+    expect((screen.getByLabelText(/Tick Zoya Patel/) as HTMLInputElement).checked).toBe(false);
+    const form = within(screen.getByRole('form', { name: 'Create Office records' }));
+    await form.findByRole('option', { name: /8-A/ });
+    fireEvent.change(form.getByLabelText('Class'), { target: { value: '8|A' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create 2 records' }));
+
+    expect(await screen.findByText('Vivek Patel now has an Office record.')).toBeTruthy();
+    expect(screen.getByText('Meera Patel: their login is suspended')).toBeTruthy();
+    expect(post).toHaveBeenCalledWith('/api/sis/students/from-logins', { userIds: ['u1', 'u2'], classLevel: '8', section: 'A', programId: undefined, semester: undefined });
+    expect(await screen.findByText('No Office record yet (2)')).toBeTruthy();
   });
 
   it('lists past students who can still sign in, and asks before ending access', async () => {

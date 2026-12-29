@@ -1,19 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { registrarGet } from './registrarApi';
 import { ru } from './registrarUi';
 import { RegistrarRecordsImport } from './RegistrarRecordsImport';
 import { ClassGroupFields, ClassLevelFilter } from './ClassGroupFields';
+import { NoRecordStudents } from './NoRecordStudents';
 import { STUDENT_JOBS } from './officeJobs';
 import { STATUS_LABELS, StudentRecord, StudentStatus, errorMessage, fullName, sisPeople } from './sisPeopleApi';
-
-type SignInAccount = {
-  _id: string;
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  studentProfile?: { admissionNumber?: string };
-};
 
 const EMPTY_FORM = { admissionNumber: '', firstName: '', lastName: '', classLevel: '', section: '', dateOfBirth: '' };
 
@@ -31,7 +23,9 @@ function Records() {
   const initialLogin = params.get('login') || '';
   const job = STUDENT_JOBS.find((j) => j.id === params.get('job'));
   const [rows, setRows] = useState<StudentRecord[]>([]);
-  const [accounts, setAccounts] = useState<SignInAccount[]>([]);
+  /** How many sign-in accounts without a record are listed above the records. */
+  const [accounts, setAccounts] = useState(0);
+  const [searched, setSearched] = useState(initialSearch.trim());
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -39,8 +33,8 @@ function Records() {
   const [status, setStatus] = useState<string>(initialLogin === 'left' ? '' : 'enrolled');
   const [classLevel, setClassLevel] = useState('');
   const [login, setLogin] = useState(initialLogin);
-  /** Only fetch once they search, show everyone, or land with a deep-link filter. */
-  const [listed, setListed] = useState(() => Boolean(initialSearch.trim() || initialLogin));
+  /** Everyone is listed straight away. Picking one student for a job starts from a search. */
+  const [listed, setListed] = useState(() => !job || Boolean(initialSearch.trim() || initialLogin));
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -58,25 +52,16 @@ function Records() {
     setEnding([]);
     const term = search.trim();
     try {
-      const [res, accountRows] = await Promise.all([
-        sisPeople.list({
-          search: term || undefined,
-          status: status || undefined,
-          classLevel: classLevel.trim() || undefined,
-          login: login || undefined,
-          page,
-          limit: 50,
-        }),
-        term.length >= 2
-          ? registrarGet<{ data: SignInAccount[] }>('/api/registrar/students/search', { q: term, limit: '15' })
-              .then((r) => r.data || [])
-              .catch(() => [] as SignInAccount[])
-          : Promise.resolve([] as SignInAccount[]),
-      ]);
-      const records = res.data || [];
-      const linked = new Set(records.map((s) => s.userId).filter(Boolean));
-      setRows(records);
-      setAccounts(accountRows.filter((a) => !linked.has(a._id)));
+      const res = await sisPeople.list({
+        search: term || undefined,
+        status: status || undefined,
+        classLevel: classLevel.trim() || undefined,
+        login: login || undefined,
+        page,
+        limit: 50,
+      });
+      setSearched(term);
+      setRows(res.data || []);
       setTotal(res.pagination?.total || 0);
       setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
@@ -91,6 +76,10 @@ function Records() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listed, status, login, page, refresh, classLevel]);
+
+  // An account has no class or status yet, so it cannot match those filters.
+  const showAccounts = !job && listed && !classLevel && ['', 'enrolled'].includes(status) && ['', 'linked'].includes(login);
+  const accountsShown = showAccounts ? accounts : 0;
 
   const runSearch = () => {
     setPage(1);
@@ -327,32 +316,19 @@ function Records() {
         </p>
       ) : (
         <>
-          {!job && accounts.length > 0 && (
-            <section className={ru.card} aria-label="Sign-in accounts">
-              <h3 className={ru.cardTitle}>Sign-in accounts</h3>
-              <p className={`${ru.muted} mt-1`}>These students can log in. They do not have an admission record yet.</p>
-              <ul className={`${ru.list} mt-2`}>
-                {accounts.map((a) => (
-                  <li key={a._id} className={`${ru.listItem} flex items-center justify-between gap-3`}>
-                    <div className="min-w-0">
-                      <div className="font-medium text-gray-900 dark:text-gray-100">
-                        {[a.firstName, a.lastName].filter(Boolean).join(' ')}
-                      </div>
-                      <div className={ru.muted}>
-                        {a.email}
-                        {a.studentProfile?.admissionNumber ? ` · Adm ${a.studentProfile.admissionNumber}` : ''}
-                      </div>
-                    </div>
-                    <Link className={ru.link} to={`/registrar/students/${a._id}`}>
-                      Open
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {showAccounts && (
+            <NoRecordStudents
+              search={searched}
+              refresh={refresh}
+              onCount={setAccounts}
+              onCreated={() => {
+                setPage(1);
+                setRefresh((n) => n + 1);
+              }}
+            />
           )}
 
-          <ul className={ru.list}>
+          {(rows.length > 0 || loading || !accountsShown) && <ul className={ru.list}>
             {rows.map((s) => (
               <li key={s._id} className={`${ru.listItem} flex items-center justify-between gap-3`}>
                 <div className="min-w-0">
@@ -383,7 +359,7 @@ function Records() {
                 </div>
               </li>
             ))}
-            {!loading && !rows.length && !accounts.length && (
+            {!loading && !rows.length && (
               <li className={ru.empty}>
                 {login === 'left' && !search.trim()
                   ? 'No past students can still sign in.'
@@ -393,7 +369,7 @@ function Records() {
               </li>
             )}
             {loading && <li className={ru.empty}>Loading…</li>}
-          </ul>
+          </ul>}
 
           {totalPages > 1 && (
             <div className="flex items-center justify-between">

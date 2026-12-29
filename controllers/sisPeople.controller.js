@@ -1,5 +1,6 @@
 const people = require('../services/sis/people.service');
 const peopleImport = require('../services/sis/peopleImport.service');
+const signInAccounts = require('../services/sis/signInAccounts.service');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 
 function ctxFrom(req) {
@@ -29,14 +30,22 @@ function handle(fn, { created = true } = {}) {
   };
 }
 
-exports.listStudents = async (req, res) => {
-  try {
-    const result = await people.listStudents(ctxFrom(req), req.query);
-    res.json({ success: true, ...result });
-  } catch (err) {
-    res.status(err.status || 500).json({ success: false, message: err.status ? err.message : 'Something went wrong' });
-  }
-};
+/** A page of rows, with its page count beside it. */
+function handleList(fn) {
+  return async (req, res) => {
+    try {
+      const result = await fn(ctxFrom(req), req.query);
+      res.json({ success: true, ...result });
+    } catch (err) {
+      if (!err.status) console.error('SIS people request failed:', req.originalUrl, err.message);
+      res.status(err.status || 500).json({ success: false, message: err.status ? err.message : 'Something went wrong' });
+    }
+  };
+}
+
+exports.listStudents = handleList(people.listStudents);
+exports.listWithoutRecord = handleList(signInAccounts.list);
+exports.createFromLogins = handle((req, ctx) => signInAccounts.createRecords(ctx, req.body));
 exports.endLeftAccess = handle((req, ctx) => people.endLeftAccess(ctx, req.body), { created: false });
 exports.createStudent = handle((req, ctx) => people.createStudent(ctx, req.body));
 exports.getStudent = handle((req, ctx) => people.getStudent(ctx, req.params.id, { includeMedical: true }));
