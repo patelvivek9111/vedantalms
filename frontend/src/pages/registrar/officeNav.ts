@@ -58,6 +58,7 @@ export const OFFICE_GROUPS: OfficeGroup[] = [
     label: 'Classes',
     items: [
       { id: 'sections', to: '/registrar/sections', label: 'Sections', roles: ALL },
+      { id: 'catalog', to: '/registrar/catalog', label: 'Course catalog', roles: ALL },
       { id: 'programs', to: '/registrar/programs', label: 'Programs', roles: ALL },
       { id: 'terms', to: '/registrar/terms', label: 'Terms', roles: ALL },
       { id: 'timetable', to: '/registrar/timetable', label: 'Timetable', roles: OFFICE },

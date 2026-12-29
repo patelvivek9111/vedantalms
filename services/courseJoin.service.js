@@ -10,8 +10,10 @@ const CourseOffering = require('../models/courseOffering.model');
 const AcademicTerm = require('../models/academicTerm.model');
 const StudentHold = require('../models/studentHold.model');
 const { selfEnrollRefusal } = require('../utils/courseSelfEnroll');
+const { getCatalogSettings, classesOf, classOfStudent, same } = require('./catalogSettings.service');
 const { completedCourseIds, prerequisitesOf, unmetPrerequisites, prerequisiteMessage } = require('./registrar/prerequisites.service');
 
+const DAY = 24 * 60 * 60 * 1000;
 const idOf = (value) => (value ? String(value._id || value) : null);
 const sameId = (field, value) => ({ $eq: [field, value] });
 
@@ -46,20 +48,41 @@ async function loadContext(courses, user) {
   })
     .select('enrollmentMethod maxEnrollment lmsCourseId')
     .lean();
-  const [terms, offerings] = await Promise.all([
+  const rootAccountId = user?.rootAccountId || courses[0]?.rootAccountId;
+  const [terms, offerings, settings] = await Promise.all([
     AcademicTerm.find({ _id: { $in: courses.map((c) => idOf(c.academicTermId)).filter(Boolean) } }).lean(),
     CourseOffering.find({ _id: { $in: courses.map((c) => c.offeringId).filter(Boolean) } }).select('prerequisites').lean(),
+    getCatalogSettings(rootAccountId),
   ]);
   const byId = (rows) => new Map(rows.map((row) => [idOf(row), row]));
-  const ctx = { sections, sectionById: byId(sections), termById: byId(terms), offeringById: byId(offerings), hold: null, completed: null };
-  const rootAccountId = user?.rootAccountId || courses[0]?.rootAccountId;
+  const ctx = { sections, sectionById: byId(sections), termById: byId(terms), offeringById: byId(offerings), settings, studentClass: null, hold: null, completed: null };
   if (user && rootAccountId) {
     ctx.hold = await StudentHold.hasBlockingHold(rootAccountId, user._id, { registration: true });
     if (user.role === 'student' && courses.some((c) => prerequisitesOf(c, ctx.offeringById.get(idOf(c.offeringId))).length)) {
       ctx.completed = await completedCourseIds(user._id, rootAccountId);
     }
+    if (user.role === 'student' && settings.ownClassOnly && courses.some((c) => classesOf(c).length)) {
+      ctx.studentClass = await classOfStudent(user._id, rootAccountId);
+    }
   }
   return ctx;
+}
+
+/** Null when this student may take the course; otherwise the classes it is for. */
+function closedToClass(course, ctx) {
+  if (ctx.studentClass === null) return null;
+  const classes = classesOf(course);
+  return classes.length && !classes.some((c) => same(c, ctx.studentClass)) ? classes : null;
+}
+
+const sectionMethod = (course, ctx) => ctx.sectionById.get(idOf(course.sectionId))?.enrollmentMethod;
+
+/** direct, approval or office. The stricter of the section's own method and the catalog rule wins. */
+function catalogJoining(course, ctx) {
+  const method = sectionMethod(course, ctx);
+  const rule = course.catalog?.joining || ctx.settings.joining;
+  if (method === 'sis_only' || method === 'registrar_only' || rule === 'office') return 'office';
+  return method === 'approval' || rule === 'approval' ? 'approval' : 'direct';
 }
 
 const refusal = (joinState, message, extra = {}) => ({
@@ -77,6 +100,14 @@ async function refusalFor(course, user, ctx, enrollmentSource, now) {
   });
   if (basic) return basic;
 
+  const classes = enrollmentSource === 'catalog' ? closedToClass(course, ctx) : null;
+  if (classes) {
+    const names = classes.map((c) => (/^\d/.test(c) ? `Class ${c}` : c)).join(', ');
+    return ctx.studentClass
+      ? refusal('other_class', `This course is for ${names}`)
+      : refusal('class_not_set', `This course is for ${names}. Ask the school office to add you to your class`);
+  }
+
   const term = ctx.termById.get(idOf(course.academicTermId));
   if (term && !AcademicTerm.isEnrollmentOpen(term, now)) {
     const opens = term.enrollmentOpenDate && now < new Date(term.enrollmentOpenDate) && !['closed', 'archived'].includes(term.status);
@@ -86,7 +117,7 @@ async function refusalFor(course, user, ctx, enrollmentSource, now) {
   }
 
   const end = course.catalog?.endDate ? new Date(course.catalog.endDate).getTime() : NaN;
-  if (enrollmentSource === 'catalog' && now.getTime() >= end + 24 * 60 * 60 * 1000) {
+  if (enrollmentSource === 'catalog' && now.getTime() >= end + DAY) {
     return refusal('course_ended', 'This course has ended');
   }
 
@@ -95,8 +126,9 @@ async function refusalFor(course, user, ctx, enrollmentSource, now) {
   }
 
   if (user.role !== 'student') return null;
-  const enrollmentMethod = ctx.sectionById.get(idOf(course.sectionId))?.enrollmentMethod;
-  if (enrollmentMethod === 'sis_only' || enrollmentMethod === 'registrar_only') {
+  const enrollmentMethod = sectionMethod(course, ctx);
+  const officeOnly = enrollmentMethod === 'sis_only' || enrollmentMethod === 'registrar_only';
+  if (officeOnly || (enrollmentSource === 'catalog' && catalogJoining(course, ctx) === 'office')) {
     return refusal('enrollment_method_blocked', 'The school office adds students to this course', { enrollmentMethod });
   }
 
@@ -117,15 +149,31 @@ async function joinCheck(course, user, { enrollmentSource = 'catalog', now = new
   return {
     refusal: await refusalFor(course, user, ctx, enrollmentSource, now),
     limit: limitOf(course, ctx.sections),
-    needsApproval: user.role === 'student' && ctx.sectionById.get(idOf(course.sectionId))?.enrollmentMethod === 'approval',
+    needsApproval:
+      user.role === 'student' &&
+      (enrollmentSource === 'catalog' ? catalogJoining(course, ctx) : sectionMethod(course, ctx)) === 'approval',
   };
 }
 
-/** Adds what the catalog page needs to lean course rows: joinBlock, needsApproval, real limit and prerequisites. */
+/** Whether this person is in the course, waiting for a place, or waiting for approval. */
+function belongs(course, userId) {
+  const mine = (row) => idOf(row?.student) === String(userId);
+  return (
+    (course.students || []).some((s) => idOf(s) === String(userId)) ||
+    (course.waitlist || []).some(mine) ||
+    (course.enrollmentRequests || []).some((r) => mine(r) && r.status === 'pending')
+  );
+}
+
+/**
+ * Adds what the catalog page needs to lean course rows: joinBlock, needsApproval, real limit and
+ * prerequisites. Leaves out courses for another class than the student's own.
+ */
 async function addJoinState(courses, user, now = new Date()) {
   const ctx = await loadContext(courses, user);
+  const shown = courses.filter((c) => !ctx.studentClass || !closedToClass(c, ctx) || belongs(c, user._id));
   return Promise.all(
-    courses.map(async (course) => {
+    shown.map(async (course) => {
       const block = user ? await refusalFor(course, user, ctx, 'catalog', now) : null;
       return {
         ...course,
@@ -137,7 +185,7 @@ async function addJoinState(courses, user, now = new Date()) {
           ),
         },
         joinBlock: block ? { state: block.body.joinState, message: block.body.message } : null,
-        needsApproval: ctx.sectionById.get(idOf(course.sectionId))?.enrollmentMethod === 'approval',
+        needsApproval: catalogJoining(course, ctx) === 'approval',
       };
     })
   );
@@ -238,4 +286,40 @@ async function promoteNext(courseId, actorId) {
   return String(next);
 }
 
-module.exports = { catalogFilter, joinCheck, addJoinState, claimSeat, joinWaitlist, leaveWaitlist, promoteNext };
+/** Lean courses as the Office sees them: listed or not, why not, and whether students can join now. */
+async function describeForOffice(courses, now = new Date()) {
+  const ctx = await loadContext(courses, null);
+  return courses.map((course) => {
+    const catalog = course.catalog || {};
+    const term = ctx.termById.get(idOf(course.academicTermId));
+    const deadline = catalog.enrollmentDeadline ? new Date(catalog.enrollmentDeadline).getTime() : NaN;
+    const hidden = [
+      !catalog.isPublic && 'setting_off',
+      !course.published && 'not_published',
+      !(catalog.startDate && catalog.endDate) && 'no_dates',
+    ].filter(Boolean);
+    let closed = null;
+    if (term && !AcademicTerm.isEnrollmentOpen(term, now)) closed = 'term_closed';
+    else if (now.getTime() >= new Date(catalog.endDate || NaN).getTime() + DAY) closed = 'ended';
+    else if (now.getTime() >= deadline + DAY) closed = 'deadline_passed';
+    return {
+      _id: course._id,
+      title: course.title,
+      courseCode: catalog.courseCode || '',
+      subject: catalog.subject || '',
+      levels: catalog.levels || [],
+      instructor: [course.instructor?.firstName, course.instructor?.lastName].filter(Boolean).join(' '),
+      term: term?.name || '',
+      isPublic: Boolean(catalog.isPublic),
+      hidden,
+      closed,
+      joining: catalog.joining || '',
+      /** What actually applies once the section's own method is counted. */
+      joiningNow: catalogJoining(course, ctx),
+      studentCount: (course.students || []).length,
+      limit: limitOf(course, ctx.sections),
+    };
+  });
+}
+
+module.exports = { catalogFilter, describeForOffice, joinCheck, addJoinState, claimSeat, joinWaitlist, leaveWaitlist, promoteNext };

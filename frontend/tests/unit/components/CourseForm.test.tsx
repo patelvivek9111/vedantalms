@@ -330,13 +330,19 @@ describe('CourseForm', () => {
       }, { timeout: 3000 });
     }
   });
+
+  it('offers the subject list and classes, and says when a listed course has no dates', async () => {
+    const api = (await import('@/services/api')).default;
+    vi.mocked(api.get).mockImplementation(async (path: string) => ({
+      data: path === '/catalog/options'
+        ? { data: { mode: 'school', joining: 'approval', ownClassOnly: true, subjects: ['Science'], levels: ['8', '9'] } }
+        : { success: true, data: [] },
+    }) as any);
+    render(<BrowserRouter><CourseForm mode="create" /></BrowserRouter>);
+    expect(await screen.findByRole('option', { name: 'Science' })).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('8'));
+    expect(screen.getByLabelText('8')).toBeChecked();
+    fireEvent.click(screen.getByLabelText(/List in the course catalog/));
+    expect(screen.getByText(/Add a start date and an end date/)).toBeInTheDocument();
+  });
 });
-
-
-
-
-
-
-
-
-

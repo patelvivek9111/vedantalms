@@ -62,7 +62,8 @@ export const teachingGuides: Guide[] = [
       {
         heading: 'List the course in the catalog',
         text: [
-          'In the course settings, turn on **List in the course catalog**. Once the course is published and has dates, students can find it there and join without a code. **Maximum Students** and **Prerequisites** still apply.',
+          'In the course settings, turn on **List in the course catalog**. Once the course is published and has dates, students can find it there without a code. **Maximum Students** and **Prerequisites** still apply.',
+          'The school office decides whether students enroll straight away, ask you first, or are added by the office. If the course is for certain classes, choose them under **Classes this course is for**.',
         ],
       },
       {

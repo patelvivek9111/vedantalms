@@ -26,6 +26,7 @@ interface Course {
     subject: string;
     description: string;
     prerequisites: string[];
+    levels?: string[];
     maxStudents: number;
     creditHours?: number;
     courseCode?: string;

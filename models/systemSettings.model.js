@@ -167,6 +167,12 @@ const systemSettingsSchema = new mongoose.Schema({
       enum: ['open', 'approval', 'registrar_only', 'sis_only'],
       default: 'open',
     },
+    /** Course catalog rules. Anything unset follows the institution type (catalogSettings.service). */
+    catalog: {
+      joining: { type: String, enum: ['direct', 'approval', 'office'], default: undefined },
+      ownClassOnly: { type: Boolean, default: undefined },
+      subjects: { type: [String], default: undefined },
+    },
     holdDefaults: {
       holdType: { type: String, default: 'registration' },
       blocksRegistration: { type: Boolean, default: true },

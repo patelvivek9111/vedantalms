@@ -142,6 +142,7 @@ const RegistrarTerms = lazyWithRetry(() => import('./pages/registrar/RegistrarTe
 const RegistrarStudents = lazyWithRetry(() => import('./pages/registrar/RegistrarStudents').then(m => ({ default: m.RegistrarStudents })));
 const RegistrarStudentStub = lazyWithRetry(() => import('./pages/registrar/RegistrarStudentStub').then(m => ({ default: m.RegistrarStudent360 })));
 const RegistrarPrograms = lazyWithRetry(() => import('./pages/registrar/RegistrarPrograms').then(m => ({ default: m.RegistrarPrograms })));
+const RegistrarCatalog = lazyWithRetry(() => import('./pages/registrar/RegistrarCatalog').then(m => ({ default: m.RegistrarCatalog })));
 const RegistrarSections = lazyWithRetry(() => import('./pages/registrar/RegistrarSections').then(m => ({ default: m.RegistrarSections })));
 const RegistrarGradeStatus = lazyWithRetry(() => import('./pages/registrar/RegistrarGradeStatus').then(m => ({ default: m.RegistrarGradeStatus })));
 const RegistrarTranscripts = lazyWithRetry(() => import('./pages/registrar/RegistrarTranscripts').then(m => ({ default: m.RegistrarTranscripts })));
@@ -870,6 +871,7 @@ function AppContent() {
             <Route path="students" element={withRouteLoader(<RegistrarStudents />)} />
             <Route path="students/:studentId" element={withRouteLoader(<RegistrarStudentStub />)} />
             <Route path="programs" element={withRouteLoader(<RegistrarPrograms />)} />
+            <Route path="catalog" element={withRouteLoader(<RegistrarCatalog />)} />
             <Route path="sections" element={withRouteLoader(<RegistrarSections />)} />
             <Route path="grades" element={withRouteLoader(<RegistrarGradeStatus />)} />
             <Route path="transcripts" element={withRouteLoader(<RegistrarTranscripts />)} />

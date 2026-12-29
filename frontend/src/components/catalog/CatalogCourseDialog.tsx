@@ -60,6 +60,7 @@ export function CatalogCourseDialog({ course, viewer, busy, onClose, onEnroll, o
   const facts = [
     ['Course code', catalog?.courseCode],
     ['Subject', subjectLine(course)],
+    ['For', catalog?.levels?.map((level) => (/^\d/.test(level) ? `Class ${level}` : level)).join(', ')],
     ['Instructor', instructorName(course)],
     ['Dates', [courseDate(catalog?.startDate), courseDate(catalog?.endDate)].filter(Boolean).join(' to ')],
     ['Enroll by', courseDate(catalog?.enrollmentDeadline)],
