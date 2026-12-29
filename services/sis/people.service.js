@@ -12,6 +12,7 @@ const ConsentRecord = require('../../models/sis/consentRecord.model');
 const User = require('../../models/user.model');
 const SisCounter = require('../../models/sis/sisCounter.model');
 const { recordAuditEvent } = require('../academicAudit.service');
+const schoolAccess = require('./schoolAccess.service');
 
 const STUDENT_FIELDS = [
   'admissionNumber',
@@ -331,6 +332,7 @@ async function grantStudentLogin(ctx, studentId, body = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   const record = await findStudentOr404(tenantId, studentId);
   if (record.userId) throw httpError(409, 'This student already has a login', 'ALREADY_LINKED');
+  if (schoolAccess.GONE.includes(record.status)) throw httpError(409, 'This student has left the school', 'ALREADY_LEFT');
   const email = String(body.email || record.contact?.email || '').toLowerCase().trim();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'Enter the student’s email address', 'EMAIL_REQUIRED');
 
@@ -366,6 +368,8 @@ async function grantStudentLogin(ctx, studentId, body = {}) {
     duplicateToHttp(err, 'This login is already linked to another student record');
   }
   await syncLoginProfile(record);
+  // A child who left and was admitted again gets the same login back.
+  if (user.suspendedReason) await schoolAccess.restoreAccess({ tenantId, userId: user._id, actorId: ctx.actorId });
 
   let inviteUrl = null;
   let notifyEmail = email;
@@ -518,6 +522,11 @@ async function updateStudent(ctx, studentId, body = {}) {
     after: auditView(student),
     severity: body.status && body.status !== before.status ? 'warning' : 'info',
   });
+  if (before.status !== student.status) {
+    const access = { tenantId, userId: student.userId, actorId: ctx.actorId };
+    if (schoolAccess.GONE.includes(student.status)) await schoolAccess.endAccess(access);
+    else if (student.status === 'enrolled') await schoolAccess.restoreAccess(access);
+  }
   if (['classLevel', 'section', 'status', 'rollNumber'].some((k) => String(before[k] ?? '') !== String(student[k] ?? ''))) hook(tenantId, 'student.updated', student);
   return student.toObject();
 }

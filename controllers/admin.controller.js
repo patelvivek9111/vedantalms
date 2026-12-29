@@ -788,6 +788,7 @@ exports.updateUserStatus = async (req, res) => {
     if (rejectPlatformAdminTarget(user, res)) return;
 
     user.accountStatus = status;
+    user.suspendedReason = '';
     if (status === 'suspended') {
       await user.invalidateSessions();
     } else {

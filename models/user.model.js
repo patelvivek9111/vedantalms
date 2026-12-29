@@ -86,6 +86,8 @@ const userSchema = new mongoose.Schema({
     enum: ['active', 'suspended'],
     default: 'active',
   },
+  /** Set when the login was turned off because the student left, so that coming back can undo it. */
+  suspendedReason: { type: String, enum: ['', 'left_school'], default: '' },
   /**
    * Synthetic Test Student used for Instructor Student View (course-scoped).
    * Never flip a real instructor account to this; create a dedicated user instead.
@@ -197,6 +199,12 @@ userSchema.methods.getSignedJwtToken = function() {
   const expire = resolveJwtExpireString(this.rootAccountId);
   const token = jwt.sign(payload, secret, { expiresIn: expire });
   return token;
+};
+
+userSchema.methods.suspendedMessage = function() {
+  return this.suspendedReason === 'left_school'
+    ? 'Your school record is closed, so this login no longer works. Contact the school office if this is a mistake.'
+    : 'Your account has been suspended. Please contact an administrator.';
 };
 
 userSchema.methods.invalidateSessions = async function() {

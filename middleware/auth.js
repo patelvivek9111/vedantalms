@@ -44,7 +44,7 @@ exports.protect = async (req, res, next) => {
     if (user.accountStatus === 'suspended') {
       return res.status(403).json({
         success: false,
-        error: 'Your account has been suspended. Please contact an administrator.',
+        error: user.suspendedMessage(),
       });
     }
 

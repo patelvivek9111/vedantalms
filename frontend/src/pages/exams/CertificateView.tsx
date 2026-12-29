@@ -9,7 +9,7 @@ export function CertificateView({ cert }: { cert: Certificate }) {
   const d = cert.data;
   const s = cert.school;
   const p = pronoun(d.gender as string | undefined);
-  const parentLine = [d.father && `${d.father}`, d.mother && `${d.mother}`].filter(Boolean).join(' and ');
+  const parentLine = [...new Set([d.father, d.mother].filter(Boolean).map(String))].join(' and ');
   const issued = new Date(cert.issuedAt).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const row = (label: string, value: React.ReactNode) => (
     <tr>

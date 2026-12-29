@@ -14,6 +14,8 @@ const ClassSubject = require('../../models/sis/classSubject.model');
 const DailyAttendance = require('../../models/sis/dailyAttendance.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
+const { withTransaction } = require('../../utils/withTransaction');
+const schoolAccess = require('./schoolAccess.service');
 const { profileFor, parentsOf, ddmmyyyy, fullName } = require('./govt.service');
 
 const { CERTIFICATE_TYPES } = Certificate;
@@ -82,10 +84,10 @@ function schoolYearOf(d = new Date()) {
   return `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
 }
 
-async function nextNumber(tenantId, type, when = new Date()) {
+async function nextNumber(tenantId, type, session, when = new Date()) {
   const yr = schoolYearOf(when);
   const short = `${yr.slice(2, 4)}${yr.slice(5, 7)}`;
-  const seq = await SisCounter.next(tenantId, `cert:${type}:${yr}`);
+  const seq = await SisCounter.next(tenantId, `cert:${type}:${yr}`, { session });
   return `${PREFIX[type]}/${short}/${String(seq).padStart(4, '0')}`;
 }
 
@@ -132,7 +134,8 @@ async function common(tenantId, s) {
     dateOfBirth: ddmmyyyy(s.dateOfBirth),
     dateOfBirthWords: dateInWords(s.dateOfBirth),
     mother: parents.mother || '',
-    father: parents.father || parents.guardian || '',
+    // parentsOf repeats a lone mother as the guardian for board files; a certificate names her once.
+    father: parents.father || (parents.guardian !== parents.mother && parents.guardian) || '',
     classLevel: s.classLevel,
     classWords: classInWords(s.classLevel),
     section: s.section,
@@ -147,6 +150,16 @@ async function common(tenantId, s) {
 
 const str = (v, max = 300) => String(v ?? '').trim().slice(0, max);
 
+/**
+ * The class a student was in on this day. Year end moves them up in March, but until the new
+ * year starts in April they are still in the old class. Null when the record is already right.
+ */
+function classOn(promo, when) {
+  if (!promo || promo.result === 'graduated') return null;
+  if (when >= new Date(Date.UTC(Number(promo.academicYear.slice(0, 4)) + 1, 3, 1))) return null;
+  return { classLevel: promo.fromClass, section: promo.fromSection };
+}
+
 // ——— Issue ———
 
 /** Issue a certificate. With preview, return what it would say without issuing it or changing the student. */
@@ -157,7 +170,12 @@ async function issue(ctx, studentId, body = {}, { preview = false } = {}) {
   const student = await StudentRecord.findOne({ rootAccountId: tenantId, _id: oid(studentId, 'student') }).lean();
   if (!student) throw httpError(404, 'Student not found');
 
-  const data = await common(tenantId, student);
+  const promo = await PromotionRecord.findOne({ rootAccountId: tenantId, studentId: student._id }).sort({ createdAt: -1 }).lean();
+  let leaving = new Date();
+  if (type === 'tc' && body.leavingDate) leaving = new Date(`${String(body.leavingDate).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(leaving.getTime())) throw httpError(400, 'Enter the leaving date');
+  const thatDay = { ...student, ...classOn(promo, leaving) };
+  const data = await common(tenantId, thatDay);
   let duplicateOf = null;
   let studentUpdate = null;
 
@@ -201,15 +219,8 @@ async function issue(ctx, studentId, body = {}, { preview = false } = {}) {
       }
       data.duesNote = str(body.overrideReason, 300);
     }
-    const att = await attendanceThisYear(tenantId, student);
-    const promo = await PromotionRecord.findOne({ rootAccountId: tenantId, studentId: student._id }).sort({ createdAt: -1 }).lean();
-    const leaving = body.leavingDate ? new Date(`${String(body.leavingDate).slice(0, 10)}T00:00:00Z`) : new Date();
-    if (Number.isNaN(leaving.getTime())) throw httpError(400, 'Enter the leaving date');
+    const att = await attendanceThisYear(tenantId, thatDay);
     data.leavingDate = ddmmyyyy(leaving);
-    // Moved up at year end but gone before the new year began: they never studied in the new class.
-    if (promo && promo.result !== 'graduated' && leaving < new Date(Date.UTC(Number(promo.academicYear.slice(0, 4)) + 1, 3, 1))) {
-      Object.assign(data, { classLevel: promo.fromClass, classWords: classInWords(promo.fromClass), section: promo.fromSection });
-    }
     data.applicationDate = body.applicationDate ? ddmmyyyy(new Date(`${String(body.applicationDate).slice(0, 10)}T00:00:00Z`)) : data.leavingDate;
     data.firstAdmissionClass = str(body.firstAdmissionClass, 30);
     data.lastExam = str(body.lastExam, 120) || (promo ? `Annual examination ${promo.academicYear}` : '');
@@ -239,19 +250,44 @@ async function issue(ctx, studentId, body = {}, { preview = false } = {}) {
 }
 
 async function recordAndReturn(ctx, tenantId, student, type, data, duplicateOf, studentUpdate) {
-  const number = await nextNumber(tenantId, type);
-  const doc = await Certificate.create({
-    type,
-    number,
-    studentId: student._id,
-    data,
-    verifyCode: crypto.randomBytes(9).toString('base64url'),
-    duplicateOf,
-    issuedBy: ctx.actorId,
-    rootAccountId: tenantId,
-    accountId: tenantId,
-  });
-  if (studentUpdate) await StudentRecord.updateOne({ rootAccountId: tenantId, _id: student._id }, { $set: studentUpdate });
+  let doc;
+  try {
+    // The number, the certificate and the student's status are saved together, so a refused one leaves no gap in the numbers.
+    doc = await withTransaction(async (session) => {
+      const [created] = await Certificate.create(
+        [
+          {
+            type,
+            number: await nextNumber(tenantId, type, session),
+            studentId: student._id,
+            data,
+            verifyCode: crypto.randomBytes(9).toString('base64url'),
+            duplicateOf,
+            issuedBy: ctx.actorId,
+            rootAccountId: tenantId,
+            accountId: tenantId,
+          },
+        ],
+        { session }
+      );
+      if (studentUpdate) await StudentRecord.updateOne({ rootAccountId: tenantId, _id: student._id }, { $set: studentUpdate }, { session });
+      return created;
+    });
+  } catch (err) {
+    if (err.code === 11000 && type === 'tc' && !duplicateOf) throw httpError(409, 'A TC has just been issued for this student. Reload the page to see it.', 'TC_EXISTS');
+    throw err;
+  }
+  const { number } = doc;
+  let accessError = false;
+  if (studentUpdate) {
+    try {
+      await schoolAccess.endAccess({ tenantId, userId: student.userId, actorId: ctx.actorId });
+    } catch (err) {
+      // The certificate is out, so say what is left instead of failing the request.
+      console.error('Could not end access for a student who left:', err.message);
+      accessError = true;
+    }
+  }
   await recordAuditEvent({
     actorId: ctx.actorId,
     entityType: 'sis.certificate',
@@ -264,7 +300,7 @@ async function recordAndReturn(ctx, tenantId, student, type, data, duplicateOf, 
     rootAccountId: tenantId,
   });
   require('./webhooks.service').emit(tenantId, 'certificate.issued', { certificateId: String(doc._id), type, number, studentId: String(student._id), admissionNumber: student.admissionNumber, duplicate: Boolean(duplicateOf) });
-  return withPrint(tenantId, doc.toObject());
+  return { ...(await withPrint(tenantId, doc.toObject())), ...(accessError ? { accessError } : {}) };
 }
 
 function verifyUrl(code) {
@@ -305,7 +341,12 @@ async function cancel(ctx, id, { reason } = {}) {
   if (!cert) throw httpError(404, 'Certificate not found or already cancelled');
   if (cert.type === 'tc' && !cert.duplicateOf) {
     await Certificate.updateMany({ rootAccountId: tenantId, duplicateOf: cert._id, status: 'issued' }, { $set: { status: 'cancelled', cancelReason: 'Original cancelled', cancelledAt: new Date() } });
-    await StudentRecord.updateOne({ rootAccountId: tenantId, _id: cert.studentId }, { $set: { status: cert.data?.prevStatus || 'enrolled', leftDate: null } });
+    const back = await StudentRecord.findOneAndUpdate(
+      { rootAccountId: tenantId, _id: cert.studentId },
+      { $set: { status: cert.data?.prevStatus || 'enrolled', leftDate: null } },
+      { returnDocument: 'after' }
+    ).lean();
+    if (back && !schoolAccess.GONE.includes(back.status)) await schoolAccess.restoreAccess({ tenantId, userId: back.userId, actorId: ctx.actorId });
   }
   await recordAuditEvent({ actorId: ctx.actorId, entityType: 'sis.certificate', entityId: cert._id, action: 'sis.certificates.cancelled', after: { number: cert.number, reason }, severity: 'warning', ip: ctx.ip, requestId: ctx.requestId, rootAccountId: tenantId });
   return cert;
