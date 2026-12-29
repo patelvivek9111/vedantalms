@@ -23,6 +23,8 @@ const reportCardSettingsSchema = new mongoose.Schema(
     passPercent: { type: Number, default: 33, min: 0, max: 100 },
     /** Fail in at most this many subjects = compartment / supplementary instead of detained. */
     compartmentSubjects: { type: Number, default: 2, min: 0, max: 5 },
+    /** Year end suggests staying back for a failed year only from this class. Indian schools keep younger children moving up (RTE Act). */
+    stayBackFrom: { type: Number, default: 9, min: 1, max: 13 },
     coScholasticAreas: { type: [String], default: CO_SCHOLASTIC_AREAS },
     hpcDomains: { type: [String], default: HPC_DOMAINS },
     /** Division cut-offs (%) for state-board style cards. Third division runs from the pass mark. */

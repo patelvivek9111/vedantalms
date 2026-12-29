@@ -284,6 +284,28 @@ export const teachingGuides: Guide[] = [
     related: ['create-an-assignment', 'run-a-discussion'],
   },
   {
+    slug: 'enter-exam-marks',
+    title: 'Enter exam marks',
+    summary: 'Fill in the mark sheet for each subject you teach.',
+    topic: 'teaching',
+    audience: ['teacher'],
+    keywords: 'exam marks sheet half yearly annual unit test absent report card class teacher remarks',
+    needsComputer: true,
+    open: { label: 'Open your mark sheets', to: '/exam-marks' },
+    sections: [
+      {
+        steps: [
+          'Choose **Marks** in the menu. You see one sheet for each subject and exam that is open.',
+          'Choose **Enter marks**.',
+          'Fill in each student’s marks, or tick **Absent**. A student left blank counts as not entered, not as zero.',
+          'Choose **Save marks**. You can come back and change them until the office locks the exam.',
+        ],
+      },
+      { text: ['Class teachers also fill in the term record and see results for their class on the same page.'] },
+    ],
+    related: ['class-register'],
+  },
+  {
     slug: 'class-register',
     title: 'Take attendance',
     summary: 'Use the class register for the school day, or course attendance for one course.',

@@ -55,6 +55,7 @@ export const ru = {
     'inline-flex min-h-[44px] items-center justify-center rounded-md border border-red-200 px-4 py-2.5 text-[16px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-50',
   alertError: 'rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[16px] text-red-800',
   alertOk: 'rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-[16px] text-emerald-900',
+  alertWarn: 'rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[16px] text-amber-900',
   alertInfo: 'rounded-lg border border-ms-line bg-ms-sunk px-4 py-3 text-[16px] text-ms-ink',
   list: 'divide-y divide-ms-line overflow-hidden rounded-lg border border-ms-line bg-ms-page text-[16px] text-ms-ink',
   listItem: 'px-4 py-3',

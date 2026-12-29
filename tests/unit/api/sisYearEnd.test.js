@@ -40,7 +40,7 @@ beforeAll(async () => {
   app = require('../../../server');
   User = require('../../../models/user.model');
   models = {};
-  for (const m of ['classGroup', 'studentRecord', 'promotionRecord', 'feeHead', 'feeStructure', 'feeDemand', 'certificate', 'libraryLoan', 'admissionCycle', 'admissionApplication', 'sisCounter']) {
+  for (const m of ['classGroup', 'studentRecord', 'promotionRecord', 'feeHead', 'feeStructure', 'feeDemand', 'certificate', 'libraryLoan', 'admissionCycle', 'admissionApplication', 'sisCounter', 'classSubject', 'exam', 'examMark', 'reportCardSettings']) {
     models[m] = require(`../../../models/sis/${m}.model`);
   }
   models.notification = require('../../../models/notification.model');
@@ -176,6 +176,86 @@ describe('Year end', () => {
     await models.feeDemand.deleteMany({});
     expect((await undo(a)).status).toBe(200);
     expect(await read(a)).toMatchObject({ classLevel: '6', section: 'A', rollNumber: '5' });
+  });
+
+  /** Marks out of 100 per subject, straight into the database. `null` leaves the mark out. */
+  async function examWith(cls, status, byStudent) {
+    const exam = await models.exam.create({ ...t, academicYear: YEAR, name: 'Annual', classLevels: [cls.classLevel], status, components: [{ key: 'theory', label: 'Marks', maxMarks: 100 }], createdBy: u.office.user._id });
+    const subjects = ['English', 'Maths', 'Science', 'Social'];
+    for (const subject of subjects) {
+      const cs = await models.classSubject.create({ ...t, classGroupId: cls._id, subject });
+      for (const [studentId, marks] of byStudent) {
+        const got = marks[subjects.indexOf(subject)];
+        if (got !== null) await models.examMark.create({ ...t, examId: exam._id, classGroupId: cls._id, classSubjectId: cs._id, subject, studentId, marks: { theory: got }, total: got, maxTotal: 100, enteredBy: u.office.user._id });
+      }
+    }
+    return exam;
+  }
+
+  it('reads exam results: keeps back who failed, flags supplementary and missing marks, and asks for a check', async () => {
+    const [nine] = await classes(YEAR, [['9', 'A'], ['10', 'A']]);
+    await classes(NEXT, [['9', 'A'], ['10', 'A']]);
+    const [asha, bilal, chitra, dev] = await Promise.all(['Asha', 'Bilal', 'Chitra', 'Dev'].map((x) => student(x, '9')));
+    const exam = await examWith(nine, 'marks_open', [[asha._id, [80, 70, 90, 60]], [bilal._id, [10, 20, 15, 50]], [chitra._id, [60, 20, 50, 50]], [dev._id, [60, 60, null, 60]]]);
+    const next = Object.fromEntries((await overview()).nextClasses.map((c) => [c.label, c._id]));
+    let d = await detail('9-A');
+    expect(d).toMatchObject({ resultsFrom: 'exams', openExams: ['Annual'] });
+    expect(d.waiting.map((s) => [s.firstName, s.result.flag, s.result.percent, s.suggested])).toEqual([
+      ['Asha', '', 75, next['10-A']],
+      ['Bilal', 'failed', 23.8, next['9-A']],
+      ['Chitra', 'supplementary', 45, next['10-A']],
+      ['Dev', 'missing', 60, ''],
+    ]);
+    expect(d.waiting[1].result.failed).toEqual(['English', 'Maths', 'Science']);
+    expect(d.waiting[3].result.missing).toEqual(['Science (Annual)']);
+
+    const send = (moves, checked) => as('office').post(`/api/sis/year-end/classes/${nine._id}`).send({ moves, checked });
+    const up = (s) => ({ studentId: s._id, to: next['10-A'] });
+    // Marks can still change.
+    expect((await send([up(asha)])).body.code).toBe('CHECK_RESULTS');
+    await models.exam.updateOne({ _id: exam._id }, { status: 'locked' });
+    // Chitra moves up with an exam to sit again. Dev waits.
+    expect((await send([up(asha), up(chitra)])).body.data.moved).toBe(2);
+    expect((await send([up(bilal)])).body.code).toBe('CHECK_RESULTS');
+    expect((await send([up(dev)])).body.code).toBe('CHECK_RESULTS');
+    expect((await send([up(bilal)], true)).body.data.moved).toBe(1);
+    d = await detail('9-A');
+    expect(d.waiting.map((s) => s.firstName)).toEqual(['Dev']);
+    expect(d.decided.map((x) => [x.student.firstName, x.result, x.percent])).toEqual([['Asha', 'promoted', 75], ['Bilal', 'promoted', 23.8], ['Chitra', 'compartment', 45]]);
+  });
+
+  it('keeps junior classes moving up after a failed year, from the class the school sets', async () => {
+    const [six] = await classes(YEAR, [['6', 'A'], ['7', 'A']]);
+    await classes(NEXT, [['6', 'A'], ['7', 'A']]);
+    const s = await student('Asha', '6');
+    await examWith(six, 'locked', [[s._id, [5, 5, 5, 5]]]);
+    const next = Object.fromEntries((await overview()).nextClasses.map((c) => [c.label, c._id]));
+    expect((await detail('6-A')).waiting[0]).toMatchObject({ suggested: next['7-A'], result: { flag: 'failed', canStayBack: false } });
+    expect((await as('office').get('/api/sis/exam-settings')).body.data.stayBackFrom).toBe(9);
+    await models.reportCardSettings.create({ ...t, stayBackFrom: 5 });
+    expect((await detail('6-A')).waiting[0].suggested).toBe(next['6-A']);
+    expect((await confirm(await detail('6-A'))).status).toBe(409);
+  });
+
+  it('uses signed-off course grades when the class has no exam marks', async () => {
+    const [nine] = await classes(YEAR, [['9', 'A']]);
+    await classes(NEXT, [['9', 'A'], ['10', 'A']]);
+    const Snapshot = require('../../../models/studentCourseGradeSnapshot.model');
+    const [ua, ub] = [await makeUser('asha', 'student'), await makeUser('bilal', 'student')];
+    const [, , course, other] = [await student('Asha', '9', 'A', { userId: ua.user._id }), await student('Bilal', '9', 'A', { userId: ub.user._id }), new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
+    expect((await detail('9-A')).resultsFrom).toBeNull();
+    await models.classSubject.create({ ...t, classGroupId: nine._id, subject: 'Maths', lmsCourseId: course });
+    const base = { letterGrade: 'A', gradingPolicyVersion: 1, gradingPolicyHash: 'h', gradingPolicySnapshot: { x: 1 }, term: 'Annual', year: 2027, isCurrent: true };
+    // A draft grade and a course this class does not use are both left out.
+    await Snapshot.collection.insertMany([
+      { ...base, ...t, student: ua.user._id, course, finalPercent: 82, lifecycleStatus: 'FINALIZED' },
+      { ...base, ...t, student: ub.user._id, course, finalPercent: 40, lifecycleStatus: 'DRAFT' },
+      { ...base, ...t, student: ub.user._id, course: other, finalPercent: 90, lifecycleStatus: 'FINALIZED' },
+    ]);
+    const d = await detail('9-A');
+    await Snapshot.collection.deleteMany({ course: { $in: [course, other] } });
+    expect(d.resultsFrom).toBe('courses');
+    expect(d.waiting.map((s) => [s.firstName, s.result.percent, s.result.missing])).toEqual([['Asha', 82, []], ['Bilal', null, ['Maths']]]);
   });
 
   it('never shows or changes another school', async () => {

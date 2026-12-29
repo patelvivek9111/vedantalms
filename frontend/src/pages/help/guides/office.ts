@@ -367,6 +367,30 @@ export const officeGuides: Guide[] = [
     related: ['set-up-fees', 'see-fees'],
   },
   {
+    slug: 'set-up-an-exam',
+    title: 'Run an exam and publish results',
+    summary: 'Set up the exam, open it for marks, follow the marks as they come in, then lock and publish.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'exam marks date sheet half yearly annual unit test report card results lock publish pass mark',
+    needsComputer: true,
+    open: { label: 'Open exams and marks', to: '/registrar/exams' },
+    sections: [
+      {
+        steps: [
+          'Open **Office**, then **Results**, then **Exams and marks**.',
+          'Choose **New exam**. Name it, tick the classes, and set the marks columns. Add the date sheet if you have it.',
+          'Choose **Open marks entry**. Subject teachers now see their mark sheets under **Marks**.',
+          'Choose **Marks** beside the exam to see which subjects are still missing marks. You can open a sheet and fill it in yourself.',
+          'When every mark is in, choose **Lock marks**. Teachers can’t change them after that.',
+          'Choose **Publish results**. Parents can now see the report card.',
+        ],
+      },
+      { text: ['For one student’s report card, open **Results and report cards** and choose the class.'] },
+    ],
+    related: ['enter-exam-marks', 'year-end'],
+  },
+  {
     slug: 'year-end',
     title: 'Move students up at the end of the year',
     summary: 'Set up next year’s classes, move each class up, and pass out the final class.',
@@ -380,14 +404,23 @@ export const officeGuides: Guide[] = [
         steps: [
           'After the last school day, open **Office**, then **Year end**.',
           'Choose **Set up classes** to copy this year’s classes to the new year.',
-          'Open a class. Everyone moves up unless you change it. Choose a different class for anyone who stays back.',
-          'Choose **Confirm class**. The next class opens by itself.',
+          'Open a class. Each student shows their result: passed, to sit again, did not pass, or marks missing.',
+          'Passed students are set to move up. From class 9, a student who did not pass is set to stay back. Change any of them.',
+          'For a student you can’t settle yet, choose **Decide later**. Bills for the new year wait until everyone is decided.',
+          'If anyone moves on without a clear pass, tick the box to say you have checked. Then choose **Confirm class**. The next class opens by itself.',
           'When every class is done, the accountant or school admin makes the new year’s bills.',
+        ],
+      },
+      {
+        heading: 'Where results come from',
+        text: [
+          'Results come from this year’s marks in **Exams and marks**. A class with no exam marks uses the signed-off grades of the courses linked to its subjects. With neither, you decide without results.',
+          'The pass mark, how many subjects a student can sit again, and the class from which a student can stay back are in **Exams and marks**, under **Report card settings**.',
         ],
       },
       { text: ['Made a mistake? Open the class again and choose **Undo** beside the student.'] },
     ],
-    related: ['student-leaving', 'set-up-fees'],
+    related: ['set-up-an-exam', 'student-leaving', 'set-up-fees'],
   },
   {
     slug: 'student-leaving',

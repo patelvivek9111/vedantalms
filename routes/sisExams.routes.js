@@ -23,7 +23,5 @@ router.get('/classes/:classGroupId/assessments', staff, c.classAssessments);
 router.put('/students/:studentId/assessment', staff, c.saveAssessment);
 router.get('/students/:studentId/report-card', staff, c.reportCard);
 router.get('/classes/:classGroupId/results', staff, c.classResults);
-router.get('/classes/:classGroupId/promotion', office, c.promotionPreview);
-router.post('/classes/:classGroupId/promotion', office, c.promote);
 
 module.exports = router;

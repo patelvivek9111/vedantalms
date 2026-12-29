@@ -362,9 +362,9 @@ describe('Early warning', () => {
       await models.dailyAttendance.create({ ...t(), classGroupId: cls._id, academicYear: '2026-27', date: day(n), period: -1, markedBy: u.teacher.user._id, entries: [{ studentId: s._id, status: n <= 4 ? 'absent' : 'present' }, { studentId: ok._id, status: 'present' }] });
     }
     const base = { ...t(), examId: new mongoose.Types.ObjectId(), classGroupId: cls._id, classSubjectId: new mongoose.Types.ObjectId(), enteredBy: u.teacher.user._id, maxTotal: 100 };
-    await models.examMark.create({ ...base, subject: 'Mathematics', studentId: s._id, total: 20 });
-    await models.examMark.create({ ...base, classSubjectId: new mongoose.Types.ObjectId(), subject: 'Science', studentId: s._id, total: 70 });
-    await models.examMark.create({ ...base, subject: 'Mathematics', studentId: ok._id, total: 80 });
+    await models.examMark.create({ ...base, subject: 'Mathematics', studentId: s._id, marks: { theory: 20 }, total: 20 });
+    await models.examMark.create({ ...base, classSubjectId: new mongoose.Types.ObjectId(), subject: 'Science', studentId: s._id, marks: { theory: 70 }, total: 70 });
+    await models.examMark.create({ ...base, subject: 'Mathematics', studentId: ok._id, marks: { theory: 80 }, total: 80 });
     for (let i = 0; i < 3; i += 1) await models.incident.create({ ...t(), studentIds: [s._id], date: new Date(), category: 'late', description: 'Late', reportedBy: u.teacher.user._id });
 
     const r = (await as(u.teacher.token).get(`/api/sis/welfare/early-warning?classGroupId=${cls._id}`)).body.data;
