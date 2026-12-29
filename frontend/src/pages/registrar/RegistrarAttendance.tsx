@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { useTab } from './useTab';
 import { ru } from './registrarUi';
 import { downloadCsv } from './registrarApi';
 import { errorMessage, sisPeople, StudentRecord } from './sisPeopleApi';
@@ -93,7 +94,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 /** Office view of school attendance: today's registers, low attendance, month registers and leave. */
 export function RegistrarAttendance() {
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useTab<Tab>(['today', 'low', 'month', 'leave'], 'today');
   const [classes, setClasses] = useState<ClassGroup[]>([]);
   useEffect(() => {
     timetableApi

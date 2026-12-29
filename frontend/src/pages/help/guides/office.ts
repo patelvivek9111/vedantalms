@@ -2,6 +2,36 @@ import type { Guide } from './types';
 
 export const officeGuides: Guide[] = [
   {
+    slug: 'find-your-way-in-the-office',
+    title: 'Find a student or a job in the Office',
+    summary: 'Type a name, or what you want to do, in the box at the top of every Office page.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'search menu home where is find page navigate shortcut job',
+    open: { label: 'Open Office', to: '/registrar/dashboard' },
+    sections: [
+      {
+        heading: 'Search',
+        steps: [
+          'Open **Office** and choose the box at the top. On a computer you can also press **/**.',
+          'Type a student’s name, admission number or class, such as **6-A**. You can also type a job, such as **transfer certificate**.',
+          'Type both to go straight there. **Meera fees** opens what Meera owes.',
+          'Choose a result.',
+        ],
+      },
+      {
+        heading: 'Home and the menu',
+        points: [
+          '**Home** has the most common jobs, then a list of what is waiting for you.',
+          'The menu has what you use every day first, then what you use through the year, then reports and set up.',
+          'Some parts have more than one page. Their links are along the top. For example, **Students** has certificates and welfare.',
+          'Student numbers, attendance and fee totals are in **Reports**, then **School overview**.',
+        ],
+      },
+    ],
+    related: ['student-page', 'add-a-student-record'],
+  },
+  {
     slug: 'import-students',
     title: 'Import students from a spreadsheet',
     summary: 'Upload one file with every student and up to two guardians each.',
@@ -13,7 +43,7 @@ export const officeGuides: Guide[] = [
     sections: [
       {
         steps: [
-          'Open **Office**, then **Students**, then **Student records**.',
+          'Open **Office**, then **Students**.',
           'Choose **Import**, then **Download template**.',
           'Fill in one student per row. Write dates as DD/MM/YYYY.',
           'Choose where the file comes from: our template, Fedena or Entab.',
@@ -27,7 +57,7 @@ export const officeGuides: Guide[] = [
         points: [
           'A row with an admission number you already have updates that student. Blank cells leave the old value alone.',
           'Two students with the same guardian phone number share that guardian, so brothers and sisters stay linked.',
-          'Add your classes under **Timetable** first, so students can be placed in them.',
+          'Add your classes under **Classes and timetable** first, so students can be placed in them.',
         ],
       },
     ],
@@ -178,7 +208,7 @@ export const officeGuides: Guide[] = [
     sections: [
       {
         steps: [
-          'Open **Office**, then **Classes**, then **Timetable**, and choose the academic year.',
+          'Open **Office**, then **Classes and timetable**, and choose the academic year.',
           'In **Classes and subjects**, enter your classes and sections, and choose **Add classes**.',
           'Choose **Set up** beside a class. Set the class teacher, then add each subject with its teacher and its course.',
           'In **Bell schedule**, set the start and end of each period and the breaks. Choose **Save bell schedule**.',
@@ -213,7 +243,7 @@ export const officeGuides: Guide[] = [
     sections: [
       {
         steps: [
-          'Open **Office**, then **Classes**, then **Terms**.',
+          'Open **Office**, then **Classes and timetable**, then **Terms**.',
           'Choose the season and the academic year. The name and code fill in for you, and you can change them.',
           'Enter the start and end dates.',
           'Add enrolment and grading dates if they differ from the term dates.',
@@ -262,7 +292,7 @@ export const officeGuides: Guide[] = [
       {
         heading: 'Open an intake',
         steps: [
-          'Open **Office**, then **Students**, then **Admissions**, and choose **New intake**.',
+          'Open **Office**, then **Admissions**, and choose **New intake**.',
           'Name it, for example with the year, and set the seats for each class.',
           'Turn on **Online application form** if families should apply from a link.',
           'Choose **Save intake**, then copy the link to your website or messages.',
@@ -320,7 +350,7 @@ export const officeGuides: Guide[] = [
     sections: [
       {
         steps: [
-          'Open **Office**, then **Fees and money**, then **Fees**, and choose **Set up**.',
+          'Open **Office**, then **Fees**, and choose **Set up**.',
           'Under **Fee heads**, add each kind of fee, such as tuition or transport.',
           'Choose **New structure**. Enter the year, the classes, the instalments with due dates, and any late fee.',
           'Choose **Save structure**.',
@@ -517,7 +547,7 @@ export const officeGuides: Guide[] = [
       {
         heading: 'Show or hide a course',
         steps: [
-          'Open **Office**, then **Classes**, then **Course catalog**.',
+          'Open **Office**, then **Classes and timetable**, then **Course catalog**.',
           'Each course says whether students can see it, and why not if it is hidden.',
           'Choose **Show in catalog** or **Hide**. The teacher still has to publish the course and give it dates.',
           'Choose **Edit** to set its subject, the classes it is for, or a different way to join.',
@@ -547,7 +577,7 @@ export const officeGuides: Guide[] = [
     sections: [
       {
         steps: [
-          'Open **Office**, then **Reports and setup**, then **Enrolment tools**, and choose **Bulk / CSV**.',
+          'Open **Office**, then **Set up**, then **Enrolment tools**, and choose **Bulk / CSV**.',
           'Choose the course and the students. You can also paste one line for each: student email, then course code.',
           'Choose **Preview rules**. It shows anyone who cannot be added, and why.',
           'Choose **Apply bulk enroll**.',

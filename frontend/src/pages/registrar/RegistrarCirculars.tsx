@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useTab } from './useTab';
 import { ru } from './registrarUi';
 import { errorMessage } from './sisPeopleApi';
 import { currentAcademicYear, timetableApi } from './timetableApi';
@@ -28,7 +29,7 @@ const fmt = (d?: string | null) => (d ? new Date(d).toLocaleString('en-IN', { da
 export function RegistrarCirculars() {
   const { user } = useAuth();
   const office = ['admin', 'registrar'].includes(String(user?.role));
-  const [tab, setTab] = useState<Tab>('sent');
+  const [tab, setTab] = useTab<Tab>(office ? ['sent', 'write', 'received', 'templates'] : ['sent', 'write', 'received'], 'sent');
   const [classes, setClasses] = useState<{ _id: string; label: string }[]>([]);
   const [editing, setEditing] = useState<Circular | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
@@ -57,7 +58,7 @@ export function RegistrarCirculars() {
   return (
     <div className={office ? ru.page : 'mx-auto max-w-4xl space-y-4 px-4 py-6'}>
       <div>
-        <h1 className={ru.title}>Circulars</h1>
+        <h1 className={ru.title}>Notices</h1>
         <p className={ru.subtitle}>
           {office ? 'Notices to the whole school, some classes, or staff, with a record of who got and read each one.' : 'Notices to the parents and students of your class.'}
         </p>

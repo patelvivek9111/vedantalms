@@ -15,7 +15,7 @@ export const setupGuides: Guide[] = [
         steps: [
           '[Add your name, logo and colours](/help/articles/set-up-branding).',
           '[Set up school email](/help/articles/set-up-email), so that links and notices arrive.',
-          'Turn on the office sections you use, and choose school or college, under **Office**, **Reports and setup**, **Office settings**.',
+          'Turn on the office sections you use, and choose school or college, under **Office**, **Set up**, **Office settings**.',
           '[Add office staff and teachers](/help/articles/add-staff-users).',
           'Add your [help contact details](/help/articles/answer-help-requests), so that people know whom to ask.',
         ],

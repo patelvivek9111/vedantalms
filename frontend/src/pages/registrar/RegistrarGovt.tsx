@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTab } from './useTab';
 import { ru } from './registrarUi';
 import { errorMessage } from './sisPeopleApi';
 import { downloadCsv } from './registrarApi';
@@ -9,7 +10,7 @@ type Tab = 'udise' | 'cbse' | 'apaar' | 'profile';
 
 /** Government returns: UDISE+, CBSE registration and LOC, APAAR, and the school's own profile. */
 export function RegistrarGovt() {
-  const [tab, setTab] = useState<Tab>('udise');
+  const [tab, setTab] = useTab<Tab>(['udise', 'cbse', 'apaar', 'profile'], 'udise');
   return (
     <div className={ru.page}>
       <div>

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { OverviewPanel } from '../insights/Insights';
 import { insightsApi, inr, type Overview } from './insightsApi';
 import { registrarGet } from './registrarApi';
 import { RegistrarDashboard } from './RegistrarDashboard';
@@ -100,21 +99,20 @@ function buildTodos(
   return todos.filter((t) => can(t.to.split('?')[0]));
 }
 
-const QUICK_ACTIONS: { to: string; label: string; hint: string }[] = [
-  { to: '/registrar/records', label: 'Student records', hint: 'Add or find a student' },
-  { to: '/registrar/admissions', label: 'Admissions', hint: 'Applications and offers' },
-  { to: '/registrar/fees', label: 'Fees', hint: 'See bills and dues' },
-  { to: '/registrar/attendance', label: 'Attendance', hint: 'Today’s registers' },
-  { to: '/registrar/circulars', label: 'Notices', hint: 'Send a circular' },
-  { to: '/help/desk', label: 'Help desk', hint: 'Answer students, parents and staff' },
-  { to: '/registrar/certificates', label: 'Certificates', hint: 'Issue a document' },
+type Tile = { to: string; page: string; label: string; hint: string };
+const tiles = (isAdmin: boolean): Tile[] => [
+  { to: '/registrar/admissions', page: '/registrar/admissions', label: 'Admit a new student', hint: 'Enquiry to first day' },
+  isAdmin
+    ? { to: '/registrar/fees?tab=collect', page: '/registrar/fees', label: 'Collect a payment', hint: 'Cash, cheque or UPI, with a receipt' }
+    : { to: '/registrar/fees', page: '/registrar/fees', label: 'Check fees', hint: 'Bills and what is still due' },
+  { to: '/registrar/certificates', page: '/registrar/certificates', label: 'Issue a certificate', hint: 'Bonafide, character, migration' },
+  { to: '/registrar/records?job=class', page: '/registrar/records', label: 'Move a student', hint: 'Change class or section' },
+  { to: '/registrar/circulars?tab=write', page: '/registrar/circulars', label: 'Send a notice', hint: 'To parents, staff or a class' },
+  { to: '/registrar/records?job=leaving', page: '/registrar/records', label: 'A student is leaving', hint: 'Dues, certificate, close record' },
 ];
 
 function SchoolOfficeHome({ role }: { role: string }) {
-  const { user } = useAuth();
-  const navigate = useNavigate();
   const { flags, modules } = useRegistrarMode();
-  const [q, setQ] = useState('');
   const [overview, setOverview] = useState<Overview | null>(null);
   const [counts, setCounts] = useState<DashboardCounts | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -151,95 +149,62 @@ function SchoolOfficeHome({ role }: { role: string }) {
   }, []);
 
   const todos = buildTodos(overview, counts, can, noLogin, unplaced, help);
-  const firstName = user?.firstName || 'there';
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <div className={ru.page}>
-      <div className="max-w-[68ch]">
-        <h2 className="ms-display text-[36px] leading-none text-ms-ink">Good day, {firstName}</h2>
-        <p className="mt-3 text-[17px] text-ms-muted">{today}. Search a student, clear today’s list, then jump into common work.</p>
-      </div>
-
-      <form
-        role="search"
-        className={ms.sheet}
-        onSubmit={(e) => {
-          e.preventDefault();
-          navigate(`/registrar/records${q.trim() ? `?search=${encodeURIComponent(q.trim())}` : ''}`);
-        }}
-      >
-        <div className="border-b border-ms-line px-4 py-4 sm:px-5">
-          <h3 className="text-[17px] font-semibold text-ms-ink">Find a student</h3>
-          <p className="mt-1 text-[15px] text-ms-muted">Name, admission number, class like 6-A, or APAAR ID</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
-          <input
-            className={`${ru.field} min-w-[16rem] flex-1`}
-            placeholder="Start typing…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            aria-label="Find a student"
-          />
-          <button type="submit" className={ru.btnPrimary}>
-            Search records
-          </button>
-        </div>
-      </form>
-
-      <section className={ms.sheet} aria-labelledby="office-todo">
-        <div className="flex items-center justify-between gap-3 border-b border-ms-line px-4 py-4 sm:px-5">
-          <div>
-            <h2 id="office-todo" className="text-[21px] font-semibold text-ms-ink">
-              Needs attention today
-            </h2>
-            <p className="mt-1 text-[15px] text-ms-muted">{loaded ? (todos.length ? `${todos.length} open` : 'All clear') : 'Loading…'}</p>
-          </div>
-        </div>
-        {!loaded ? (
-          <p className={`${ru.muted} px-4 py-5 sm:px-5`}>Loading…</p>
-        ) : todos.length ? (
-          <ul className="divide-y divide-ms-line">
-            {todos.map((t) => (
-              <li key={t.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
-                <span className="min-w-0 text-[16px] text-ms-ink">{t.text}</span>
-                <Link to={t.to} className={ru.btnSecondary}>
-                  {t.action}
+      <section aria-labelledby="office-jobs">
+        <p className="text-[16px] text-ms-muted">{today}</p>
+        <h2 id="office-jobs" className="ms-display mt-2 text-[36px] leading-none text-ms-ink">
+          What do you need to do?
+        </h2>
+        <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {tiles(role === 'admin')
+            .filter((t) => can(t.page))
+            .map((t) => (
+              <li key={t.label}>
+                <Link to={t.to} className="block h-full rounded-lg border border-ms-line bg-ms-page p-4 transition-colors hover:border-ms-accent hover:bg-ms-sunk">
+                  <span className="block text-[17px] font-semibold text-ms-ink">{t.label}</span>
+                  <span className="mt-1 block text-[15px] text-ms-muted">{t.hint}</span>
                 </Link>
               </li>
             ))}
-          </ul>
-        ) : (
-          <p className="px-4 py-5 text-[16px] text-ms-muted sm:px-5">Nothing waiting. You’re caught up for now.</p>
-        )}
-      </section>
-
-      <section aria-labelledby="office-actions">
-        <h2 id="office-actions" className="text-[21px] font-semibold text-ms-ink">
-          Quick actions
-        </h2>
-        <p className="mt-1 text-[16px] text-ms-muted">Common Office tasks</p>
-        <ul className={`${ms.sheet} mt-3 divide-y divide-ms-line`}>
-          {QUICK_ACTIONS.filter((a) => can(a.to)).map((a) => (
-            <li key={a.to}>
-              <Link to={a.to} className={`${ms.listRow} flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between`}>
-                <span className="text-[16px] font-semibold text-ms-ink">{a.label}</span>
-                <span className="text-[15px] text-ms-muted">{a.to === '/registrar/fees' && role === 'admin' ? 'Collect a payment' : a.hint}</span>
-              </Link>
-            </li>
-          ))}
         </ul>
       </section>
 
-      <section aria-labelledby="office-today" className="space-y-3">
-        <div>
-          <h2 id="office-today" className="text-[21px] font-semibold text-ms-ink">
-            The school today
-          </h2>
-          <p className="mt-1 text-[16px] text-ms-muted">Live snapshot across Office modules</p>
+      <section aria-labelledby="office-todo">
+        <h2 id="office-todo" className="mb-3 text-[21px] font-semibold text-ms-ink">
+          Waiting for you
+        </h2>
+        <div className={ms.sheet}>
+          {!loaded ? (
+            <p className={`${ru.muted} px-4 py-5 sm:px-5`}>Loading…</p>
+          ) : todos.length ? (
+            <ul className="divide-y divide-ms-line">
+              {todos.map((t) => (
+                <li key={t.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+                  <span className="min-w-0 text-[16px] text-ms-ink">{t.text}</span>
+                  <Link to={t.to} className={ru.btnSecondary}>
+                    {t.action}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-5 text-[16px] text-ms-muted sm:px-5">Nothing waiting. You’re caught up for now.</p>
+          )}
         </div>
-        <OverviewPanel modules={modules} />
       </section>
+
+      {can('/registrar/overview') && (
+        <p className={ru.muted}>
+          Student numbers, attendance and fee totals are in{' '}
+          <Link className={ru.link} to="/registrar/overview">
+            School overview
+          </Link>
+          .
+        </p>
+      )}
     </div>
   );
 }

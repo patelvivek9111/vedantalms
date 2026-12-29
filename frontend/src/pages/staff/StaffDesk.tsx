@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useTab } from '../registrar/useTab';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { APPRAISAL_STATUS, Appraisal, HrSettings, LEAVE_STATUS, Leave, MonthDays, REGISTER_STATUS, RegisterRow, Staff, WEEKDAYS, fullName, fyOf, hrApi, iso, thisMonth, today } from './hrApi';
@@ -19,7 +20,7 @@ export function StaffDesk() {
     { id: 'appraisals', label: 'Appraisals', show: isAdmin },
     { id: 'settings', label: 'Settings', show: isAdmin },
   ];
-  const [tab, setTab] = useState<Tab>('staff');
+  const [tab, setTab] = useTab<Tab>(tabs.filter((t) => t.show).map((t) => t.id), 'staff');
   return (
     <div className={ru.page}>
       <div>

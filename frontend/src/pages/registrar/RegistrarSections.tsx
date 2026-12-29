@@ -370,7 +370,7 @@ export function RegistrarSections() {
   };
 
   const allTabs: { id: Tab; label: string }[] = [
-    { id: 'sections', label: isSchool ? 'Classes' : 'Sections' },
+    { id: 'sections', label: 'Sections' },
     { id: 'offerings', label: 'Offerings' },
     { id: 'crosslist', label: 'Cross-list' },
     { id: 'structure', label: 'Structure' },

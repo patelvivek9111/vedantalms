@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useTab } from '../registrar/useTab';
 import { ru } from '../registrar/registrarUi';
 import { downloadCsv } from '../registrar/registrarApi';
 import { errorMessage } from '../registrar/sisPeopleApi';
@@ -28,7 +29,7 @@ export function FeesDesk({ standalone = false }: { standalone?: boolean }) {
   const r = String(user?.role || '');
   const canWrite = r === 'accountant' || r === 'admin';
   const isAdmin = r === 'admin';
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useTab<Tab>(TABS.map((t) => t.id), 'overview');
   const [openStudent, setOpenStudent] = useState<string | undefined>();
 
   return (

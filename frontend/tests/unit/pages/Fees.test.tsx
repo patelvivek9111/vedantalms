@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/pages/registrar/registrarApi', () => ({
   registrarGet: vi.fn(),
@@ -79,7 +80,7 @@ describe('Money helpers', () => {
 
 describe('Fees desk', () => {
   it('shows the overview and takes a payment at the counter, then the receipt', async () => {
-    render(<FeesDesk standalone />);
+    render(<FeesDesk standalone />, { wrapper: MemoryRouter });
     expect((await screen.findAllByText('₹7,230.00')).length).toBeGreaterThan(0);
     expect(screen.getByText(/Online payment is not switched on yet/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Collect' }));
@@ -96,7 +97,7 @@ describe('Fees desk', () => {
   });
 
   it('lists dues, downloads them and sends reminders', async () => {
-    render(<FeesDesk standalone />);
+    render(<FeesDesk standalone />, { wrapper: MemoryRouter });
     fireEvent.click(screen.getByRole('tab', { name: 'Dues' }));
     const table = await screen.findByRole('table', { name: 'Dues' });
     expect(within(table).getByText('Asha')).toBeInTheDocument();
@@ -108,7 +109,7 @@ describe('Fees desk', () => {
 
   it('is view-only for Office staff', async () => {
     auth.user.role = 'registrar';
-    render(<FeesDesk />);
+    render(<FeesDesk />, { wrapper: MemoryRouter });
     expect(await screen.findByText('Bills, payments and dues (view only).')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Collect' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Find a student' }));

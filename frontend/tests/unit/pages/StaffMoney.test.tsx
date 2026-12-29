@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 let role = 'admin';
 vi.mock('@/pages/registrar/registrarApi', () => ({
@@ -50,7 +51,7 @@ describe('money helpers', () => {
 describe('Staff desk', () => {
   it('lists staff and opens a record with bank details for the admin', async () => {
     route({ '/api/hr/staff/s1/month': { workingDays: 25, present: 23, paidLeave: 1, unpaidLeave: 0, absent: 1, halfDays: 0, unrecordedLeave: 0, lopDays: 1, paidDays: 24 }, '/api/hr/staff/s1': { ...staff, bank: { accountNumber: '123456789012' }, ids: { pan: 'ABCDE1234F' }, documents: [] }, '/api/hr/staff': [staff], '/api/hr/settings': { documentTypes: ['PAN card'] } });
-    render(<StaffDesk />);
+    render(<StaffDesk />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByText('Meena Rao'));
     expect(await screen.findByDisplayValue('123456789012')).toBeTruthy();
     expect(document.body.textContent).toContain('25 working days');
@@ -60,7 +61,7 @@ describe('Staff desk', () => {
   it('hides bank details, appraisals and settings from the Office', async () => {
     role = 'registrar';
     route({ '/api/hr/staff/s1/month': null, '/api/hr/staff/s1': staff, '/api/hr/staff': [staff], '/api/hr/settings': { documentTypes: [] } });
-    render(<StaffDesk />);
+    render(<StaffDesk />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByText('Meena Rao'));
     await screen.findByDisplayValue('Meena');
     expect(screen.queryByText(/Bank and statutory details/)).toBeNull();
@@ -71,7 +72,7 @@ describe('Staff desk', () => {
   it('approves leave', async () => {
     route({ '/api/hr/staff': [staff], '/api/hr/leave': [{ _id: 'l1', staffId: 's1', staff, typeCode: 'CL', from: '2026-12-20', to: '2026-12-21', days: 2, reason: 'Wedding', status: 'requested', halfDay: false }] });
     post.mockResolvedValue({ data: {} });
-    render(<StaffDesk />);
+    render(<StaffDesk />, { wrapper: MemoryRouter });
     fireEvent.click(screen.getByText('Leave'));
     fireEvent.click(await screen.findByText('Approve'));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/hr/leave/l1', { status: 'approved', note: '' }));

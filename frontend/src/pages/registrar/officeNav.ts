@@ -37,99 +37,112 @@ export type OfficeItem = {
   menu?: 'hide-when-records';
 };
 
-export type OfficeGroup = { id: string; label: string; items: OfficeItem[] };
+/** One link in the menu. Its pages show as links along the top once it is open. */
+export type OfficeArea = { id: string; label: string; items: OfficeItem[] };
+export type OfficeSet = { id: string; label: string; areas: OfficeArea[] };
 
-/** The Office menu, in the order staff use it. A group with one item shows as a plain link. */
-export const OFFICE_GROUPS: OfficeGroup[] = [
+/** The Office menu, sorted by how often staff need each part. */
+export const OFFICE_SETS: OfficeSet[] = [
   {
-    id: 'students',
-    label: 'Students',
-    items: [
-      { id: 'records', to: '/registrar/records', label: 'Student records', roles: OFFICE },
-      // Login accounts list; staff who can see Student records reach it from there.
-      { id: 'students', to: '/registrar/students', label: 'Students', roles: ALL, menu: 'hide-when-records' },
-      { id: 'admissions', to: '/registrar/admissions', label: 'Admissions', roles: OFFICE },
-      { id: 'certificates', to: '/registrar/certificates', label: 'Certificates', roles: OFFICE },
-      { id: 'welfare', to: '/registrar/welfare', label: 'Welfare and health', roles: OFFICE },
+    id: 'daily',
+    label: 'Every day',
+    areas: [
+      { id: 'admissions', label: 'Admissions', items: [{ id: 'admissions', to: '/registrar/admissions', label: 'Admissions', roles: OFFICE }] },
+      {
+        id: 'students',
+        label: 'Students',
+        items: [
+          { id: 'records', to: '/registrar/records', label: 'Student records', roles: OFFICE },
+          // Login accounts list; staff who can see Student records reach it from there.
+          { id: 'students', to: '/registrar/students', label: 'Student accounts', roles: ALL, menu: 'hide-when-records' },
+          { id: 'certificates', to: '/registrar/certificates', label: 'Certificates', roles: OFFICE },
+          { id: 'welfare', to: '/registrar/welfare', label: 'Welfare and health', roles: OFFICE },
+        ],
+      },
+      { id: 'attendance', label: 'Attendance', items: [{ id: 'attendance', to: '/registrar/attendance', label: 'Attendance', roles: OFFICE }] },
+      {
+        id: 'money',
+        label: 'Fees',
+        items: [
+          { id: 'fees', to: '/registrar/fees', label: 'Fees', roles: OFFICE },
+          { id: 'books', to: '/registrar/books', label: 'Accounts', roles: ADMIN },
+        ],
+      },
+      { id: 'notices', label: 'Notices', items: [{ id: 'circulars', to: '/registrar/circulars', label: 'Notices', roles: OFFICE }] },
+      // Lives in the help section, which has its own page frame.
+      { id: 'help-desk', label: 'Help desk', items: [{ id: 'help-desk', to: '/help/desk', label: 'Help desk', roles: OFFICE }] },
     ],
   },
   {
-    id: 'classes',
-    label: 'Classes',
-    items: [
-      { id: 'sections', to: '/registrar/sections', label: 'Sections', roles: ALL },
-      { id: 'catalog', to: '/registrar/catalog', label: 'Course catalog', roles: ALL },
-      { id: 'programs', to: '/registrar/programs', label: 'Programs', roles: ALL },
-      { id: 'terms', to: '/registrar/terms', label: 'Terms', roles: ALL },
-      { id: 'timetable', to: '/registrar/timetable', label: 'Timetable', roles: OFFICE },
-      { id: 'college', to: '/registrar/college', label: 'College academics', roles: OFFICE, module: 'college' },
+    id: 'year',
+    label: 'Through the year',
+    areas: [
+      {
+        id: 'classes',
+        label: 'Classes and timetable',
+        items: [
+          { id: 'timetable', to: '/registrar/timetable', label: 'Classes and timetable', roles: OFFICE },
+          { id: 'sections', to: '/registrar/sections', label: 'Course sections', roles: ALL },
+          { id: 'catalog', to: '/registrar/catalog', label: 'Course catalog', roles: ALL },
+          { id: 'programs', to: '/registrar/programs', label: 'Programs', roles: ALL },
+          { id: 'terms', to: '/registrar/terms', label: 'Terms', roles: ALL },
+        ],
+      },
+      { id: 'college', label: 'College academics', items: [{ id: 'college', to: '/registrar/college', label: 'College academics', roles: OFFICE, module: 'college' }] },
+      {
+        id: 'results',
+        label: 'Results',
+        items: [
+          // Class exams and report cards, for schools. Year end reads these results.
+          { id: 'exams', to: '/registrar/exams', label: 'Exams and marks', roles: OFFICE },
+          { id: 'grades', to: '/registrar/grades', label: 'Grade sign-off', roles: ALL },
+          { id: 'transcripts', to: '/registrar/transcripts', label: 'Transcripts', roles: OFFICE },
+        ],
+      },
+      { id: 'year-end', label: 'Year end', items: [{ id: 'year-end', to: '/registrar/year-end', label: 'Year end', roles: OFFICE }] },
     ],
-  },
-  {
-    id: 'attendance',
-    label: 'Attendance',
-    items: [{ id: 'attendance', to: '/registrar/attendance', label: 'Attendance', roles: OFFICE }],
-  },
-  {
-    id: 'results',
-    label: 'Results',
-    items: [
-      // Class exams and report cards, for schools. Year end reads these results.
-      { id: 'exams', to: '/registrar/exams', label: 'Exams and marks', roles: OFFICE },
-      { id: 'grades', to: '/registrar/grades', label: 'Grade sign-off', roles: ALL },
-      { id: 'transcripts', to: '/registrar/transcripts', label: 'Transcripts', roles: OFFICE },
-    ],
-  },
-  {
-    id: 'year-end',
-    label: 'Year end',
-    items: [{ id: 'year-end', to: '/registrar/year-end', label: 'Year end', roles: OFFICE }],
-  },
-  {
-    id: 'money',
-    label: 'Fees and money',
-    items: [
-      { id: 'fees', to: '/registrar/fees', label: 'Fees', roles: OFFICE },
-      { id: 'payroll', to: '/registrar/payroll', label: 'Payroll', roles: ADMIN },
-      { id: 'books', to: '/registrar/books', label: 'Accounts', roles: ADMIN },
-    ],
-  },
-  {
-    id: 'staff',
-    label: 'Staff',
-    items: [{ id: 'staff', to: '/registrar/staff', label: 'Staff', roles: OFFICE }],
-  },
-  {
-    id: 'notices',
-    label: 'Notices',
-    items: [{ id: 'circulars', to: '/registrar/circulars', label: 'Notices', roles: OFFICE }],
-  },
-  {
-    // Lives in the help section, which has its own page frame.
-    id: 'help-desk',
-    label: 'Help desk',
-    items: [{ id: 'help-desk', to: '/help/desk', label: 'Help desk', roles: OFFICE }],
   },
   {
     id: 'campus',
     label: 'Campus',
-    items: [
-      { id: 'transport', to: '/registrar/transport', label: 'Transport', roles: OFFICE, module: 'transport' },
-      { id: 'hostel', to: '/registrar/hostel', label: 'Hostel', roles: OFFICE, module: 'hostel' },
-      { id: 'library', to: '/registrar/library', label: 'Library', roles: OFFICE, module: 'library' },
-      { id: 'stores', to: '/registrar/stores', label: 'Stores and assets', roles: OFFICE, module: 'stores' },
+    areas: [
+      { id: 'transport', label: 'Transport', items: [{ id: 'transport', to: '/registrar/transport', label: 'Transport', roles: OFFICE, module: 'transport' }] },
+      { id: 'hostel', label: 'Hostel', items: [{ id: 'hostel', to: '/registrar/hostel', label: 'Hostel', roles: OFFICE, module: 'hostel' }] },
+      { id: 'library', label: 'Library', items: [{ id: 'library', to: '/registrar/library', label: 'Library', roles: OFFICE, module: 'library' }] },
+      { id: 'stores', label: 'Stores and assets', items: [{ id: 'stores', to: '/registrar/stores', label: 'Stores and assets', roles: OFFICE, module: 'stores' }] },
     ],
   },
   {
-    id: 'setup',
-    label: 'Reports and setup',
-    items: [
-      { id: 'reports', to: '/registrar/reports', label: 'Reports', roles: ALL },
-      { id: 'insights', to: '/registrar/insights', label: 'Student lists', roles: OFFICE },
-      { id: 'govt', to: '/registrar/govt', label: 'Govt returns', roles: OFFICE },
-      { id: 'operations', to: '/registrar/operations', label: 'Enrolment tools', roles: ALL },
-      { id: 'sis', to: '/registrar/sis', label: 'Import and sync', roles: OFFICE },
-      { id: 'settings', to: '/registrar/settings', label: 'Office settings', roles: ALL },
+    id: 'office',
+    label: 'Office',
+    areas: [
+      {
+        id: 'staff',
+        label: 'Staff',
+        items: [
+          { id: 'staff', to: '/registrar/staff', label: 'Staff', roles: OFFICE },
+          { id: 'payroll', to: '/registrar/payroll', label: 'Payroll', roles: ADMIN },
+        ],
+      },
+      {
+        id: 'reports',
+        label: 'Reports',
+        items: [
+          { id: 'overview', to: '/registrar/overview', label: 'School overview', roles: OFFICE },
+          { id: 'insights', to: '/registrar/insights', label: 'Student lists', roles: OFFICE },
+          { id: 'reports', to: '/registrar/reports', label: 'Grade reports', roles: ALL },
+          { id: 'govt', to: '/registrar/govt', label: 'Govt returns', roles: OFFICE },
+        ],
+      },
+      {
+        id: 'setup',
+        label: 'Set up',
+        items: [
+          { id: 'settings', to: '/registrar/settings', label: 'Office settings', roles: ALL },
+          { id: 'sis', to: '/registrar/sis', label: 'Import and sync', roles: OFFICE },
+          { id: 'operations', to: '/registrar/operations', label: 'Enrolment tools', roles: ALL },
+        ],
+      },
     ],
   },
 ];
@@ -139,8 +152,8 @@ export const OFFICE_HOME: OfficeItem = { id: 'dashboard', to: '/registrar/dashbo
 export type OfficeMenu = {
   /** Every page this person may open. */
   allowed: OfficeItem[];
-  /** The groups to show in the menu, empty groups left out. */
-  groups: OfficeGroup[];
+  /** The sets to show in the menu, empty ones left out. */
+  sets: OfficeSet[];
 };
 
 /**
@@ -160,15 +173,25 @@ export function buildOfficeMenu(opts: {
   const label = (item: OfficeItem) => ({ ...item, label: modeLabels[item.id] || item.label });
 
   const allowed: OfficeItem[] = [OFFICE_HOME];
-  const groups: OfficeGroup[] = [];
-  for (const g of OFFICE_GROUPS) {
-    const items = g.items.filter(visible).map(label);
-    allowed.push(...items);
-    const hasRecords = items.some((i) => i.id === 'records');
-    const shown = items.filter((i) => !(i.menu === 'hide-when-records' && hasRecords));
-    if (shown.length) groups.push({ ...g, items: shown });
+  const sets: OfficeSet[] = [];
+  for (const set of OFFICE_SETS) {
+    const areas: OfficeArea[] = [];
+    for (const area of set.areas) {
+      const items = area.items.filter(visible).map(label);
+      allowed.push(...items);
+      const hasRecords = items.some((i) => i.id === 'records');
+      const shown = items.filter((i) => !(i.menu === 'hide-when-records' && hasRecords));
+      if (shown.length) areas.push({ ...area, items: shown });
+    }
+    if (areas.length) sets.push({ ...set, areas });
   }
-  return { allowed, groups };
+  return { allowed, sets };
+}
+
+/** The menu link that covers a page, including pages reached only by link. */
+export function areaFor(menu: OfficeMenu, pathname: string): OfficeArea | undefined {
+  const covers = OFFICE_SETS.flatMap((s) => s.areas).find((a) => a.items.some((i) => isPathIn(pathname, i.to)));
+  return covers && menu.sets.flatMap((s) => s.areas).find((a) => a.id === covers.id);
 }
 
 export function isPathIn(pathname: string, to: string): boolean {

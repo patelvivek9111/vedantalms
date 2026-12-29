@@ -1,27 +1,35 @@
 import { describe, it, expect } from 'vitest';
-import { buildOfficeMenu, resolveOfficeModules } from '@/pages/registrar/officeNav';
+import { areaFor, buildOfficeMenu, OFFICE_SETS, resolveOfficeModules } from '@/pages/registrar/officeNav';
 import { getRegistrarModeFlags } from '@/pages/registrar/registrarMode';
 
 const menuFor = (role: string, mode: string, modules: string[] | undefined) => {
   const flags = getRegistrarModeFlags(mode);
   return buildOfficeMenu({ role, modeNav: flags.nav, modeLabels: flags.navLabels, modules: resolveOfficeModules(mode, modules) });
 };
-const labels = (m: ReturnType<typeof menuFor>) => m.groups.map((g) => `${g.label}: ${g.items.map((i) => i.label).join(', ')}`);
+const labels = (m: ReturnType<typeof menuFor>) => m.sets.map((s) => `${s.label}: ${s.areas.map((a) => a.label).join(', ')}`);
+
+const pages = (m: ReturnType<typeof menuFor>, area: string) => m.sets.flatMap((s) => s.areas).find((a) => a.id === area)?.items.map((i) => i.label);
 
 describe('Office menu', () => {
-  it('groups a school admin menu and leaves the extras off by default', () => {
+  it('knows which link covers a page, including pages left out of the menu', () => {
+    const m = menuFor('registrar', 'school', undefined);
+    expect(areaFor(m, '/registrar/records/abc/leaving')?.label).toBe('Students');
+    expect(areaFor(m, '/registrar/students/abc')?.label).toBe('Students');
+    expect(areaFor(m, '/registrar/govt')?.label).toBe('Reports');
+    expect(areaFor(m, '/registrar/dashboard')).toBeUndefined();
+  });
+
+  it('puts every Office page in one place only', () => {
+    const ids = OFFICE_SETS.flatMap((s) => s.areas.flatMap((a) => a.items.map((i) => i.id)));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('gives a school admin a short, flat menu with the extras off by default', () => {
     const m = menuFor('admin', 'school', undefined);
     expect(labels(m)).toEqual([
-      'Students: Student records, Admissions, Certificates, Welfare and health',
-      'Classes: Classes, Course catalog, Streams, Terms, Timetable',
-      'Attendance: Attendance',
-      'Results: Exams and marks, Grade sign-off, Report cards',
-      'Year end: Year end',
-      'Fees and money: Fees, Payroll, Accounts',
-      'Staff: Staff',
-      'Notices: Notices',
-      'Help desk: Help desk',
-      'Reports and setup: Reports, Student lists, Govt returns, Enrolment tools, Import and sync, Office settings',
+      'Every day: Admissions, Students, Attendance, Fees, Notices, Help desk',
+      'Through the year: Classes and timetable, Results, Year end',
+      'Office: Staff, Reports, Set up',
     ]);
     // The old student accounts list stays reachable from Student records.
     expect(m.allowed.map((i) => i.to)).toContain('/registrar/students');
@@ -42,17 +50,15 @@ describe('Office menu', () => {
 
   it('keeps registrar-only tools off for a department admin and keeps their Students list', () => {
     const m = menuFor('department_admin', 'school', ['hostel']);
-    expect(labels(m)).toEqual([
-      'Students: Students',
-      'Classes: Classes, Course catalog, Streams, Terms',
-      'Results: Grade sign-off',
-      'Reports and setup: Reports, Enrolment tools, Office settings',
-    ]);
+    expect(labels(m)).toEqual(['Every day: Students', 'Through the year: Classes and timetable, Results', 'Office: Reports, Set up']);
+    expect(pages(m, 'students')).toEqual(['Student accounts']);
+    expect(pages(m, 'classes')).toEqual(['Course sections', 'Course catalog', 'Streams', 'Terms']);
   });
 
   it('hides payroll and accounts from a registrar', () => {
-    const m = menuFor('registrar', 'school', undefined);
-    expect(labels(m)).toContain('Fees and money: Fees');
+    expect(pages(menuFor('registrar', 'school', undefined), 'money')).toEqual(['Fees']);
+    expect(pages(menuFor('admin', 'school', undefined), 'money')).toEqual(['Fees', 'Accounts']);
+    expect(pages(menuFor('registrar', 'school', undefined), 'staff')).toEqual(['Staff']);
   });
 
   it('gives schools the Exams screen, and colleges mark by semester instead', () => {

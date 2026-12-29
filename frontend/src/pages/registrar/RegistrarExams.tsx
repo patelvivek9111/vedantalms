@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useTab } from './useTab';
 import { ru } from './registrarUi';
 import { errorMessage } from './sisPeopleApi';
 import { ClassGroup, currentAcademicYear, timetableApi } from './timetableApi';
@@ -18,7 +19,7 @@ const yearsAround = (y: string) => {
 
 /** The Office's exams desk: set up exams and date sheets, follow marks entry, results and report-card settings. */
 export function RegistrarExams() {
-  const [tab, setTab] = useState<Tab>('exams');
+  const [tab, setTab] = useTab<Tab>(['exams', 'results', 'settings'], 'exams');
   const [year, setYear] = useState(currentAcademicYear());
   const [exams, setExams] = useState<Exam[]>([]);
   const [error, setError] = useState('');

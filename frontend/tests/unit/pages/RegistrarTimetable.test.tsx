@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/pages/registrar/registrarApi', () => ({
   registrarGet: vi.fn(),
@@ -38,7 +39,7 @@ describe('Office timetable', () => {
   it('uses the Indian school year and lists classes with student counts', async () => {
     expect(currentAcademicYear(new Date('2027-05-10'))).toBe('2027-28');
     expect(currentAcademicYear(new Date('2028-02-10'))).toBe('2027-28');
-    render(<RegistrarTimetable />);
+    render(<RegistrarTimetable />, { wrapper: MemoryRouter });
     expect(await screen.findByText('Class 6-A')).toBeTruthy();
     expect(screen.getByText(/30 students/)).toBeTruthy();
   });
@@ -51,7 +52,7 @@ describe('Office timetable', () => {
       missing = 0;
       return { data: {} };
     });
-    render(<RegistrarTimetable />);
+    render(<RegistrarTimetable />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole('button', { name: 'Set up' }));
     expect(await screen.findByText(/2 students are missing from this class’s courses. 1 student has no login yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Enroll them' }));
@@ -60,7 +61,7 @@ describe('Office timetable', () => {
   });
 
   it('shows the grid with breaks and saves a period when asked', async () => {
-    render(<RegistrarTimetable />);
+    render(<RegistrarTimetable />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole('tab', { name: 'Timetable' }));
     const grid = await screen.findByRole('table', { name: 'Weekly timetable' });
     // One break cell per school day.
