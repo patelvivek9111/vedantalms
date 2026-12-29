@@ -37,7 +37,7 @@ export function SupportDesk() {
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 print:hidden">
         <div>
           <h1 className={helpUi.h1}>Help desk</h1>
-          <p className={`${ms.body} mt-2`}>{platform ? 'Requests that schools passed on, and requests from school admins.' : 'Requests from people at your school.'}</p>
+          <p className={`${ms.body} mt-2`}>{platform ? 'Requests that schools passed on or did not answer in time, and requests from school admins.' : 'Requests from people at your school.'}</p>
         </div>
         <Link to="/help/desk/new" className={helpUi.btn}>
           Write down a request
@@ -63,7 +63,7 @@ export function SupportDesk() {
         {area === 'requests' && <DeskQueue platform={platform} />}
         {area === 'saved' && <SavedReplies />}
         {area === 'reports' && <DeskReports />}
-        {area === 'settings' && <DeskSettings />}
+        {area === 'settings' && <DeskSettings platform={platform} />}
         {area === 'contact' && <ContactDetailsForm canEdit={user?.role === 'admin'} />}
         {area === 'notices' && <NoticeEditor />}
         {area === 'feedback' && <GuideFeedback />}

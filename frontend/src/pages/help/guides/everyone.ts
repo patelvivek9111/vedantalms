@@ -370,7 +370,7 @@ export const everyoneGuides: Guide[] = [
       {
         heading: 'Who answers',
         text: [
-          'Your school’s office and admins see it first, because they can fix most things about accounts, classes and fees. They can pass it on to MySl8te when it needs a technical fix. Requests from school admins go straight to MySl8te.',
+          'Your school’s office and admins see it first, because they can fix most things about accounts, classes and fees. They can pass it on to MySl8te when it needs a technical fix. If they do not answer in time, it goes to MySl8te by itself. Requests from school admins go straight to MySl8te.',
         ],
       },
       {

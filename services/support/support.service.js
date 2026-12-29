@@ -437,6 +437,29 @@ async function rateRequest(user, id, body) {
 
 const rateGuest = async (token, body) => rate(await guestRequest(token), body);
 
+async function handOver(request, to, now = new Date()) {
+  request.level = to;
+  request.assignee = null;
+  if (to === 'platform') request.escalatedAt = now;
+  // The other desk has its own hours and reply times, so its wait starts now.
+  stopClock(request);
+  await setStatus(request, 'open', { now });
+  request.assignee = (await pickAssignee(request))?._id || null;
+  await save(request);
+}
+
+/** Gives MySl8te a request the school left late for too long. False when that is no longer needed. */
+async function passOnLate(id, now) {
+  const request = await SupportRequest.findById(id);
+  if (request?.status !== 'open' || request.level !== 'school' || !request.passOnAt || request.passOnAt > now) return false;
+  // A full request still has to move, even without a line about it.
+  if (request.messages.length < MAX_MESSAGES) addMessage(request, { from: 'system', body: 'Sent to MySl8te because the school had not replied in time' });
+  const eventKey = `passed:${request._id}:${request.passOnAt.getTime()}`;
+  await handOver(request, 'platform', now);
+  notify.inBackground(() => notify.tellDesk(request, { title: 'A school did not answer a help request in time', eventKey }));
+  return true;
+}
+
 /** Passes a request between the school's desk and MySl8te. The note stays between the two desks. */
 async function moveRequest(user, id, to, body = {}) {
   const { request, viewer } = await load(user, id);
@@ -444,18 +467,15 @@ async function moveRequest(user, id, to, body = {}) {
   notMerged(request);
   if ((to === 'platform') !== (viewer === 'school') || request.level === to) throw fail(400, 'This request is already there.');
   if (to === 'school' && !request.rootAccountId) throw fail(400, 'This request is not from a school, so it cannot be sent to one.');
+  if (to === 'school') {
+    const staff = await staffAt(request.rootAccountId, { adminsOnly: request.requesterRole === 'admin' });
+    if (!staff.some((s) => !same(s._id, request.requester))) throw fail(400, 'Nobody at the school can answer this request, so it has to stay here.');
+  }
   const note = needText(body.note, 5000, to === 'platform' ? 'Tell MySl8te what you have tried.' : 'Tell the school what to do next.');
   // A note to the school must be readable by the school, so it is not marked as MySl8te's own.
   addMessage(request, { author: user._id, authorName: `${fullName(user)}${viewer === 'platform' ? ' (MySl8te)' : ''}`, from: 'school', body: note, internal: true });
   addMessage(request, { from: 'system', body: to === 'platform' ? 'Sent to MySl8te' : 'Sent back to the school' });
-  request.level = to;
-  request.assignee = null;
-  if (to === 'platform') request.escalatedAt = new Date();
-  // The other desk has its own hours and reply times, so its wait starts now.
-  stopClock(request);
-  await setStatus(request, 'open');
-  request.assignee = (await pickAssignee(request))?._id || null;
-  await save(request);
+  await handOver(request, to);
   notify.inBackground(() =>
     notify.tellDesk(request, { title: to === 'platform' ? 'A school passed on a help request' : 'MySl8te sent back a help request', eventKey: lastKey(request), actorId: user._id })
   );
@@ -558,6 +578,12 @@ async function listDesk(user, query = {}) {
     counts: Object.fromEntries(names.map((n, i) => [n, counts[i]])),
     requests: rows.map(deskRow),
   };
+}
+
+/** How many requests this person's desk still has to answer, for the number in the menu. */
+async function deskWaiting(user) {
+  const { open: waiting } = viewFilters(user);
+  return { open: await SupportRequest.countDocuments({ $and: [deskFilter(user), waiting] }) };
 }
 
 /** The choices for the desk's filters. */
@@ -723,7 +749,9 @@ module.exports = {
   rateGuest,
   moveRequest,
   getFile,
+  passOnLate,
   listDesk,
+  deskWaiting,
   deskChoices,
   deskQuery,
   deskRow,

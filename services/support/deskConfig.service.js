@@ -2,11 +2,13 @@ const mongoose = require('mongoose');
 const SupportDeskConfig = require('../../models/support/supportDeskConfig.model');
 const SupportRequest = require('../../models/support/supportRequest.model');
 const Account = require('../../models/account.model');
-const { addWorkingMinutes, isTimezone, minutesOf } = require('./workingTime');
+const { addWorkingDays, addWorkingMinutes, isTimezone, minutesOf } = require('./workingTime');
 const { EMAIL, deskIdOf, deskOf, fail, fullName, isDeskLead, same, staffAt, text } = require('./supportShared');
 
 const { TOPICS, PRIORITIES } = SupportRequest;
 const HOUR = 60;
+/** How many of its open days a school may be late before MySl8te gets the request. */
+const PASS_ON_DAYS = 2;
 const DEFAULTS = Object.freeze({
   allDay: false,
   days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ open: d > 0 && d < 6, from: '09:00', to: '17:00' })),
@@ -28,12 +30,15 @@ async function configFor(deskId) {
   return { ...DEFAULTS, timezone: isTimezone(account?.timezone) ? account.timezone : 'UTC', saved: false };
 }
 
+const passOnTime = (request, cfg) => (request.level === 'school' && request.dueAt ? addWorkingDays(request.dueAt, PASS_ON_DAYS, cfg) : null);
+
 /** Starts the wait for a reply. `now` is when the person began waiting. */
 async function startClock(request, now = new Date(), config = null) {
   const cfg = config || (await configFor(deskOf(request)));
   request.waitingSince = now;
   request.dueAt = addWorkingMinutes(now, cfg.targets[request.priority], cfg);
   request.lateTold = false;
+  request.passOnAt = passOnTime(request, cfg);
   if (!request.firstReplyAt) request.firstReplyDueAt = request.dueAt;
 }
 
@@ -41,6 +46,7 @@ function stopClock(request) {
   request.waitingSince = null;
   request.dueAt = null;
   request.lateTold = false;
+  request.passOnAt = null;
 }
 
 /** Someone to answer a new request, from the desk's rules, or null when there is no rule. */
@@ -128,4 +134,4 @@ async function putConfig(user, body = {}) {
   return getConfig(user);
 }
 
-module.exports = { configFor, startClock, stopClock, pickAssignee, getConfig, putConfig };
+module.exports = { configFor, passOnTime, startClock, stopClock, pickAssignee, getConfig, putConfig };

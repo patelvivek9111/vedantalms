@@ -55,6 +55,7 @@ router.post('/guest/rating', publicLimit, c.rateGuest);
 router.get('/settings', signedIn, c.settings);
 router.put('/settings', signedIn, c.saveSettings);
 router.get('/desk', signedIn, c.desk);
+router.get('/desk/waiting', signedIn, c.deskWaiting);
 router.get('/desk/choices', signedIn, c.deskChoices);
 router.get('/desk/people', signedIn, c.deskPeople);
 router.get('/desk/report', signedIn, c.deskReport);

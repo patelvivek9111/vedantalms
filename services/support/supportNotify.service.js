@@ -5,7 +5,7 @@ const { configFor } = require('./deskConfig.service');
 const { sendPlatformMail, DEFAULT_RECIPIENT } = require('../../utils/contactFormMail');
 
 /** These roles have no notification bell in their app, and school admins may not be signed in. */
-const EMAILED_ROLES = new Set(['parent', 'accountant', 'admin']);
+const EMAILED_ROLES = new Set(['parent', 'accountant', 'admin', 'registrar', 'department_admin']);
 
 function frontendBase() {
   return (process.env.FRONTEND_URL || process.env.PUBLIC_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');

@@ -190,6 +190,10 @@ export const setupGuides: Guide[] = [
         ],
       },
       {
+        heading: 'See when someone needs a reply',
+        text: ['The number on **Help** in the menu is how many requests are waiting. To get an email too, a school admin can add an address under **Hours and rules**.'],
+      },
+      {
         heading: 'When there are many requests',
         points: [
           'Use **Late**, **Nobody answering** and **Mine** to see one part of the list. Search finds a number, a name, an email address or words from the request.',
@@ -207,6 +211,7 @@ export const setupGuides: Guide[] = [
         points: [
           'An internal note is seen only by the people answering. The person who asked never sees it.',
           'Choose **Send to MySl8te** for a fault or something you cannot change. Say what you have tried.',
+          'A request that is late for 2 of your open days goes to MySl8te by itself. You still see it under **With MySl8te**.',
           'Requests from school admins are seen only by admins and go straight to MySl8te.',
         ],
       },
@@ -241,7 +246,7 @@ export const setupGuides: Guide[] = [
       {
         heading: 'Reports',
         text: [
-          'Under **Reports** you see how many people asked, how fast the first reply was, and how many said their problem was solved. Choose **Print or save as PDF** to share it. At the start of each month, admins get a notice that last month’s report is ready.',
+          'Under **Reports** you see how many people asked, how fast the first reply was, and how many said their problem was solved. Choose **Print or save as PDF** to share it. Last month’s report is ready at the start of each month.',
         ],
       },
       {

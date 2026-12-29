@@ -14,6 +14,7 @@ import {
   Shield,
   Settings,
   Database,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePhoneDevice } from '../../utils/adminPhoneAccess';
@@ -150,6 +151,13 @@ export const ALL_NAV_OPTIONS: NavItem[] = [
     to: '/admin/institutions',
     activePaths: ['/admin/institutions'],
   },
+  {
+    id: 'help',
+    label: 'Help',
+    icon: HelpCircle,
+    to: '/help',
+    activePaths: ['/help'],
+  },
 ];
 
 export const DEFAULT_NAV_ITEMS = ['dashboard', 'inbox', 'calendar', 'groups'];
@@ -157,7 +165,7 @@ export const DEFAULT_NAV_ITEMS = ['dashboard', 'inbox', 'calendar', 'groups'];
 export function getDefaultNavItemIds(role?: string): string[] {
   switch (role) {
     case 'platform_admin':
-      return ['institutions', 'account'];
+      return ['institutions', 'help', 'account'];
     case 'admin':
       return ['dashboard', 'inbox', 'admin-users', 'registrar'];
     case 'registrar':
@@ -191,8 +199,9 @@ export const NavCustomizationModal: React.FC<NavCustomizationModalProps> = ({
   // Filter available options based on user role
   const availableOptions = ALL_NAV_OPTIONS.filter(option => {
     if (user?.role === 'platform_admin') {
-      return ['institutions', 'account'].includes(option.id);
+      return ['institutions', 'help', 'account'].includes(option.id);
     }
+    if (option.id === 'help') return false;
     if (option.id === 'institutions') {
       return user?.role === 'platform_admin';
     }

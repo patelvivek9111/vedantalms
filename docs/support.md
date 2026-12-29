@@ -9,14 +9,19 @@ status page. The API is `/api/support`.
    school. School admins and registrars answer it in `/help/desk`.
 2. School staff can answer, add an internal note that the person never sees, or
    pass the request to MySl8te support.
-3. MySl8te support (`platform_admin`) answers what schools pass on.
+3. MySl8te support (`platform_admin`) answers what schools pass on. A request
+   that a school leaves late for 2 of its open days (`passOnAt`) goes there by
+   itself, with the school's internal notes.
 4. A person who is not signed in can name their school, and the request goes
    there. Without a school it goes to MySl8te support. They get a private link,
    `/help/track#<key>`. The
    key is after the `#`, so it is not sent to the server in the address. The
    page sends it in the `X-Support-Token` header.
 
-Both sides get a notification or an email when there is a new reply. Requester
+The Help menu shows people with a desk how many requests are waiting
+(`WaitingCount.tsx`). Notifications are also saved for them, but only the student
+and teacher dashboard has a bell, so other roles get an email instead. A desk's
+emails go to the address in its settings. Requester
 links open `/help/requests/<id>`. Staff links open `/help/desk/<id>`.
 
 ## The desk
@@ -33,7 +38,8 @@ links open `/help/requests/<id>`. Staff links open `/help/desk/<id>`.
   target in working minutes. The clock starts when the person writes and stops
   when the desk answers. A request without a reply by `dueAt` is late.
 - **Regular work** (`supportSweep.service.js`). Every five minutes, and when
-  someone opens the desk, it sends one reminder per late reply, closes answered
+  someone's Help menu asks for the count, it passes on requests that a school
+  left late for too long, sends one reminder per late reply, closes answered
   requests nobody wrote back to, and tells admins once a month that the report
   is ready. If the server sleeps, as on a free Render plan, this happens when it
   wakes up. Late requests still show as late in the list.

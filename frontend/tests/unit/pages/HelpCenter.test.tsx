@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const { user, get, post, patch } = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ const as = (role: string | null) => {
 };
 const open = (path: string) =>
   render(
+    <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/help/*" element={<HelpCenter />} />
@@ -29,6 +31,7 @@ const open = (path: string) =>
         <Route path="/unauthorized" element={<p>Not allowed</p>} />
       </Routes>
     </MemoryRouter>
+    </QueryClientProvider>
   );
 
 const settings = { schoolName: 'Greenfield School', goesTo: 'school', canAnswer: false, contactName: 'School office', email: '', phone: '+91 22 5550 0100', hours: '', note: '', links: [] };
@@ -156,7 +159,7 @@ describe('help center', () => {
   });
 
   it('puts the help desk first and the guides last in the menu', () => {
-    const menu = () => within(screen.getByRole('navigation', { name: 'Help' })).getAllByRole('link').map((l) => l.getAttribute('aria-label'));
+    const menu = () => within(screen.getByRole('navigation', { name: 'Help' })).getAllByRole('link').map((l) => l.lastElementChild?.textContent);
     as('registrar');
     const staff = open('/help');
     expect(menu()).toEqual(['Help desk', 'Contact support', 'Your requests', 'Service status', 'Guides']);

@@ -77,6 +77,8 @@ const supportRequestSchema = new mongoose.Schema(
     waitingSince: { type: Date, default: null },
     dueAt: { type: Date, default: null },
     lateTold: { type: Boolean, default: false },
+    /** When a request the school has not answered goes to MySl8te by itself. Empty at MySl8te's own desk. */
+    passOnAt: { type: Date, default: null },
     firstReplyDueAt: { type: Date, default: null },
     firstReplyAt: { type: Date, default: null },
     /** Working minutes from the request to the first reply. */

@@ -194,7 +194,8 @@ describe('reply times', () => {
   it('reminds the desk once about a late reply', async () => {
     const made = await ask(u.student);
     await settle(async () => (await Notification.countDocuments({ user: u.office.user._id })) === 1);
-    const late = new Date(Date.now() + 10 * DAY);
+    const { dueAt } = await SupportRequest.findById(made.id).lean();
+    const late = new Date(dueAt.getTime() + 1000);
     expect((await sweep(late)).late).toBe(1);
     expect((await sweep(late)).late).toBe(0);
     await SupportRequest.updateOne({ _id: made.id }, { $set: { dueAt: new Date(Date.now() - HOUR) } });
@@ -421,5 +422,67 @@ describe('closing quiet requests', () => {
     expect((await sweep()).filled).toBe(1);
     expect((await as(u.office).get('/desk?q=student%40desk')).body.data.total).toBe(1);
     expect((await get(u.office, r.id)).dueAt).not.toBeNull();
+  });
+});
+
+describe('requests a school leaves late', () => {
+  const stored = (id) => SupportRequest.findById(id).lean();
+
+  it('go to MySl8te two open days after the reply was due, and not before', async () => {
+    const made = await ask(u.student);
+    const { dueAt, passOnAt } = await stored(made.id);
+    expect(passOnAt - dueAt).toBeGreaterThanOrEqual(DAY);
+    expect((await sweep(new Date(passOnAt.getTime() - 1000))).passedOn).toBe(0);
+    expect((await as(u.platform).get(`/requests/${made.id}`)).status).toBe(404);
+    expect((await as(u.platform).get('/desk/waiting')).body.data).toEqual({ open: 0 });
+    expect((await as(u.office).get('/desk/waiting')).body.data).toEqual({ open: 1 });
+
+    sendPlatformMail.mockClear();
+    expect((await sweep(passOnAt)).passedOn).toBe(1);
+    expect((await sweep(passOnAt)).passedOn).toBe(0);
+    const seen = (await as(u.platform).get(`/requests/${made.id}`)).body.data;
+    expect(seen).toMatchObject({ level: 'platform', status: 'open', assignee: null });
+    expect(new Date(seen.dueAt).getTime()).toBeGreaterThan(passOnAt.getTime());
+    expect((await as(u.platform).get('/desk/waiting')).body.data).toEqual({ open: 1 });
+    expect((await as(u.office).get('/desk/waiting')).body.data).toEqual({ open: 0 });
+    expect((await as(u.office).get('/desk?view=platform')).body.data.requests).toHaveLength(1);
+    expect(JSON.stringify((await as(u.student).get(`/requests/${made.id}`)).body)).toContain('the school had not replied in time');
+    await settle(async () => (await Notification.countDocuments({ user: u.platform.user._id, title: /did not answer/ })) === 1);
+    await settle(() => sendPlatformMail.mock.calls.some(([m]) => /did not answer/.test(m.subject)));
+  });
+
+  it('stay with the school once it has answered', async () => {
+    const made = await ask(u.student);
+    await as(u.office).post(`/requests/${made.id}/messages`).send({ body: 'Please try again' });
+    expect((await stored(made.id)).passOnAt).toBeNull();
+    expect((await sweep(new Date(Date.now() + 10 * DAY))).passedOn).toBe(0);
+  });
+
+  it('never move twice, and waiting at MySl8te does not pass them on again', async () => {
+    const made = await ask(u.student);
+    await as(u.office).post(`/requests/${made.id}/escalate`).send({ note: 'Not ours' });
+    expect((await stored(made.id)).passOnAt).toBeNull();
+    expect((await sweep(new Date(Date.now() + 60 * DAY))).passedOn).toBe(0);
+  });
+
+  it('include ones from before this rule', async () => {
+    const made = await ask(u.student);
+    await SupportRequest.collection.updateOne({ _id: (await stored(made.id))._id }, { $unset: { passOnAt: '' } });
+    expect((await sweep()).passedOn).toBe(0);
+    expect((await stored(made.id)).passOnAt).toBeInstanceOf(Date);
+    expect((await sweep(new Date(Date.now() + 20 * DAY))).passedOn).toBe(1);
+  });
+
+  it('cannot be sent back to a school where nobody can answer', async () => {
+    const made = await ask(u.adminb);
+    expect(made.level).toBe('platform');
+    const res = await as(u.platform).post(`/requests/${made.id}/send-back`).send({ note: 'Yours' });
+    expect(res.status).toBe(400);
+    expect((await stored(made.id)).level).toBe('platform');
+  });
+
+  it('are counted only for people with a desk', async () => {
+    expect((await as(u.student).get('/desk/waiting')).status).toBe(403);
+    expect((await open().get('/api/support/desk/waiting')).status).toBe(401);
   });
 });
