@@ -17,7 +17,6 @@ import {
   courseSummary,
   enrolledLine,
   instructorName,
-  isListed,
   subjectLine,
   subjectOf,
 } from '../components/catalog/catalogCourse';
@@ -53,8 +52,8 @@ const Catalog: React.FC = () => {
   }, [load]);
 
   const courses = useMemo(
-    () => loaded?.filter((course) => isListed(course, user)).sort((a, b) => a.title.localeCompare(b.title)) ?? null,
-    [loaded, user]
+    () => loaded && [...loaded].sort((a, b) => a.title.localeCompare(b.title)),
+    [loaded]
   );
 
   const subjects = useMemo(() => {
@@ -83,7 +82,7 @@ const Catalog: React.FC = () => {
   );
   const open = courses?.find((course) => course._id === openId);
 
-  const change = async (path: 'enroll' | 'unenroll-self', done: string, problem: string) => {
+  const change = async (path: 'enroll' | 'unenroll-self' | 'leave-waitlist', done: string, problem: string) => {
     setBusy(true);
     try {
       const { data } = await api.post(`/courses/${openId}/${path}`, {});
@@ -135,7 +134,7 @@ const Catalog: React.FC = () => {
       </div>
     );
   } else if (courses.length === 0) {
-    content = notice('No courses to browse yet', 'Published courses appear here once they have a start date and an end date.');
+    content = notice('No courses to browse yet', 'Courses appear here once they are published, have dates, and are listed in the catalog.');
   } else if (!browsing) {
     content = (
       <section aria-labelledby="catalog-subjects">
@@ -280,6 +279,7 @@ const Catalog: React.FC = () => {
           onClose={() => setOpenId(null)}
           onEnroll={() => void change('enroll', "You're enrolled in this course.", "That didn't work. Try enrolling again.")}
           onLeave={() => void change('unenroll-self', 'You left the course.', "That didn't work. Try leaving again.")}
+          onLeaveWaitlist={() => void change('leave-waitlist', 'You left the waitlist.', "That didn't work. Try again.")}
         />
       )}
     </SwipeableContainer>

@@ -2,6 +2,8 @@ const { permissionRole } = require('../utils/roles');
 const Course = require('../models/course.model');
 const { validationResult } = require('express-validator');
 const mongoose = require('mongoose');
+const { courseStaffDenial } = require('../middleware/courseStaff');
+const { evaluateCourseAccess } = require('../services/courseAccess.service');
 const Module = require('../models/module.model');
 const Page = require('../models/page.model');
 const {
@@ -354,6 +356,15 @@ exports.getCourse = async (req, res) => {
       permissionRole(req.user) === 'admin' || course.instructor.toString() === req.user.id;
     if (!isInstructorOrAdmin) {
       delete data.enrollmentQrToken;
+    }
+    // Who asked to join, and their email addresses, are only for the course's staff.
+    if (courseStaffDenial(req, course)) {
+      delete data.enrollmentRequests;
+      delete data.waitlist;
+    }
+    // Classmates see each other's email on the People page; people outside the course don't.
+    if (!evaluateCourseAccess(req, course, 'member').allowed) {
+      data.students = (data.students || []).map((student) => student && { ...student, email: undefined });
     }
 
     res.json({
@@ -948,69 +959,14 @@ exports.unenrollStudent = async (req, res) => {
         reason: 'Teacher/admin unenroll',
         mirrorCourseStudents: true,
       });
-      // Refresh in-memory course.students after mirror pull
-      const refreshed = await Course.findById(courseId).select('students waitlist');
-      if (refreshed) {
-        course.students = refreshed.students;
-        course.waitlist = refreshed.waitlist;
-      }
     } catch (dwErr) {
       console.warn('EnrollmentWrite primary (unenroll) failed; Course.students fallback:', dwErr.message);
-      course.students = course.students.filter(id => id.toString() !== studentId);
+      await Course.updateOne({ _id: courseId }, { $pull: { students: studentId } });
     }
     
-    let promotedStudentId = null;
-    // Check if there are students on the waitlist and promote the first one
-    if (course.waitlist && course.waitlist.length > 0) {
-      try {
-        const promotedStudent = course.waitlist.shift(); // Remove first student from waitlist
-        
-        // Add them to the course via EnrollmentWrite primary
-        promotedStudentId = String(promotedStudent.student);
-
-        try {
-          const { activateEnrollment } = require('../services/registrar/enrollmentWrite.service');
-          await activateEnrollment({
-            course,
-            studentId: promotedStudent.student,
-            actorId: req.user._id || req.user.id,
-            source: 'system',
-            mirrorCourseStudents: true,
-          });
-        } catch (dwErr) {
-          console.warn('EnrollmentWrite primary (promote) failed; Course.students fallback:', dwErr.message);
-          course.students.push(promotedStudent.student);
-        }
-        
-        // Update positions for remaining waitlist students
-        course.waitlist.forEach((waitlistEntry, index) => {
-          waitlistEntry.position = index + 1;
-        });
-        
-        // Create todo notification for teacher about the promotion
-        const Todo = require('../models/todo.model');
-        const User = require('../models/user.model');
-        
-        const promotedUser = await User.findById(promotedStudent.student).select('firstName lastName');
-        
-        if (promotedUser) {
-          await Todo.create({
-            title: `Student ${promotedUser.firstName} ${promotedUser.lastName} has been promoted from waitlist to "${course.title}"`,
-            dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000), // 1 day from now
-            user: course.instructor._id,
-            type: 'waitlist_promotion',
-            courseId: course._id,
-            studentId: promotedStudent.student,
-            action: 'completed'
-          });
-        }
-      } catch (waitlistError) {
-        console.error('Error during waitlist promotion:', waitlistError);
-        // Continue with unenrollment even if waitlist promotion fails
-      }
-    }
-    
-    await course.save();
+    // The first student on the waitlist takes the place, if there now is one
+    const { promoteNext } = require('../services/courseJoin.service');
+    const promotedStudentId = await promoteNext(courseId, req.user._id || req.user.id);
 
     const dashboardGradeSummary = require('../services/dashboardGradeSummary.service');
     await dashboardGradeSummary.removeStudentSummary(courseId, studentId);
@@ -1027,7 +983,7 @@ exports.unenrollStudent = async (req, res) => {
     res.json({ 
       success: true, 
       data: updatedCourse,
-      message: 'Student unenrolled successfully' + (course.waitlist && course.waitlist.length > 0 ? '. A student has been promoted from the waitlist.' : '')
+      message: 'Student unenrolled successfully' + (promotedStudentId ? '. A student has been promoted from the waitlist.' : '')
     });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Server error', error: err.message });

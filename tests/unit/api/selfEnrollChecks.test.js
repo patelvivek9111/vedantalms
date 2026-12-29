@@ -34,7 +34,7 @@ describe('Course self-enrollment checks', () => {
       published: true,
       rootAccountId: rootA._id,
       accountId: rootA._id,
-      catalog: { startDate: new Date('2026-01-01'), endDate: new Date('2027-06-01'), subject: 'Math', ...catalog },
+      catalog: { startDate: new Date('2026-01-01'), endDate: new Date('2027-06-01'), subject: 'Math', isPublic: true, ...catalog },
     });
 
   beforeAll(async () => {
@@ -112,7 +112,7 @@ describe('Course self-enrollment checks', () => {
 
   it('the deadline day itself still counts', () => {
     const deadline = new Date('2026-09-01T00:00:00Z');
-    const course = { catalog: { enrollmentDeadline: deadline } };
+    const course = { published: true, catalog: { isPublic: true, enrollmentDeadline: deadline } };
     const base = { userRole: 'student', course, enrollmentSource: 'catalog' };
     expect(selfEnrollRefusal({ ...base, now: new Date('2026-09-01T18:00:00Z') })).toBeNull();
     expect(selfEnrollRefusal({ ...base, now: new Date('2026-09-02T01:00:00Z') })?.statusCode).toBe(403);

@@ -178,6 +178,7 @@ describe('Phase 3 academic structure', () => {
       accountId: rootA._id,
       academicTermId: term._id,
       catalog: {
+        isPublic: true,
         startDate: new Date('2020-01-01'),
         endDate: new Date('2020-06-01'),
         maxStudents: 30,
@@ -238,7 +239,7 @@ describe('Phase 3 academic structure', () => {
       rootAccountId: rootA._id,
       accountId: rootA._id,
       academicTermId: termA._id,
-      catalog: { startDate: new Date('2026-01-01'), endDate: new Date('2026-06-01') },
+      catalog: { isPublic: true, startDate: new Date('2026-01-01'), endDate: new Date('2026-06-01') },
     });
     await Course.create({
       title: 'Phase3 Catalog B',
@@ -248,7 +249,7 @@ describe('Phase 3 academic structure', () => {
       rootAccountId: rootB._id,
       accountId: rootB._id,
       academicTermId: termB._id,
-      catalog: { startDate: new Date('2026-01-01'), endDate: new Date('2026-06-01') },
+      catalog: { isPublic: true, startDate: new Date('2026-01-01'), endDate: new Date('2026-06-01') },
     });
 
     const res = await request(app)

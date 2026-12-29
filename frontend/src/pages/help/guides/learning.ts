@@ -20,7 +20,7 @@ export const learningGuides: Guide[] = [
       {
         heading: 'If it does not work',
         points: [
-          'If the course is full, you join the waitlist. The teacher can let you in when a place opens.',
+          'If the course is full, you join the waitlist. When a place opens, the first person waiting gets it. You can leave the waitlist from the **Catalog**.',
           'If the camera does not open, allow camera access in the browser, or use **Scan an Image File** with a photo of the code.',
           'If your school adds you to courses itself, you do not need a code. Ask the office if a course is missing.',
         ],

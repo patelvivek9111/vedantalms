@@ -60,6 +60,12 @@ export const teachingGuides: Guide[] = [
         ],
       },
       {
+        heading: 'List the course in the catalog',
+        text: [
+          'In the course settings, turn on **List in the course catalog**. Once the course is published and has dates, students can find it there and join without a code. **Maximum Students** and **Prerequisites** still apply.',
+        ],
+      },
+      {
         heading: 'If a student is not found',
         text: ['They may not have a login yet. The school office can add one from the student’s record.'],
       },

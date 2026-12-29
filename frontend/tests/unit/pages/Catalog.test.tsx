@@ -60,20 +60,22 @@ describe('Catalog', () => {
     expect(screen.getByText('2 students, limit 1')).toBeTruthy();
   });
 
-  it('hides archived courses from everyone and unpublished ones from students', async () => {
-    const all = [course('1', 'Open'), course('2', 'Draft', {}, { published: false }), course('3', 'Old', {}, { operationalStatus: 'archived' })];
-    respond(...all);
-    const { unmount } = show();
-    await card('Open');
-    expect(screen.queryByRole('button', { name: 'Draft' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Old' })).toBeNull();
-    unmount();
-
-    auth.user = { _id: 'u2', role: 'teacher' };
+  it('says why a student cannot join, and offers no button', async () => {
+    respond(course('1', 'Biology 2', {}, { joinBlock: { state: 'prerequisites_not_met', message: 'Take BIO101 first' } }));
     show();
-    await card('Draft');
-    expect(screen.getByText('Not published')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Old' })).toBeNull();
+    fireEvent.click(await card('Biology 2'));
+    expect(screen.getByText('Prerequisites needed')).toBeTruthy();
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('Take BIO101 first.')).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Enroll' })).toBeNull();
+  });
+
+  it('lets a student leave the waitlist', async () => {
+    respond(course('1', 'Biology', { maxStudents: 2 }, { isOnWaitlist: true, waitlistPosition: 2 }));
+    show();
+    fireEvent.click(await card('Biology'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave waitlist' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/courses/1/leave-waitlist', {}));
   });
 
   it('enrolls, then lets the student leave after confirming', async () => {
@@ -95,6 +97,7 @@ describe('Catalog', () => {
   it.each([
     ['a full course', { maxStudents: 2 }, {}, 'student', 'Join waitlist'],
     ['a full course that takes teachers', { maxStudents: 2, allowTeacherEnrollment: true }, {}, 'teacher', 'Enroll anyway'],
+    ['a course where the teacher approves', {}, { needsApproval: true }, 'student', 'Ask to join'],
     ['a course that takes no teachers', {}, {}, 'teacher', null],
     ['a course past its deadline', { enrollmentDeadline: '2020-01-01T00:00:00Z' }, {}, 'student', null],
     ['a request still waiting', {}, { hasEnrollmentRequest: true }, 'student', null],

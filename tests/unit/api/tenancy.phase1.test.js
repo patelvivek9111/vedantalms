@@ -73,6 +73,7 @@ describe('Phase 1 multi-tenant isolation', () => {
       rootAccountId: rootA._id,
       accountId: rootA._id,
       catalog: {
+        isPublic: true,
         startDate: new Date('2026-01-01'),
         endDate: new Date('2026-06-01'),
         subject: 'Math',
@@ -86,6 +87,7 @@ describe('Phase 1 multi-tenant isolation', () => {
       rootAccountId: rootB._id,
       accountId: rootB._id,
       catalog: {
+        isPublic: true,
         startDate: new Date('2026-01-01'),
         endDate: new Date('2026-06-01'),
         subject: 'Science',

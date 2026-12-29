@@ -1,5 +1,3 @@
-const mongoose = require('mongoose');
-
 function normalizeId(value) {
   if (!value) return null;
   return String(value._id || value);
@@ -21,6 +19,12 @@ function shapeCatalogCourse(course, userId) {
     : null;
   doc.isOnWaitlist = Boolean(waitlistEntry);
   doc.waitlistPosition = waitlistEntry?.position ?? null;
+
+  // The syllabus and its files belong to the course, not its listing.
+  if (doc.catalog) {
+    const { syllabus, syllabusContent, syllabusFiles, ...listing } = doc.catalog;
+    doc.catalog = listing;
+  }
 
   delete doc.students;
   delete doc.enrollmentRequests;

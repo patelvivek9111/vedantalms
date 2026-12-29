@@ -131,8 +131,9 @@ describe('Phase 4 enrollment of record + registrar', () => {
       academicTermId: term,
       catalog: {
         courseCode: 'P4ALG',
+        isPublic: true,
         startDate: new Date('2026-08-01'),
-        endDate: new Date('2026-12-15'),
+        endDate: new Date('2099-12-15'),
         maxStudents: 30,
       },
       students: [],

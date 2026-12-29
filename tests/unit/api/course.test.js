@@ -485,6 +485,7 @@ describe('Course API', () => {
         });
       
       const enrollCourseId = createResponse.body.data._id || createResponse.body.data.id;
+      await Course.updateOne({ _id: enrollCourseId }, { $set: { published: true, 'catalog.isPublic': true } });
 
       const response = await request(app)
         .post(`/api/courses/${enrollCourseId}/enroll`)
@@ -508,6 +509,7 @@ describe('Course API', () => {
         });
       
       const enrollCourseId = createResponse.body.data._id || createResponse.body.data.id;
+      await Course.updateOne({ _id: enrollCourseId }, { $set: { published: true, 'catalog.isPublic': true } });
 
       // First enrollment
       await request(app)
