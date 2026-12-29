@@ -57,21 +57,67 @@ describe('Office admissions', () => {
     post.mockRejectedValueOnce({ isAxiosError: true, response: { data: { code: 'SEATS_FULL', message: 'No general seats left in class 1' } } });
     at('/registrar/admissions/a1');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Offered' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Offer a seat' }));
     expect(await screen.findByText('No general seats left in class 1')).toBeTruthy();
     post.mockResolvedValueOnce({ data: {} });
-    fireEvent.click(screen.getByRole('button', { name: 'Override and move to Offered' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Offer a seat anyway' }));
     await waitFor(() =>
       expect(post).toHaveBeenLastCalledWith('/api/sis/admissions/applications/a1/stage', expect.objectContaining({ to: 'offered', force: true }))
     );
   });
 
-  it('enrols with an automatic admission number', async () => {
-    get.mockResolvedValue({ data: { application: app, cycle, allowedStages: ['withdrawn'] } });
-    post.mockResolvedValue({ data: { student: { _id: 's1', admissionNumber: '2027/0001' } } });
+  const plan = {
+    canAdmit: true, academicYear: '2027-28', admissionNumber: '2027/0007', suggestedSection: 'B', seatsLeft: null, requiredDocuments: [],
+    sections: [
+      { section: 'A', label: '1-A', academicYear: '2027-28', studentCount: 40, capacity: 40 },
+      { section: 'B', label: '1-B', academicYear: '2027-28', studentCount: 31, capacity: 40 },
+    ],
+    feePlans: [{ _id: 'f1', name: 'Tuition', instalments: [
+      { _id: 'i1', label: 'Term 1', dueDate: '2027-04-10', amount: 1500000, suggested: false },
+      { _id: 'i2', label: 'Term 2', dueDate: '2027-10-10', amount: 1500000, suggested: true },
+    ] }],
+    guardian: { name: 'Meera Rao', email: 'meera@example.com', alreadyHere: false, hasParentApp: false },
+  };
+  const detail = (stage: string, documents = app.documents) =>
+    get.mockImplementation(async (path: string) =>
+      path.endsWith('/admit-plan') ? { data: plan } : { data: { application: { ...app, stage, documents }, cycle, allowedStages: ['withdrawn'] } }
+    );
+
+  it('admits an accepted applicant with everything already filled in', async () => {
+    detail('accepted');
+    post.mockResolvedValue({
+      data: {
+        student: { _id: 's1', admissionNumber: '2027/0007', classLevel: '1', section: 'B' },
+        steps: [
+          { key: 'fees', ok: true, bills: 1, total: 1500000 },
+          { key: 'parentApp', ok: false, message: 'This email already belongs to a staff or student login.' },
+        ],
+      },
+    });
     at('/registrar/admissions/a1');
-    expect(await screen.findByPlaceholderText('Automatic (2027/…)')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Enrol student' }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/sis/admissions/applications/a1/enroll', { section: '', admissionNumber: undefined }));
+    expect(await screen.findByPlaceholderText('2027/0007')).toBeTruthy();
+    expect((screen.getByLabelText('Class') as HTMLSelectElement).value).toBe('B');
+    expect(screen.getByText('Total ₹15,000.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Admit Asha' }));
+    expect(await screen.findByText('Asha is admitted')).toBeTruthy();
+    expect(post).toHaveBeenCalledWith('/api/sis/admissions/applications/a1/enroll', {
+      section: 'B', admissionNumber: undefined, instalmentIds: ['i2'], receivedDocuments: [], guardianEmail: 'meera@example.com', parentApp: true, force: undefined,
+    });
+    expect(screen.getByText(/1 fee bill made, ₹15,000.00 in all/)).toBeTruthy();
+    expect(screen.getByText(/The parent app was not set up: This email already belongs/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the student record' })).toHaveAttribute('href', '/registrar/records/s1');
+  });
+
+  it('can admit straight from an enquiry, asking first when papers are missing', async () => {
+    detail('enquiry', [{ _id: 'd1', type: 'birth_certificate', status: 'pending' }]);
+    post.mockRejectedValueOnce({ isAxiosError: true, response: { data: { code: 'DOCUMENTS_PENDING', message: 'Documents still pending: birth certificate' } } });
+    at('/registrar/admissions/a1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Admit now' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Admit Asha' }));
+    expect(await screen.findByText('Documents still pending: birth certificate')).toBeTruthy();
+    post.mockResolvedValueOnce({ data: { student: { _id: 's1', admissionNumber: '2027/0007', classLevel: '1', section: 'B' }, steps: [] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Admit anyway' }));
+    expect(await screen.findByText('Asha is admitted')).toBeTruthy();
+    expect(post).toHaveBeenLastCalledWith('/api/sis/admissions/applications/a1/enroll', expect.objectContaining({ force: true }));
   });
 });

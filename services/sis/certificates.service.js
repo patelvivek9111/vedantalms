@@ -218,8 +218,12 @@ async function issue(ctx, studentId, body = {}) {
     data.conduct = str(body.conduct, 60) || 'Good';
     data.remarks = str(body.remarks, 500);
     data.prevStatus = student.status;
-    const newStatus = body.studentStatus === 'alumni' ? 'alumni' : 'transferred';
-    studentUpdate = { status: newStatus, leftDate: new Date() };
+    // Someone who already passed out stays alumni; collecting the certificate later is not a transfer.
+    const passedOut = student.status === 'alumni';
+    studentUpdate = {
+      status: passedOut || body.studentStatus === 'alumni' ? 'alumni' : 'transferred',
+      leftDate: (passedOut && student.leftDate) || new Date(),
+    };
   }
 
   const cert = await recordAndReturn(ctx, tenantId, student, type, data, duplicateOf, studentUpdate);

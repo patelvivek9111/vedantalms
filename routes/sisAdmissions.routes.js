@@ -20,6 +20,7 @@ router.patch('/applications/:id', c.updateApplication);
 router.post('/applications/:id/documents', c.setDocument);
 router.post('/applications/:id/notes', c.addNote);
 router.post('/applications/:id/stage', c.moveStage);
+router.get('/applications/:id/admit-plan', c.admitPlan);
 router.post('/applications/:id/enroll', c.enroll);
 
 module.exports = router;

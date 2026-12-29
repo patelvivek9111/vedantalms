@@ -207,7 +207,7 @@ export function RegistrarCertificates() {
                   <input className={ru.input} type={f.type || 'text'} placeholder={f.placeholder} value={form[f.key] || ''} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
                 </label>
               ))}
-              {type === 'tc' && (
+              {type === 'tc' && student.status !== 'alumni' && (
                 <label className={ru.label}>
                   Student will be marked as
                   <select className={ru.select} value={form.studentStatus || 'transferred'} onChange={(e) => setForm({ ...form, studentStatus: e.target.value })}>
@@ -217,7 +217,7 @@ export function RegistrarCertificates() {
                 </label>
               )}
             </div>
-            {type === 'tc' && <p className="text-xs text-gray-500">Issuing a TC takes the student off the roll. Subjects, attendance and promotion are filled in from the records.</p>}
+            {type === 'tc' && <p className="text-xs text-gray-500">{student.status === 'alumni' ? 'This student has passed out and stays marked that way.' : 'Issuing a TC takes the student off the roll.'} Subjects, attendance and promotion are filled in from the records.</p>}
             {needsOverride && (
               <label className={ru.label}>
                 Reason to issue the TC with fees still due

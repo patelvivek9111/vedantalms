@@ -301,6 +301,16 @@ async function nextAdmissionNumber(tenantId, prefix) {
   throw httpError(409, 'Could not find a free admission number; enter one by hand');
 }
 
+/** What nextAdmissionNumber would give now, without using it up. */
+async function peekAdmissionNumber(tenantId, prefix) {
+  const counter = await SisCounter.findOne({ rootAccountId: tenantId, key: 'admission_number' }).setOptions({ skipTenantScope: true }).lean();
+  for (let i = 1; i <= 50; i += 1) {
+    const candidate = `${prefix || 'ADM-'}${String((counter?.seq || 0) + i).padStart(4, '0')}`;
+    if (!(await StudentRecord.exists({ rootAccountId: tenantId, admissionNumber: candidate }))) return candidate;
+  }
+  return '';
+}
+
 /**
  * The admission number is the one student ID: copy it onto the linked login, so the student,
  * their teachers and the older Office screens all see and search the same number.
@@ -664,6 +674,7 @@ async function recordConsent(ctx, studentId, body = {}) {
 
 module.exports = {
   nextAdmissionNumber,
+  peekAdmissionNumber,
   grantStudentLogin,
   resendStudentPasswordLink,
   autoLinkLoginByEmail,

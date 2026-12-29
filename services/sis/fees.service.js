@@ -340,6 +340,68 @@ async function applySiblingDiscount(ctx, { academicYear, percent, feeHeadIds = [
 
 // ——— Billing ———
 
+/** The bills one student gets from a structure, one per instalment. */
+function billsFor(tenantId, s, studentId, headsById) {
+  return s.instalments.map((i) => ({
+    studentId,
+    academicYear: s.academicYear,
+    structureId: s._id,
+    instalmentId: i._id,
+    label: `${s.name}: ${i.label}`,
+    dueDate: i.dueDate,
+    lines: i.lines.map((l) => {
+      const h = headsById.get(String(l.feeHeadId));
+      return { feeHeadId: l.feeHeadId, name: h?.name || 'Fee', amount: l.amount, concession: 0, gstRate: h?.gstRate || 0, gst: 0, total: l.amount };
+    }),
+    total: i.lines.reduce((a, l) => a + l.amount, 0),
+    rootAccountId: tenantId,
+    accountId: tenantId,
+  }));
+}
+
+/** An instalment that fell due longer ago than this is left out for a new student unless the Office ticks it. */
+const NEW_STUDENT_GRACE_DAYS = 60;
+
+/** The fee plans already in use for a class, with the instalments a student joining now would usually pay. */
+async function plansForNewStudent(ctx, { classLevel, academicYear, joiningOn = today() }) {
+  const tenantId = tenantOf(ctx);
+  const rows = await FeeStructure.find({ rootAccountId: tenantId, academicYear: String(academicYear), classLevels: String(classLevel), status: 'published' }).sort({ name: 1 }).lean();
+  const heads = await FeeHead.find({ rootAccountId: tenantId }).select('gstRate').lean();
+  const rate = new Map(heads.map((h) => [String(h._id), h.gstRate || 0]));
+  const cutoff = new Date(joiningOn.getTime() - NEW_STUDENT_GRACE_DAYS * DAY);
+  return rows.map((s) => ({
+    _id: s._id,
+    name: s.name,
+    instalments: s.instalments.map((i) => ({
+      _id: i._id,
+      label: i.label,
+      dueDate: i.dueDate,
+      amount: i.lines.reduce((a, l) => a + l.amount + Math.round((l.amount * (rate.get(String(l.feeHeadId)) || 0)) / 100), 0),
+      suggested: s.appliesTo === 'new_admissions' || i.dueDate >= cutoff,
+    })),
+  }));
+}
+
+/**
+ * Bill one new student from the plans in use for their class, for the chosen instalments only.
+ * The others are kept as cancelled bills, so applying the plan again later does not add them.
+ */
+async function billNewStudent(ctx, studentId, { classLevel, academicYear, instalmentIds = [] }) {
+  const tenantId = tenantOf(ctx);
+  const chosen = new Set(instalmentIds.map(String));
+  const structures = await FeeStructure.find({ rootAccountId: tenantId, academicYear: String(academicYear), classLevels: String(classLevel), status: 'published' }).lean();
+  const heads = await FeeHead.find({ rootAccountId: tenantId }).lean();
+  const headsById = new Map(heads.map((h) => [String(h._id), h]));
+  const docs = structures.flatMap((s) => billsFor(tenantId, s, studentId, headsById));
+  if (!docs.length) return { bills: 0, total: 0 };
+  await FeeDemand.insertMany(docs.map((d) => (chosen.has(String(d.instalmentId)) ? d : { ...d, status: 'cancelled', note: 'Left out when the student was admitted' })));
+  await recalcStudentYear(tenantId, studentId, String(academicYear));
+  const billed = await FeeDemand.find({ rootAccountId: tenantId, studentId, status: { $ne: 'cancelled' } }).select('total').lean();
+  const total = billed.reduce((a, d) => a + d.total, 0);
+  await audit(ctx, tenantId, 'sis.student', studentId, 'sis.fees.new_student_billed', { after: { bills: billed.length, leftOut: docs.length - billed.length, total } });
+  return { bills: billed.length, total };
+}
+
 /** Create bills for every enrolled student in the structure's classes who does not have them yet. */
 async function applyStructure(ctx, id) {
   const tenantId = tenantOf(ctx);
@@ -358,21 +420,7 @@ async function applyStructure(ctx, id) {
   let created = 0;
   const touched = [];
   for (const st of students) {
-    const docs = s.instalments.map((i) => ({
-      studentId: st._id,
-      academicYear: s.academicYear,
-      structureId: s._id,
-      instalmentId: i._id,
-      label: `${s.name}: ${i.label}`,
-      dueDate: i.dueDate,
-      lines: i.lines.map((l) => {
-        const h = headsById.get(String(l.feeHeadId));
-        return { feeHeadId: l.feeHeadId, name: h?.name || 'Fee', amount: l.amount, concession: 0, gstRate: h?.gstRate || 0, gst: 0, total: l.amount };
-      }),
-      total: i.lines.reduce((a, l) => a + l.amount, 0),
-      rootAccountId: tenantId,
-      accountId: tenantId,
-    }));
+    const docs = billsFor(tenantId, s, st._id, headsById);
     const existing = await FeeDemand.find({ rootAccountId: tenantId, studentId: st._id, structureId: s._id }).distinct('instalmentId');
     const have = new Set(existing.map(String));
     const fresh = docs.filter((d) => !have.has(String(d.instalmentId)));
@@ -975,6 +1023,8 @@ module.exports = {
   siblingGroups,
   applySiblingDiscount,
   applyStructure,
+  plansForNewStudent,
+  billNewStudent,
   addCharge,
   cancelDemand,
   waive,

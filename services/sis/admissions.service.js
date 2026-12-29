@@ -311,6 +311,14 @@ async function seatsLeft(tenantId, app) {
   return seat.capacity - taken;
 }
 
+/** A child gets a seat only when the required papers are in and the class still has room. */
+async function assertReadyForSeat(tenantId, app, cycle) {
+  const missing = app.documents.filter((d) => (cycle?.requiredDocuments || []).includes(d.type) && !['received', 'verified'].includes(d.status));
+  if (missing.length) throw httpError(409, `Documents still pending: ${missing.map((d) => d.type.replace(/_/g, ' ')).join(', ')}`, 'DOCUMENTS_PENDING');
+  const left = await seatsLeft(tenantId, app);
+  if (left !== null && left <= 0) throw httpError(409, `No ${app.quota.replace('_', ' ')} seats left in class ${app.classLevel}`, 'SEATS_FULL');
+}
+
 async function moveStage(ctx, id, body = {}) {
   const tenantId = tenantOf(ctx);
   const app = await findApplicationOr404(tenantId, id);
@@ -320,14 +328,9 @@ async function moveStage(ctx, id, body = {}) {
     throw httpError(400, `An application that is ${app.stage.replace('_', ' ')} cannot move to ${to.replace('_', ' ')}`, 'BAD_TRANSITION');
   }
   if (to === 'offered') {
-    const cycle = await AdmissionCycle.findOne({ _id: app.cycleId, rootAccountId: tenantId }).lean();
-    const missing = app.documents.filter((d) => (cycle?.requiredDocuments || []).includes(d.type) && !['received', 'verified'].includes(d.status));
-    if (missing.length && !body.force) {
-      throw httpError(409, `Documents still pending: ${missing.map((d) => d.type.replace(/_/g, ' ')).join(', ')}`, 'DOCUMENTS_PENDING');
-    }
-    const left = await seatsLeft(tenantId, app);
-    if (left !== null && left <= 0 && !body.force) {
-      throw httpError(409, `No ${app.quota.replace('_', ' ')} seats left in class ${app.classLevel}`, 'SEATS_FULL');
+    if (!body.force) {
+      const cycle = await AdmissionCycle.findOne({ _id: app.cycleId, rootAccountId: tenantId }).lean();
+      await assertReadyForSeat(tenantId, app, cycle);
     }
     app.offer = { ...(app.offer?.toObject ? app.offer.toObject() : app.offer || {}), offeredAt: new Date(), ...(body.offer || {}) };
   }
@@ -346,19 +349,121 @@ async function moveStage(ctx, id, body = {}) {
 
 const nextAdmissionNumber = (tenantId, prefix) => require('./people.service').nextAdmissionNumber(tenantId, prefix);
 
-/** Admit an accepted (or offered) applicant: create the student record and guardian. */
+/** Stages a child can be admitted from. Not admitted and withdrawn have to be reopened first. */
+const ADMIT_FROM = ['enquiry', 'applied', 'test_scheduled', 'under_review', 'waitlisted', 'offered', 'accepted'];
+const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Indian school years start in April: 2026-27 runs April 2026 to March 2027. */
+function schoolYear(d = new Date()) {
+  const y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
+}
+
+/** The school year an intake is for: its own setting, else its name when that is a year, else this year. */
+function yearOf(cycle) {
+  if (cycle?.academicYear) return cycle.academicYear;
+  const named = /\b(20\d{2}-\d{2})\b/.exec(cycle?.name || '');
+  return named ? named[1] : schoolYear();
+}
+
+/** The sections a child can join: those of the intake's year, or this year's while next year's are not set up. */
+async function sectionsFor(ctx, cycle, classLevel) {
+  const classes = require('./classes.service');
+  for (const academicYear of new Set([yearOf(cycle), schoolYear()])) {
+    const rows = (await classes.listClasses(ctx, { academicYear })).filter((c) => c.active !== false && c.classLevel === String(classLevel).trim());
+    if (rows.length) return rows.map((c) => ({ section: c.section || '', label: c.label, academicYear, studentCount: c.studentCount, capacity: c.capacity || null }));
+  }
+  return [];
+}
+
+async function existingGuardian(tenantId, app) {
+  if (!app.guardian?.name || !app.guardian?.phone) return null;
+  return require('../../models/sis/guardian.model').findOne({ rootAccountId: tenantId, phone: app.guardian.phone });
+}
+
+/** Everything the admit screen shows before the one button is pressed. Changes nothing. */
+async function admitPlan(ctx, id) {
+  const tenantId = tenantOf(ctx);
+  const app = (await findApplicationOr404(tenantId, id)).toObject();
+  const cycle = await AdmissionCycle.findOne({ _id: app.cycleId, rootAccountId: tenantId }).lean();
+  const academicYear = yearOf(cycle);
+  const [sections, admissionNumber, feePlans, known, seats] = await Promise.all([
+    sectionsFor(ctx, cycle, app.classLevel),
+    people.peekAdmissionNumber(tenantId, cycle?.admissionNumberPrefix),
+    require('./fees.service').plansForNewStudent(ctx, { classLevel: app.classLevel, academicYear }),
+    existingGuardian(tenantId, app),
+    seatsLeft(tenantId, app),
+  ]);
+  // The section promised in the offer, else the one with the fewest students.
+  const offered = String(app.offer?.section || '').toUpperCase();
+  const open = sections.filter((c) => !c.capacity || c.studentCount < c.capacity);
+  const emptiest = [...(open.length ? open : sections)].sort((a, b) => a.studentCount - b.studentCount)[0];
+  const suggested = sections.find((c) => offered && c.section.toUpperCase() === offered) || emptiest;
+  return {
+    canAdmit: ADMIT_FROM.includes(app.stage),
+    academicYear,
+    sections,
+    suggestedSection: suggested ? suggested.section : '',
+    admissionNumber,
+    // RTE seats are free to the family, so nothing is ticked for them.
+    feePlans: app.quota === 'rte' ? feePlans.map((p) => ({ ...p, instalments: p.instalments.map((i) => ({ ...i, suggested: false })) })) : feePlans,
+    seatsLeft: SEAT_STAGES.includes(app.stage) ? null : seats,
+    requiredDocuments: cycle?.requiredDocuments || [],
+    guardian: {
+      name: app.guardian?.name || '',
+      email: known?.email || app.guardian?.email || '',
+      alreadyHere: Boolean(known),
+      hasParentApp: Boolean(known?.userId),
+    },
+  };
+}
+
+/**
+ * Admit an applicant in one go: the student record, class, guardian, papers, fee bills and the
+ * parent app. The student record is what must succeed. If a later step fails the child stays
+ * admitted, and `steps` says what is left to do by hand.
+ *
+ * Bills come only from fee plans the accountant or admin already put in use, so the Office can
+ * admit without being able to change what the school charges.
+ */
 async function enroll(ctx, id, body = {}) {
   const tenantId = tenantOf(ctx);
   const app = await findApplicationOr404(tenantId, id);
   if (app.stage === 'enrolled') throw httpError(409, 'Already enrolled', 'ALREADY_ENROLLED');
-  if (!['accepted', 'offered'].includes(app.stage)) throw httpError(400, 'Only an offered or accepted applicant can be enrolled');
+  if (!ADMIT_FROM.includes(app.stage)) throw httpError(400, 'Reopen this application before admitting the child');
   const cycle = await AdmissionCycle.findOne({ _id: app.cycleId, rootAccountId: tenantId }).lean();
+
+  const guardianEmail = String(body.guardianEmail ?? app.guardian?.email ?? '').trim().toLowerCase();
+  if (body.parentApp && !EMAIL_RX.test(guardianEmail)) throw httpError(400, 'Enter the parent’s email address, or leave the parent app for later', 'EMAIL_REQUIRED');
+
+  const wanted = String(body.section ?? app.offer?.section ?? '').trim().toUpperCase();
+  const sections = await sectionsFor(ctx, cycle, app.classLevel);
+  const place = sections.find((c) => c.section.toUpperCase() === wanted);
+  if (sections.length && !place) throw httpError(400, `Choose a section: ${sections.map((c) => c.label).join(', ')}`, 'CLASS_REQUIRED');
+
+  // Papers handed over now count for the check below, and are saved with the application.
+  const received = new Set((Array.isArray(body.receivedDocuments) ? body.receivedDocuments : []).map(String));
+  for (const d of app.documents) {
+    if (received.has(String(d._id)) && !['received', 'verified'].includes(d.status)) {
+      d.status = 'received';
+      d.updatedAt = new Date();
+      d.updatedBy = ctx.actorId;
+    }
+  }
+  // An offer already passed these checks (or was overridden), so they are only for a child admitted straight away.
+  const direct = !SEAT_STAGES.includes(app.stage);
+  if (direct && !body.force) await assertReadyForSeat(tenantId, app, cycle);
+
   const admissionNumber = body.admissionNumber ? String(body.admissionNumber).trim() : await nextAdmissionNumber(tenantId, cycle?.admissionNumberPrefix);
 
   // Claim the application first so two clicks can't create two students.
+  const note = `Admission ${admissionNumber}${direct && body.force ? '. Override' : ''}`;
   const claimed = await AdmissionApplication.findOneAndUpdate(
     { _id: app._id, rootAccountId: tenantId, stage: app.stage },
-    { $set: { stage: 'enrolled' }, $push: { stageHistory: { from: app.stage, to: 'enrolled', by: ctx.actorId, note: `Admission ${admissionNumber}` } } },
+    {
+      $set: { stage: 'enrolled', documents: app.toObject().documents, 'guardian.email': guardianEmail },
+      $push: { stageHistory: { from: app.stage, to: 'enrolled', by: ctx.actorId, note } },
+    },
     { returnDocument: 'after' }
   );
   if (!claimed) throw httpError(409, 'This application changed while enrolling; reload and try again', 'CONFLICT');
@@ -375,7 +480,7 @@ async function enroll(ctx, id, body = {}) {
       socialCategory: app.applicant.socialCategory,
       previousSchool: app.applicant.previousSchool,
       classLevel: app.classLevel,
-      section: body.section || app.offer?.section || '',
+      section: place ? place.section : wanted,
       status: 'enrolled',
       admissionDate: body.admissionDate || new Date(),
     });
@@ -386,24 +491,64 @@ async function enroll(ctx, id, body = {}) {
     );
     throw err;
   }
+  await AdmissionApplication.updateOne({ _id: app._id, rootAccountId: tenantId }, { $set: { studentRecordId: student._id } });
+  await audit(ctx, 'sis.admission_application', app._id, 'sis.admission.enrolled', {
+    after: { studentRecordId: String(student._id), admissionNumber, direct, force: Boolean(direct && body.force) },
+    severity: direct && body.force ? 'warning' : 'info',
+  });
 
-  if (app.guardian?.name) {
-    const parts = app.guardian.name.trim().split(/\s+/);
-    const Guardian = require('../../models/sis/guardian.model');
-    const existing = app.guardian.phone ? await Guardian.findOne({ rootAccountId: tenantId, phone: app.guardian.phone }).select('_id').lean() : null;
-    const rel = require('../../models/sis/guardianLink.model').RELATIONSHIPS.includes(app.guardian.relationship) ? app.guardian.relationship : 'guardian';
-    await people.addGuardian(
-      ctx,
-      student._id,
-      existing
-        ? { guardianId: existing._id, relationship: rel, isPrimary: true }
-        : { guardian: { firstName: parts[0], lastName: parts.slice(1).join(' '), phone: app.guardian.phone, email: app.guardian.email }, link: { relationship: rel, isPrimary: true } }
+  const steps = [];
+  const step = async (key, fn) => {
+    try {
+      const done = await fn();
+      if (done) steps.push({ key, ok: true, ...done });
+    } catch (err) {
+      if (!err.status) console.error(`Admission step ${key} failed:`, err.message);
+      steps.push({ key, ok: false, message: err.status ? err.message : 'Something went wrong' });
+    }
+  };
+
+  let guardian = null;
+  await step('guardian', async () => {
+    if (!app.guardian?.name) return null;
+    guardian = await addApplicationGuardian(ctx, tenantId, app, student._id, guardianEmail);
+    return { name: app.guardian.name };
+  });
+  await step('papers', async () => {
+    const count = await require('./studentFiles.service').copyFromAdmission(ctx, tenantId, student._id, claimed.toObject().documents);
+    return count ? { count } : null;
+  });
+  if (Array.isArray(body.instalmentIds)) {
+    await step('fees', () =>
+      require('./fees.service').billNewStudent(ctx, student._id, { classLevel: app.classLevel, academicYear: yearOf(cycle), instalmentIds: body.instalmentIds })
     );
   }
+  if (body.parentApp) {
+    await step('parentApp', async () => {
+      if (!guardian) throw httpError(400, 'Add the parent to the student record first');
+      const r = await require('./parentApp.service').grantAppAccess(ctx, guardian._id);
+      return { email: r.email, inviteUrl: r.inviteUrl };
+    });
+  }
+  return { application: { ...claimed.toObject(), studentRecordId: student._id }, student, steps };
+}
 
-  await AdmissionApplication.updateOne({ _id: app._id, rootAccountId: tenantId }, { $set: { studentRecordId: student._id } });
-  await audit(ctx, 'sis.admission_application', app._id, 'sis.admission.enrolled', { after: { studentRecordId: String(student._id), admissionNumber } });
-  return { application: { ...claimed.toObject(), studentRecordId: student._id }, student };
+/** Link the parent named on the application: the one already here with that phone number, or a new one. */
+async function addApplicationGuardian(ctx, tenantId, app, studentId, email) {
+  const { RELATIONSHIPS } = require('../../models/sis/guardianLink.model');
+  const relationship = RELATIONSHIPS.includes(app.guardian.relationship) ? app.guardian.relationship : 'guardian';
+  const known = await existingGuardian(tenantId, app);
+  if (known) {
+    if (!known.email && email) await people.updateGuardian(ctx, known._id, { email });
+    return (await people.addGuardian(ctx, studentId, { guardianId: known._id, relationship, isPrimary: true })).guardian;
+  }
+  const parts = app.guardian.name.trim().split(/\s+/);
+  return (
+    await people.addGuardian(ctx, studentId, {
+      guardian: { firstName: parts[0], lastName: parts.slice(1).join(' '), phone: app.guardian.phone, email },
+      link: { relationship, isPrimary: true },
+    })
+  ).guardian;
 }
 
 // ——— Online application form (no sign-in) ———
@@ -511,6 +656,7 @@ module.exports = {
   setDocument,
   addNote,
   moveStage,
+  admitPlan,
   enroll,
   funnel,
   publicForm,

@@ -124,6 +124,18 @@ describe('Certificates', () => {
     expect(v).toMatchObject({ valid: false, status: 'cancelled', duplicate: true });
   });
 
+  it('keeps a student who passed out as alumni when the TC is collected later', async () => {
+    const s = await student();
+    await models.studentRecord.updateOne({ _id: s._id }, { $set: { status: 'alumni', leftDate: new Date('2026-03-31') } });
+    const res = await as(u.office.token)
+      .post(`/api/sis/students/${s._id}/certificates`)
+      .send({ type: 'tc', reason: 'Completed class 12', conduct: 'Good', leavingDate: '2026-03-31', studentStatus: 'transferred' });
+    expect(res.status).toBe(201);
+    const after = await models.studentRecord.findById(s._id).lean();
+    expect(after.status).toBe('alumni');
+    expect(after.leftDate.toISOString().slice(0, 10)).toBe('2026-03-31');
+  });
+
   it('issues character and migration certificates with their own checks', async () => {
     const s = await student({ status: 'alumni', ids: { boardRegistrationNumber: 'B1234' } });
     const o = as(u.office.token);

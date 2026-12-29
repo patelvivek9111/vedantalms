@@ -110,7 +110,8 @@ describe('Fees desk', () => {
     auth.user.role = 'registrar';
     render(<FeesDesk />);
     expect(await screen.findByText('Bills, payments and dues (view only).')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Collect' }));
+    expect(screen.queryByRole('tab', { name: 'Collect' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Find a student' }));
     fireEvent.change(screen.getByLabelText('Find student'), { target: { value: 'Ash' } });
     fireEvent.click(await screen.findByText('Asha'));
     await screen.findByText('Bills');

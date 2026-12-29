@@ -98,6 +98,47 @@ export type Application = {
   updatedAt?: string;
 };
 
+/** What each move is called on its button, from the Office's side. */
+export const MOVE_LABELS: Record<Stage, string> = {
+  enquiry: 'Reopen as an enquiry',
+  applied: 'Form received',
+  test_scheduled: 'Test scheduled',
+  under_review: 'Start review',
+  offered: 'Offer a seat',
+  accepted: 'Offer accepted',
+  enrolled: 'Admitted',
+  waitlisted: 'Put on the waitlist',
+  rejected: 'Do not admit',
+  withdrawn: 'Family withdrew',
+};
+
+export type AdmitPlan = {
+  canAdmit: boolean;
+  academicYear: string;
+  sections: { section: string; label: string; academicYear: string; studentCount: number; capacity: number | null }[];
+  suggestedSection: string;
+  admissionNumber: string;
+  feePlans: { _id: string; name: string; instalments: { _id: string; label: string; dueDate: string; amount: number; suggested: boolean }[] }[];
+  /** Null when the class has no seat limit, or this child already holds a seat. */
+  seatsLeft: number | null;
+  requiredDocuments: string[];
+  guardian: { name: string; email: string; alreadyHere: boolean; hasParentApp: boolean };
+};
+
+export type AdmitStep = {
+  key: 'guardian' | 'papers' | 'fees' | 'parentApp';
+  ok: boolean;
+  message?: string;
+  name?: string;
+  count?: number;
+  bills?: number;
+  total?: number;
+  email?: string;
+  inviteUrl?: string | null;
+};
+
+export type Admitted = { student: { _id: string; admissionNumber: string; classLevel?: string; section?: string }; steps: AdmitStep[] };
+
 export const admissionsApi = {
   cycles: () => registrarGet<{ data: Cycle[] }>('/api/sis/admissions/cycles'),
   createCycle: (body: Partial<Cycle>) => registrarPost<{ data: Cycle }>('/api/sis/admissions/cycles', body),
@@ -116,8 +157,9 @@ export const admissionsApi = {
     registrarPost<{ data: Application }>(`/api/sis/admissions/applications/${id}/documents`, body),
   addNote: (id: string, text: string) => registrarPost<{ data: Application }>(`/api/sis/admissions/applications/${id}/notes`, { text }),
   move: (id: string, body: Record<string, unknown>) => registrarPost<{ data: Application }>(`/api/sis/admissions/applications/${id}/stage`, body),
+  admitPlan: (id: string) => registrarGet<{ data: AdmitPlan }>(`/api/sis/admissions/applications/${id}/admit-plan`),
   enroll: (id: string, body: Record<string, unknown>) =>
-    registrarPost<{ data: { student: { _id: string; admissionNumber: string } } }>(`/api/sis/admissions/applications/${id}/enroll`, body),
+    registrarPost<{ data: Admitted }>(`/api/sis/admissions/applications/${id}/enroll`, body),
 };
 
 export const applicantName = (a: Application) => [a.applicant.firstName, a.applicant.lastName].filter(Boolean).join(' ');

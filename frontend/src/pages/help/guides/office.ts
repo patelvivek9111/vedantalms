@@ -228,8 +228,9 @@ export const officeGuides: Guide[] = [
         heading: 'Work through applications',
         steps: [
           'Open an application. Check the documents, and add notes or a follow-up date.',
-          'Under **Next step**, choose the stage it moves to, such as **Under review** or **Offered**.',
-          'After the family accepts, choose **Enrol student**. Their student record is created for you.',
+          'Under **Next step**, choose what happened, such as **Start review** or **Offer a seat**.',
+          'When the family is ready, choose **Admit now**. After an offer, the admit form is already open.',
+          'Check the class, fee bill, papers and parent email, then press **Admit**. All of it is set up together.',
         ],
       },
       { text: ['For a phone or walk-in enquiry, choose **New enquiry** and fill in the details yourself.'] },
