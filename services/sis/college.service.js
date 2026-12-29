@@ -12,6 +12,7 @@ const CourseResult = require('../../models/sis/courseResult.model');
 const StudentRecord = require('../../models/sis/studentRecord.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
+const courseEnrollment = require('./courseEnrollment.service');
 
 const CATEGORIES = ['major', 'minor', 'mdc', 'aec', 'sec', 'vac', 'internship', 'research', 'core', 'dse', 'ge', 'aecc', 'other'];
 
@@ -279,6 +280,7 @@ async function changeRegistration(ctx, studentId, termId, { add = [], drop = [],
   if (reg.status === 'submitted' && !office) reg.status = 'draft';
   await reg.save();
   await audit(ctx, tenantId, 'sis.course_registration', reg._id, 'sis.college.registration_changed', { after: { add: addCodes, drop: [...dropCodes], override: overrideReason || undefined } });
+  if (reg.status === 'approved') await courseEnrollment.safely(courseEnrollment.syncRegistration({ tenantId, registrationId: reg._id, actorId: ctx.actorId }));
   return { registration: reg.toObject(), credits, problems };
 }
 
@@ -314,7 +316,17 @@ async function approveRegistration(ctx, registrationId) {
   ).lean();
   if (!reg) throw httpError(404, 'Registration not found or already approved');
   await audit(ctx, tenantId, 'sis.course_registration', reg._id, 'sis.college.registration_approved');
+  await courseEnrollment.safely(courseEnrollment.syncRegistration({ tenantId, registrationId: reg._id, actorId: ctx.actorId }));
   return reg;
+}
+
+/** Try again to enroll a student in approved courses that had no section, or no room, before. */
+async function enrollRegistration(ctx, registrationId) {
+  const tenantId = tenantOf(ctx);
+  const reg = await CourseRegistration.findOne({ rootAccountId: tenantId, _id: oid(registrationId, 'registration'), status: 'approved' }).select('_id').lean();
+  if (!reg) throw httpError(404, 'Approved registration not found');
+  await courseEnrollment.syncRegistration({ tenantId, registrationId: reg._id, actorId: ctx.actorId });
+  return { done: true };
 }
 
 async function termRegistrations(ctx, termId, { status } = {}) {
@@ -322,12 +334,15 @@ async function termRegistrations(ctx, termId, { status } = {}) {
   const f = { rootAccountId: tenantId, termId: oid(termId, 'term') };
   if (status) f.status = String(status);
   const regs = await CourseRegistration.find(f).lean();
-  const students = await StudentRecord.find({ rootAccountId: tenantId, _id: { $in: regs.map((r) => r.studentId) } }).select('firstName lastName admissionNumber college programId').lean();
+  const students = await StudentRecord.find({ rootAccountId: tenantId, _id: { $in: regs.map((r) => r.studentId) } }).select('firstName lastName admissionNumber college programId userId status').lean();
   const s = new Map(students.map((x) => [String(x._id), x]));
+  const gaps = await courseEnrollment.choiceGaps({ tenantId, termId: f.termId, regs, students: s });
   const counts = {};
   for (const r of regs) for (const c of r.courses) if (c.status === 'registered') counts[c.courseCode] = (counts[c.courseCode] || 0) + 1;
   return {
-    rows: regs.map((r) => ({ _id: r._id, status: r.status, semester: r.semester, student: s.get(String(r.studentId)) || null, credits: r.courses.filter((c) => c.status === 'registered').reduce((a, c) => a + c.credits, 0), courses: r.courses.filter((c) => c.status === 'registered').map((c) => c.courseCode) })),
+    rows: regs.map((r) => ({ _id: r._id, status: r.status, semester: r.semester, student: s.get(String(r.studentId)) || null, credits: r.courses.filter((c) => c.status === 'registered').reduce((a, c) => a + c.credits, 0), courses: r.courses.filter((c) => c.status === 'registered').map((c) => c.courseCode),
+      /** Approved courses the student is not in yet, and why. */
+      notEnrolled: gaps.get(String(r._id)) || [] })),
     courseCounts: Object.entries(counts).map(([courseCode, n]) => ({ courseCode, students: n })).sort((a, b) => a.courseCode.localeCompare(b.courseCode)),
   };
 }
@@ -399,6 +414,7 @@ module.exports = {
   changeRegistration,
   submitRegistration,
   approveRegistration,
+  enrollRegistration,
   termRegistrations,
   degreeAudit,
   studentOr404,

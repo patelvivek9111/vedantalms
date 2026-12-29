@@ -144,9 +144,17 @@ export const officeGuides: Guide[] = [
         steps: [
           'Open **Office**, then **Classes**, then **Timetable**, and choose the academic year.',
           'In **Classes and subjects**, enter your classes and sections, and choose **Add classes**.',
-          'Choose **Set up** beside a class. Set the class teacher, then add each subject with its teacher.',
+          'Choose **Set up** beside a class. Set the class teacher, then add each subject with its teacher and its course.',
           'In **Bell schedule**, set the start and end of each period and the breaks. Choose **Save bell schedule**.',
           'In **Timetable**, choose a class and pick a subject for each period. Choose **Save timetable**.',
+        ],
+      },
+      {
+        heading: 'Students join their class’s courses by themselves',
+        text: [
+          'When a subject has a course, every student in the class is enrolled in it. New students join as soon as they have a login, and a student who changes section changes courses too.',
+          'At year end, last year’s courses are marked completed and work and grades are kept. Link next year’s classes to new courses, so last year’s students are not mixed in.',
+          'A student you take off a course yourself stays off it.',
         ],
       },
       {

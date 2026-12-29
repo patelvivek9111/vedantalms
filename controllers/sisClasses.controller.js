@@ -29,6 +29,8 @@ exports.createClassesBulk = handle((req, ctx) => classes.createClassesBulk(ctx, 
 exports.updateClass = handle((req, ctx) => classes.updateClass(ctx, req.params.id, req.body));
 exports.deleteClass = handle((req, ctx) => classes.deleteClass(ctx, req.params.id));
 exports.classRoster = handle((req, ctx) => classes.classRoster(ctx, req.params.id));
+exports.courseStatus = handle((req, ctx) => classes.courseStatus(ctx, req.params.id));
+exports.enrollClass = handle((req, ctx) => classes.enrollClass(ctx, req.params.id));
 exports.listSubjects = handle((req, ctx) => classes.listSubjects(ctx, req.params.id));
 exports.createSubject = handle((req, ctx) => classes.createSubject(ctx, req.params.id, req.body), { created: true });
 exports.updateSubject = handle((req, ctx) => classes.updateSubject(ctx, req.params.subjectId, req.body));

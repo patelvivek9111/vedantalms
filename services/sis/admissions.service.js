@@ -483,7 +483,7 @@ async function enroll(ctx, id, body = {}) {
       section: place ? place.section : wanted,
       status: 'enrolled',
       admissionDate: body.admissionDate || new Date(),
-    });
+    }, { classYear: [yearOf(cycle), schoolYear()].sort().pop() });
   } catch (err) {
     await AdmissionApplication.updateOne(
       { _id: app._id, rootAccountId: tenantId },

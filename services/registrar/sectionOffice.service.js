@@ -130,6 +130,12 @@ async function listSectionsScoped({
   });
 }
 
+/** Students approved for this section's course may now fit in it. */
+function placeApprovedStudents(tenantId, sectionId, actor) {
+  const courses = require('../sis/courseEnrollment.service');
+  return courses.safely(courses.syncSection({ tenantId, sectionId, actorId: actor?._id || actor }));
+}
+
 async function patchSection(tenantId, sectionId, body, actor) {
   const section = await CourseSection.findOne(withTenantFilter({ _id: sectionId }, tenantId));
   if (!section) {
@@ -199,6 +205,7 @@ async function patchSection(tenantId, sectionId, body, actor) {
       metadata: { sectionId: String(section._id) },
     })
     .catch(() => {});
+  if (before.status !== section.status || before.maxEnrollment !== section.maxEnrollment) await placeApprovedStudents(tenantId, section._id, actor);
 
   return section.toObject();
 }
@@ -832,6 +839,7 @@ async function linkOrCreateContentCourse(tenantId, sectionId, { courseId = null,
       },
     })
     .catch(() => {});
+  await placeApprovedStudents(tenantId, section._id, actor);
 
   return {
     section: section.toObject(),

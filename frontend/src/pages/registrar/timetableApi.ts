@@ -28,6 +28,9 @@ export type ClassSubject = {
   meetings?: { day: number; periodIndex: number; start: string; end: string }[];
 };
 
+/** How many of a class are in the courses linked to its subjects. */
+export type ClassCourseStatus = { courses: number; students: number; noLogin: number; missing: number };
+
 export type Period = { index: number; label?: string; start: string; end: string; isBreak?: boolean; days?: number[] };
 
 /** Empty period.days means the period runs on every school day. */
@@ -78,6 +81,8 @@ export const timetableApi = {
   updateClass: (id: string, body: Record<string, unknown>) => registrarPatch(`/api/sis/classes/${id}`, body),
   deleteClass: (id: string) => del<{ data: { removed: boolean; archived?: boolean; message?: string } }>(`/api/sis/classes/${id}`),
   subjects: (classId: string) => registrarGet<{ data: ClassSubject[] }>(`/api/sis/classes/${classId}/subjects`),
+  courseStatus: (classId: string) => registrarGet<{ data: ClassCourseStatus }>(`/api/sis/classes/${classId}/course-enrollment`),
+  enrollClass: (classId: string) => registrarPost<{ data: ClassCourseStatus }>(`/api/sis/classes/${classId}/course-enrollment`, {}),
   addSubject: (classId: string, body: Record<string, unknown>) => registrarPost(`/api/sis/classes/${classId}/subjects`, body),
   updateSubject: (id: string, body: Record<string, unknown>) => registrarPatch(`/api/sis/subjects/${id}`, body),
   deleteSubject: (id: string) => del(`/api/sis/subjects/${id}`),

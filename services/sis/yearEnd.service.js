@@ -231,10 +231,12 @@ async function undo(ctx, studentId, { year } = {}) {
     await PromotionRecord.deleteOne({ rootAccountId: tenantId, _id: record._id }, { session });
     await StudentRecord.updateOne(
       { rootAccountId: tenantId, _id: sid },
-      { $set: { classLevel: record.fromClass, section: record.fromSection, rollNumber: record.fromRollNumber || '', ...(passedOut ? { status: 'enrolled', leftDate: null } : {}) } },
+      { $set: { classLevel: record.fromClass, section: record.fromSection, classYear: record.academicYear, rollNumber: record.fromRollNumber || '', ...(passedOut ? { status: 'enrolled', leftDate: null } : {}) } },
       { session }
     );
   });
+  const courses = require('./courseEnrollment.service');
+  await courses.safely(courses.syncStudent({ tenantId, studentId: sid, actorId: ctx.actorId }));
   await recordAuditEvent({ actorId: ctx.actorId, entityType: 'sis.student', entityId: sid, action: 'sis.exams.promotion_undone', before: { result: record.result, toClass: record.toClass, toSection: record.toSection }, after: { classLevel: record.fromClass, section: record.fromSection }, severity: 'warning', ip: ctx.ip, requestId: ctx.requestId, rootAccountId: tenantId });
   return { undone: true };
 }

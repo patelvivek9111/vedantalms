@@ -325,6 +325,28 @@ async function resolveLmsCourseId(tenantId, value) {
   return id;
 }
 
+/** A subject's course changed, so the students of the class change courses with it. */
+function syncClassCourses(ctx, tenantId, classGroupId) {
+  const courses = require('./courseEnrollment.service');
+  return courses.safely(courses.syncClass({ tenantId, classGroupId, actorId: ctx.actorId }));
+}
+
+/** How many of the class are in its courses. */
+async function courseStatus(ctx, classGroupId) {
+  const tenantId = tenantOf(ctx);
+  const cls = await findClassOr404(tenantId, classGroupId);
+  return require('./courseEnrollment.service').classStatus({ tenantId, classGroupId: cls._id });
+}
+
+/** Enroll everyone in the class who is missing from its courses. */
+async function enrollClass(ctx, classGroupId) {
+  const tenantId = tenantOf(ctx);
+  const cls = await findClassOr404(tenantId, classGroupId);
+  await require('./courseEnrollment.service').syncClass({ tenantId, classGroupId: cls._id, actorId: ctx.actorId });
+  await audit(ctx, 'sis.class', cls._id, 'sis.class.courses_enrolled');
+  return courseStatus(ctx, classGroupId);
+}
+
 async function createSubject(ctx, classGroupId, body = {}) {
   const tenantId = tenantOf(ctx);
   const c = await findClassOr404(tenantId, classGroupId);
@@ -342,6 +364,7 @@ async function createSubject(ctx, classGroupId, body = {}) {
     accountId: tenantId,
   });
   await audit(ctx, 'sis.class_subject', doc._id, 'sis.class_subject.created', { after: doc.toObject() });
+  if (doc.lmsCourseId) await syncClassCourses(ctx, tenantId, c._id);
   return doc.toObject();
 }
 
@@ -374,6 +397,7 @@ async function updateSubject(ctx, subjectId, body = {}) {
   }
   await doc.save();
   await audit(ctx, 'sis.class_subject', doc._id, 'sis.class_subject.updated', { before, after: doc.toObject() });
+  if (String(before.lmsCourseId || '') !== String(doc.lmsCourseId || '')) await syncClassCourses(ctx, tenantId, doc.classGroupId);
   return doc.toObject();
 }
 
@@ -384,6 +408,7 @@ async function deleteSubject(ctx, subjectId) {
   const removedSlots = await TimetableSlot.deleteMany({ rootAccountId: tenantId, classSubjectId: doc._id });
   await ClassSubject.deleteOne({ _id: doc._id, rootAccountId: tenantId });
   await audit(ctx, 'sis.class_subject', doc._id, 'sis.class_subject.deleted', { before: doc.toObject(), severity: 'warning', metadata: { removedSlots: removedSlots.deletedCount } });
+  if (doc.lmsCourseId) await syncClassCourses(ctx, tenantId, doc.classGroupId);
   return { removed: true, removedSlots: removedSlots.deletedCount };
 }
 
@@ -845,6 +870,8 @@ module.exports = {
   updateClass,
   deleteClass,
   classRoster,
+  courseStatus,
+  enrollClass,
   listSubjects,
   createSubject,
   updateSubject,

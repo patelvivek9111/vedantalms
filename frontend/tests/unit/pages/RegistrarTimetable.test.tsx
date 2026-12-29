@@ -11,7 +11,7 @@ vi.mock('@/pages/registrar/registrarApi', () => ({
 vi.mock('axios', () => ({ default: { put: vi.fn().mockResolvedValue({ data: {} }), delete: vi.fn().mockResolvedValue({ data: {} }) } }));
 
 import axios from 'axios';
-import { registrarGet } from '@/pages/registrar/registrarApi';
+import { registrarGet, registrarPost } from '@/pages/registrar/registrarApi';
 import { RegistrarTimetable } from '@/pages/registrar/RegistrarTimetable';
 import { currentAcademicYear } from '@/pages/registrar/timetableApi';
 
@@ -41,6 +41,22 @@ describe('Office timetable', () => {
     render(<RegistrarTimetable />);
     expect(await screen.findByText('Class 6-A')).toBeTruthy();
     expect(screen.getByText(/30 students/)).toBeTruthy();
+  });
+
+  it('says who in the class is missing from its courses, and enrolls them', async () => {
+    let missing = 2;
+    const base = get.getMockImplementation()!;
+    get.mockImplementation(async (path: string) => (path.endsWith('/course-enrollment') ? { data: { courses: 3, students: 30, noLogin: 1, missing } } : base(path)));
+    (registrarPost as unknown as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      missing = 0;
+      return { data: {} };
+    });
+    render(<RegistrarTimetable />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText(/2 students are missing from this class’s courses. 1 student has no login yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Enroll them' }));
+    expect(await screen.findByText(/Everyone with a login in this class is in its courses/)).toBeTruthy();
+    expect(registrarPost).toHaveBeenCalledWith('/api/sis/classes/c1/course-enrollment', {});
   });
 
   it('shows the grid with breaks and saves a period when asked', async () => {
