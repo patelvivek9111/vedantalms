@@ -36,7 +36,7 @@ function Records() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState(initialSearch);
-  const [status, setStatus] = useState<string>('enrolled');
+  const [status, setStatus] = useState<string>(initialLogin === 'left' ? '' : 'enrolled');
   const [classLevel, setClassLevel] = useState('');
   const [login, setLogin] = useState(initialLogin);
   /** Only fetch once they search, show everyone, or land with a deep-link filter. */
@@ -48,10 +48,14 @@ function Records() {
   const [importing, setImporting] = useState(params.get('do') === 'import');
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  /** Past students about to lose their login, shown for a second look first. */
+  const [ending, setEnding] = useState<StudentRecord[]>([]);
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setEnding([]);
     const term = search.trim();
     try {
       const [res, accountRows] = await Promise.all([
@@ -94,7 +98,24 @@ function Records() {
     setRefresh((n) => n + 1);
   };
 
+  const endAccess = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      const { data } = await sisPeople.endLeftAccess(ending.map((s) => s._id));
+      setNotice(`${data.ended} student${data.ended === 1 ? '' : 's'} can no longer sign in.`);
+      setPage(1);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not end access'));
+    } finally {
+      setEnding([]);
+      setSaving(false);
+      setRefresh((n) => n + 1);
+    }
+  };
+
   const showAll = () => {
+    if (login === 'left') setLogin('');
     setSearch('');
     setClassLevel('');
     setPage(1);
@@ -232,7 +253,7 @@ function Records() {
             ))}
           </select>
         </label>
-        <label className={`${ru.label} w-40`}>
+        <label className={`${ru.label} w-56`}>
           Login
           <select
             className={ru.select}
@@ -240,11 +261,19 @@ function Records() {
             onChange={(e) => {
               setPage(1);
               setLogin(e.target.value);
+              setEnding([]);
+              setNotice('');
+              // Nobody who left is enrolled, so that filter would hide them all.
+              if (e.target.value === 'left') {
+                setStatus('');
+                setListed(true);
+              } else if (login === 'left') setStatus('enrolled');
             }}
           >
             <option value="">Any</option>
             <option value="linked">Has a login</option>
             <option value="none">No login yet</option>
+            <option value="left">Left, can still sign in</option>
           </select>
         </label>
         <button type="submit" className={ru.btnSecondary}>
@@ -256,6 +285,41 @@ function Records() {
       </form>
 
       {error && <div className={ru.alertError}>{error}</div>}
+
+      {notice && <div className={ru.alertOk} role="status">{notice}</div>}
+
+      {login === 'left' && !loading && rows.length > 0 && (
+        <section className={ru.card} aria-label="Past students who can still sign in">
+          {ending.length ? (
+            <>
+              <p className="font-medium text-gray-900 dark:text-gray-100">
+                End access for {ending.length === 1 ? fullName(ending[0]) : `these ${ending.length} students`}?
+              </p>
+              <p className={`${ru.muted} mt-1`}>
+                They will be signed out and taken off their courses. Their records, marks and transcripts stay. If a student comes back, set
+                their record to Enrolled and the login and courses return.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button type="button" className={ru.btnPrimary} disabled={saving} onClick={() => void endAccess()}>
+                  {saving ? 'Ending…' : 'Yes, end access'}
+                </button>
+                <button type="button" className={ru.btnSecondary} disabled={saving} onClick={() => setEnding([])}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className={ru.muted}>These students have left, but their login still works. Nothing changes until you end it.</p>
+              {rows.length > 1 && (
+                <button type="button" className={ru.btnSecondary} onClick={() => setEnding(rows)}>
+                  End access for all {rows.length} shown
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {!listed && !loading ? (
         <p className={ru.empty}>
@@ -302,6 +366,11 @@ function Records() {
                 <div className="flex shrink-0 items-center gap-3">
                   {!s.userId && <span className={ru.pillWarn}>No login</span>}
                   <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
+                  {login === 'left' && (
+                    <button type="button" className={ru.link} aria-label={`End access for ${fullName(s)}`} onClick={() => setEnding([s])}>
+                      End access
+                    </button>
+                  )}
                   {!job ? (
                     <Link className={ru.link} to={`/registrar/records/${s._id}`}>
                       Open
@@ -316,7 +385,9 @@ function Records() {
             ))}
             {!loading && !rows.length && !accounts.length && (
               <li className={ru.empty}>
-                {search.trim()
+                {login === 'left' && !search.trim()
+                  ? 'No past students can still sign in.'
+                  : search.trim()
                   ? `No student matches “${search.trim()}”.`
                   : 'No student records yet. Use “Add student” to create one.'}
               </li>

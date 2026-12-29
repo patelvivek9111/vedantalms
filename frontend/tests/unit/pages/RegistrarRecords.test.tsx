@@ -74,6 +74,25 @@ describe('Office student records', () => {
     expect(await screen.findByText(/Adm ADM-8/)).toBeTruthy();
   });
 
+  it('lists past students who can still sign in, and asks before ending access', async () => {
+    let left = [{ ...student, status: 'transferred', userId: 'u1' }];
+    get.mockImplementation(async (path: string) => (path === '/api/sis/students' ? { data: left, pagination: { page: 1, total: left.length, totalPages: 1 } } : { data: [] }));
+    post.mockImplementation(async () => {
+      left = [];
+      return { data: { ended: 1 } };
+    });
+    at('/registrar/records?login=left');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End access for Asha Rao' }));
+    expect(get).toHaveBeenCalledWith('/api/sis/students', expect.objectContaining({ login: 'left', status: undefined }));
+    expect(screen.getByText('End access for Asha Rao?')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, end access' }));
+    expect(await screen.findByText('1 student can no longer sign in.')).toBeTruthy();
+    expect(post).toHaveBeenCalledWith('/api/sis/students/end-left-access', { studentIds: ['s1'] });
+    expect(await screen.findByText('No past students can still sign in.')).toBeTruthy();
+  });
+
   it('shows the record with guardians and consent, and sends Aadhaar only when typed', async () => {
     get.mockResolvedValue({
       data: {

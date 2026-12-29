@@ -517,6 +517,13 @@ export const officeGuides: Guide[] = [
           'If it was a mistake, a school admin can cancel the certificate. That gives the login and courses back.',
         ],
       },
+      {
+        heading: 'Students who left earlier',
+        steps: [
+          'In **Student records**, set **Login** to **Left, can still sign in**. Office Home also tells you when there are any.',
+          'Check the list. Choose **End access** next to a student, or **End access for all** shown, then confirm.',
+        ],
+      },
     ],
     related: ['issue-a-certificate', 'year-end'],
   },

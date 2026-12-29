@@ -154,6 +154,7 @@ export const sisPeople = {
       '/api/sis/students',
       params
     ),
+  endLeftAccess: (studentIds: string[]) => registrarPost<{ data: { ended: number } }>('/api/sis/students/end-left-access', { studentIds }),
   create: (body: Partial<StudentRecord> & { ids?: Record<string, string> }) =>
     registrarPost<{ data: StudentRecord }>('/api/sis/students', body),
   get: (id: string) => registrarGet<{ data: StudentDetail }>(`/api/sis/students/${id}`),
