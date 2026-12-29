@@ -165,7 +165,7 @@ async function put<T>(path: string, body: unknown) {
 const b = '/api/sis/college';
 export const collegeApi = {
   me: () => registrarGet<{ data: CollegeMe }>(`${b}/me`),
-  myCourses: () => registrarGet<{ data: (Course & { termIds: string[] })[] }>(`${b}/my-courses`),
+  myCourses: () => registrarGet<{ data: (Course & { termIds: string[]; examIds: string[] })[] }>(`${b}/my-courses`),
   terms: () => registrarGet<{ data: Term[] }>('/api/academic-structure/terms'),
   catalog: (params: { category?: string; semester?: string; q?: string; includeInactive?: string } = {}) => registrarGet<{ data: Course[] }>(`${b}/catalog`, params),
   createCourse: (body: Partial<Course>) => registrarPost<{ data: Course }>(`${b}/catalog`, body),

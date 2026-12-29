@@ -8,7 +8,6 @@ const mongoose = require('mongoose');
 const Guardian = require('../../models/sis/guardian.model');
 const GuardianLink = require('../../models/sis/guardianLink.model');
 const StudentRecord = require('../../models/sis/studentRecord.model');
-const ClassGroup = require('../../models/sis/classGroup.model');
 const ClassSubject = require('../../models/sis/classSubject.model');
 const ConsentRecord = require('../../models/sis/consentRecord.model');
 const DailyAttendance = require('../../models/sis/dailyAttendance.model');
@@ -18,6 +17,7 @@ const ParentMessage = require('../../models/sis/parentMessage.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
 const attendance = require('./attendance.service');
+const { classFor } = require('./courseEnrollment.service');
 const classes = require('./classes.service');
 
 /** Consents a parent may give or withdraw in the app. */
@@ -58,9 +58,7 @@ async function myChild(ctx, studentId) {
   if (!link) throw httpError(404, 'Child not found');
   const student = await StudentRecord.findOne({ rootAccountId: tenantId, _id: sid }).lean();
   if (!student) throw httpError(404, 'Child not found');
-  const cls = await ClassGroup.findOne({ rootAccountId: tenantId, classLevel: student.classLevel, section: String(student.section || '').toUpperCase(), active: true })
-    .sort({ academicYear: -1 })
-    .lean();
+  const cls = await classFor(tenantId, student);
   return { tenantId, guardian, link, student, cls };
 }
 
@@ -88,7 +86,7 @@ async function children(ctx) {
   const out = [];
   for (const s of students) {
     const link = links.find((l) => String(l.studentId) === String(s._id));
-    const cls = await ClassGroup.findOne({ rootAccountId: tenantId, classLevel: s.classLevel, section: String(s.section || '').toUpperCase(), active: true }).sort({ academicYear: -1 }).lean();
+    const cls = await classFor(tenantId, s);
     const reg = await DailyAttendance.findOne({ rootAccountId: tenantId, date: today, period: -1, 'entries.studentId': s._id }).select('entries').lean();
     const todayStatus = reg ? reg.entries.find((e) => String(e.studentId) === String(s._id))?.status || null : null;
     const toAcknowledge = await Incident.countDocuments({ rootAccountId: tenantId, studentIds: s._id, shareWithParent: true, 'acknowledgements.studentId': { $ne: s._id } });

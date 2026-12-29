@@ -78,6 +78,19 @@ describe('Student page', () => {
     expect(screen.getByRole('button', { name: 'Give student login' })).toBeTruthy();
   });
 
+  it('shows a college student by semester, with university results', async () => {
+    record = detail({}, { classLevel: '', section: '', programId: 'p1', college: { semester: 2 } });
+    const school = get.getMockImplementation()!;
+    get.mockImplementation(async (path: string) =>
+      path.endsWith('/college/students/s1/results') ? { data: { semesters: [{ semester: 1, sgpa: 7, credits: 8, rows: [] }], cgpa: 7.2, creditsEarned: 8, backlogs: ['PHY102'] } } : school(path)
+    );
+    show();
+    expect(await screen.findByText('CGPA 7.2')).toBeInTheDocument();
+    expect(screen.getByText(/8 credits earned · Still to pass PHY102/)).toBeInTheDocument();
+    expect(screen.queryByText('Not in a class yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Class and section')).not.toBeInTheDocument();
+  });
+
   it('lets Office staff see bills but only an admin take a payment', async () => {
     const first = show('?tab=fees');
     expect(await screen.findByText('Term 2')).toBeTruthy();

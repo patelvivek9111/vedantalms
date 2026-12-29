@@ -12,6 +12,10 @@ const PromotionRecord = require('../../models/sis/promotionRecord.model');
 const ClassGroup = require('../../models/sis/classGroup.model');
 const ClassSubject = require('../../models/sis/classSubject.model');
 const DailyAttendance = require('../../models/sis/dailyAttendance.model');
+const Program = require('../../models/program.model');
+const CourseRegistration = require('../../models/sis/courseRegistration.model');
+const SemesterMove = require('../../models/sis/semesterMove.model');
+const UniExam = require('../../models/sis/uniExam.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
 const { withTransaction } = require('../../utils/withTransaction');
@@ -122,6 +126,33 @@ async function subjectsOf(tenantId, student, cls) {
   return subs.map((s) => s.subject).sort();
 }
 
+/** For a student on a degree programme: the programme, the semester, and how their exams went. Null for school students. */
+async function collegeStudy(tenantId, s) {
+  if (!s.programId || !s.college?.semester) return null;
+  const program = await Program.findOne({ rootAccountId: tenantId, _id: s.programId, level: { $ne: 'school' } }).select('code name').lean();
+  if (!program) return null;
+  const college = require('./college.service');
+  const [results, regs, move] = await Promise.all([
+    college.latestResults(tenantId, s._id, { publishedOnly: true }),
+    CourseRegistration.find({ rootAccountId: tenantId, studentId: s._id, status: 'approved' }).select('courses').lean(),
+    SemesterMove.findOne({ rootAccountId: tenantId, studentId: s._id }).sort({ createdAt: -1 }).lean(),
+  ]);
+  const newest = [...results].sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0))[0];
+  const exam = newest && (await UniExam.findOne({ rootAccountId: tenantId, _id: newest.examId }).select('name').lean());
+  const courses = new Map(regs.flatMap((r) => r.courses.filter((c) => c.status === 'registered')).concat(results).map((c) => [c.courseCode, [c.courseCode, c.title].filter(Boolean).join(' ')]));
+  const failed = results.filter((r) => r.passed === false).map((r) => r.courseCode).sort();
+  const cgpa = college.gpa(results);
+  const outcome = failed.length ? `Still to pass ${failed.join(', ')}` : results.length ? 'Passed' : '';
+  return {
+    program,
+    semester: s.college.semester,
+    subjects: [...courses.keys()].sort().map((k) => courses.get(k)),
+    lastExam: exam?.name || '',
+    lastResult: [outcome, outcome && cgpa !== null ? `CGPA ${cgpa}` : ''].filter(Boolean).join(', '),
+    promotion: !move ? '' : move.result === 'completed' ? 'Completed the programme' : move.result === 'moved' ? `Yes, to semester ${move.toSemester}` : 'No',
+  };
+}
+
 const CATEGORY = { general: 'General', obc: 'OBC', sc: 'SC', st: 'ST', ews: 'EWS', other: 'Other', undisclosed: '' };
 
 /** What every certificate carries about the student. */
@@ -176,6 +207,8 @@ async function issue(ctx, studentId, body = {}, { preview = false } = {}) {
   if (Number.isNaN(leaving.getTime())) throw httpError(400, 'Enter the leaving date');
   const thatDay = { ...student, ...classOn(promo, leaving) };
   const data = await common(tenantId, thatDay);
+  const degree = await collegeStudy(tenantId, student);
+  if (degree) Object.assign(data, { programme: degree.program.name, semester: degree.semester, classLevel: data.classLevel || degree.program.code });
   let duplicateOf = null;
   let studentUpdate = null;
 
@@ -223,10 +256,10 @@ async function issue(ctx, studentId, body = {}, { preview = false } = {}) {
     data.leavingDate = ddmmyyyy(leaving);
     data.applicationDate = body.applicationDate ? ddmmyyyy(new Date(`${String(body.applicationDate).slice(0, 10)}T00:00:00Z`)) : data.leavingDate;
     data.firstAdmissionClass = str(body.firstAdmissionClass, 30);
-    data.lastExam = str(body.lastExam, 120) || (promo ? `Annual examination ${promo.academicYear}` : '');
-    data.lastResult = promo ? promo.result : str(body.lastResult, 60);
-    data.qualifiedForPromotion = promo ? (['promoted', 'compartment', 'graduated'].includes(promo.result) ? `Yes${promo.toClass ? `, to class ${promo.toClass}` : ''}` : 'No') : str(body.qualifiedForPromotion, 60);
-    data.subjects = await subjectsOf(tenantId, student, att.classGroup);
+    data.lastExam = str(body.lastExam, 120) || degree?.lastExam || (promo ? `Annual examination ${promo.academicYear}` : '');
+    data.lastResult = promo ? promo.result : str(body.lastResult, 60) || degree?.lastResult || '';
+    data.qualifiedForPromotion = promo ? (['promoted', 'compartment', 'graduated'].includes(promo.result) ? `Yes${promo.toClass ? `, to class ${promo.toClass}` : ''}` : 'No') : str(body.qualifiedForPromotion, 60) || degree?.promotion || '';
+    data.subjects = degree ? degree.subjects : await subjectsOf(tenantId, student, att.classGroup);
     data.workingDays = body.workingDays !== undefined && body.workingDays !== '' ? Number(body.workingDays) : att.workingDays;
     data.daysPresent = body.daysPresent !== undefined && body.daysPresent !== '' ? Number(body.daysPresent) : att.daysPresent;
     data.feesPaidUpTo = str(body.feesPaidUpTo, 40);

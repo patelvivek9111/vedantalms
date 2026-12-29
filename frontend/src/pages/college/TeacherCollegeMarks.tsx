@@ -7,7 +7,7 @@ import { CollegeMarkSheet } from './CollegeMarkSheet';
 /** Course teachers enter internal and external marks for the courses they teach. */
 export function TeacherCollegeMarks() {
   const [exams, setExams] = useState<UniExam[]>([]);
-  const [courses, setCourses] = useState<(Course & { termIds: string[] })[]>([]);
+  const [courses, setCourses] = useState<(Course & { termIds: string[]; examIds: string[] })[]>([]);
   const [examId, setExamId] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -24,7 +24,7 @@ export function TeacherCollegeMarks() {
   }, []);
 
   const exam = exams.find((e) => e._id === examId);
-  const mine = courses.filter((c) => !exam || c.termIds.includes(exam.termId));
+  const mine = courses.filter((c) => !exam || c.termIds.includes(exam.termId) || c.examIds.includes(exam._id));
   useEffect(() => {
     setCode(mine[0]?.courseCode || '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,7 +64,7 @@ export function TeacherCollegeMarks() {
                 </select>
               </label>
             </div>
-            {examId && code ? <CollegeMarkSheet key={`${examId}-${code}`} examId={examId} courseCode={code} /> : <p className="text-sm text-slate-500">You have no course sections in this exam’s term.</p>}
+            {examId && code ? <CollegeMarkSheet key={`${examId}-${code}`} examId={examId} courseCode={code} /> : <p className="text-sm text-slate-500">None of your courses are in this exam.</p>}
           </>
         )}
       </div>

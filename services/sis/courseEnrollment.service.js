@@ -69,6 +69,25 @@ async function classOf(tenantId, student, year) {
   return rows.find((c) => c.academicYear === year) || rows.filter((c) => !YEAR.test(c.academicYear)).sort((a, b) => b.academicYear.localeCompare(a.academicYear))[0] || null;
 }
 
+/**
+ * The class a student is in now. Next year's classes are set up before year end under the same
+ * names, so the newest class with this name can be one the student has not reached.
+ */
+async function classFor(tenantId, student) {
+  if (!student.classLevel) return null;
+  const year = await classYearOf(tenantId, student);
+  const cls = await classOf(tenantId, student, year);
+  if (cls) return cls;
+  const rows = await ClassGroup.find({ rootAccountId: tenantId, classLevel: student.classLevel, section: sectionOf(student.section), active: { $ne: false } }).sort({ academicYear: -1 }).lean();
+  // A school that has only set up a coming year still has a class to show: the nearest one.
+  return rows.find((c) => c.academicYear <= year) || rows.at(-1) || null;
+}
+
+/** The year a class typed on a record belongs to: this year, or next year for a student already moved up. */
+async function yearForNewClass(tenantId, student) {
+  return [schoolYear(), await classYearOf(tenantId, student)].sort().pop();
+}
+
 // ——— One enrollment ———
 
 const isOn = (row) => row && ['active', 'invited'].includes(row.status);
@@ -302,4 +321,4 @@ async function choiceGaps({ tenantId, termId, regs, students }) {
   return out;
 }
 
-module.exports = { REASONS, schoolYear, syncStudent, syncStudents, syncRegistration, syncClass, syncSection, releaseLogin, safely, classStatus, choiceGaps };
+module.exports = { REASONS, schoolYear, classFor, yearForNewClass, syncStudent, syncStudents, syncRegistration, syncClass, syncSection, releaseLogin, safely, classStatus, choiceGaps };

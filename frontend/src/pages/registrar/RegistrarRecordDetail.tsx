@@ -21,7 +21,7 @@ import { StudentHistory, StudentPapers, StudentPhoto, StudentSiblings } from './
 import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
 import { ClassGroupFields } from './ClassGroupFields';
 import { StudentCollegeCard } from './StudentCollegeCard';
-import { StudentAttendanceTab, StudentCertificates, StudentJourney, StudentOverview, StudentResultsTab, StudentTab, TABS } from './StudentTabs';
+import { CollegeResultsTab, StudentAttendanceTab, StudentCertificates, StudentJourney, StudentOverview, StudentResultsTab, StudentTab, TABS } from './StudentTabs';
 
 const dateInput = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -542,7 +542,8 @@ export function RegistrarRecordDetail() {
         </>
       )}
       {tab === 'attendance' && <StudentAttendanceTab studentId={recordId} />}
-      {tab === 'results' && <StudentResultsTab studentId={recordId} userId={detail.login?._id || null} openTab={openTab} />}
+      {tab === 'results' && s.college?.semester && <CollegeResultsTab studentId={recordId} userId={detail.login?._id || null} />}
+      {tab === 'results' && !s.college?.semester && <StudentResultsTab studentId={recordId} userId={detail.login?._id || null} openTab={openTab} />}
 
       {tab === 'details' && (
         <>
