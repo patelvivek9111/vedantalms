@@ -28,6 +28,11 @@ certificateSchema.plugin(tenantScopePlugin, { optionalOnRead: false, skipDefault
 certificateSchema.index({ rootAccountId: 1, number: 1 }, { unique: true });
 certificateSchema.index({ verifyCode: 1 }, { unique: true });
 certificateSchema.index({ rootAccountId: 1, studentId: 1, type: 1, issuedAt: -1 });
+// One original transfer certificate at a time, even when two staff press Issue together.
+certificateSchema.index(
+  { rootAccountId: 1, studentId: 1 },
+  { name: 'one_original_tc', unique: true, partialFilterExpression: { type: 'tc', status: 'issued', duplicateOf: null } }
+);
 
 module.exports = mongoose.model('Certificate', certificateSchema);
 module.exports.CERTIFICATE_TYPES = CERTIFICATE_TYPES;

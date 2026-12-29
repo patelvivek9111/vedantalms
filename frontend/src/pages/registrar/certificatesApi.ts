@@ -36,6 +36,8 @@ export type Certificate = {
   cancelReason?: string;
   issuedAt: string;
   verifyUrl?: string;
+  /** Set when a transfer certificate was issued but the student's login could not be turned off. */
+  accessError?: boolean;
   school?: SchoolProfile;
 };
 

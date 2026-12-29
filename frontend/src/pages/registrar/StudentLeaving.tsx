@@ -121,6 +121,7 @@ export function StudentLeaving() {
       const { data: r } = await leavingApi.close(recordId, body());
       setNotice(
         `${personName(s)}’s record is closed. Transfer certificate ${r.tc.number} is ready to print.` +
+          (r.tc.accessError ? ' Their login could not be turned off. Ask the school admin to suspend it in Users.' : '') +
           (r.characterError ? ` The character certificate was not issued: ${r.characterError}.` : r.character ? ` So is character certificate ${r.character.number}.` : '')
       );
       await load();
@@ -276,8 +277,8 @@ export function StudentLeaving() {
               : !form.reason.trim()
                 ? 'Give the reason for leaving first.'
                 : passedOut
-                  ? `${s.firstName} stays marked as passed out.`
-                  : `${s.firstName} comes off the class register and is marked ${kind === 'alumni' ? 'passed out' : 'transferred'}.`}
+                  ? `${s.firstName} stays marked as passed out. Their login and courses are turned off.`
+                  : `${s.firstName} comes off the class register and is marked ${kind === 'alumni' ? 'passed out' : 'transferred'}. Their login and courses are turned off.`}
           </p>
         </div>
       )}

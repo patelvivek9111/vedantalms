@@ -9,6 +9,16 @@ const { withTenantFilter } = require('../utils/tenantContext');
 
 const OFFICIAL_LIFECYCLE = new Set(['FINALIZED', 'AMENDED']);
 
+/** Published courses this student is on, or was on when they left the school. */
+async function transcriptCourseFilter(studentId, rootAccountId) {
+  const { coursesLeft } = require('./sis/schoolAccess.service');
+  const left = await coursesLeft(studentId);
+  return withTenantFilter(
+    { $or: [{ students: studentId }, { _id: { $in: left } }], published: true },
+    rootAccountId || undefined
+  );
+}
+
 function semesterMatches(course, term, year) {
   const sem = getSemesterFromCourse(course);
   return sem.term === term && Number(sem.year) === Number(year);
@@ -24,10 +34,7 @@ async function buildTranscriptHashPayload(
   year,
   { rootAccountId, includeLiveGrades = false } = {}
 ) {
-  const courseFilter = withTenantFilter(
-    { students: studentId, published: true },
-    rootAccountId || undefined
-  );
+  const courseFilter = await transcriptCourseFilter(studentId, rootAccountId);
   const courses = await Course.find(courseFilter)
     .select('_id title catalog semester createdAt rootAccountId groups gradeScale gradingPeriodSettings')
     .lean();
@@ -115,10 +122,7 @@ async function buildTranscriptHashPayload(
 
 /** Distinct term/year pairs for published courses this student is on. */
 async function listStudentCourseTerms(studentId, { rootAccountId } = {}) {
-  const courseFilter = withTenantFilter(
-    { students: studentId, published: true },
-    rootAccountId || undefined
-  );
+  const courseFilter = await transcriptCourseFilter(studentId, rootAccountId);
   const courses = await Course.find(courseFilter).select('semester createdAt').lean();
   const byKey = new Map();
   for (const course of courses) {

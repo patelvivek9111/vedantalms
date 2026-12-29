@@ -49,7 +49,8 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   clearTenantCache();
-  await Promise.all([User.deleteMany({ email: /@sisyearend\.example\.com$/i }), ...Object.values(models).map((m) => m.deleteMany({}))]);
+  // Accountants left by other suites in this shared database would be told about the dues too.
+  await Promise.all([User.deleteMany({ $or: [{ email: /@sisyearend\.example\.com$/i }, { role: 'accountant' }] }), ...Object.values(models).map((m) => m.deleteMany({}))]);
   rootA = await ensureDefaultRootAccount();
   t = { rootAccountId: rootA._id, accountId: rootA._id };
   u.office = await makeUser('office', 'registrar');

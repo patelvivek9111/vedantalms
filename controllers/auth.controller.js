@@ -318,7 +318,7 @@ exports.login = async (req, res) => {
         failureReason: 'Account suspended',
       });
       return res.status(403).json({
-        message: 'Your account has been suspended. Please contact an administrator.',
+        message: user.suspendedMessage(),
       });
     }
 
