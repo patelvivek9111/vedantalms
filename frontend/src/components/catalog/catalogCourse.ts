@@ -29,6 +29,11 @@ export interface CatalogCourse {
   joinBlock?: { state: string; message: string } | null;
   /** The teacher approves each student who asks to join. */
   needsApproval?: boolean;
+  term?: string;
+  /** When the section meets, as the office typed it, such as "Mon Wed 10:00". */
+  times?: string;
+  department?: string;
+  courseType?: string;
 }
 
 type Viewer = { _id?: string; role?: string } | null | undefined;
@@ -40,13 +45,13 @@ export const courseColor = (course: CatalogCourse) => course.defaultColor || '#5
 export const courseName = (course: CatalogCourse) => course.catalog?.courseCode || course.title;
 export const courseSummary = (course: CatalogCourse) => course.catalog?.description || course.description || '';
 export const instructorName = (course: CatalogCourse) =>
-  [course.instructor?.firstName, course.instructor?.lastName].filter(Boolean).join(' ') || 'Instructor not set';
+  [course.instructor?.firstName, course.instructor?.lastName].filter(Boolean).join(' ') || 'No teacher yet';
 
 export const subjectOf = (course: CatalogCourse) => course.catalog?.subject?.trim() || 'Other';
 
-/** "Mathematics, 4 credits" */
-export const subjectLine = (course: CatalogCourse) =>
-  [course.catalog?.subject, course.catalog?.creditHours ? count(course.catalog.creditHours, 'credit') : '']
+/** "Mathematics, 4 credits". Schools don't use credits. */
+export const subjectLine = (course: CatalogCourse, credits = true) =>
+  [course.catalog?.subject, credits && course.catalog?.creditHours ? count(course.catalog.creditHours, 'credit') : '']
     .filter(Boolean)
     .join(', ');
 
@@ -95,8 +100,8 @@ const BLOCK_LABEL: Record<string, string> = {
   course_ended: 'Ended',
   enrollment_method_blocked: 'Added by the office',
   class_not_set: 'Needs your class set',
-  prerequisites_not_met: 'Prerequisites needed',
   hold_blocks_registration: 'Registration on hold',
+  teacher_enrollment_not_allowed: 'Not open to teachers',
 };
 
 /** The one thing worth saying about a course on its card, if any. */
@@ -106,7 +111,27 @@ export const courseStatus = (course: CatalogCourse, viewer: Viewer) => {
   if (course.isOnWaitlist) return course.waitlistPosition ? `Number ${course.waitlistPosition} on the waitlist` : 'On the waitlist';
   if (course.hasEnrollmentRequest) return 'Waiting for approval';
   if (isClosed(course)) return 'Enrollment closed';
-  if (course.joinBlock) return BLOCK_LABEL[course.joinBlock.state] ?? '';
-  if (isFull(course)) return 'Full';
-  return '';
+  if (course.joinBlock) return BLOCK_LABEL[course.joinBlock.state] ?? course.joinBlock.message;
+  const action = joinAction(course, viewer);
+  if (!action) return BLOCK_LABEL.teacher_enrollment_not_allowed;
+  if (action === 'waitlist') return 'Full, waitlist open';
+  if (action === 'override') return 'Full';
+  return action === 'request' ? 'Ask to join' : 'Open to join';
 };
+
+export type CatalogGroup = 'open' | 'mine' | 'closed';
+
+/** Where a course belongs in the list: ones to join first, then the person's own, then the rest. */
+export const groupOf = (course: CatalogCourse, viewer: Viewer): CatalogGroup => {
+  if (course.isEnrolled || course.isOnWaitlist || course.hasEnrollmentRequest || isInstructor(course, viewer)) return 'mine';
+  return joinAction(course, viewer) ? 'open' : 'closed';
+};
+
+/** "Class 8" for a numbered class; other names ("Nursery", "Undergraduate") stay as they are. */
+export const levelName = (level: string) => (/^\d/.test(level) ? `Class ${level}` : level);
+
+/** Schools and colleges use different words for the same things. */
+export const wordsFor = (mode?: string) =>
+  mode === 'school'
+    ? { teacher: 'Teacher', level: 'Class', allLevels: 'All classes', credits: false }
+    : { teacher: 'Instructor', level: 'Level', allLevels: 'All levels', credits: true };

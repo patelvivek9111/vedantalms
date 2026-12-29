@@ -166,6 +166,7 @@ const AccountPage = lazyWithRetry(() => import('./pages/AccountPage'));
 const Groups = lazyWithRetry(() => import('./pages/Groups'));
 const GroupSetView = lazyWithRetry(() => import('./components/groups/GroupSetView'));
 const Catalog = lazyWithRetry(() => import('./pages/Catalog'));
+const CatalogCoursePage = lazyWithRetry(() => import('./pages/CatalogCoursePage'));
 const JoinCoursePage = lazyWithRetry(() => import('./pages/JoinCoursePage'));
 const CoursePeople = lazyWithRetry(() => import('./pages/CoursePeople'));
 const CourseDetail = lazyWithRetry(() => import('./components/course/CourseDetail'));
@@ -741,6 +742,14 @@ function AppContent() {
             element={
               <PrivateRoute>
                 {withRouteLoader(<Catalog />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/catalog/:courseId"
+            element={
+              <PrivateRoute>
+                {withRouteLoader(<CatalogCoursePage />)}
               </PrivateRoute>
             }
           />

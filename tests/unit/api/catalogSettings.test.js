@@ -201,4 +201,22 @@ describe('Catalog settings', () => {
     expect(res.status).toBe(200);
     expect((await stored(course)).catalog).toMatchObject({ syllabusContent: '<p>Week 1</p>', officeHours: 'Mon 3pm', maxStudents: null, courseCode: 'CSKEEP' });
   });
+
+  it('sends the term, department, course type and times a student filters by', async () => {
+    const [Account, AcademicTerm, CourseOffering, CourseSection] = ['account', 'academicTerm', 'courseOffering', 'courseSection'].map((m) => require(`../../../models/${m}.model`));
+    const own = { rootAccountId: root._id, accountId: root._id };
+    const dept = await Account.create({ name: 'Life Sciences', code: 'CSDEPT', parentAccountId: root._id, rootAccountId: root._id });
+    const term = await AcademicTerm.create({ ...own, name: 'Term CS', code: 'CSTERM', status: 'active' });
+    const offering = await CourseOffering.create({ ...own, courseCode: 'CSTYPE', title: 'Typed', category: 'major' });
+    const section = await CourseSection.create({ ...own, offeringId: offering._id, academicTermId: term._id, sectionNumber: '1', meetingPattern: 'Mon 10:00' });
+    try {
+      await mkCourse('CSTYPED', {}, { accountId: dept._id, academicTermId: term._id, offeringId: offering._id, sectionId: section._id });
+      await mkCourse('CSPLAIN');
+      const rows = await browse('ana');
+      expect(rows.CSTYPED).toMatchObject({ department: 'Life Sciences', term: 'Term CS', courseType: 'major', times: 'Mon 10:00' });
+      expect(rows.CSPLAIN).toMatchObject({ department: '', term: '', courseType: '', times: '' });
+    } finally {
+      for (const doc of [dept, term, offering, section]) await doc.deleteOne();
+    }
+  });
 });
