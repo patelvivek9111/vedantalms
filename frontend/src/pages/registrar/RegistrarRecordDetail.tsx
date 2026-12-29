@@ -425,6 +425,11 @@ export function RegistrarRecordDetail() {
           <Link to={`/registrar/certificates?student=${recordId}`} className={ru.btnSecondary}>
             Issue certificate
           </Link>
+          {['enrolled', 'alumni'].includes(s.status) && (
+            <Link to={`/registrar/records/${recordId}/leaving`} className={ru.btnSecondary}>
+              {s.status === 'alumni' ? 'Leaving certificates' : 'Leaving school'}
+            </Link>
+          )}
           <span className={s.status === 'enrolled' ? ru.pillOk : ru.pillOff}>{STATUS_LABELS[s.status]}</span>
         </div>
       </div>

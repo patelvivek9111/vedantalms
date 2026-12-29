@@ -135,6 +135,8 @@ const Welfare = lazyWithRetry(() => import('./pages/welfare/Welfare').then(m => 
 const RegistrarCertificates = lazyWithRetry(() => import('./pages/registrar/RegistrarCertificates').then(m => ({ default: m.RegistrarCertificates })));
 const VerifyCertificate = lazyWithRetry(() => import('./pages/public/VerifyCertificate').then(m => ({ default: m.VerifyCertificate })));
 const RegistrarGovt = lazyWithRetry(() => import('./pages/registrar/RegistrarGovt').then(m => ({ default: m.RegistrarGovt })));
+const RegistrarYearEnd = lazyWithRetry(() => import('./pages/registrar/RegistrarYearEnd').then(m => ({ default: m.RegistrarYearEnd })));
+const StudentLeaving = lazyWithRetry(() => import('./pages/registrar/StudentLeaving').then(m => ({ default: m.StudentLeaving })));
 const RegistrarExams = lazyWithRetry(() => import('./pages/registrar/RegistrarExams').then(m => ({ default: m.RegistrarExams })));
 const TeacherExams = lazyWithRetry(() => import('./pages/exams/TeacherExams').then(m => ({ default: m.TeacherExams })));
 const RegistrarAttendance = lazyWithRetry(() => import('./pages/registrar/RegistrarAttendance').then(m => ({ default: m.RegistrarAttendance })));
@@ -854,6 +856,8 @@ function AppContent() {
             <Route path="attendance" element={withRouteLoader(<RegistrarAttendance />)} />
             <Route path="circulars" element={withRouteLoader(<RegistrarCirculars />)} />
             <Route path="exams" element={withRouteLoader(<RegistrarExams />)} />
+            <Route path="year-end" element={withRouteLoader(<RegistrarYearEnd />)} />
+            <Route path="records/:recordId/leaving" element={withRouteLoader(<StudentLeaving />)} />
             <Route path="govt" element={withRouteLoader(<RegistrarGovt />)} />
             <Route path="certificates" element={withRouteLoader(<RegistrarCertificates />)} />
             <Route path="welfare" element={withRouteLoader(<Welfare />)} />

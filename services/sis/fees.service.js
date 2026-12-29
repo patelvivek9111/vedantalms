@@ -402,6 +402,29 @@ async function billNewStudent(ctx, studentId, { classLevel, academicYear, instal
   return { bills: billed.length, total };
 }
 
+/** The students a structure bills: enrolled, in its classes, and new this year when it is only for new admissions. */
+function billableFilter(tenantId, s) {
+  const filter = { rootAccountId: tenantId, status: 'enrolled', classLevel: { $in: s.classLevels } };
+  if (s.appliesTo === 'new_admissions') {
+    const [y] = String(s.academicYear).split('-');
+    filter.admissionDate = { $gte: new Date(Date.UTC(Number(y), 0, 1)) };
+  }
+  return filter;
+}
+
+/** Each fee plan of a year with how many students it covers and how many still have no bill from it. */
+async function planProgress(ctx, academicYear) {
+  const tenantId = tenantOf(ctx);
+  const plans = await FeeStructure.find({ rootAccountId: tenantId, academicYear: String(academicYear), status: { $ne: 'archived' } }).sort({ name: 1 }).lean();
+  return Promise.all(
+    plans.map(async (s) => {
+      const students = await StudentRecord.find(billableFilter(tenantId, s)).distinct('_id');
+      const billed = await FeeDemand.distinct('studentId', { rootAccountId: tenantId, structureId: s._id, studentId: { $in: students } });
+      return { _id: s._id, name: s.name, status: s.status, classLevels: s.classLevels, students: students.length, waiting: students.length - billed.length };
+    })
+  );
+}
+
 /** Create bills for every enrolled student in the structure's classes who does not have them yet. */
 async function applyStructure(ctx, id) {
   const tenantId = tenantOf(ctx);
@@ -409,12 +432,7 @@ async function applyStructure(ctx, id) {
   if (!s) throw httpError(404, 'Fee structure not found');
   if (s.status === 'archived') throw httpError(409, 'This structure is archived');
   if (!s.classLevels.length) throw httpError(400, 'Choose the classes this structure is for');
-  const filter = { rootAccountId: tenantId, status: 'enrolled', classLevel: { $in: s.classLevels } };
-  if (s.appliesTo === 'new_admissions') {
-    const [y] = String(s.academicYear).split('-');
-    filter.admissionDate = { $gte: new Date(Date.UTC(Number(y), 0, 1)) };
-  }
-  const students = await StudentRecord.find(filter).select('_id').lean();
+  const students = await StudentRecord.find(billableFilter(tenantId, s)).select('_id').lean();
   const heads = await FeeHead.find({ rootAccountId: tenantId }).lean();
   const headsById = new Map(heads.map((h) => [String(h._id), h]));
   let created = 0;
@@ -1023,6 +1041,7 @@ module.exports = {
   siblingGroups,
   applySiblingDiscount,
   applyStructure,
+  planProgress,
   plansForNewStudent,
   billNewStudent,
   addCharge,

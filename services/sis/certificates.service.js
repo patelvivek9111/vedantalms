@@ -149,7 +149,8 @@ const str = (v, max = 300) => String(v ?? '').trim().slice(0, max);
 
 // ——— Issue ———
 
-async function issue(ctx, studentId, body = {}) {
+/** Issue a certificate. With preview, return what it would say without issuing it or changing the student. */
+async function issue(ctx, studentId, body = {}, { preview = false } = {}) {
   const tenantId = tenantOf(ctx);
   const type = String(body.type || '');
   if (!CERTIFICATE_TYPES.includes(type)) throw httpError(400, `Choose ${CERTIFICATE_TYPES.join(', ')}`);
@@ -194,7 +195,7 @@ async function issue(ctx, studentId, body = {}) {
     if (!data.reason) throw httpError(400, 'Give the reason for leaving');
     const due = await outstanding(tenantId, student._id);
     data.duesCleared = due === 0;
-    if (due > 0) {
+    if (due > 0 && !preview) {
       if (!isAdmin(ctx) || !str(body.overrideReason)) {
         throw httpError(409, `₹${(due / 100).toLocaleString('en-IN')} in fees is still due. The school admin can issue the TC anyway with a reason.`, 'DUES_PENDING');
       }
@@ -202,7 +203,13 @@ async function issue(ctx, studentId, body = {}) {
     }
     const att = await attendanceThisYear(tenantId, student);
     const promo = await PromotionRecord.findOne({ rootAccountId: tenantId, studentId: student._id }).sort({ createdAt: -1 }).lean();
-    data.leavingDate = ddmmyyyy(body.leavingDate ? new Date(`${String(body.leavingDate).slice(0, 10)}T00:00:00Z`) : new Date());
+    const leaving = body.leavingDate ? new Date(`${String(body.leavingDate).slice(0, 10)}T00:00:00Z`) : new Date();
+    if (Number.isNaN(leaving.getTime())) throw httpError(400, 'Enter the leaving date');
+    data.leavingDate = ddmmyyyy(leaving);
+    // Moved up at year end but gone before the new year began: they never studied in the new class.
+    if (promo && promo.result !== 'graduated' && leaving < new Date(Date.UTC(Number(promo.academicYear.slice(0, 4)) + 1, 3, 1))) {
+      Object.assign(data, { classLevel: promo.fromClass, classWords: classInWords(promo.fromClass), section: promo.fromSection });
+    }
     data.applicationDate = body.applicationDate ? ddmmyyyy(new Date(`${String(body.applicationDate).slice(0, 10)}T00:00:00Z`)) : data.leavingDate;
     data.firstAdmissionClass = str(body.firstAdmissionClass, 30);
     data.lastExam = str(body.lastExam, 120) || (promo ? `Annual examination ${promo.academicYear}` : '');
@@ -222,10 +229,11 @@ async function issue(ctx, studentId, body = {}) {
     const passedOut = student.status === 'alumni';
     studentUpdate = {
       status: passedOut || body.studentStatus === 'alumni' ? 'alumni' : 'transferred',
-      leftDate: (passedOut && student.leftDate) || new Date(),
+      leftDate: (passedOut && student.leftDate) || leaving,
     };
   }
 
+  if (preview) return { type, number: 'Given when issued', data, issuedAt: new Date(), status: 'issued', duplicateOf: null, school: await profileFor(tenantId) };
   const cert = await recordAndReturn(ctx, tenantId, student, type, data, duplicateOf, studentUpdate);
   return cert;
 }
@@ -323,4 +331,4 @@ async function verify(code) {
   };
 }
 
-module.exports = { issue, list, getOne, cancel, verify, dateInWords, classInWords, numberWords };
+module.exports = { issue, outstanding, list, getOne, cancel, verify, dateInWords, classInWords, numberWords };

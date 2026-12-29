@@ -331,6 +331,51 @@ export const officeGuides: Guide[] = [
     related: ['set-up-fees', 'see-fees'],
   },
   {
+    slug: 'year-end',
+    title: 'Move students up at the end of the year',
+    summary: 'Set up next year’s classes, move each class up, and pass out the final class.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'promotion promote detain repeat stay back graduate passed out alumni new year class change',
+    needsComputer: true,
+    open: { label: 'Open year end', to: '/registrar/year-end' },
+    sections: [
+      {
+        steps: [
+          'After the last school day, open **Office**, then **Year end**.',
+          'Choose **Set up classes** to copy this year’s classes to the new year.',
+          'Open a class. Everyone moves up unless you change it. Choose a different class for anyone who stays back.',
+          'Choose **Confirm class**. The next class opens by itself.',
+          'When every class is done, the accountant or school admin makes the new year’s bills.',
+        ],
+      },
+      { text: ['Made a mistake? Open the class again and choose **Undo** beside the student.'] },
+    ],
+    related: ['student-leaving', 'set-up-fees'],
+  },
+  {
+    slug: 'student-leaving',
+    title: 'Close a student’s record when they leave',
+    summary: 'Check dues and books, issue the transfer certificate and close the record together.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'leaving left withdraw transfer certificate tc passed out alumni dues close',
+    needsComputer: true,
+    open: { label: 'Open student records', to: '/registrar/records' },
+    sections: [
+      {
+        steps: [
+          'Open the student’s record and choose **Leaving school**.',
+          'Choose **Passed out** or **Moving to another school**.',
+          'If fees are due, choose **Tell the accountant**. A school admin can allow leaving with dues and give a reason.',
+          'Fill in the reason and date, and choose **Preview** to check the certificate.',
+          'Choose **Issue and close record**, then print.',
+        ],
+      },
+    ],
+    related: ['issue-a-certificate', 'year-end'],
+  },
+  {
     slug: 'issue-a-certificate',
     title: 'Issue a certificate',
     summary: 'Print a bonafide, transfer, character or migration certificate that anyone can check.',

@@ -16,6 +16,7 @@ describe('Office menu', () => {
       'Classes: Classes, Course catalog, Streams, Terms, Timetable',
       'Attendance: Attendance',
       'Results: Grade sign-off, Report cards',
+      'Year end: Year end',
       'Fees and money: Fees, Payroll, Accounts',
       'Staff: Staff',
       'Notices: Notices',
@@ -52,6 +53,11 @@ describe('Office menu', () => {
   it('hides payroll and accounts from a registrar', () => {
     const m = menuFor('registrar', 'school', undefined);
     expect(labels(m)).toContain('Fees and money: Fees');
+  });
+
+  it('leaves year end by class out of a college office', () => {
+    expect(menuFor('registrar', 'mixed', undefined).allowed.map((i) => i.to)).toContain('/registrar/year-end');
+    expect(menuFor('registrar', 'college', undefined).allowed.map((i) => i.to)).not.toContain('/registrar/year-end');
   });
 
   it('gives a registrar the school help desk', () => {

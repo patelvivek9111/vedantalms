@@ -555,8 +555,9 @@ async function promote(ctx, classGroupId, { moves = [] } = {}) {
     if (!['promoted', 'detained', 'compartment', 'graduated'].includes(m.result)) throw httpError(400, 'Choose promoted, detained, compartment or graduated');
     if (await PromotionRecord.exists({ rootAccountId: tenantId, academicYear: cls.academicYear, studentId: oid(sid) })) continue;
     const toClass = m.result === 'graduated' ? '' : m.result === 'detained' ? cls.classLevel : String(m.toClass || nextClass(cls.classLevel) || '');
+    if (m.result !== 'graduated' && !toClass) throw httpError(400, 'Choose the class each student moves to');
     const toSection = m.result === 'graduated' ? '' : String(m.toSection ?? cls.section);
-    const set = m.result === 'graduated' ? { status: 'alumni' } : { classLevel: toClass, section: String(toSection).toUpperCase(), rollNumber: '' };
+    const set = m.result === 'graduated' ? { status: 'alumni', leftDate: new Date() } : { classLevel: toClass, section: String(toSection).toUpperCase(), rollNumber: '' };
     // The promotion record and the move happen together, so a student is never half moved.
     // A compartment student moves up but keeps the record of the supplementary exam due.
     await withTransaction(async (session) => {
@@ -567,6 +568,7 @@ async function promote(ctx, classGroupId, { moves = [] } = {}) {
             studentId: oid(sid),
             fromClass: cls.classLevel,
             fromSection: cls.section,
+            fromRollNumber: roster.get(sid).rollNumber || '',
             toClass,
             toSection: set.section ?? toSection,
             result: m.result,
@@ -606,5 +608,6 @@ module.exports = {
   promotionPreview,
   promote,
   nextClass,
+  nextYear,
   gradeFor,
 };

@@ -17,6 +17,7 @@ export type RegistrarNavId =
   | 'circulars'
   | 'help-desk'
   | 'exams'
+  | 'year-end'
   | 'govt'
   | 'certificates'
   | 'welfare'
@@ -66,6 +67,7 @@ const SCHOOL: ModeFlags = {
     'circulars',
     'help-desk',
     'exams',
+    'year-end',
     'certificates',
     'insights',
     'welfare',
@@ -156,7 +158,8 @@ const COLLEGE: ModeFlags = {
 };
 
 const MIXED: ModeFlags = {
-  nav: COLLEGE.nav,
+  // Colleges move students by semester, so year end by class is only for schools.
+  nav: [...COLLEGE.nav, 'year-end'],
   navLabels: {},
   sectionsTabs: COLLEGE.sectionsTabs,
   gradeTabs: COLLEGE.gradeTabs,
