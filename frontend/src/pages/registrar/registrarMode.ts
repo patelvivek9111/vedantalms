@@ -33,6 +33,7 @@ export type RegistrarNavId =
   | 'students'
   | 'programs'
   | 'sections'
+  | 'catalog'
   | 'grades'
   | 'transcripts'
   | 'reports'
@@ -81,6 +82,7 @@ const SCHOOL: ModeFlags = {
     'students',
     'programs',
     'sections',
+    'catalog',
     'grades',
     'transcripts',
     'reports',
@@ -130,6 +132,7 @@ const COLLEGE: ModeFlags = {
     'students',
     'programs',
     'sections',
+    'catalog',
     'grades',
     'transcripts',
     'reports',

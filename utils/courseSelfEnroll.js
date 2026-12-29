@@ -187,7 +187,7 @@ async function courseSelfEnroll(
         awaitingTeacherApproval: true,
         courseTitle: course.title,
         message: forceApprovalRequest
-          ? `This section requires instructor approval. Your request to join "${course.title}" has been sent.`
+          ? `Your request to join "${course.title}" has been sent. The teacher approves each student.`
           : `Your request to join "${course.title}" has been sent. Please wait for your instructor to approve your enrollment.`,
         enrollmentMethod: forceApprovalRequest ? 'approval' : undefined,
       },

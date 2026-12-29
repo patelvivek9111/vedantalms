@@ -108,6 +108,10 @@ const courseSchema = new mongoose.Schema({
     subject: { type: String, default: '' },
     description: { type: String, default: '' },
     prerequisites: [{ type: String }],
+    /** Classes ("8") or college levels ("Undergraduate") this course is for. Empty means everyone. */
+    levels: { type: [String], default: undefined },
+    /** How students join from the catalog, when the Office set it for this course. Empty follows the institution. */
+    joining: { type: String, enum: ['', 'direct', 'approval', 'office'], default: undefined },
     allowTeacherEnrollment: { type: Boolean, default: false },
     maxStudents: { type: Number },
     creditHours: { type: Number, default: 3 },

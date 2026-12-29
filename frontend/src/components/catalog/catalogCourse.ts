@@ -8,6 +8,8 @@ export interface CatalogCourse {
     subject?: string;
     description?: string;
     prerequisites?: string[];
+    /** Classes ("8") or college levels ("Undergraduate") the course is for; empty means everyone. */
+    levels?: string[];
     maxStudents?: number;
     creditHours?: number;
     courseCode?: string;
@@ -92,6 +94,7 @@ const BLOCK_LABEL: Record<string, string> = {
   term_enrollment_not_open: 'Not open yet',
   course_ended: 'Ended',
   enrollment_method_blocked: 'Added by the office',
+  class_not_set: 'Needs your class set',
   prerequisites_not_met: 'Prerequisites needed',
   hold_blocks_registration: 'Registration on hold',
 };

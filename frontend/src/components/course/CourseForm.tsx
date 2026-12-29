@@ -12,6 +12,7 @@ import { FORM_ERROR } from '../common/formStyles';
 import { MobileAppShell } from '../common/MobileAppShell';
 import GradingPeriodSetupModal from '../grades/GradingPeriodSetupModal';
 import { fetchAcademicSettings, type AcademicSettingsResponse } from '../../services/academicApi';
+import { fetchCatalogOptions, type CatalogOptions } from '../../services/catalogOptions';
 import { fetchCourseGradingPeriods } from '../../services/gradingApi';
 import api from '../../services/api';
 import type { AcademicTerm } from '../../pages/registrar/registrarApi';
@@ -104,6 +105,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
     subject: '',
     catalogDescription: '',
     prerequisites: '',
+    levels: [] as string[],
     maxStudents: '',
     creditHours: '3',
     enrollmentDeadline: '',
@@ -125,6 +127,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
   }>({ show: false, courseId: '', courseTitle: '' });
   const [academicTerms, setAcademicTerms] = useState<AcademicTerm[]>([]);
   const [termsLoaded, setTermsLoaded] = useState(false);
+  const [catalogOptions, setCatalogOptions] = useState<CatalogOptions | null>(null);
   const [academicDefaults, setAcademicDefaults] = useState<AcademicSettingsResponse | null>(null);
 
   const [formErrors, setFormErrors] = useState({
@@ -185,6 +188,11 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
         setTermsLoaded(true);
       });
   }, [mode]);
+
+  useEffect(() => {
+    // Without the options the form still works: subject is typed and classes are left out.
+    fetchCatalogOptions().then(setCatalogOptions).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (mode !== 'create') return;
@@ -255,6 +263,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
           subject: course.catalog?.subject || '',
           catalogDescription: course.catalog?.description || '',
           prerequisites: (course.catalog?.prerequisites || []).join(', '),
+          levels: course.catalog?.levels || [],
           maxStudents: course.catalog?.maxStudents?.toString() || '',
           creditHours: course.catalog?.creditHours?.toString() || '3',
           enrollmentDeadline: course.catalog?.enrollmentDeadline ? new Date(course.catalog.enrollmentDeadline).toISOString().split('T')[0] : '',
@@ -360,6 +369,11 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
       ? 'Full-year course dates (e.g. August through June).'
       : 'Course start, end, and enrollment deadline.';
 
+  const subjectChoices = catalogOptions?.subjects?.length
+    ? [...new Set([...catalogOptions.subjects, ...(formData.subject ? [formData.subject] : [])])]
+    : null;
+  const levelChoices = [...new Set([...(catalogOptions?.levels ?? []), ...formData.levels])];
+
   const termSelectOptions = academicTerms.map((t) => ({
     value: t._id,
     label: termDropdownLabel(t),
@@ -428,6 +442,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
           .split(',')
           .map((code) => code.trim().toUpperCase())
           .filter(Boolean),
+        levels: formData.levels,
         maxStudents: formData.maxStudents ? parseInt(formData.maxStudents) : null,
         creditHours: formData.creditHours
           ? parseInt(formData.creditHours, 10)
@@ -532,6 +547,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
       subject: '',
       catalogDescription: '',
       prerequisites: '',
+      levels: [],
       maxStudents: '',
       creditHours: '3',
       enrollmentDeadline: '',
@@ -742,6 +758,18 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
             description="Details that will appear in the course catalog"
           >
              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {subjectChoices ? (
+                <FloatingLabelSelect
+                  id="subject"
+                  name="subject"
+                  label="Subject"
+                  value={formData.subject}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, subject: e.target.value }))}
+                  options={[{ value: '', label: 'No subject' }, ...subjectChoices.map((s) => ({ value: s, label: s }))]}
+                  error={formErrors.subject}
+                  helperText="The school office keeps this list."
+                />
+              ) : (
               <FloatingLabelInput
                    id="subject"
                    name="subject"
@@ -752,6 +780,7 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
                 error={formErrors.subject}
                    placeholder="e.g., Computer Science, Mathematics"
                  />
+              )}
               <FloatingLabelTextarea
                    id="catalogDescription"
                    name="catalogDescription"
@@ -803,6 +832,34 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
                 helperText="Course codes students must take first, separated by commas"
               />
               </div>
+              {levelChoices.length > 0 && (
+                <fieldset className="mt-6">
+                  <legend className="text-[16px] font-medium text-ms-ink">
+                    {catalogOptions?.mode === 'college' ? 'Level' : 'Classes this course is for'}
+                  </legend>
+                  <p className="text-[15px] text-ms-muted">Choose none if it is open to everyone.</p>
+                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+                    {levelChoices.map((level) => (
+                      <label key={level} className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 text-[16px] text-ms-ink">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 text-ms-accent"
+                          checked={formData.levels.includes(level)}
+                          onChange={() =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              levels: prev.levels.includes(level)
+                                ? prev.levels.filter((l) => l !== level)
+                                : [...prev.levels, level],
+                            }))
+                          }
+                        />
+                        {level}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
           </FormFieldGroup>
 
           {/* Options Group */}
@@ -816,8 +873,13 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
                 checked={formData.isPublic}
                 onChange={(e) => setFormData((prev) => ({ ...prev, isPublic: e.target.checked }))}
                 title="List in the course catalog"
-                description="Students can find and join this course themselves once it is published and has dates. When this is off, they need a join code or you add them."
+                description="Students can find this course once it is published and has dates. When this is off, they need a join code or you add them."
               />
+              {formData.isPublic && !(formData.startDate && formData.endDate) && (
+                <p role="status" className="text-[15px] text-amber-700 dark:text-amber-300">
+                  Add a start date and an end date above, or students won’t see this course in the catalog.
+                </p>
+              )}
               <FormCheckboxOption
                 id="allowTeacherEnrollment"
                 checked={formData.allowTeacherEnrollment}

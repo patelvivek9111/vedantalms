@@ -18,6 +18,7 @@ const {
   accountSubtreeFilter,
 } = require('../services/tenancy/academicStructure.service');
 const AcademicTerm = require('../models/academicTerm.model');
+const { tidyCourseCatalog } = require('../services/catalogSettings.service');
 
 function assertSameTenant(doc, req) {
   if (!doc?.rootAccountId || !req.rootAccountId) return true;
@@ -123,6 +124,10 @@ exports.createCourse = async (req, res) => {
 
     const finalSemester = defaultSemester;
     const rootId = req.rootAccountId || req.user.rootAccountId;
+    const catalogProblem = await tidyCourseCatalog(mergedCatalog, rootId, {
+      mayChangeJoining: permissionRole(req.user) === 'admin',
+    });
+    if (catalogProblem) return res.status(400).json({ success: false, message: catalogProblem });
     // Every course gets a code: a blank one is filled with a short unique code from the title.
     if (!String(mergedCatalog.courseCode || '').trim()) {
       mergedCatalog.courseCode = await require('../services/courseCode.service').suggestCourseCode(title, rootId);
@@ -415,7 +420,14 @@ exports.updateCourse = async (req, res) => {
     const syllabusFilesService = require('../services/syllabusFiles.service');
 
     if (updateFields.catalog) {
-      const catalogPatch = { ...updateFields.catalog };
+      const before = course.toObject().catalog || {};
+      // Fields the caller left out, such as the syllabus, stay as they are.
+      const catalogPatch = { ...before, ...updateFields.catalog };
+      const catalogProblem = await tidyCourseCatalog(catalogPatch, course.rootAccountId || req.rootAccountId, {
+        before,
+        mayChangeJoining: permissionRole(req.user) === 'admin',
+      });
+      if (catalogProblem) return res.status(400).json({ success: false, message: catalogProblem });
       const fileAssetIds = catalogPatch.syllabusFileAssetIds || catalogPatch.fileAssetIds;
       const removeIds = catalogPatch.removeSyllabusFileAssetIds || catalogPatch.removeFileAssetIds;
       if (fileAssetIds?.length || removeIds?.length) {

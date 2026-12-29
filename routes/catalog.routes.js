@@ -2,11 +2,15 @@ const { permissionRole } = require('../utils/roles');
 const express = require('express');
 const router = express.Router();
 const Course = require('../models/course.model');
+const { protect } = require('../middleware/auth');
+const catalogOffice = require('../controllers/catalogOffice.controller');
 const AcademicTerm = require('../models/academicTerm.model');
 const { catalogFilter, addJoinState } = require('../services/courseJoin.service');
 const { shapeCatalogCourse } = require('../services/catalogBrowse.service');
 const { withTenantFilter, rootAccountIdFromRequest } = require('../utils/tenantContext');
 const { accountSubtreeFilter } = require('../services/tenancy/academicStructure.service');
+
+router.get('/options', protect, catalogOffice.options);
 
 // Public catalog endpoint (tenant-scoped; optional term / sub-account filters)
 router.get('/', async (req, res) => {

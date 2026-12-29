@@ -2,6 +2,7 @@ const express = require('express');
 const { protect } = require('../middleware/auth');
 const { requireCapability, CAPABILITIES } = require('../middleware/academicPermissions');
 const ctrl = require('../controllers/registrar.controller');
+const catalogOffice = require('../controllers/catalogOffice.controller');
 
 const router = express.Router();
 
@@ -17,6 +18,10 @@ router.get(
   requireCapability(CAPABILITIES.VIEW_REGISTRAR_DASHBOARD),
   ctrl.searchCourses
 );
+router.get('/catalog/courses', requireCapability(CAPABILITIES.VIEW_REGISTRAR_DASHBOARD), catalogOffice.listCourses);
+router.patch('/catalog/courses/:id', requireCapability(CAPABILITIES.MANAGE_ENROLLMENTS), catalogOffice.updateCourse);
+router.patch('/catalog/settings', requireCapability(CAPABILITIES.MANAGE_ENROLLMENTS), catalogOffice.updateSettings);
+router.post('/catalog/subjects/move', requireCapability(CAPABILITIES.MANAGE_ENROLLMENTS), catalogOffice.moveSubject);
 router.get(
   '/students/search',
   requireCapability(CAPABILITIES.VIEW_REGISTRAR_DASHBOARD),

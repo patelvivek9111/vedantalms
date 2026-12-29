@@ -13,7 +13,7 @@ describe('Office menu', () => {
     const m = menuFor('admin', 'school', undefined);
     expect(labels(m)).toEqual([
       'Students: Student records, Admissions, Certificates, Welfare and health',
-      'Classes: Classes, Streams, Terms, Timetable',
+      'Classes: Classes, Course catalog, Streams, Terms, Timetable',
       'Attendance: Attendance',
       'Results: Grade sign-off, Report cards',
       'Fees and money: Fees, Payroll, Accounts',
@@ -43,7 +43,7 @@ describe('Office menu', () => {
     const m = menuFor('department_admin', 'school', ['hostel']);
     expect(labels(m)).toEqual([
       'Students: Students',
-      'Classes: Classes, Streams, Terms',
+      'Classes: Classes, Course catalog, Streams, Terms',
       'Results: Grade sign-off',
       'Reports and setup: Reports, Enrolment tools, Office settings',
     ]);

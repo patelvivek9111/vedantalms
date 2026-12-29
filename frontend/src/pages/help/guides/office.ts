@@ -382,6 +382,37 @@ export const officeGuides: Guide[] = [
     related: ['post-grades', 'add-terms', 'see-your-transcript'],
   },
   {
+    slug: 'course-catalog',
+    title: 'Choose what students see in the course catalog',
+    summary: 'Show or hide courses, set how students join, and keep one subject list.',
+    topic: 'office',
+    audience: ['office', 'admin'],
+    keywords: 'catalog list hide show course join approve self enroll subject class level elective club',
+    needsComputer: true,
+    open: { label: 'Open the course catalog', to: '/registrar/catalog' },
+    sections: [
+      {
+        heading: 'Show or hide a course',
+        steps: [
+          'Open **Office**, then **Classes**, then **Course catalog**.',
+          'Each course says whether students can see it, and why not if it is hidden.',
+          'Choose **Show in catalog** or **Hide**. The teacher still has to publish the course and give it dates.',
+          'Choose **Edit** to set its subject, the classes it is for, or a different way to join.',
+        ],
+      },
+      {
+        heading: 'Set the rules',
+        steps: [
+          'Open **Rules and subjects**.',
+          'Choose whether students enroll themselves, ask the teacher, or are added only by the office. Schools start with asking the teacher; colleges start with enrolling themselves.',
+          'Turn on **Students see only courses for their own class** if courses are made for certain classes.',
+          'Add your subjects. Teachers then choose from the list, so each subject has one spelling.',
+        ],
+      },
+    ],
+    related: ['bulk-enrol', 'add-students'],
+  },
+  {
     slug: 'bulk-enrol',
     title: 'Enrol many students in a course',
     summary: 'Pick a course and students, or paste a list, and check the rules first.',
