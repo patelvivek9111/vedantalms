@@ -111,6 +111,15 @@ async function invalidateStudentGradeCacheForSubmission(submission) {
   });
 }
 
+/** Every new, changed or removed mark updates the totals on the dashboards; a failure there never blocks the mark. */
+async function refreshCourseTotals(submission) {
+  try {
+    await invalidateStudentGradeCacheForSubmission(submission);
+  } catch (err) {
+    console.error('Course totals were not refreshed:', err.message);
+  }
+}
+
 /** Close and mark a timed quiz whose time ran out while nobody was on the page. */
 async function settleTimedAttempt(submission, assignment) {
   if (!submission || !assignment?.isTimedQuiz) return submission;
@@ -159,6 +168,7 @@ async function autoGradeSubmissionOnce(submission, assignment) {
 
   locked.autoGradeExecutedAt = new Date();
   await locked.save();
+  await refreshCourseTotals(locked);
   observability.metric('auto_grade_executed', {
     assignmentId: String(assignment._id),
     submissionId: String(locked._id),
@@ -1774,6 +1784,7 @@ exports.createOrUpdateManualGrade = async (req, res) => {
     }
     
     await saveGradedSubmission(submission, { user: req.user, userId: req.user._id, ip: req.ip, requestId: req.requestId });
+    await refreshCourseTotals(submission);
     
     const populatedSubmission = await Submission.findById(submission._id)
       .populate('student', 'firstName lastName email')
@@ -1850,6 +1861,7 @@ exports.deleteSubmission = async (req, res) => {
     // Try using findByIdAndDelete instead of deleteOne
     const result = await Submission.findByIdAndDelete(submission._id);
     if (result) {
+      await refreshCourseTotals(result);
       res.json({ message: 'Submission deleted successfully' });
     } else {
       res.status(404).json({ message: 'Submission not found' });

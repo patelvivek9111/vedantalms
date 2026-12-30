@@ -42,12 +42,12 @@ async function resolvePolicyMeta(course) {
 }
 
 function toStudentSummaryFields(gradeResult, policyHash, engineVersion) {
-  const currentPercent = finiteOrNull(gradeResult.currentPercent);
+  const currentPercent = gradeResult.nothingCounts ? null : finiteOrNull(gradeResult.currentPercent);
   return {
     currentPercent,
     finalPercent: finiteOrNull(gradeResult.finalPercent),
     totalPercent: currentPercent,
-    letterGrade: gradeResult.letterGrade || '',
+    letterGrade: gradeResult.nothingCounts ? '' : gradeResult.letterGrade || '',
     finalLetterGrade: gradeResult.finalLetterGrade || '',
     policyHash,
     engineVersion,

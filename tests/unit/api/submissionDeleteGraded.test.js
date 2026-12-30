@@ -67,6 +67,25 @@ describe('DELETE /api/submissions/:id (graded submissions)', () => {
   const mkSubmission = (fields = {}) =>
     Submission.create({ assignment: assignment._id, student: student._id, submittedBy: student._id, submittedAt: new Date(), submissionText: 'hi', ...fields });
 
+  it('keeps the dashboard total right when an offline mark is added and removed', async () => {
+    const Total = require('../../../models/courseEnrollmentGrade.model');
+    const total = async (want) => {
+      for (let i = 0; i < 50; i += 1) {
+        const row = await Total.findOne({ student: student._id }).lean();
+        if (row && row.currentPercent === want) return row.currentPercent;
+        await new Promise((done) => setTimeout(done, 50));
+      }
+      return (await Total.findOne({ student: student._id }).lean())?.currentPercent;
+    };
+    await Assignment.updateOne({ _id: assignment._id }, { $set: { isOfflineAssignment: true } });
+    const auth = (r) => r.set('Authorization', `Bearer ${tokens.teacher}`);
+    const mark = await auth(request(app).post('/api/submissions/manual-grade')).send({ assignmentId: assignment._id, studentId: student._id, grade: 8 });
+    expect(mark.status).toBe(200);
+    expect(await total(80)).toBe(80);
+    expect((await auth(request(app).delete(`/api/submissions/${mark.body._id}`))).status).toBe(200);
+    expect(await total(null)).toBe(null);
+  });
+
   it('records who marked the work, so the marking list stops counting it', async () => {
     const sub = await mkSubmission();
     const res = await request(app).put(`/api/submissions/${sub._id}`).set('Authorization', `Bearer ${tokens.teacher}`).send({ grade: 8 });
