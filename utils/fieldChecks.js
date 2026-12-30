@@ -46,6 +46,7 @@ function fieldLabel(path) {
     .filter((p) => !/^\d+$/.test(p))
     .pop() || 'This field';
   const words = last
+    .replace(/(?<=[a-z])(C|Cm|Kg)$/, '') // a unit, as in temperatureC
     .replace(/([a-z\d])([A-Z])/g, '$1 $2')
     .replace(/_/g, ' ')
     .toLowerCase()

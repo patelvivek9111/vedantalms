@@ -3,6 +3,7 @@
  * hall tickets, seating plans, internal and external marks, moderation, results with SGPA/CGPA,
  * backlogs and re-exams, and the ABC (credits) and NAD/DigiLocker files.
  */
+const dayText = require('../../utils/dayText');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const UniExam = require('../../models/sis/uniExam.model');
@@ -311,7 +312,7 @@ async function planSeating(ctx, examId) {
     );
     const order = [];
     while (queues.some((q) => q.length)) for (const q of queues) if (q.length) order.push(q.shift());
-    if (order.length > capacity) throw httpError(409, `${order.length} candidates on ${slot.date.toISOString().slice(0, 10)} ${slot.session} but only ${capacity} seats`, 'ROOMS_FULL');
+    if (order.length > capacity) throw httpError(409, `${order.length} candidates on ${dayText(slot.date)} ${slot.session} but only ${capacity} seats`, 'ROOMS_FULL');
     let i = 0;
     const rooms = [];
     for (const room of exam.rooms) {

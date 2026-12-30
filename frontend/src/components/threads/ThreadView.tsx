@@ -31,6 +31,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import ConfirmationModal from '../common/ConfirmationModal';
+import { defaultDiscussionGroup, discussionGroupOptions, type MarkGroup } from './discussionGroups';
 import GradingPeriodPicker from '../grades/GradingPeriodPicker';
 import GradingPeriodsModal from '../grades/GradingPeriodsModal';
 import PullToRefresh from '../common/PullToRefresh';
@@ -767,6 +768,7 @@ const ThreadView: React.FC = () => {
     setAttachmentByComposer((prev) => ({ ...prev, [key]: files }));
   };
   const [courseArchived, setCourseArchived] = useState(false);
+  const [courseGroups, setCourseGroups] = useState<MarkGroup[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Load saved draft from localStorage on mount
@@ -960,6 +962,7 @@ const ThreadView: React.FC = () => {
               : []
           );
           setCourseArchived(courseData.operationalStatus === 'archived');
+          setCourseGroups(Array.isArray(courseData.groups) ? courseData.groups : []);
         }
         
         // Fetch modules for the course
@@ -1857,7 +1860,7 @@ const ThreadView: React.FC = () => {
                             setEditSettings({
                               isGraded: thread.isGraded || false,
                               totalPoints: thread.totalPoints || 100,
-                              group: thread.group || 'Discussions',
+                              group: (thread.isGraded && thread.group) || defaultDiscussionGroup(courseGroups),
                               dueDate: isoToLocalInput(thread.dueDate),
                               requirePostBeforeSee: thread.settings?.requirePostBeforeSee || false,
                               allowLikes: thread.settings?.allowLikes !== false,
@@ -1914,7 +1917,7 @@ const ThreadView: React.FC = () => {
                       className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:bg-indigo-500 dark:hover:bg-indigo-600 touch-manipulation"
                     >
                       <MessageSquare className="h-5 w-5" aria-hidden="true" />
-                      <span>Start the discussion</span>
+                      <span>{thread.replies?.length ? 'Add your reply' : 'Start the discussion'}</span>
                     </button>
                   )}
                   {canPostDiscussion && showReplyEditor ? (
@@ -2199,10 +2202,11 @@ const ThreadView: React.FC = () => {
                       className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500"
                       required
                     >
-                      <option value="Discussions">Discussions</option>
-                      <option value="Assignments">Assignments</option>
-                      <option value="Projects">Projects</option>
-                      <option value="Exams">Exams</option>
+                      {discussionGroupOptions(courseGroups, thread?.isGraded ? thread.group : undefined).map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
 

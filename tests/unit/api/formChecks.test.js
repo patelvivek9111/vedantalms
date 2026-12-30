@@ -57,6 +57,11 @@ async function refused(call, message) {
 }
 
 describe('field checks', () => {
+  it('leaves the unit out of a field name', () => {
+    const err = { name: 'ValidationError', errors: { temperatureC: { kind: 'max', path: 'temperatureC', message: 'Path `temperatureC` (99) is more than', properties: { max: 45 } } } };
+    expect(checks.plainValidationMessage(err)).toBe('Temperature must be 45 or less');
+  });
+
   it('accepts what schools write and refuses what is plainly wrong', () => {
     for (const ok of ['', '9876543210', '+91 98765 43210', '079 5550 0100', '(079) 555-0100']) expect(checks.isPhone(ok)).toBe(true);
     for (const bad of ['abc', '12', '98765x43210']) expect(checks.isPhone(bad)).toBe(false);

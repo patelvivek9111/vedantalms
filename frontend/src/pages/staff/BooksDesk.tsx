@@ -565,7 +565,7 @@ function Reports({ chart }: { chart: LedgerAccount[] }) {
                 : booksApi.audit(from, to);
     p.then((r) => setLoaded({ rep, d: r.data })).catch((err) => setError(errorMessage(err, 'Could not load the report')));
   }, [rep, from, to]);
-  const csvName: Partial<Record<Report, string>> = { tb: 'trial-balance', ie: 'income-expenditure', bs: 'balance-sheet' };
+  const csvName: Partial<Record<Report, string>> = { tb: 'trial-balance', ie: 'income-expenditure', bs: 'balance-sheet', gst: 'gst-summary', day: 'vouchers' };
   const names = new Map(chart.map((a) => [a._id, `${a.code} ${a.name}`]));
   const rowsTable = (title: string, rows: ReportRow[], total: number) => (
     <div className={ru.card}>
@@ -602,8 +602,8 @@ function Reports({ chart }: { chart: LedgerAccount[] }) {
             className={ru.btnSecondary}
             onClick={() =>
               booksApi
-                .csv(csvName[rep] as string, rep === 'ie' ? { from, to } : { to })
-                .then((t) => downloadCsv(`${csvName[rep]}.csv`, t))
+                .csv(csvName[rep] as string, rep === 'ie' || rep === 'gst' ? { from, to } : rep === 'day' ? { from: to, to } : { to })
+                .then((t) => downloadCsv(rep === 'day' ? `day-book-${to}.csv` : `${csvName[rep]}.csv`, t))
                 .catch((err) => setError(errorMessage(err, 'Could not download')))
             }
           >

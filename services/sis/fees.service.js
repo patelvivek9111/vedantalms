@@ -588,7 +588,7 @@ async function collect(ctx, body = {}, { gateway } = {}) {
     if (late || principal) plan.push({ d, late, principal });
   }
   if (left > 0) {
-    throw httpError(400, `That is ₹${(left / 100).toFixed(2)} more than what is due on the chosen bills`, 'OVERPAYMENT');
+    throw httpError(400, `That is ₹${(left / 100).toLocaleString('en-IN')} more than what is due on the chosen bills`, 'OVERPAYMENT');
   }
 
   // Bills, receipt number and receipt are written together: all of them or none.

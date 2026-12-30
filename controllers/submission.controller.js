@@ -1281,6 +1281,8 @@ exports.gradeSubmission = async (req, res) => {
           }
           submission.grade = parsedGrade;
           submission.finalGrade = parsedGrade;
+          submission.gradedBy = req.user._id;
+          submission.gradedAt = new Date();
         }
       } else {
         submission.useIndividualGrades = false;

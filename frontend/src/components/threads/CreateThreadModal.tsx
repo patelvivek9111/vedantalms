@@ -13,6 +13,7 @@ import FormFieldGroup from '../common/FormFieldGroup';
 import { useDraftManager } from '../../hooks/useDraftManager';
 import { Save, RefreshCw } from 'lucide-react';
 import FileAttachmentPanel from '../files/FileAttachmentPanel';
+import { defaultDiscussionGroup, discussionGroupOptions } from './discussionGroups';
 import GradingPeriodPicker from '../grades/GradingPeriodPicker';
 import GradingPeriodsModal from '../grades/GradingPeriodsModal';
 import type { NormalizedFile } from '../../utils/fileTypes';
@@ -58,7 +59,7 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
   const [totalPoints, setTotalPoints] = useState(100);
   const [gradingPeriodId, setGradingPeriodId] = useState<string | null>(null);
   const [showGradingPeriodsModal, setShowGradingPeriodsModal] = useState(false);
-  const [selectedGroup, setSelectedGroup] = useState('Discussions');
+  const [selectedGroup, setSelectedGroup] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [selectedModule, setSelectedModule] = useState('');
   
@@ -101,7 +102,7 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
       setContent(draft.content || '');
       setIsGraded(draft.isGraded || false);
       setTotalPoints(draft.totalPoints || 100);
-      setSelectedGroup(draft.selectedGroup || 'Discussions');
+      setSelectedGroup(draft.selectedGroup || '');
       setDueDate(draft.dueDate || '');
       setSelectedModule(draft.selectedModule || '');
       setIsGroupDiscussion(draft.isGroupDiscussion || false);
@@ -221,7 +222,7 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
     setContent('');
     setIsGraded(false);
     setTotalPoints(100);
-    setSelectedGroup('Discussions');
+    setSelectedGroup('');
     setDueDate('');
     setSelectedModule('');
     setIsGroupDiscussion(false);
@@ -259,7 +260,7 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
         module: selectedModule || undefined,
         isGraded,
         totalPoints: isGraded ? totalPoints : null,
-        group: selectedGroup,
+        group: selectedGroup || defaultDiscussionGroup(courseGroups),
         dueDate: dueDate ? new Date(dueDate).toISOString() : null,
         gradingPeriodId: gradingPeriodId || null,
         settings: {
@@ -291,7 +292,7 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
         setContent('');
         setIsGraded(false);
         setTotalPoints(100);
-        setSelectedGroup('Discussions');
+        setSelectedGroup('');
         setDueDate('');
         setSelectedModule('');
         setIsGroupDiscussion(false);
@@ -528,15 +529,9 @@ const CreateThreadModal: React.FC<CreateThreadModalProps> = ({
                   id="group"
                   label="Assignment Group"
                   required={isGraded}
-                  value={selectedGroup}
+                  value={selectedGroup || defaultDiscussionGroup(courseGroups)}
                   onChange={(e) => setSelectedGroup(e.target.value)}
-                  options={[
-                    ...courseGroups.map((group) => ({
-                      value: group.name,
-                      label: `${group.name} (${group.weight}%)`
-                    })),
-                    { value: 'Discussions', label: 'Discussions' }
-                  ]}
+                  options={discussionGroupOptions(courseGroups)}
                 />
 
                 <GradingPeriodPicker

@@ -204,6 +204,9 @@ describe('Books', () => {
     const tbCsv = await a.get('/api/accounts/reports/trial-balance.csv');
     expect(tbCsv.status).toBe(200);
     expect(tbCsv.text).toContain('Bank account');
+    const gstCsv = await a.get('/api/accounts/reports/gst-summary.csv').query({ from: '2026-04-01', to: '2027-03-31' });
+    expect(gstCsv.status).toBe(200);
+    expect(gstCsv.text).toContain('GST to pay');
     const trail = await a.get('/api/accounts/reports/vouchers.csv');
     expect(trail.text).toContain('Reversal of');
     expect((await a.get('/api/accounts/reports/nothing.csv')).status).toBe(404);

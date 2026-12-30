@@ -67,6 +67,15 @@ describe('DELETE /api/submissions/:id (graded submissions)', () => {
   const mkSubmission = (fields = {}) =>
     Submission.create({ assignment: assignment._id, student: student._id, submittedBy: student._id, submittedAt: new Date(), submissionText: 'hi', ...fields });
 
+  it('records who marked the work, so the marking list stops counting it', async () => {
+    const sub = await mkSubmission();
+    const res = await request(app).put(`/api/submissions/${sub._id}`).set('Authorization', `Bearer ${tokens.teacher}`).send({ grade: 8 });
+    expect(res.status).toBe(200);
+    const saved = await Submission.findById(sub._id).lean();
+    expect(saved.gradedBy).toBeTruthy();
+    expect(saved.gradedAt).toBeTruthy();
+  });
+
   const del = (id, token) => request(app).delete(`/api/submissions/${id}`).set('Authorization', `Bearer ${token}`);
 
   it('lets a student delete their own ungraded submission', async () => {

@@ -10,6 +10,7 @@
  * - Teachers (and any staff with a login): their own record (bank masked), their own
  *   attendance, leave requests and balances, and their own appraisal.
  */
+const dayText = require('../../utils/dayText');
 const { everyWord } = require('../../utils/wordSearch');
 const mongoose = require('mongoose');
 const StaffRecord = require('../../models/hr/staffRecord.model');
@@ -430,7 +431,7 @@ async function requestLeave(ctx, body = {}) {
   const reason = String(body.reason || '').trim();
   if (!reason) throw httpError(400, 'Give a reason');
   const clash = await StaffLeave.findOne({ rootAccountId: tenantId, staffId: staff._id, status: { $in: ['requested', 'approved'] }, from: { $lte: to }, to: { $gte: from } }).lean();
-  if (clash) throw httpError(409, `You already asked for leave from ${iso(clash.from)} to ${iso(clash.to)}`, 'OVERLAP');
+  if (clash) throw httpError(409, `You already asked for leave ${+clash.from === +clash.to ? `on ${dayText(clash.from)}` : `from ${dayText(clash.from)} to ${dayText(clash.to)}`}`, 'OVERLAP');
   if (type.paid) {
     const bal = (await balances(tenantId, staff._id, from)).types.find((t) => t.code === code);
     if (bal && days > bal.left) throw httpError(409, `Only ${bal.left} days of ${type.name} left this year`, 'NO_BALANCE');
@@ -439,7 +440,7 @@ async function requestLeave(ctx, body = {}) {
   try {
     const { createNotification } = require('../notification/notificationCreate.service');
     const admins = await User.find({ rootAccountId: tenantId, role: 'admin' }).select('_id').setOptions({ skipTenantScope: true }).lean();
-    await Promise.all(admins.filter((a) => String(a._id) !== String(ctx.actorId)).map((a) => createNotification(a._id, { type: 'system', title: 'Leave request', message: `${name(staff)} asked for ${days} day${days === 1 ? '' : 's'} of ${type.name} from ${iso(from)}.`, link: '/registrar/staff' })));
+    await Promise.all(admins.filter((a) => String(a._id) !== String(ctx.actorId)).map((a) => createNotification(a._id, { type: 'system', title: 'Leave request', message: `${name(staff)} asked for ${days} day${days === 1 ? '' : 's'} of ${type.name} from ${dayText(from)}.`, link: '/registrar/staff' })));
   } catch (err) {
     console.error('Leave notice failed:', err.message);
   }
@@ -484,7 +485,7 @@ async function decideLeave(ctx, id, { status, note } = {}) {
       const st = await StaffRecord.findOne({ rootAccountId: tenantId, _id: l.staffId }).select('userId').lean();
       if (st?.userId) {
         const { createNotification } = require('../notification/notificationCreate.service');
-        await createNotification(st.userId, { type: 'system', title: `Leave ${status}`, message: `Your leave from ${iso(l.from)} to ${iso(l.to)} was ${status}.${l.decisionNote ? ` ${l.decisionNote}` : ''}`, link: '/my-staff' });
+        await createNotification(st.userId, { type: 'system', title: `Leave ${status}`, message: `Your leave from ${dayText(l.from)} to ${dayText(l.to)} was ${status}.${l.decisionNote ? ` ${l.decisionNote}` : ''}`, link: '/my-staff' });
       }
     } catch (err) {
       console.error('Leave decision notice failed:', err.message);

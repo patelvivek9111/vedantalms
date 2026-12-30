@@ -591,7 +591,7 @@ export function RegistrarRecordDetail() {
             <section className={ru.card}>
               <h3 className={ru.sectionTitle}>Government IDs</h3>
               <div className="grid gap-3 sm:grid-cols-2">
-                {input('apaarId', 'APAAR ID (12 digits)', { inputMode: 'numeric', pattern: '\\d{12}' })}
+                {input('apaarId', 'APAAR ID (12 digits)', { inputMode: 'numeric' })}
                 <div className={ru.label}>
                   APAAR status
                   <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
