@@ -38,7 +38,7 @@ describe('submission race hardening', () => {
       assignment: 'quiz1',
       student: 'student1',
       attemptStatus: 'in_progress',
-      attemptDeadlineAt: { $gte: new Date('2026-01-01T00:04:59.000Z') },
+      attemptDeadlineAt: { $gte: new Date('2026-01-01T00:04:29.000Z') },
     });
   });
 

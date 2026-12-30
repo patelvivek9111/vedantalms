@@ -121,14 +121,22 @@ router.delete('/:id', protect, async (req, res) => {
   }
 });
 
+/** The page can ask twice at once for a new account, so whichever request comes second reads what the first one made. */
+async function loadOrCreatePreferences(user) {
+  const existing = await NotificationPreferences.findOne({ user });
+  if (existing) return existing;
+  try {
+    return await NotificationPreferences.create({ user });
+  } catch (error) {
+    const made = error?.code === 11000 ? await NotificationPreferences.findOne({ user }) : null;
+    if (made) return made;
+    throw error;
+  }
+}
+
 router.get('/preferences', protect, async (req, res) => {
   try {
-    let preferences = await NotificationPreferences.findOne({ user: req.user._id });
-
-    if (!preferences) {
-      preferences = new NotificationPreferences({ user: req.user._id });
-      await preferences.save();
-    }
+    const preferences = await loadOrCreatePreferences(req.user._id);
 
     res.json({ success: true, data: preferences });
   } catch (error) {
@@ -138,11 +146,7 @@ router.get('/preferences', protect, async (req, res) => {
 
 router.put('/preferences', protect, async (req, res) => {
   try {
-    let preferences = await NotificationPreferences.findOne({ user: req.user._id });
-
-    if (!preferences) {
-      preferences = new NotificationPreferences({ user: req.user._id });
-    }
+    const preferences = await loadOrCreatePreferences(req.user._id);
 
     if (req.body.email) {
       preferences.email = { ...preferences.email, ...req.body.email };

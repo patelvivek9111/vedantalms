@@ -154,6 +154,9 @@ describe('Payroll', () => {
     expect(esi.body.data.missing).toEqual(['other T']);
     expect((await acc.get(`/api/hr/payroll/runs/${runId}/register-file`)).body.data.text).toContain('Exam duty');
 
+    const heading = await as(u.teacher.token).get('/api/hr/payslips/letterhead');
+    expect(heading.status).toBe(200);
+    expect(heading.body.data.name).toBeTruthy();
     const mine = await as(u.teacher.token).get('/api/hr/payslips/mine');
     expect(mine.body.data).toHaveLength(1);
     expect(mine.body.data[0].staff.bankAccount).toBe('••••9012');

@@ -32,6 +32,7 @@ router.patch('/appraisals/:id', staff, c.saveAppraisal);
 
 // Payroll: the service lets in the accountant and the admin only (staff get /payslips/mine).
 router.get('/payslips/mine', staff, pay.mine);
+router.get('/payslips/letterhead', staff, pay.letterhead);
 router.get('/payroll/settings', staff, pay.settings);
 router.put('/payroll/settings', staff, pay.saveSettings);
 router.get('/payroll/suggest', staff, pay.suggest);

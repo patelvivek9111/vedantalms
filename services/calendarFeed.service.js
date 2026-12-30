@@ -29,8 +29,10 @@ async function resolveAuthorizedCalendarIds(user, calendarIds) {
       .select('_id')
       .lean();
     courses.forEach((course) => allowed.add(String(course._id)));
-  } else {
-    calendarIds.forEach((id) => allowed.add(id));
+  } else if (calendarIds.length) {
+    // An admin may open any course calendar in the school, but not another person's own calendar.
+    const courses = await Course.find({ _id: { $in: calendarIds } }).select('_id').lean();
+    courses.forEach((course) => allowed.add(String(course._id)));
   }
 
   if (calendarIds.length === 0) {
@@ -151,4 +153,5 @@ async function buildCalendarFeed(user, { calendarIds = [], start, end } = {}) {
 module.exports = {
   parseCalendarIds,
   buildCalendarFeed,
+  resolveAuthorizedCalendarIds,
 };

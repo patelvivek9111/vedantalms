@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
-import { APPRAISAL_STATUS, Appraisal, LEAVE_STATUS, MyOverview, Payslip, hrApi, inr, iso, payrollApi, today } from './hrApi';
+import { APPRAISAL_STATUS, Appraisal, LEAVE_STATUS, Letterhead, MyOverview, Payslip, hrApi, inr, iso, payrollApi, today } from './hrApi';
 
 type Tab = 'leave' | 'payslips' | 'review';
 
@@ -146,12 +146,15 @@ function MyLeave({ data, onChange }: { data: MyOverview; onChange: () => void })
 function MyPayslips() {
   const [rows, setRows] = useState<Payslip[] | null>(null);
   const [open, setOpen] = useState<Payslip | null>(null);
+  const [school, setSchool] = useState<Letterhead | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     payrollApi
       .mine()
       .then((r) => setRows(r.data))
       .catch((err) => setError(errorMessage(err, 'Could not load payslips')));
+    // A payslip still opens without its heading.
+    payrollApi.letterhead().then((r) => setSchool(r.data)).catch(() => undefined);
   }, []);
   if (error) return <div className={ru.alertError}>{error}</div>;
   if (!rows) return null;
@@ -167,6 +170,15 @@ function MyPayslips() {
           </button>
         </div>
         <div className={ru.card}>
+          {school?.name && (
+            <div className="mb-3 flex items-center gap-3 border-b border-ms-line pb-3">
+              {school.logo && <img src={school.logo} alt="" className="h-12 w-12 object-contain" />}
+              <div>
+                <p className="text-lg font-semibold">{school.name}</p>
+                {school.address && <p className={ru.muted}>{school.address}</p>}
+              </div>
+            </div>
+          )}
           <h2 className={ru.cardTitle}>Payslip for {open.month}</h2>
           <p className={ru.muted}>
             {open.staff.name} · {open.staff.employeeCode} · {open.staff.designation}

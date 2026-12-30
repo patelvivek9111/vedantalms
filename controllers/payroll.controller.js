@@ -37,4 +37,5 @@ exports.bankFile = file(p.bankFile);
 exports.pfFile = file(p.pfFile);
 exports.esiFile = file(p.esiFile);
 exports.registerFile = file(p.registerFile);
+exports.letterhead = handle((req, ctx) => p.letterhead(ctx));
 exports.mine = handle((req, ctx) => p.myPayslips(ctx));

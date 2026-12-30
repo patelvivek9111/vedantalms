@@ -12,6 +12,7 @@ const fileAssetService = require('../services/fileAsset.service');
 const { resolveCourseForAssignment, assertCourseFilesMutable } = require('../services/fileLifecycle.service');
 const assignmentAccess = require('../services/assignmentAccess.service');
 const timedQuizAttemptService = require('../services/timedQuizAttempt.service');
+const { allowAnswerKey } = require('../utils/answerKey');
 const assignmentGroupService = require('../services/assignmentGroup.service');
 const todoQueryService = require('../services/planner/todoQuery.service');
 const {
@@ -359,6 +360,9 @@ exports.getAssignment = async (req, res) => {
         .map((a) => fileAssetService.serializeFileAsset(a, req.user._id));
     } else {
       payload.attachmentFiles = [];
+    }
+    if (payload.questions?.length && (await timedQuizAttemptService.hasHandedIn(req.user, assignment))) {
+      allowAnswerKey(res, assignment._id);
     }
     res.json(payload);
   } catch (error) {

@@ -125,6 +125,7 @@ export type Payslip = {
   onHold: boolean;
   note?: string;
 };
+export type Letterhead = { name: string; address: string; logo: string };
 export type PayFile = { filename: string; text: string; missing: string[] };
 
 export const PT_STATES: Record<string, string> = { maharashtra: 'Maharashtra', karnataka: 'Karnataka', gujarat: 'Gujarat', telangana: 'Telangana', andhra_pradesh: 'Andhra Pradesh', west_bengal: 'West Bengal', none: 'No professional tax' };
@@ -144,6 +145,7 @@ export const payrollApi = {
   paid: (id: string, body: { paidOn: string; reference: string }) => post<Run>(`/api/hr/payroll/runs/${id}/paid`, body),
   file: (id: string, kind: 'bank-file' | 'pf-file' | 'esi-file' | 'register-file') => get<PayFile>(`/api/hr/payroll/runs/${id}/${kind}`),
   mine: () => get<Payslip[]>('/api/hr/payslips/mine'),
+  letterhead: () => get<Letterhead>('/api/hr/payslips/letterhead'),
 };
 
 // ═════════ Books ═════════

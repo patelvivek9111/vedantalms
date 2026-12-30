@@ -4,6 +4,12 @@ const Group = require('../models/Group');
 const assignmentAccess = require('./assignmentAccess.service');
 const observability = require('./workflowObservability.service');
 
+/**
+ * The page hands the quiz in when the clock reaches zero, so the request always lands
+ * just after the deadline. Accept it for a moment; it is recorded as on the deadline.
+ */
+const HAND_IN_GRACE_MS = 30 * 1000;
+
 function attemptError(message, statusCode, code, details = {}) {
   const err = new Error(message);
   err.statusCode = statusCode;
@@ -73,7 +79,7 @@ async function markExpiredIfNeeded(submission, now = new Date()) {
   if (
     submission?.attemptStatus === 'in_progress' &&
     submission.attemptDeadlineAt &&
-    now > new Date(submission.attemptDeadlineAt)
+    now.getTime() > new Date(submission.attemptDeadlineAt).getTime() + HAND_IN_GRACE_MS
   ) {
     return Submission.findOneAndUpdate(
       { _id: submission._id, attemptStatus: 'in_progress' },
@@ -208,6 +214,7 @@ async function transitionTimedQuizToSubmitted(user, assignment, options = {}) {
     submittedAt: now,
     lastHeartbeatAt: now,
   };
+  const graceStart = new Date(now.getTime() - HAND_IN_GRACE_MS);
   if (options.answers && typeof options.answers === 'object') {
     patch.answers = options.answers;
   }
@@ -216,7 +223,7 @@ async function transitionTimedQuizToSubmitted(user, assignment, options = {}) {
     {
       ...query,
       attemptStatus: 'in_progress',
-      attemptDeadlineAt: { $gte: now },
+      attemptDeadlineAt: { $gte: graceStart },
     },
     { $set: patch },
     { returnDocument: 'after' }
@@ -232,6 +239,11 @@ async function transitionTimedQuizToSubmitted(user, assignment, options = {}) {
       attemptStatus: current.attemptStatus,
       attemptDeadlineAt: current.attemptDeadlineAt,
     });
+  }
+
+  if (submission.attemptDeadlineAt && now > new Date(submission.attemptDeadlineAt)) {
+    submission.submittedAt = submission.attemptDeadlineAt;
+    if (typeof submission.save === 'function') await submission.save();
   }
 
   observability.emitWorkflowEvent('quiz_attempt_submitted', {
@@ -251,7 +263,7 @@ async function sweepExpiredTimedQuizAttempts({ limit = 100, now = new Date() } =
   do {
     const query = {
       attemptStatus: 'in_progress',
-      attemptDeadlineAt: { $lte: now },
+      attemptDeadlineAt: { $lte: new Date(now.getTime() - HAND_IN_GRACE_MS) },
     };
     if (cursor) {
       query._id = { $gt: cursor };
@@ -300,7 +312,19 @@ async function sweepExpiredTimedQuizAttempts({ limit = 100, now = new Date() } =
   return { submittedCount, scannedCount, failedCount };
 }
 
+/** True when this student, or their group, has handed the assignment in. */
+async function hasHandedIn(user, assignment) {
+  const owner = assignment.isGroupAssignment
+    ? { group: { $in: await Group.find({ groupSet: assignment.groupSet?._id || assignment.groupSet, members: user._id }).distinct('_id') } }
+    : { student: user._id };
+  return Boolean(
+    await Submission.exists({ assignment: assignment._id, ...owner, attemptStatus: { $ne: 'in_progress' } })
+  );
+}
+
 module.exports = {
+  markExpiredIfNeeded,
+  hasHandedIn,
   startTimedQuizAttempt,
   getTimedQuizAttempt,
   heartbeatTimedQuizAttempt,

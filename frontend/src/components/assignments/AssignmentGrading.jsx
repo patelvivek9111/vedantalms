@@ -1363,6 +1363,9 @@ const AssignmentGrading = () => {
               </div>
               <div className="text-sm text-gray-600 dark:text-gray-400">
                 Submitted: {safeFormatDate(submission.submittedAt, 'MMM d, yyyy h:mm a', 'No date')}
+                {assignment?.dueDate && submission.submittedAt && new Date(submission.submittedAt) > new Date(assignment.dueDate) && (
+                  <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">Late</span>
+                )}
               </div>
               {submission.autoGraded && (
                 <div className="text-sm text-blue-600 dark:text-blue-400 mt-1">

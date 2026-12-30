@@ -16,6 +16,7 @@ const {
   loadGroupSetWithCourse,
   isCourseGradingStaff,
 } = require('../utils/groupAccess');
+const { permissionRole } = require('../utils/roles');
 const { serializeSubmissionForApi } = require('../utils/submissionResponse');
 
 // Add this route for getting all groups for the current user (must be before any parameterized routes)
@@ -167,28 +168,48 @@ router.post('/sets/:setId/groups', protect, authorize('teacher', 'admin'), async
     }
 });
 
-// Auto-split students into groups
+// Auto-split: puts course students who are not in this set's groups yet into new groups, and returns every group in the set.
 router.post('/sets/:setId/auto-split', protect, authorize('teacher', 'admin'), async (req, res) => {
+    const refuse = (status, message) => res.status(status).json({ error: message, message });
     try {
-        const { groupSize, students } = req.body;
-        const groups = [];
-        const shuffledStudents = [...students].sort(() => Math.random() - 0.5);
-        
-        for (let i = 0; i < shuffledStudents.length; i += groupSize) {
-            const groupMembers = shuffledStudents.slice(i, i + groupSize);
-            const group = new Group({
-                name: `Group ${Math.floor(i / groupSize) + 1}`,
-                groupSet: req.params.setId,
-                members: groupMembers,
-                leader: groupMembers[0] // First member as leader
-            });
-            await group.save();
-            groups.push(group);
+        const loaded = mongoose.isValidObjectId(req.params.setId) ? await loadGroupSetWithCourse(req.params.setId) : null;
+        if (!loaded?.course) return refuse(404, 'Group set not found');
+        const { groupSet, course } = loaded;
+        if (permissionRole(req.user) !== 'admin' && !isCourseGradingStaff(req.user, course)) {
+            return refuse(403, 'Not authorized to create groups for this course');
         }
-        
-        res.status(201).json(groups);
+        const groupSize = Number(req.body.groupSize);
+        if (!Number.isInteger(groupSize) || groupSize < 1) return refuse(400, 'Enter how many students go in each group');
+
+        const existing = await Group.find({ groupSet: groupSet._id });
+        const placed = new Set(existing.flatMap((g) => g.members.map(String)));
+        const asked = Array.isArray(req.body.students) ? new Set(req.body.students.map(String)) : null;
+        const students = course.students.map(String).filter((id) => !placed.has(id) && (!asked || asked.has(id)));
+        if (!students.length) return refuse(400, 'Every student is already in a group');
+        for (let i = students.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [students[i], students[j]] = [students[j], students[i]];
+        }
+
+        const names = new Set(existing.map((g) => g.name));
+        let number = 0;
+        const drafts = [];
+        for (let i = 0; i < students.length; i += groupSize) {
+            do number += 1; while (names.has(`Group ${number}`));
+            const members = students.slice(i, i + groupSize);
+            drafts.push({
+                name: `Group ${number}`,
+                groupSet: groupSet._id,
+                members,
+                leader: members[0],
+                groupId: `group-${number}-${new mongoose.Types.ObjectId()}`,
+                course: course._id
+            });
+        }
+        await Group.create(drafts);
+        res.status(201).json(await Group.find({ groupSet: groupSet._id }).populate('members', 'firstName lastName email').populate('leader', 'firstName lastName email'));
     } catch (error) {
-        res.status(400).json({ error: error.message });
+        refuse(400, error.message);
     }
 });
 

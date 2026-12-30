@@ -266,4 +266,27 @@ describe('Groups API', () => {
       expect(response.status).toBe(403);
     });
   });
+
+  describe('POST /api/groups/sets/:setId/auto-split', () => {
+    const split = (token, body) =>
+      request(app).post(`/api/groups/sets/${groupSetId}/auto-split`).set('Authorization', `Bearer ${token}`).send(body);
+
+    it('puts only unplaced course students into new groups and returns the whole set', async () => {
+      await Course.findByIdAndUpdate(courseId, { $addToSet: { students: outsiderId } });
+      const res = await split(teacherToken, { groupSize: 1, students: [studentId, outsiderId, String(new mongoose.Types.ObjectId())] });
+      expect(res.status).toBe(201);
+      expect(res.body).toHaveLength(2);
+      const made = res.body.find((g) => g.name !== 'Test Group');
+      expect(made.members.map((m) => m._id)).toEqual([outsiderId]);
+
+      const again = await split(teacherToken, { groupSize: 1, students: [studentId, outsiderId] });
+      expect(again.status).toBe(400);
+      expect(again.body.message).toMatch(/already in a group/);
+    });
+
+    it('refuses a bad size and a student', async () => {
+      expect((await split(teacherToken, { groupSize: 0 })).status).toBe(400);
+      expect((await split(studentToken, { groupSize: 2 })).status).toBe(403);
+    });
+  });
 });

@@ -385,6 +385,15 @@ describe('Notifications API', () => {
       expect(response.status).toBe(200);
       expect(response.body.data).toBeDefined();
     });
+
+    it('answers both requests when a new account asks twice at once', async () => {
+      await NotificationPreferences.createIndexes();
+      await NotificationPreferences.deleteMany({ user: studentId });
+      const get = () => request(app).get('/api/notifications/preferences').set('Authorization', `Bearer ${studentToken}`);
+      const statuses = (await Promise.all([get(), get(), get(), get()])).map((r) => r.status);
+      expect(statuses).toEqual([200, 200, 200, 200]);
+      expect(await NotificationPreferences.countDocuments({ user: studentId })).toBe(1);
+    });
   });
 
   describe('PUT /api/notifications/preferences', () => {
