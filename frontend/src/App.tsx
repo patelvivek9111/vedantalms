@@ -111,6 +111,7 @@ const AdmissionApply = lazyWithRetry(() => import('./pages/public/AdmissionApply
 const RegistrarAdmissions = lazyWithRetry(() => import('./pages/registrar/RegistrarAdmissions').then(m => ({ default: m.RegistrarAdmissions })));
 const RegistrarAdmissionDetail = lazyWithRetry(() => import('./pages/registrar/RegistrarAdmissionDetail').then(m => ({ default: m.RegistrarAdmissionDetail })));
 const RegistrarTimetable = lazyWithRetry(() => import('./pages/registrar/RegistrarTimetable').then(m => ({ default: m.RegistrarTimetable })));
+const MyReportCard = lazyWithRetry(() => import('./pages/exams/MyReportCard').then(m => ({ default: m.MyReportCard })));
 const MyTimetable = lazyWithRetry(() => import('./pages/MyTimetable').then(m => ({ default: m.MyTimetable })));
 const TakeAttendance = lazyWithRetry(() => import('./pages/TakeAttendance').then(m => ({ default: m.TakeAttendance })));
 const ParentHome = lazyWithRetry(() => import('./pages/parent/ParentHome').then(m => ({ default: m.ParentHome })));
@@ -635,6 +636,14 @@ function AppContent() {
             }
           />
           <Route
+            path="/my-report-card"
+            element={
+              <PrivateRoute allowedRoles={['student']}>
+                {withRouteLoader(<MyReportCard />)}
+              </PrivateRoute>
+            }
+          />
+          <Route
             path="/parent"
             element={
               <PrivateRoute allowedRoles={['parent']}>
@@ -906,10 +915,8 @@ function AppContent() {
             path="/admin/backup"
             element={
               <AdminRoute>
-                <div className="p-6">
-                  <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Backup & Recovery</h1>
-                  <p className="text-gray-600 dark:text-gray-400">System backup and recovery management</p>
-                </div>
+                {/* File recovery and backups live on one tab of the settings page. */}
+                <Navigate to="/admin/settings?tab=operations" replace />
               </AdminRoute>
             }
           />

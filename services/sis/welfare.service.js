@@ -414,6 +414,7 @@ async function createIncident(ctx, body = {}, files = []) {
   if ((doc.action === 'suspension' || doc.suspensionDays > 0) && !isAdmin(ctx)) throw httpError(403, 'Only the school admin can suspend a student', 'ADMIN_ONLY');
   if (doc.status === 'resolved' && doc.kind === 'concern' && doc.severity === 'serious') throw httpError(409, 'A serious concern cannot be reported as already closed', 'SERIOUS_OPEN');
   if (doc.status === 'resolved') Object.assign(doc, { resolvedBy: ctx.actorId, resolvedAt: new Date() });
+  if (doc.date.getTime() > Date.now() + DAY) throw httpError(400, 'The date cannot be in the future');
   // Checked before any file is stored, so a rejected report leaves nothing behind.
   await new Incident(doc).validate();
   const assets = await storeAttachments(ctx, files);
@@ -457,6 +458,7 @@ async function updateIncident(ctx, id, body = {}) {
   const edits = INCIDENT_EDIT.some((k) => body[k] !== undefined);
   if (edits && !(isOffice(ctx) || (mine && inc.status === 'open'))) throw httpError(403, 'Only the reporter can edit an open incident', 'NOT_YOURS');
   for (const k of INCIDENT_EDIT) if (body[k] !== undefined) inc[k] = k === 'date' ? parseDate(body[k], 'date') : body[k];
+  if (body.date !== undefined && inc.date && inc.date.getTime() > Date.now() + DAY) throw httpError(400, 'The date cannot be in the future');
   for (const k of INCIDENT_DECIDE) if (body[k] !== undefined) inc[k] = body[k];
   if ((inc.action === 'suspension' || inc.suspensionDays > 0) && (before.action !== inc.action || before.suspensionDays !== inc.suspensionDays) && !isAdmin(ctx)) {
     throw httpError(403, 'Only the school admin can suspend a student', 'ADMIN_ONLY');

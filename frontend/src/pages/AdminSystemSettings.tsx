@@ -162,7 +162,10 @@ export function AdminSystemSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testingEmail, setTestingEmail] = useState(false);
-  const [activeTab, setActiveTab] = useState('general');
+  const [activeTab, setActiveTab] = useState(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab');
+    return TABS.some((tab) => tab.id === asked) ? String(asked) : 'general';
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [emailTestMessage, setEmailTestMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);

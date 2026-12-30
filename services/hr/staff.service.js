@@ -113,6 +113,7 @@ async function saveSettings(ctx, body = {}) {
     });
   }
   if (Array.isArray(body.weeklyOff)) set.weeklyOff = [...new Set(body.weeklyOff.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))];
+  if (Array.isArray(body.holidays) && body.holidays.some((h) => h && h.date && !String(h.name || '').trim())) throw httpError(400, 'Give each holiday a name');
   if (Array.isArray(body.holidays)) set.holidays = body.holidays.filter((h) => h && h.date).map((h) => ({ date: day(h.date, 'holiday'), name: String(h.name || '').slice(0, 120) }));
   if (Array.isArray(body.appraisalCriteria)) {
     const list = body.appraisalCriteria.filter((c) => c && String(c.name || '').trim()).map((c) => ({ name: String(c.name).trim().slice(0, 120), weight: Number(c.weight) }));
@@ -182,6 +183,10 @@ async function getStaff(ctx, id) {
   return view(ctx, s, { self });
 }
 
+function checkWorkDates({ joiningDate, leavingDate }) {
+  if (joiningDate && leavingDate && new Date(leavingDate) < new Date(joiningDate)) throw httpError(400, 'The leaving date must be after the joining date');
+}
+
 async function createStaff(ctx, body = {}) {
   const tenantId = tenantOf(ctx);
   if (!isOffice(ctx)) throw httpError(403, 'Only the Office or the school admin can add staff');
@@ -193,6 +198,7 @@ async function createStaff(ctx, body = {}) {
     fields.email = fields.email || u.email;
   }
   if (!String(fields.firstName || '').trim()) throw httpError(400, 'First name is required');
+  checkWorkDates(fields);
   let code = String(body.employeeCode || '').trim();
   if (!code) code = `EMP${String(await SisCounter.next(tenantId, 'hr:employee')).padStart(4, '0')}`;
   const money = isAdmin(ctx) ? pickMoney(body) : {};
@@ -227,6 +233,7 @@ async function updateStaff(ctx, id, body = {}) {
   }
   if (isMoney(ctx)) Object.assign(set, pickMoney(body));
   if (!Object.keys(set).length) throw httpError(403, 'You cannot change these details');
+  checkWorkDates({ joiningDate: s.joiningDate, leavingDate: s.leavingDate, ...set });
   try {
     await StaffRecord.updateOne({ rootAccountId: tenantId, _id: s._id }, { $set: set }, { runValidators: true });
   } catch (err) {
@@ -301,6 +308,8 @@ async function saveRegister(ctx, { date, entries = [] } = {}) {
   if (d.getTime() > Date.now() + DAY) throw httpError(400, 'You cannot mark a future day');
   const ids = await StaffRecord.find({ rootAccountId: tenantId, _id: { $in: entries.map((e) => oid(e.staffId, 'staff')) } }).select('_id').lean();
   const ok = new Set(ids.map((i) => String(i._id)));
+  // An empty status means not marked. Anything else unknown is a mistake, not a blank.
+  if (entries.some((e) => e.status && !StaffAttendance.STATUSES.includes(e.status))) throw httpError(400, `Status must be one of ${StaffAttendance.STATUSES.join(', ')}`);
   const clean = entries
     .filter((e) => ok.has(String(e.staffId)) && StaffAttendance.STATUSES.includes(e.status))
     .map((e) => ({ staffId: oid(e.staffId), status: e.status, inTime: String(e.inTime || ''), outTime: String(e.outTime || ''), note: String(e.note || '').slice(0, 200) }));

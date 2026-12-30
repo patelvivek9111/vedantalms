@@ -140,6 +140,7 @@ export const examsApi = {
     registrarGet<{ data: ClassAssessments }>(`/api/sis/classes/${classId}/assessments`, { term, academicYear }),
   saveAssessment: (studentId: string, body: Partial<Assessment> & { academicYear: string; term: string }) => put(`/api/sis/students/${studentId}/assessment`, body),
   reportCard: (studentId: string, academicYear?: string) => registrarGet<{ data: ReportCard }>(`/api/sis/students/${studentId}/report-card`, { academicYear }),
+  mine: (academicYear?: string) => registrarGet<{ data: { card: ReportCard; years: string[] } }>('/api/sis/exams/my-report-card', { academicYear }),
   classResults: (classId: string) => registrarGet<{ data: { class: { _id: string; label: string; academicYear: string }; rows: ResultRow[] } }>(`/api/sis/classes/${classId}/results`),
 };
 

@@ -8,14 +8,19 @@ const ALLOWED_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/logout',
   '/api/auth/logout-all',
+  // The sign-in page asks which school it is for.
+  '/api/tenant/current',
   '/api/admin/security/config',
   '/api/admin/security/posture',
 ]);
 
 function isAllowedPublicPath(req) {
   if (req.method === 'OPTIONS') return true;
-  if (ALLOWED_PATHS.has(req.path)) return true;
-  return req.path.startsWith('/api/admin/security/');
+  // Mounted under /api, so req.path has lost that part. Without the full path nobody could
+  // sign in, not even the admin who has to switch maintenance off again.
+  const path = `${req.baseUrl || ''}${req.path}`;
+  if (ALLOWED_PATHS.has(path)) return true;
+  return path.startsWith('/api/admin/security/');
 }
 
 async function resolveRequestUser(req) {

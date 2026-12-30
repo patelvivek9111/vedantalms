@@ -12,6 +12,7 @@ const gradingPolicySnapshotService = require('../services/gradingPolicySnapshot.
 const gradeLifecycleService = require('../services/gradeLifecycle.service');
 const gradingPeriodAssignmentService = require('../services/gradingPeriodAssignment.service');
 const { getSemesterFromCourse } = require('../utils/semesterUtils');
+const { isOwnOrTeamSubmission } = require('../services/fileAccess.service');
 const fileAssetService = require('../services/fileAsset.service');
 const { assertCourseFilesMutable, resolveCourseForAssignment } = require('../services/fileLifecycle.service');
 const { buildDownloadPath, attachFileAssets } = fileAssetService;
@@ -1592,7 +1593,7 @@ exports.getSubmissionVersions = async (req, res) => {
       return res.status(404).json({ message: 'Submission not found' });
     }
 
-    const isOwner = String(submission.student) === String(req.user._id);
+    const isOwner = await isOwnOrTeamSubmission(req.user, submission);
     const isStaff = permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'admin';
     if (!isOwner && !isStaff) {
       return res.status(403).json({ message: 'Not authorized to view submission versions' });
@@ -1624,7 +1625,7 @@ exports.getSubmissionTimeline = async (req, res) => {
       return res.status(404).json({ message: 'Submission not found' });
     }
 
-    const isOwner = String(submission.student) === String(req.user._id);
+    const isOwner = await isOwnOrTeamSubmission(req.user, submission);
     const isStaff = permissionRole(req.user) === 'teacher' || permissionRole(req.user) === 'admin';
     if (!isOwner && !isStaff) {
       return res.status(403).json({ message: 'Not authorized to view submission timeline' });

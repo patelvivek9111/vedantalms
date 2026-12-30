@@ -1,4 +1,5 @@
 const exams = require('../services/sis/exams.service');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const parent = require('../services/sis/parentApp.service');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 
@@ -13,7 +14,7 @@ function handle(fn, { created = false } = {}) {
       res.status(created ? 201 : 200).json({ success: true, data: result });
     } catch (err) {
       if (err.status) return res.status(err.status).json({ success: false, message: err.message, code: err.code });
-      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: err.message });
+      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
       if (err.code === 11000) return res.status(409).json({ success: false, message: 'An exam with that name already exists for the year' });
       console.error('Exams request failed:', req.originalUrl, err.message);
       return res.status(500).json({ success: false, message: 'Something went wrong' });
@@ -34,6 +35,7 @@ exports.saveSheet = handle((req, ctx) => exams.saveSheet(ctx, req.params.id, req
 exports.classAssessments = handle((req, ctx) => exams.classAssessments(ctx, req.params.classGroupId, req.query));
 exports.saveAssessment = handle((req, ctx) => exams.saveAssessment(ctx, req.params.studentId, req.body));
 exports.reportCard = handle((req, ctx) => exams.reportCardForStaff(ctx, req.params.studentId, req.query));
+exports.myReportCard = handle((req, ctx) => exams.myReportCard(ctx, req.query));
 exports.classResults = handle((req, ctx) => exams.classResults(ctx, req.params.classGroupId));
 
 // Parent app

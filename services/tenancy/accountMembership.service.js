@@ -144,6 +144,11 @@ async function ensureAccountMembership({
   return membership;
 }
 
+/** After an email change: stops the old address from signing this person in. Other people's are never touched. */
+async function retireLoginId({ userId, rootAccountId, uniqueId }) {
+  await Pseudonym.deleteOne({ userId, rootAccountId, uniqueId: String(uniqueId || '').toLowerCase().trim() });
+}
+
 async function listAncestorAccountIds(accountId) {
   const ids = [];
   let current = await Account.findById(accountId).select('parentAccountId rootAccountId').lean();
@@ -191,6 +196,7 @@ async function findUserByLoginId(rootAccountId, uniqueId) {
 
 module.exports = {
   ensureAccountMembership,
+  retireLoginId,
   reassignOrphanedLoginId,
   listAncestorAccountIds,
   userHasRoleInAccountTree,

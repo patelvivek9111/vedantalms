@@ -1,4 +1,5 @@
 const classes = require('../services/sis/classes.service');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 const { permissionRole } = require('../utils/roles');
 
@@ -14,7 +15,7 @@ function handle(fn, { created = false } = {}) {
     } catch (err) {
       if (err.status) return res.status(err.status).json({ success: false, message: err.message, code: err.code });
       if (err.code === 11000) return res.status(409).json({ success: false, message: 'That clashes with an existing entry', code: 'DUPLICATE' });
-      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: err.message });
+      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
       console.error('SIS classes request failed:', req.originalUrl, err.message);
       return res.status(500).json({ success: false, message: 'Something went wrong' });
     }

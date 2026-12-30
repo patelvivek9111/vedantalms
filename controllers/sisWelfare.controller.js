@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const w = require('../services/sis/welfare.service');
 const { streamAssetToResponse } = require('./file.controller');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
@@ -10,7 +11,7 @@ function ctxFrom(req) {
 function fail(req, res, err) {
   const status = err.status || err.statusCode;
   if (status) return res.status(status).json({ success: false, message: err.message, code: err.code });
-  if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: err.message });
+  if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
   console.error('Welfare request failed:', req.originalUrl, err.message);
   return res.status(500).json({ success: false, message: 'Something went wrong' });
 }

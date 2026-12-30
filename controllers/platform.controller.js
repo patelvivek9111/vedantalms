@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const { permissionRole } = require('../utils/roles');
 const Account = require('../models/account.model');
 const AccountDomain = require('../models/accountDomain.model');
@@ -30,8 +31,7 @@ const { enqueueJob } = require('../services/jobQueue.service');
 
 /** Sends an error on, with a wrong value in a form as the sender's mistake and not the server's. */
 function sendError(res, err) {
-  const wrongValue = err.name === 'ValidationError' && Object.values(err.errors || {})[0];
-  if (wrongValue) return res.status(400).json({ success: false, message: wrongValue.message });
+  if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
   return res.status(err.status || 500).json({ success: false, message: err.message });
 }
 

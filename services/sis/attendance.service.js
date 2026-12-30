@@ -156,6 +156,8 @@ async function saveRegister(ctx, classId, { date, period = -1, entries = [] } = 
   const p = Number(period);
   if (d > todayUtc()) throw httpError(400, 'Attendance cannot be taken for a future date');
   await assertCanMark(ctx, cls, d, p);
+  const firstYear = Number(/^\d{4}/.exec(String(cls.academicYear || ''))?.[0]);
+  if (firstYear && d.getUTCFullYear() < firstYear) throw httpError(400, `That date is before ${cls.academicYear}. Check the year.`);
   if (!isOffice(ctx.user) && (todayUtc() - d) / 86400000 > TEACHER_EDIT_DAYS) {
     throw httpError(403, `Teachers can change attendance up to ${TEACHER_EDIT_DAYS} days back; ask the Office for older days`, 'TOO_OLD');
   }
@@ -395,6 +397,10 @@ async function requestLeave(ctx, body = {}) {
   const toDate = dayStart(body.toDate || body.fromDate);
   if (toDate < fromDate) throw httpError(400, 'Leave must end on or after the day it starts');
   if ((toDate - fromDate) / 86400000 > 60) throw httpError(400, 'Leave longer than 60 days needs the Office');
+  if (!String(body.reason || '').trim()) throw httpError(400, 'Give a reason for the leave');
+  if (await LeaveRequest.exists({ rootAccountId: tenantId, studentId: sid, status: { $in: ['pending', 'approved'] }, fromDate: { $lte: toDate }, toDate: { $gte: fromDate } })) {
+    throw httpError(409, 'Leave is already recorded for some of these days');
+  }
   const doc = await LeaveRequest.create({
     studentId: sid,
     fromDate,

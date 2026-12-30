@@ -1,4 +1,5 @@
 const yearEnd = require('../services/sis/yearEnd.service');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const leaving = require('../services/sis/leaving.service');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 
@@ -12,7 +13,7 @@ function handle(fn, { created = false } = {}) {
       res.status(created ? 201 : 200).json({ success: true, data: await fn(req, ctxFrom(req)) });
     } catch (err) {
       if (err.status) return res.status(err.status).json({ success: false, message: err.message, code: err.code });
-      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: err.message });
+      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
       if (err.code === 11000) return res.status(409).json({ success: false, message: 'Someone else just did this. Reload the page.', code: 'CONFLICT' });
       console.error('Year end request failed:', req.originalUrl, err.message);
       return res.status(500).json({ success: false, message: 'Something went wrong' });

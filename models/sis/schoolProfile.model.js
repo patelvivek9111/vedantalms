@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { emailField, phoneField } = require('../../utils/fieldChecks');
 const { tenantScopePlugin } = require('../plugins/tenantScope.plugin');
 
 /**
@@ -13,9 +14,9 @@ const schoolProfileSchema = new mongoose.Schema(
     district: { type: String, default: '', trim: true, maxlength: 120 },
     block: { type: String, default: '', trim: true, maxlength: 120 },
     state: { type: String, default: '', trim: true, maxlength: 120 },
-    pincode: { type: String, default: '', trim: true, maxlength: 12 },
-    phone: { type: String, default: '', trim: true, maxlength: 40 },
-    email: { type: String, default: '', trim: true, lowercase: true, maxlength: 200 },
+    pincode: { type: String, default: '', trim: true, maxlength: 12, match: [/^(\d{3} ?\d{3})?$/, 'A PIN code is 6 digits'] },
+    phone: { type: String, default: '', trim: true, maxlength: 40, validate: phoneField },
+    email: { type: String, default: '', trim: true, lowercase: true, maxlength: 200, validate: emailField },
     website: { type: String, default: '', trim: true, maxlength: 200 },
     udiseCode: { type: String, default: '', trim: true, match: [/^(\d{11})?$/, 'The UDISE+ code is 11 digits'] },
     board: { type: String, enum: ['cbse', 'icse', 'state', 'other'], default: 'cbse' },

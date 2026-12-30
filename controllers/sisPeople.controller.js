@@ -1,4 +1,5 @@
 const people = require('../services/sis/people.service');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const peopleImport = require('../services/sis/peopleImport.service');
 const signInAccounts = require('../services/sis/signInAccounts.service');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
@@ -22,7 +23,7 @@ function handle(fn, { created = true } = {}) {
         return res.status(err.status).json({ success: false, message: err.message, code: err.code });
       }
       if (err.name === 'ValidationError' || err.name === 'CastError') {
-        return res.status(400).json({ success: false, message: err.message });
+        return res.status(400).json({ success: false, message: plainValidationMessage(err) });
       }
       console.error('SIS people request failed:', req.originalUrl, err.message);
       return res.status(500).json({ success: false, message: 'Something went wrong' });

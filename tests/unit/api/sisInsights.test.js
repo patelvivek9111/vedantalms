@@ -70,7 +70,9 @@ async function school() {
   const b = await models.studentRecord.create({ ...t(), admissionNumber: 'S-2', firstName: 'Ravi', lastName: 'Kumar', classLevel: '9', section: 'A', rollNumber: '2', gender: 'male' });
   const c = await models.studentRecord.create({ ...t(), admissionNumber: 'S-3', firstName: 'Zoya', classLevel: '10', section: 'A', gender: 'female' });
   await models.studentRecord.create({ ...t(), admissionNumber: 'S-4', firstName: 'Left', classLevel: '10', status: 'withdrawn', leftDate: new Date() });
-  const g = await models.guardian.create({ ...t(), firstName: 'Meena', lastName: 'Rao', phone: '=9811111111' });
+  const g = await models.guardian.create({ ...t(), firstName: 'Meena', lastName: 'Rao' });
+  // Written straight to the database, as an old record: the form no longer accepts such a number.
+  await models.guardian.collection.updateOne({ _id: g._id }, { $set: { phone: '=9811111111' } });
   await models.guardianLink.create({ ...t(), studentId: a._id, guardianId: g._id, relationship: 'mother', isPrimary: true });
   const nine = await models.classGroup.create({ ...t(), academicYear: '2026-27', classLevel: '9', section: 'A' });
   await models.classGroup.create({ ...t(), academicYear: '2026-27', classLevel: '10', section: 'A' });

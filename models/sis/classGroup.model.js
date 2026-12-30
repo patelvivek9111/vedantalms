@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { academicYearField } = require('../../utils/fieldChecks');
 const { tenantScopePlugin } = require('../plugins/tenantScope.plugin');
 
 /**
@@ -7,7 +8,7 @@ const { tenantScopePlugin } = require('../plugins/tenantScope.plugin');
  */
 const classGroupSchema = new mongoose.Schema(
   {
-    academicYear: { type: String, required: true, trim: true, maxlength: 32 },
+    academicYear: { type: String, required: true, trim: true, maxlength: 32, validate: academicYearField },
     classLevel: { type: String, required: true, trim: true, maxlength: 64 },
     section: { type: String, default: '', trim: true, uppercase: true, maxlength: 32 },
     classTeacherId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

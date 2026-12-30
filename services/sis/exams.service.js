@@ -123,6 +123,7 @@ function cleanExam(body) {
     data.papers = (body.papers || []).map((p) => {
       const d = new Date(`${String(p.date || '').slice(0, 10)}T00:00:00.000Z`);
       if (Number.isNaN(d.getTime())) throw httpError(400, 'Each paper needs a date');
+      if (p.start && p.end && p.start >= p.end) throw httpError(400, `The ${p.subject || 'exam'} paper must end after it starts`);
       return { ...(p._id ? { _id: p._id } : {}), classLevel: String(p.classLevel), subject: String(p.subject), date: d, start: p.start || '', end: p.end || '', room: p.room || '' };
     });
   }
@@ -545,6 +546,16 @@ async function reportCardForStaff(ctx, studentId, query = {}) {
   return reportCard(ctx, studentId, query);
 }
 
+/** A student's own report card: published marks only, and the same fee hold as in the parent app. */
+async function myReportCard(ctx, { academicYear } = {}) {
+  const tenantId = tenantOf(ctx);
+  const student = await StudentRecord.findOne({ rootAccountId: tenantId, userId: oid(ctx.actorId, 'student') }).select('_id').lean();
+  if (!student) throw httpError(404, 'The school office has not linked your login to a student record yet', 'NO_RECORD');
+  const past = await PromotionRecord.find({ rootAccountId: tenantId, studentId: student._id }).distinct('academicYear');
+  const card = await reportCard(ctx, student._id, { academicYear: academicYear ? String(academicYear) : undefined, forParent: true });
+  return { card, years: [...new Set([...past, card.academicYear].filter(Boolean))].sort().reverse() };
+}
+
 /** Results for a whole class: each student's overall percent and suggested result. */
 async function classResults(ctx, classGroupId) {
   const tenantId = tenantOf(ctx);
@@ -703,6 +714,7 @@ module.exports = {
   saveAssessment,
   reportCard,
   reportCardForStaff,
+  myReportCard,
   classResults,
   yearResults,
   promote,

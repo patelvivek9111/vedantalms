@@ -93,6 +93,10 @@ function validateRequiredDocuments(list) {
   }
 }
 
+function checkCycleDates({ opensAt, closesAt }) {
+  if (opensAt && closesAt && new Date(opensAt) > new Date(closesAt)) throw httpError(400, 'Admissions must close after they open');
+}
+
 async function listCycles(ctx) {
   const tenantId = tenantOf(ctx);
   return AdmissionCycle.find({ rootAccountId: tenantId }).sort({ createdAt: -1 }).lean();
@@ -110,6 +114,7 @@ async function createCycle(ctx, body = {}) {
     accountId: tenantId,
     createdBy: ctx.actorId,
   });
+  checkCycleDates(doc);
   ensurePublicToken(doc);
   await doc.save();
   await audit(ctx, 'sis.admission_cycle', doc._id, 'sis.admission_cycle.created', { after: doc.toObject() });
@@ -123,6 +128,7 @@ async function updateCycle(ctx, cycleId, body = {}) {
   if (!doc) throw httpError(404, 'Admission cycle not found');
   const before = doc.toObject();
   doc.set(pick(body, CYCLE_FIELDS));
+  checkCycleDates(doc);
   if (body.regeneratePublicLink) doc.publicToken = null;
   ensurePublicToken(doc);
   await doc.save();

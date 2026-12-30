@@ -315,6 +315,7 @@ async function setApaar(ctx, studentId, body = {}) {
 async function importApaar(ctx, { rows = [] } = {}) {
   const tenantId = tenantOf(ctx);
   if (!Array.isArray(rows) || rows.length > 5000) throw httpError(400, 'Send up to 5000 rows');
+  if (!rows.length) throw httpError(400, 'The file has no rows');
   let updated = 0;
   const errors = [];
   for (let i = 0; i < rows.length; i += 1) {

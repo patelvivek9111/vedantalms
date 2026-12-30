@@ -260,7 +260,7 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: 'Incorrect login details or school selected.' });
     }
 
-    if (policy.maintenanceMode && permissionRole(user) !== 'admin') {
+    if (policy.maintenanceMode && !['admin', 'platform_admin'].includes(permissionRole(user))) {
       return res.status(503).json({
         message: 'The system is under maintenance. Please try again later.',
       });

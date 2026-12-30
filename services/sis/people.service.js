@@ -456,11 +456,16 @@ async function autoLinkLoginByEmail(ctx, studentId) {
   return true;
 }
 
+function checkAdmissionDate({ dateOfBirth, admissionDate }) {
+  if (dateOfBirth && admissionDate && new Date(admissionDate) <= new Date(dateOfBirth)) throw httpError(400, 'The admission date must be after the date of birth');
+}
+
 /** `classYear` is for a child admitted for a later year than this one. */
 async function createStudent(ctx, body = {}, { classYear } = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   await assertAdmissionNumberFree(tenantId, body.admissionNumber);
   const fields = pickFields(body, STUDENT_FIELDS);
+  checkAdmissionDate(fields);
   // Left blank, the student gets the school's next admission number.
   if (!String(fields.admissionNumber || '').trim()) fields.admissionNumber = await nextAdmissionNumber(tenantId);
   normaliseIds(fields);
@@ -546,6 +551,7 @@ async function updateStudent(ctx, studentId, body = {}) {
   if (userId !== undefined) fields.userId = userId;
   await assertPlace(tenantId, fields, student);
   student.set({ ...fields, updatedBy: ctx.actorId });
+  if (fields.dateOfBirth !== undefined || fields.admissionDate !== undefined) checkAdmissionDate(student);
   const classMoved = ['classLevel', 'section'].some((k) => String(before[k] ?? '') !== String(student[k] ?? ''));
   if (classMoved) student.classYear = student.classLevel ? await courseEnrollment.yearForNewClass(tenantId, student) : '';
   try {

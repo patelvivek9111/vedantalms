@@ -1,4 +1,5 @@
 const fees = require('../services/sis/fees.service');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const gateway = require('../services/sis/feeGateway.service');
 const openingDues = require('../services/sis/openingDues.service');
 const parent = require('../services/sis/parentApp.service');
@@ -12,7 +13,7 @@ function ctxFrom(req) {
 
 function fail(res, req, err) {
   if (err.status) return res.status(err.status).json({ success: false, message: err.message, code: err.code });
-  if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: err.message });
+  if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
   if (err.code === 11000) return res.status(409).json({ success: false, message: 'That already exists' });
   console.error('Fees request failed:', req.originalUrl, err.message);
   return res.status(500).json({ success: false, message: 'Something went wrong' });

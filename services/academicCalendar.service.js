@@ -34,8 +34,8 @@ async function updateAcademicSettings(patch) {
   const rootId = getTenantRootAccountId() || settings.rootAccountId;
 
   if (nextPatch.institutionMode != null && rootId) {
-    await setInstitutionMode(rootId, nextPatch.institutionMode);
-    delete nextPatch.institutionMode;
+    // Kept in the patch as well: this copy of the settings was read before the change.
+    nextPatch.institutionMode = (await setInstitutionMode(rootId, nextPatch.institutionMode)) || nextPatch.institutionMode;
   }
 
   settings.academic = {

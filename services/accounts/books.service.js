@@ -284,6 +284,7 @@ async function reverse(tenantId, entry, { date = new Date(), narration, createdB
 async function createVoucher(ctx, body = {}) {
   const tenantId = asBooks(ctx);
   const kind = ['receipt', 'payment', 'journal', 'contra'].includes(body.kind) ? body.kind : 'journal';
+  if (day(body.date).getTime() > Date.now() + 366 * 86400000) throw httpError(400, 'Check the voucher date: it is more than a year away');
   const doc = await post(tenantId, { date: body.date, kind, narration: body.narration, lines: body.lines, createdBy: ctx.actorId });
   await audit(ctx, tenantId, 'accounts.journal', doc._id, 'accounts.voucher.created', { number: doc.number, total: doc.total });
   return doc;

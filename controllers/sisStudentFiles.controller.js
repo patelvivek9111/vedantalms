@@ -1,4 +1,5 @@
 const svc = require('../services/sis/studentFiles.service');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const { streamAssetToResponse } = require('./file.controller');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 
@@ -7,7 +8,7 @@ function ctxFrom(req) {
 }
 function fail(res, req, err) {
   if (err.status || err.statusCode) return res.status(err.status || err.statusCode).json({ success: false, message: err.message, code: err.code });
-  if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: err.message });
+  if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
   console.error('Student files request failed:', req.originalUrl, err.message);
   return res.status(500).json({ success: false, message: 'Something went wrong' });
 }
