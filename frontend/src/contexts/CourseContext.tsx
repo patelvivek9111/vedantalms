@@ -288,7 +288,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   useEffect(() => {
-    if (user?._id) {
+    if (user?._id && user.role !== 'accountant') {
       // Fetch courses when user is authenticated (cookie or bearer)
       getCourses().catch(() => {});
     } else {

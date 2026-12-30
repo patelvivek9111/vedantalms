@@ -37,7 +37,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
       <div
-        className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:mr-auto"
+        className="relative -mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:mr-auto"
         role="group"
         aria-label="Folders"
       >

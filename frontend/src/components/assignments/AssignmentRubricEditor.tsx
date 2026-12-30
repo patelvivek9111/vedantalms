@@ -125,7 +125,7 @@ export function AssignmentRubricEditor({
           {value?.rubricId ? (
             <p className="rounded-lg border border-ms-line bg-ms-sunk px-3 py-2 text-[15px] text-ms-ink">
               Linked to a bank rubric. If this rubric is shared by multiple assignments, saving edits
-              creates a new copy for this assignment (Canvas behavior).
+              creates a new copy for this assignment.
             </p>
           ) : null}
           <label className="block text-[15px] font-medium text-ms-ink">

@@ -145,7 +145,7 @@ const InstitutionGradingPolicyTab: React.FC = () => {
           }}
         >
           <option value="exclude">Exclude muted (hidden) grades from totals</option>
-          <option value="include">Include muted grades in totals (Canvas institution option)</option>
+          <option value="include">Include muted grades in totals</option>
         </select>
       </div>
       <button

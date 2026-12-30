@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
+import { useReportingTerm } from './useReportingTerm';
 import { ru } from './registrarUi';
 import { CoursePicker, StudentAccountPicker, type AccountMatch, type CourseMatch } from './OfficePickers';
 import {
@@ -42,6 +43,10 @@ export function RegistrarReports() {
   const [indiaKind, setIndiaKind] = useState<IndiaKey>('udise-extract');
   const [term, setTerm] = useState('Fall');
   const [year, setYear] = useState(String(new Date().getFullYear()));
+  useReportingTerm((nextTerm, nextYear) => {
+    setTerm(nextTerm);
+    setYear(nextYear);
+  });
   const [studentId, setStudentId] = useState('');
   const [courseId, setCourseId] = useState('');
   const [student, setStudent] = useState<AccountMatch | null>(null);

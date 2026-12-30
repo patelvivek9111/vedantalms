@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ru } from '../registrar/registrarUi';
+import { monthLabel } from '../../utils/localDateTime';
 import { downloadCsv } from '../registrar/registrarApi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { Component, PT_STATES, PayrollSettings, Payslip, Run, Staff, Structure, fullName, inr, payrollApi, rupees, thisMonth, toPaise, today } from './hrApi';
@@ -87,7 +88,7 @@ function Months({ isAdmin }: { isAdmin: boolean }) {
         {runs.map((r) => (
           <button key={r._id} className={`${ru.listItem} flex w-full items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800`} onClick={() => setOpen(r._id)}>
             <span>
-              <span className="font-medium">{r.month}</span> <span className={ru.muted}>{r.totals.count} staff · net {inr(r.totals.net)}</span>
+              <span className="font-medium">{monthLabel(r.month)}</span> <span className={ru.muted}>{r.totals.count} staff · net {inr(r.totals.net)}</span>
             </span>
             <span className={r.status === 'paid' ? ru.pillOk : r.status === 'locked' ? ru.pillWarn : ru.pill}>{RUN_STATUS[r.status]}</span>
           </button>
@@ -122,7 +123,7 @@ function RunView({ id, isAdmin, onBack }: { id: string; isAdmin: boolean; onBack
     }
   };
   const lock = async () => {
-    if (!window.confirm(`Lock ${run.month}? Payslips cannot change after this, staff can see them, and the month goes into the books.`)) return;
+    if (!window.confirm(`Lock ${monthLabel(run.month)}? Payslips cannot change after this, staff can see them, and the month goes into the books.`)) return;
     try {
       await payrollApi.lock(id);
       load();
@@ -161,7 +162,7 @@ function RunView({ id, isAdmin, onBack }: { id: string; isAdmin: boolean; onBack
       </div>
       <div className="flex flex-wrap gap-2">
         <span className={run.status === 'paid' ? ru.pillOk : run.status === 'locked' ? ru.pillWarn : ru.pill}>
-          {run.month} · {RUN_STATUS[run.status]}
+          {monthLabel(run.month)} · {RUN_STATUS[run.status]}
         </span>
         {draft && isAdmin && (
           <button className={ru.btnPrimary} onClick={() => void lock()}>
@@ -258,7 +259,7 @@ function PayslipEditor({ slip, editable, onClose }: { slip: Payslip; editable: b
     <div className={ru.card}>
       <div className={ru.cardHead}>
         <h2 className={ru.cardTitle}>
-          {slip.staff.name} · {slip.month}
+          {slip.staff.name} · {monthLabel(slip.month)}
         </h2>
         <button className={ru.btnGhost} onClick={() => onClose(false)}>
           Close

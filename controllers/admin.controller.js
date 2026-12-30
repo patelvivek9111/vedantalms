@@ -435,6 +435,7 @@ exports.getAnalytics = async (req, res) => {
       data: {
         userGrowth,
         courseEngagement,
+        publishedCourses: await Course.countDocuments({ published: true }),
         systemUsage,
         topCourses: topCoursesData,
         recentActivity

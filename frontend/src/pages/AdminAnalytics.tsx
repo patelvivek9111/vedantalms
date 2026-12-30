@@ -8,6 +8,7 @@ import '../styles/msTheme.css';
 
 interface AnalyticsData {
   userGrowth: { month: string; users: number }[];
+  publishedCourses: number;
   courseEngagement: { course: string; students: number; assignments: number }[];
   systemUsage: { date: string; activeUsers: number; storageUsed: number }[];
   topCourses: { name: string; enrollment: number; completion: number }[];
@@ -59,6 +60,7 @@ export function AdminAnalytics() {
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData>({
     userGrowth: [],
     courseEngagement: [],
+    publishedCourses: 0,
     systemUsage: [],
     topCourses: [],
     recentActivity: [],
@@ -95,6 +97,7 @@ export function AdminAnalytics() {
           setAnalyticsData({
             userGrowth: response.data.data.userGrowth || [],
             courseEngagement: response.data.data.courseEngagement || [],
+            publishedCourses: response.data.data.publishedCourses || 0,
             systemUsage: systemUsageWithStorage || [],
             topCourses: response.data.data.topCourses || [],
             recentActivity: response.data.data.recentActivity || [],
@@ -190,7 +193,7 @@ export function AdminAnalytics() {
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div>
-                <label htmlFor="analyticsPeriod" className={ms.label}>
+                <label htmlFor="analyticsPeriod" className={`${ms.label} block`}>
                   Period
                 </label>
                 <select
@@ -221,9 +224,9 @@ export function AdminAnalytics() {
             <div className="grid grid-cols-2 lg:grid-cols-4">
               <Figure label="New users" value={String(newUsers)} detail="Joined in the last 6 months" />
               <Figure
-                label="Courses listed"
-                value={String(analyticsData.courseEngagement.length)}
-                detail="Published courses in the list"
+                label="Published courses"
+                value={String(analyticsData.publishedCourses)}
+                detail="Open to students now"
               />
               <Figure
                 label="Active today"

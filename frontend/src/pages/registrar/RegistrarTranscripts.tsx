@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { registrarGet, registrarPost, registrarPatch, downloadPdfBase64, downloadRegistrarJobFile } from './registrarApi';
 import { ru } from './registrarUi';
+import { useReportingTerm } from './useReportingTerm';
 import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
 
 type Tab = 'issue' | 'requests' | 'bulk';
@@ -29,7 +30,7 @@ type TranscriptRequest = {
 
 type CourseTerm = { term: string; year: number };
 
-const TERM_OPTIONS = ['Fall', 'Spring', 'Summer', 'Winter', 'Term 1', 'Term 2'];
+const TERM_OPTIONS = ['Academic Year', 'Fall', 'Spring', 'Summer', 'Winter', 'Term 1', 'Term 2'];
 
 export function RegistrarTranscripts() {
   const [params] = useSearchParams();
@@ -37,8 +38,9 @@ export function RegistrarTranscripts() {
   const [studentId, setStudentId] = useState(params.get('studentId') || '');
   // Opened from a student's page (?studentId=) the student is already chosen; otherwise staff search by name.
   const [student, setStudent] = useState<AccountMatch | null>(params.get('studentId') ? { _id: params.get('studentId') as string, firstName: 'Loading…' } : null);
-  const [term, setTerm] = useState('Fall');
+  const [term, setTerm] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
+  useReportingTerm((next) => setTerm((chosen) => chosen || next));
   const [studentTerms, setStudentTerms] = useState<CourseTerm[]>([]);
   const [notes, setNotes] = useState('');
   const [message, setMessage] = useState('');

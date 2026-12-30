@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ru } from './registrar/registrarUi';
+import { dayLabel } from '../utils/localDateTime';
 import { errorMessage } from './registrar/sisPeopleApi';
 import {
   AttendanceStatus,
@@ -187,7 +188,7 @@ export function TakeAttendance() {
           <div className={ru.cardHead}>
             <div>
               <div className={ru.cardTitle}>
-                {register.class.label}, {date}
+                {register.class.label}, {dayLabel(date)}
                 {period >= 0 ? `, period ${period + 1}` : ''}
               </div>
               <div className={ru.muted}>

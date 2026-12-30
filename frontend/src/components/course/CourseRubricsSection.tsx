@@ -72,7 +72,7 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
     const usedBy = item.associationCount || 0;
     if (usedBy > 1) {
       setError(
-        `"${item.title}" is attached to ${usedBy} assignments. Canvas-style rule: make a copy to edit, or remove it from other assignments first.`
+        `"${item.title}" is attached to ${usedBy} assignments. Make a copy to edit, or remove it from other assignments first.`
       );
       return;
     }
@@ -157,7 +157,7 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
     const usedBy = item.associationCount || 0;
     const ok = window.confirm(
       usedBy > 0
-        ? `Delete “${item.title}”?\n\nCanvas-style: it will be removed from ${usedBy} assignment${usedBy === 1 ? '' : 's'} and criterion score breakdowns will be cleared. Total points already in the gradebook are kept.`
+        ? `Delete “${item.title}”?\n\nIt will be removed from ${usedBy} assignment${usedBy === 1 ? '' : 's'} and criterion score breakdowns will be cleared. Total points already in the gradebook are kept.`
         : `Delete “${item.title}” from the bank?`
     );
     if (!ok) return;
@@ -191,7 +191,7 @@ const CourseRubricsSection: React.FC<Props> = ({ courseId }) => {
           </h2>
           <p className="mt-1 text-[15px] text-ms-muted">
             Course and institution bank. Attach per assignment via Find existing. Rubrics used in
-            multiple assignments cannot be edited in place — copy first (Canvas behavior).
+            multiple assignments cannot be edited in place — copy it first.
           </p>
         </div>
         <button

@@ -35,7 +35,7 @@ export const ru = {
   kpiValue: 'mt-1 text-[28px] font-semibold tabular-nums leading-none text-ms-ink',
   kpiAccent: 'hidden',
   sectionTitle: 'mb-3 text-[17px] font-semibold text-ms-ink',
-  label: 'block text-[15px] font-medium text-ms-ink',
+  label: 'block text-[15px] font-medium text-ms-ink [&>input:not([type=checkbox]):not([type=radio])]:block [&>select]:block',
   /** Inline control for toolbars and table rows. Same height as the buttons beside it. */
   field:
     'min-h-[44px] min-w-0 rounded-md border border-ms-line bg-ms-page px-3 py-2 text-[16px] leading-normal text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none disabled:cursor-not-allowed disabled:opacity-60',

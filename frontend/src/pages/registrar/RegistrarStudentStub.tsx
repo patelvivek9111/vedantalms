@@ -5,6 +5,7 @@ import axios from 'axios';
 import StudentCourseGradesPanel from '../../components/grades/StudentCourseGradesPanel';
 import { registrarGet, registrarPatch, registrarPost, downloadPdfBase64 } from './registrarApi';
 import { ru } from './registrarUi';
+import { useReportingTerm } from './useReportingTerm';
 import { currentAcademicYear, timetableApi } from './timetableApi';
 import type { ParentCourseGradebook } from '../parent/parentApi';
 
@@ -226,6 +227,7 @@ export function RegistrarStudent360() {
     notes: '',
   });
   const [docBusy, setDocBusy] = useState(false);
+  useReportingTerm((term, year) => setDocForm((f) => ({ ...f, term, year })));
 
   const setTab = (id: Tab) => {
     const next = new URLSearchParams(params);

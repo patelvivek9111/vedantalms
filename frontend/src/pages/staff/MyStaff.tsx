@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { monthLabel } from '../../utils/localDateTime';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { APPRAISAL_STATUS, Appraisal, LEAVE_STATUS, Letterhead, MyOverview, Payslip, hrApi, inr, iso, payrollApi, today } from './hrApi';
@@ -179,7 +180,7 @@ function MyPayslips() {
               </div>
             </div>
           )}
-          <h2 className={ru.cardTitle}>Payslip for {open.month}</h2>
+          <h2 className={ru.cardTitle}>Payslip for {monthLabel(open.month)}</h2>
           <p className={ru.muted}>
             {open.staff.name} · {open.staff.employeeCode} · {open.staff.designation}
             {open.staff.uan ? ` · UAN ${open.staff.uan}` : ''} · paid to {open.staff.bankAccount}
@@ -224,7 +225,7 @@ function MyPayslips() {
       {rows.length === 0 && <div className={ru.empty}>No payslips yet. They show here once the school locks a month.</div>}
       {rows.map((p) => (
         <button key={p._id} className={`${ru.listItem} flex w-full justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800`} onClick={() => setOpen(p)}>
-          <span>{p.month}</span>
+          <span>{monthLabel(p.month)}</span>
           <span className="font-medium">{inr(p.net)}</span>
         </button>
       ))}

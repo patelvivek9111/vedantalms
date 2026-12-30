@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
@@ -462,8 +462,17 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   useEffect(() => {
     // courseId tracking
   }, [courseId, propCourseId]);
-  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [loadedAssignment, setAssignment] = useState<Assignment | null>(null);
   const [submission, setSubmission] = useState<Submission | null>(null);
+  /** Until the teacher releases the marks, a handed-in quiz shows no right, wrong or points. */
+  const marksHidden = submission?.gradeVisibility?.mode === 'hidden';
+  const assignment = useMemo(
+    () =>
+      loadedAssignment && marksHidden
+        ? { ...loadedAssignment, showCorrectAnswers: false, showStudentAnswers: false }
+        : loadedAssignment,
+    [loadedAssignment, marksHidden]
+  );
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
   const { user, loginWithToken } = useAuth();
@@ -1300,7 +1309,12 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
     Boolean(assignment?.isStudentAnnotation) &&
     submission?.attemptStatus === 'in_progress' &&
     (submission?.submissionKind === 'student_annotation' || Boolean(assignment?.isStudentAnnotation));
-  const activeSubmission = viewAsStudent || isStudentAnnotationDraft ? null : submission;
+  const activeSubmission =
+    viewAsStudent || isStudentAnnotationDraft
+      ? null
+      : submission && marksHidden
+        ? { ...submission, autoGraded: false, showCorrectAnswers: false, showStudentAnswers: false }
+        : submission;
   const studentSubmissionFiles = submission
     ? normalizeSubmissionAttachments(submission)
     : [];
