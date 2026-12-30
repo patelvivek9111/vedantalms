@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import { Link } from 'react-router-dom';
 import { API_URL } from '../config';
 import { getMemoryAuthToken } from '../utils/authToken';
 import { MobileAppShell } from '../components/common/MobileAppShell';
@@ -189,6 +190,12 @@ export function AdminPlatformInstitutions() {
               under the Example / DEFAULT institution.
             </p>
           </div>
+          <Link
+            to="/dashboard"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            Home
+          </Link>
         </div>
 
         {error && (
