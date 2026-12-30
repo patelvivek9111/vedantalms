@@ -107,6 +107,22 @@ describe('Events API', () => {
       expect(response.status).toBe(200);
     });
 
+    it('never shows another person’s own calendar, even to an admin', async () => {
+      const own = await Event.create({ title: 'Test Event', start: new Date(), end: new Date(Date.now() + 1000), type: 'event', calendar: teacherId, createdBy: teacherId });
+      const jwt = require('jsonwebtoken');
+      const teacher = await User.findById(teacherId).setOptions({ skipTenantScope: true });
+      for (const role of ['teacher', 'admin', 'registrar']) {
+        const other = await User.create({ firstName: 'Other', lastName: role, email: `other-${role}-${Date.now()}@test.com`, password: 'password123', role, rootAccountId: teacher.rootAccountId, accountId: teacher.accountId });
+        const get = (path) => request(app).get(path).set('Authorization', `Bearer ${jwt.sign({ id: other._id }, process.env.JWT_SECRET)}`);
+        const all = await get('/api/events');
+        expect(all.status).toBe(200);
+        expect(all.body.map((e) => e._id)).not.toContain(String(own._id));
+        expect((await get(`/api/events?calendar=${teacherId}`)).status).toBe(403);
+        expect((await get(`/api/events/${own._id}`)).status).toBe(403);
+        await User.deleteOne({ _id: other._id });
+      }
+    });
+
     it('should filter events by date range', async () => {
       const start = new Date();
       const end = new Date();

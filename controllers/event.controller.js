@@ -1,6 +1,6 @@
 const { permissionRole } = require('../utils/roles');
 const Event = require('../models/event.model');
-const { studentCanAccessEvent } = require('../utils/eventAccess');
+const { resolveAuthorizedCalendarIds } = require('../services/calendarFeed.service');
 
 exports.getEvents = async (req, res) => {
   try {
@@ -37,30 +37,16 @@ exports.getEvents = async (req, res) => {
       filter.start = { $gte: startDate, $lte: endDate };
     }
     
-    // For students, allow events from their own calendar and enrolled courses
-    if (permissionRole(req.user) === 'student') {
-      const Course = require('../models/course.model');
-      const courses = await Course.find({ students: req.user._id, published: true }).select('_id');
-      const courseIds = courses.map(c => c._id.toString());
-      // If a specific calendar is requested, only show that
-      if (calendar) {
-        // Only allow if it's their own or an enrolled course
-        if ([req.user._id.toString(), ...courseIds].includes(calendar)) {
-          filter.calendar = calendar;
-        } else {
-          // Not authorized to see this calendar
-          return res.status(403).json({ success: false, message: 'Not authorized to view this calendar' });
-        }
-      } else {
-        filter.calendar = { $in: [req.user._id.toString(), ...courseIds] };
+    // Everyone sees their own calendar and the calendars of their courses, never another person's own calendar.
+    if (calendar) {
+      if (!(await resolveAuthorizedCalendarIds(req.user, [String(calendar)])).length) {
+        return res.status(403).json({ success: false, message: 'Not authorized to view this calendar' });
       }
+      filter.calendar = String(calendar);
     } else {
-      // Teachers/admins: filter by calendar if provided
-      if (calendar) {
-        filter.calendar = calendar;
-      }
+      filter.$or = [{ calendar: { $in: await resolveAuthorizedCalendarIds(req.user, []) } }, { createdBy: req.user._id }];
     }
-    
+
     const events = await Event.find(filter);
     res.json(events);
   } catch (err) {
@@ -162,7 +148,8 @@ exports.getEventById = async (req, res) => {
     }
     
     // Check if user has access to this event
-    if (permissionRole(req.user) === 'student' && !(await studentCanAccessEvent(req.user, event))) {
+    const isCreator = String(event.createdBy) === String(req.user._id);
+    if (!isCreator && !(await resolveAuthorizedCalendarIds(req.user, [String(event.calendar)])).length) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to access this event'

@@ -12,6 +12,8 @@ const SalaryStructure = require('../../models/payroll/salaryStructure.model');
 const PayrollRun = require('../../models/payroll/payrollRun.model');
 const Payslip = require('../../models/payroll/payslip.model');
 const StaffRecord = require('../../models/hr/staffRecord.model');
+const SchoolProfile = require('../../models/sis/schoolProfile.model');
+const Account = require('../../models/account.model');
 const { monthSummary } = require('../hr/staff.service');
 const st = require('./statutory');
 const { permissionRole } = require('../../utils/roles');
@@ -489,4 +491,17 @@ async function myPayslips(ctx) {
   return slips.map((p) => ({ ...p, staff: { ...p.staff, bankAccount: p.staff.bankAccount ? `••••${p.staff.bankAccount.slice(-4)}` : '' } }));
 }
 
-module.exports = { getSettings, saveSettings, suggest, suggestFor, listStructures, saveStructure, listRuns, startRun, getRun, adjustPayslip, lockRun, markPaid, bankFile, pfFile, esiFile, registerFile, myPayslips, compute, monthsLeftIn };
+/** School name, address and logo for the top of a printed payslip. */
+async function letterhead(ctx) {
+  if (!ctx.tenantId) throw httpError(400, 'Institution context required');
+  const tenantId = oid(ctx.tenantId, 'institution');
+  const profile = await SchoolProfile.findOne({ rootAccountId: tenantId }).select('name address district state pincode logo').lean();
+  const account = profile?.name ? null : await Account.findById(tenantId).select('name').lean();
+  return {
+    name: profile?.name || account?.name || '',
+    address: [profile?.address, profile?.district, profile?.state, profile?.pincode].filter(Boolean).join(', '),
+    logo: profile?.logo || '',
+  };
+}
+
+module.exports = { letterhead, getSettings, saveSettings, suggest, suggestFor, listStructures, saveStructure, listRuns, startRun, getRun, adjustPayslip, lockRun, markPaid, bankFile, pfFile, esiFile, registerFile, myPayslips, compute, monthsLeftIn };

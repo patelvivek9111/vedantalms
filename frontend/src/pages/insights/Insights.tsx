@@ -34,7 +34,7 @@ function Bars({ label, items }: { label: string; items: { key: string; value: nu
     <figure>
       <div className="flex h-28 items-end gap-1" role="img" aria-label={label}>
         {items.map((i) => (
-          <div key={i.key} title={i.text} className="flex flex-1 flex-col items-center justify-end">
+          <div key={i.key} title={i.text} className="flex h-full flex-1 flex-col items-center justify-end">
             <div className={i.value === null ? 'w-full rounded-t bg-ms-line' : 'w-full rounded-t bg-ms-accent'} style={{ height: `${i.value === null ? 4 : Math.max(4, (i.value / max) * 100)}%` }} />
           </div>
         ))}
