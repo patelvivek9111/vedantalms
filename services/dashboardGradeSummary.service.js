@@ -257,21 +257,53 @@ async function readClassAveragesBatch(courseIds) {
 }
 
 /**
- * After a dashboard read, backfill any courses missing materialized student summaries.
+ * When work last fell due in each course. Work not handed in starts counting as zero at that
+ * moment without anyone saving a mark, so totals from before it are out of date.
+ */
+async function lastDueByCourse(courseIds) {
+  const Module = require('../models/module.model');
+  const GroupSet = require('../models/GroupSet');
+  const Assignment = require('../models/Assignment');
+  const [modules, groupSets] = await Promise.all([
+    Module.find({ course: { $in: courseIds } }).select('course').lean(),
+    GroupSet.find({ course: { $in: courseIds } }).select('course').lean(),
+  ]);
+  const courseOf = new Map([...modules, ...groupSets].map((row) => [normalizeId(row._id), normalizeId(row.course)]));
+  const due = await Assignment.find({
+    $or: [{ module: { $in: modules.map((row) => row._id) } }, { groupSet: { $in: groupSets.map((row) => row._id) } }],
+    dueDate: { $lte: new Date() },
+  })
+    .select('module groupSet dueDate')
+    .lean();
+  const last = new Map();
+  for (const row of due) {
+    const cid = courseOf.get(normalizeId(row.module || row.groupSet)) || courseOf.get(normalizeId(row.groupSet || row.module));
+    const at = new Date(row.dueDate).getTime();
+    if (cid && at > (last.get(cid) || 0)) last.set(cid, at);
+  }
+  return last;
+}
+
+const isBefore = (computedAt, at) => !computedAt || new Date(computedAt).getTime() < (at || 0);
+
+/**
+ * After a dashboard read, work out totals that are missing or older than the last due date.
  */
 async function scheduleStaleRefreshesForStudent(studentId, courseIds) {
   const sid = normalizeId(studentId);
   const ids = [...new Set(courseIds.map(normalizeId).filter(Boolean))];
   if (!ids.length) return;
 
-  const docs = await CourseEnrollmentGrade.find({ student: sid, course: { $in: ids } })
-    .select('course')
-    .lean();
-  const haveDoc = new Set(docs.map((doc) => normalizeId(doc.course)));
-  const missing = ids.filter((id) => !haveDoc.has(id));
+  const [docs, lastDue] = await Promise.all([
+    CourseEnrollmentGrade.find({ student: sid, course: { $in: ids } }).select('course computedAt').lean(),
+    lastDueByCourse(ids),
+  ]);
+  const computed = new Map(docs.map((doc) => [normalizeId(doc.course), doc.computedAt]));
 
-  for (const courseId of missing) {
-    schedule(() => refreshStudentsAfterGradeChange(courseId, [sid]));
+  for (const courseId of ids) {
+    if (isBefore(computed.get(courseId), lastDue.get(courseId))) {
+      schedule(() => refreshStudentsAfterGradeChange(courseId, [sid]));
+    }
   }
 }
 
@@ -279,13 +311,22 @@ async function scheduleStaleClassAverageRefreshes(courseIds) {
   const ids = [...new Set(courseIds.map(normalizeId).filter(Boolean))];
   if (!ids.length) return;
 
-  const courses = await Course.find({ _id: { $in: ids } })
-    .select('dashboardGradeSummary')
-    .lean();
+  const [courses, rows, lastDue] = await Promise.all([
+    Course.find({ _id: { $in: ids } }).select('dashboardGradeSummary').lean(),
+    CourseEnrollmentGrade.find({ course: { $in: ids } }).select('course computedAt').lean(),
+    lastDueByCourse(ids),
+  ]);
+  const fresh = new Map();
+  for (const row of rows) {
+    const cid = normalizeId(row.course);
+    if (!isBefore(row.computedAt, lastDue.get(cid))) fresh.set(cid, (fresh.get(cid) || 0) + 1);
+  }
 
   for (const course of courses) {
     const cid = normalizeId(course._id);
-    if (!course.dashboardGradeSummary?.computedAt) {
+    const summary = course.dashboardGradeSummary;
+    // Every student needs an up-to-date total, also the ones who handed nothing in.
+    if (!summary?.computedAt || (fresh.get(cid) || 0) < (summary.studentCount || 0)) {
       schedule(() => recomputeEntireCourse(cid));
     }
   }

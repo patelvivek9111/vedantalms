@@ -86,6 +86,22 @@ describe('DELETE /api/submissions/:id (graded submissions)', () => {
     expect(await total(null)).toBe(null);
   });
 
+  it('counts work that fell due without being handed in, once the dashboard is opened', async () => {
+    const Total = require('../../../models/courseEnrollmentGrade.model');
+    const course = await Course.findOne({ title: 'Submission Delete Course' }).lean();
+    await Assignment.updateOne({ _id: assignment._id }, { $set: { dueDate: new Date(Date.now() - 60000) } });
+    await Total.create({ course: course._id, student: student._id, currentPercent: 95, computedAt: new Date(Date.now() - 3600000) });
+    await Course.updateOne({ _id: course._id }, { $set: { dashboardGradeSummary: { classAverage: 95, studentCount: 1, gradedCount: 1, computedAt: new Date(Date.now() - 3600000) } } });
+    await require('../../../services/dashboardGradeSummary.service').scheduleStaleClassAverageRefreshes([course._id]);
+    let average = 95;
+    for (let i = 0; i < 50 && average === 95; i += 1) {
+      await new Promise((done) => setTimeout(done, 50));
+      average = (await Course.findById(course._id).lean()).dashboardGradeSummary.classAverage;
+    }
+    expect(average).toBe(0);
+    expect((await Total.findOne({ student: student._id }).lean()).currentPercent).toBe(0);
+  });
+
   it('records who marked the work, so the marking list stops counting it', async () => {
     const sub = await mkSubmission();
     const res = await request(app).put(`/api/submissions/${sub._id}`).set('Authorization', `Bearer ${tokens.teacher}`).send({ grade: 8 });
