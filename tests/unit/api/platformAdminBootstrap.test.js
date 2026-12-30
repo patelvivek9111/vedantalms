@@ -82,6 +82,26 @@ describe('platform admin bootstrap', () => {
     expect(user.role).toBe('platform_admin');
   });
 
+  it('refuses an email used in another school, and never puts the email in what gets logged', async () => {
+    const Account = require('../../../models/account.model');
+    const other = await Account.create({ name: 'Other', code: `PLATBOOT${Date.now()}`, parentAccountId: null, institutionMode: 'school' });
+    const teacher = await User.create({
+      firstName: 'Other', lastName: 'Teacher', email: EMAIL, password: PASSWORD,
+      role: 'teacher', rootAccountId: other._id, accountId: other._id,
+    });
+    const refused = await bootstrapPlatformAdminFromEnv(root._id, env).catch((err) => err);
+    expect(refused).toBeInstanceOf(Error);
+    expect(refused.message).toMatch(/another school/);
+    expect(refused.message).not.toContain(EMAIL);
+    expect(await User.countDocuments({ email: EMAIL }).setOptions({ skipTenantScope: true })).toBe(1);
+
+    await User.deleteOne({ _id: teacher._id });
+    await Account.deleteOne({ _id: other._id });
+    for (const status of ['created', 'exists']) {
+      expect(await bootstrapPlatformAdminFromEnv(root._id, env)).toEqual({ status });
+    }
+  });
+
   it('rejects a short password in production', async () => {
     const previous = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
