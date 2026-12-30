@@ -4,6 +4,7 @@ const User = require('../models/user.model');
 const Account = require('../models/account.model');
 const { extractTokenFromRequest } = require('../utils/authCookie');
 const { isTokenRevoked } = require('../services/tokenRevocation.service');
+const { guardAnswerKeys } = require('../utils/answerKey');
 const { withTenantFilter, setRequestTenant, runWithTenant, getTenantContext } = require('../utils/tenantContext');
 
 function isPlatformAdmin(user) {
@@ -216,6 +217,8 @@ exports.protect = async (req, res, next) => {
       error: 'This part of MySl8te is not available for your role yet.',
     });
   }
+
+  guardAnswerKeys(req, res);
 
   // Run the rest of the chain outside the auth try, so an error thrown by a later
   // handler is not mistaken for an authentication failure. Hand it to Express's

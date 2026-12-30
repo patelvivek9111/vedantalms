@@ -36,7 +36,7 @@ describe('concurrent submit atomicity', () => {
         assignment: 'quiz1',
         student: 'student1',
         attemptStatus: 'in_progress',
-        attemptDeadlineAt: { $gte: now },
+        attemptDeadlineAt: { $gte: new Date(now.getTime() - 30000) },
       }),
       expect.objectContaining({
         $set: expect.objectContaining({

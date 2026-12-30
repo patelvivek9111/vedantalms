@@ -271,6 +271,23 @@ function parseStoredAnswer(
   return answer;
 }
 
+/** Server's countdown on this computer's clock, which may be set wrong. */
+function deadlineFromAttempt(attempt: any): Date | null {
+  if (typeof attempt?.remainingSeconds === 'number') {
+    return new Date(Date.now() + attempt.remainingSeconds * 1000);
+  }
+  return attempt?.attemptDeadlineAt ? new Date(attempt.attemptDeadlineAt) : null;
+}
+
+/** Answers as the server stores them: text, with matching answers as JSON. */
+function serializeAnswers(answers: Answers): Record<string, string> {
+  const out: Record<string, string> = {};
+  Object.entries(answers).forEach(([index, answer]) => {
+    out[index] = answer && typeof answer === 'object' ? JSON.stringify(answer) : String(answer || '');
+  });
+  return out;
+}
+
 function parseSubmissionAnswers(raw: unknown, questions?: Question[]): Answers {
   const parsed: Answers = {};
   if (!raw) return parsed;
@@ -542,6 +559,17 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
       } catch (e) {
         logger.error('Error saving draft', e instanceof Error ? e : new Error(String(e)));
       }
+      if (assignment?.isTimedQuiz && quizStarted) {
+        // Kept on the server too, so work survives a closed tab or a different computer.
+        api
+          .post(`/assignments/${id}/quiz/heartbeat`, {
+            answers: serializeAnswers(draftAnswers),
+            groupId: studentGroupId || undefined,
+          })
+          .catch(() => {
+            /* the next change, or handing in, sends the answers again */
+          });
+      }
     }, 600);
   };
 
@@ -746,11 +774,19 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
 
         // Always fetch submission for the current user
         let hasSubmission = false;
+        let savedAttemptAnswers: Answers = {};
         if (user?.role === 'student') {
           try {
             const submissionRes = await api.get(`/submissions/student/${id}`);
             
-            if (submissionRes.data) {
+            if (assignmentData.isTimedQuiz && submissionRes.data?.attemptStatus === 'in_progress') {
+              // Started but not handed in: carry on from the answers saved so far.
+              setSubmission(null);
+              savedAttemptAnswers = submissionRes.data.answers
+                ? parseSubmissionAnswers(submissionRes.data.answers, assignmentData.questions)
+                : {};
+              setAnswers((prev) => ({ ...prev, ...savedAttemptAnswers }));
+            } else if (submissionRes.data) {
               hasSubmission = true;
               setSubmission(submissionRes.data);
               if (submissionRes.data?.answers) {
@@ -786,8 +822,9 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                       initialAnswers[index.toString()] = ''; // String for other question types
                     }
                   });
-                  const mergedAnswers: Record<string, string | Record<number, string>> = { ...initialAnswers };
+                  const mergedAnswers: Record<string, string | Record<number, string>> = { ...initialAnswers, ...savedAttemptAnswers };
                   Object.keys(draft.answers).forEach((key: string) => {
+                    if (draft.answers[key] === '' && mergedAnswers[key]) return;
                     try {
                       // Try to parse matching question answers
                       const answerValue = draft.answers[key];
@@ -893,7 +930,9 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   );
   useUnsavedChangesGuard(
     quizExitGuardActive,
-    'You have an in-progress quiz attempt. If you leave now, your unsaved answers may be lost.'
+    assignment?.isTimedQuiz
+      ? 'Your quiz is still running and the clock will not stop. Leave anyway?'
+      : 'You have an in-progress quiz attempt. If you leave now, your unsaved answers may be lost.'
   );
 
   // Timer logic for timed quizzes
@@ -906,7 +945,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
         if (attempt?.attemptStatus === 'in_progress') {
           setQuizStarted(true);
           setQuizStartTime(attempt.attemptStartedAt ? new Date(attempt.attemptStartedAt) : new Date(attempt.serverTime));
-          setQuizDeadlineAt(attempt.attemptDeadlineAt ? new Date(attempt.attemptDeadlineAt) : null);
+          setQuizDeadlineAt(deadlineFromAttempt(attempt));
           setTimeLeft(typeof attempt.remainingSeconds === 'number' ? attempt.remainingSeconds : null);
         }
       }).catch(() => {
@@ -966,7 +1005,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
         });
         const attempt = res.data?.data;
         setQuizStartTime(attempt?.attemptStartedAt ? new Date(attempt.attemptStartedAt) : new Date());
-        setQuizDeadlineAt(attempt?.attemptDeadlineAt ? new Date(attempt.attemptDeadlineAt) : null);
+        setQuizDeadlineAt(deadlineFromAttempt(attempt));
         setQuizStarted(attempt?.attemptStatus === 'in_progress');
         setTimeLeft(typeof attempt?.remainingSeconds === 'number' ? attempt.remainingSeconds : (assignment.quizTimeLimit || 0) * 60);
       } catch (err: any) {
@@ -1057,6 +1096,15 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
     });
   };
 
+  /** The answers are only sent once the work is handed in, so fetch the questions again. */
+  const refreshAnswerKey = async () => {
+    if (!assignment?.questions?.length) return;
+    const fresh = await api.get(`/assignments/${id}`).catch(() => null);
+    if (fresh?.data?.questions) {
+      setAssignment((prev) => (prev ? { ...prev, questions: fresh.data.questions } : prev));
+    }
+  };
+
   const handleSubmit = async () => {
     if (!user || user.role !== 'student') return;
     if (assignment?.isGroupAssignment && !studentGroupId) {
@@ -1080,16 +1128,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
     setIsSubmitting(true);
     try {
       // Prepare answers for submission
-      const submissionAnswers: Record<string, string> = {};
-      Object.keys(answers).forEach(questionIndex => {
-        const answer = answers[parseInt(questionIndex)];
-        if (answer && typeof answer === 'object') {
-          // For matching questions, convert object to string
-          submissionAnswers[questionIndex] = JSON.stringify(answer);
-        } else {
-          submissionAnswers[questionIndex] = String(answer || '');
-        }
-      });
+      const submissionAnswers = serializeAnswers(answers);
 
       // Extract file objects with URL and original name
       const fileObjects = uploadedFiles.map((file: UploadedFile) => {
@@ -1129,6 +1168,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
       const response = await api.post(`/submissions`, payload);
       
 
+      await refreshAnswerKey();
       setSubmission(response.data);
       setError('');
       
@@ -1141,12 +1181,26 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
       // Dispatch event to refresh ToDo panel
       window.dispatchEvent(new Event('assignmentSubmitted'));
     } catch (err: any) {
+      if (assignment?.isTimedQuiz) {
+        // Time may have run out: the server then hands in the answers saved so far.
+        const saved = await api.get(`/submissions/student/${id}`).catch(() => null);
+        if (saved?.data?.attemptStatus === 'submitted') {
+          await refreshAnswerKey();
+          setAnswers(parseSubmissionAnswers(saved.data.answers, assignment.questions));
+          setSubmission(saved.data);
+          setError('');
+          return;
+        }
+      }
       logger.error('Submit error', err instanceof Error ? err : new Error(String(err)), { status: err.response?.status, data: err.response?.data });
       setError(err.response?.data?.message || 'Error submitting assignment');
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  // The countdown hands the quiz in through this, so it always sees the latest answers.
+  handleSubmitRef.current = handleSubmit;
 
   const handleDelete = () => {
     if (!user || (user.role !== 'teacher' && user.role !== 'admin')) return;

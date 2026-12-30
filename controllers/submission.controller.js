@@ -27,6 +27,7 @@ const observability = require('../services/workflowObservability.service');
 const rubricService = require('../services/rubric.service');
 const workflowCache = require('../services/workflowCache.service');
 const { isPaperUploadQuiz } = require('../utils/quizSubmissionMode');
+const { allowAnswerKey } = require('../utils/answerKey');
 const { enforceCourseAccess } = require('../services/courseAccess.service');
 
 /** Returns true when a response was sent (course access denied in enforce mode). */
@@ -107,6 +108,15 @@ async function invalidateStudentGradeCacheForSubmission(submission) {
     courseId: String(courseId),
     studentCount: studentIds.size,
   });
+}
+
+/** Close and mark a timed quiz whose time ran out while nobody was on the page. */
+async function settleTimedAttempt(submission, assignment) {
+  if (!submission || !assignment?.isTimedQuiz) return submission;
+  const settled = await timedQuizAttemptService.markExpiredIfNeeded(submission);
+  if (!settled) return Submission.findById(submission._id);
+  if (settled.attemptStatus !== 'submitted' || settled.autoGradeExecutedAt) return settled;
+  return autoGradeSubmissionOnce(settled, assignment);
 }
 
 async function autoGradeSubmissionOnce(submission, assignment) {
@@ -815,6 +825,11 @@ exports.getAssignmentSubmissions = async (req, res) => {
       query.submittedAt = { $lt: new Date(cursor) };
     }
 
+    if (assignment.isTimedQuiz) {
+      const open = await Submission.find({ assignment: assignment._id, attemptStatus: 'in_progress', attemptDeadlineAt: { $lte: new Date() } });
+      for (const attempt of open) await settleTimedAttempt(attempt, assignment);
+    }
+
     const submissions = await Submission.find(query)
       .sort({ submittedAt: -1, _id: -1 })
       .limit(limit + 1)
@@ -1518,6 +1533,12 @@ exports.getStudentSubmission = async (req, res) => {
       // No submission yet is a normal state — avoid 404 noise in the browser console.
       return res.status(200).json(null);
     }
+
+    if (assignment.isTimedQuiz) {
+      submission = await settleTimedAttempt(submission, assignment);
+      await submission.populate('assignment');
+    }
+    if (submission.attemptStatus !== 'in_progress') allowAnswerKey(res, assignment._id);
 
     const visibility = gradeReleaseService.resolveStudentGradeVisibility(submission, assignment);
     const payload = gradeReleaseService.redactSubmissionForStudent(submission, assignment);
