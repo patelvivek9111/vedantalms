@@ -246,7 +246,7 @@ const CourseMeetingsSection: React.FC<CourseMeetingsSectionProps> = ({ courseId,
       <div className="space-y-4">
         <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-5">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-700 dark:bg-gray-800/70">
-            <p className="text-sm font-medium text-gray-600 dark:text-gray-300">Create and manage meetings for this course</p>
+            <p className="text-sm font-medium text-gray-600 dark:text-gray-300">{canManage ? 'Create and manage meetings for this course' : 'Online meetings for this course'}</p>
             {canManage ? (
               <button
                 onClick={() => setShowForm((v) => !v)}

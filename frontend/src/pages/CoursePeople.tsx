@@ -43,6 +43,8 @@ const CoursePeople: React.FC = () => {
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [studentToRemove, setStudentToRemove] = useState<string | null>(null);
 
+  const isStudent = user?.role === 'student';
+  const [instructor, setInstructor] = useState<{ firstName: string; lastName: string; email?: string } | null>(null);
   const isTeacherOrAdmin = user?.role === 'teacher' || user?.role === 'admin';
 
   useEffect(() => {
@@ -54,6 +56,15 @@ const CoursePeople: React.FC = () => {
       try {
         setLoading(true);
         setError(null);
+
+        if (isStudent) {
+          // Students see the teacher and their classmates' names. The full roster is for staff.
+          const { data } = await api.get(`/courses/${courseId}`);
+          const course = data?.data || data;
+          setInstructor(course?.instructor || null);
+          setStudents(course?.students || []);
+          return;
+        }
 
         // Fetch enrolled students
         const studentsRes = await api.get(`/courses/${courseId}/students`);
@@ -76,7 +87,7 @@ const CoursePeople: React.FC = () => {
     };
 
     fetchCoursePeople();
-  }, [courseId, isTeacherOrAdmin]);
+  }, [courseId, isTeacherOrAdmin, isStudent]);
 
   const handleApproveEnrollment = async (studentId: string) => {
     try {
@@ -212,10 +223,24 @@ const CoursePeople: React.FC = () => {
         </div>
       )}
 
+      {instructor && (
+        <div className="mb-6 sm:mb-8">
+          <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900 dark:text-gray-100">Teacher</h3>
+          <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-3 sm:p-4">
+            <p className="font-medium text-sm sm:text-base text-gray-800 dark:text-gray-100">
+              {instructor.firstName} {instructor.lastName}
+            </p>
+            {instructor.email && (
+              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">{instructor.email}</p>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Enrolled Students */}
       <div>
         <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-gray-900 dark:text-gray-100">
-          Enrolled Students ({students.length})
+          {isStudent ? 'Classmates' : 'Enrolled Students'} ({students.length})
         </h3>
         {students.length === 0 ? (
           <div className="text-sm sm:text-base text-gray-500 dark:text-gray-400 text-center py-6 sm:py-8">No students enrolled yet.</div>

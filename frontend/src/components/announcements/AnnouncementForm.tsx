@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import RichTextEditor from '../common/RichTextEditor';
-import { useAuth } from '../../contexts/AuthContext';
 import FloatingLabelInput from '../common/FloatingLabelInput';
 import FloatingLabelSelect from '../common/FloatingLabelSelect';
 import DatePicker from '../common/DatePicker';
@@ -12,6 +11,8 @@ import ConfirmationModal from '../common/ConfirmationModal';
 import FileAttachmentPanel from '../files/FileAttachmentPanel';
 import type { NormalizedFile } from '../../utils/fileTypes';
 import { stripHtmlToText } from '../../utils/htmlUtils';
+import { isoToLocalInput, localInputToIso } from '../../utils/localDateTime';
+import api from '../../services/api';
 
 interface AnnouncementFormProps {
   onSubmit: (data: FormData) => void;
@@ -43,7 +44,6 @@ const AnnouncementForm: React.FC<AnnouncementFormProps> = ({ onSubmit, loading, 
   const [courseId, setCourseId] = useState<string>('');
   const [fieldErrors, setFieldErrors] = useState<{ [key: string]: string }>({});
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const { token } = useAuth();
 
   // Draft manager
   const formId = `announcement-${courseId || 'new'}`;
@@ -88,15 +88,14 @@ const AnnouncementForm: React.FC<AnnouncementFormProps> = ({ onSubmit, loading, 
     const id = match ? match[1] : '';
     setCourseId(id);
     if (id) {
-      fetch(`/api/groups/sets/${id}`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
-      })
-        .then(res => res.json())
-        .then(data => {
+      api
+        .get(`/groups/sets/${id}`)
+        .then(({ data }) => {
           if (Array.isArray(data)) setGroupSets(data);
-        });
+        })
+        .catch(() => setGroupSets([]));
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     if (initialValues) {
@@ -110,7 +109,7 @@ const AnnouncementForm: React.FC<AnnouncementFormProps> = ({ onSubmit, loading, 
         enablePodcastFeed: !!initialValues.options?.enablePodcastFeed,
         allowLiking: !!initialValues.options?.allowLiking,
       });
-      setDelayedUntil(initialValues.delayedUntil || '');
+      setDelayedUntil(isoToLocalInput(initialValues.delayedUntil));
     }
   }, [initialValues]);
 
@@ -203,7 +202,7 @@ const AnnouncementForm: React.FC<AnnouncementFormProps> = ({ onSubmit, loading, 
     if (ids.length) formData.append('fileAssetIds', JSON.stringify(ids));
     formData.append('options', JSON.stringify(options));
     if (options.delayPosting && delayedUntil) {
-      formData.append('delayedUntil', delayedUntil);
+      formData.append('delayedUntil', localInputToIso(delayedUntil));
     }
     onSubmit(formData);
   };

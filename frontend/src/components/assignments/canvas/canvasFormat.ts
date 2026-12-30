@@ -97,6 +97,7 @@ export function resolveCanvasSubmittingLabel(assignment: {
   allowStudentUploads?: boolean;
   isStudentAnnotation?: boolean;
   group?: string;
+  questions?: unknown[] | null;
 }): string {
   if (assignment.isOfflineAssignment) return 'on paper';
   if (assignment.isStudentAnnotation) return 'student annotation';
@@ -105,6 +106,7 @@ export function resolveCanvasSubmittingLabel(assignment: {
   }
   if (assignment.isGradedQuiz) return 'a quiz';
   if (assignment.allowStudentUploads) return 'a file upload';
+  if (assignment.questions?.length) return 'answers on this page';
   return 'on paper';
 }
 

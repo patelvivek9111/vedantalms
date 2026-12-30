@@ -44,6 +44,7 @@ import { deriveDiscussionWorkflowState, sanitizeDiscussionHtml } from '../../uti
 import SanitizedHtml from '../common/SanitizedHtml';
 import { resolveDiscussionStatus, type DiscussionStatus } from '../../utils/discussionStatus';
 import { normalizeMongoIdRef } from '../../utils/mongoId';
+import { isoToLocalInput, localInputToIso } from '../../utils/localDateTime';
 import { findStudentDiscussionGradeRow } from '../../utils/discussionGradeDisplay';
 
 function gradeRowForStudent(
@@ -1482,7 +1483,7 @@ const ThreadView: React.FC = () => {
         `/threads/${thread._id}`,
         {
           ...settingsPayload,
-          dueDate: editSettings.dueDate || null,
+          dueDate: localInputToIso(editSettings.dueDate) || null,
           module: editSettings.module || null,
           gradesReleasedAt:
             releaseGradesNow || editSettings.discussionReleaseMode === 'immediate'
@@ -1857,7 +1858,7 @@ const ThreadView: React.FC = () => {
                               isGraded: thread.isGraded || false,
                               totalPoints: thread.totalPoints || 100,
                               group: thread.group || 'Discussions',
-                              dueDate: thread.dueDate ? new Date(thread.dueDate).toISOString().split('T')[0] : '',
+                              dueDate: isoToLocalInput(thread.dueDate),
                               requirePostBeforeSee: thread.settings?.requirePostBeforeSee || false,
                               allowLikes: thread.settings?.allowLikes !== false,
                               allowComments: thread.settings?.allowComments !== false,
@@ -2258,7 +2259,7 @@ const ThreadView: React.FC = () => {
                       Due Date
                     </label>
                     <input
-                      type="date"
+                      type="datetime-local"
                       id="dueDate"
                       value={editSettings.dueDate}
                       onChange={(e) => setEditSettings(prev => ({

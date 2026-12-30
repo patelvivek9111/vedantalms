@@ -169,6 +169,7 @@ exports.listMyPeerReviews = async (req, res) => {
     return res.json({
       data: {
         allocations: rows,
+        received: own ? await peerReviewService.listReceivedBy(assignment, req.user._id) : [],
         mustSubmitFirst: false,
         config: {
           peerReviews: true,
@@ -277,6 +278,7 @@ exports.getPeerReviewForAssessor = async (req, res) => {
         assignment: {
           _id: assignment._id,
           title: assignment.title,
+          questions: peerReviewService.questionsForReviewer(assignment),
           rubric: assignment.rubric || null,
           anonymousPeerReviews: Boolean(assignment.anonymousPeerReviews),
           // Canvas: DocViewer annotate blocked when anonymous peer reviews

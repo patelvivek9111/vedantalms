@@ -227,7 +227,7 @@ export function CanvasAssignmentShowHeader({
                       ? `${assignment.quizTimeLimit} Minutes`
                       : 'None'}
                   </MetaRow>
-                  <MetaRow label="Attempts">Unlimited</MetaRow>
+                  <MetaRow label="Attempts">{assignment.isTimedQuiz ? '1' : 'Unlimited'}</MetaRow>
                 </>
               ) : (
                 <>

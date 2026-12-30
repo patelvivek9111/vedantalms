@@ -35,6 +35,8 @@ const {
   validatePaperUploadQuizPayload,
 } = require('../utils/quizSubmissionMode');
 const { readMapField, hasMapFieldValue } = require('../utils/mongooseSerialize');
+const { questionProblem, clearOnlineOnlyOptions } = require('../utils/assignmentQuestions');
+const { evaluateCourseAccess } = require('../services/courseAccess.service');
 
 function parseOptionalDate(value) {
   if (value === undefined || value === null || value === '') return null;
@@ -89,11 +91,13 @@ exports.createAssignment = async (req, res) => {
   try {
     const { title, description, moduleId, availableFrom, dueDate, questions, group } = req.body;
     
-    const course = moduleId
-      ? await Module.findById(moduleId).select('course').lean().then((m) =>
-          m?.course ? require('../models/course.model').findById(m.course) : null
-        )
-      : null;
+    // Group assignments may come with a group set and no module.
+    const home = moduleId
+      ? await Module.findById(moduleId).select('course').lean()
+      : mongoose.isValidObjectId(req.body.groupSet)
+        ? await GroupSet.findById(req.body.groupSet).select('course').lean()
+        : null;
+    const course = home?.course ? await require('../models/course.model').findById(home.course) : null;
     if (course) await assertCourseFilesMutable(course, req.user, { action: 'assignment_attachment_upload' });
     const { fileAssetIds, attachments } = await fileAssetService.resolveAttachmentsFromRequest(req, {
       user: req.user,
@@ -117,6 +121,13 @@ exports.createAssignment = async (req, res) => {
         return res.status(400).json({ message: validationErrors[0] });
       }
     }
+
+    const problem = questionProblem(parsedQuestions, {
+      isGradedQuiz,
+      quizSubmissionMode,
+      isOfflineAssignment: parseBooleanFlag(req.body.isOfflineAssignment, false),
+    });
+    if (problem) return res.status(400).json({ message: problem });
 
     const lockAt = parseOptionalDate(req.body.lockAt);
     validateAssignmentSchedule({ availableFrom, dueDate, lockAt });
@@ -163,6 +174,7 @@ exports.createAssignment = async (req, res) => {
 
     const peerFields = normalizePeerReviewFields(req.body);
     if (peerFields) applyPeerReviewFields(assignmentData, peerFields);
+    clearOnlineOnlyOptions(assignmentData);
 
     const explicitPeriodId =
       req.body.gradingPeriodId !== undefined && req.body.gradingPeriodId
@@ -171,13 +183,8 @@ exports.createAssignment = async (req, res) => {
     if (explicitPeriodId) {
       assignmentData.gradingPeriodId = explicitPeriodId;
     } else {
-      const periodCourseId =
-        course?._id ||
-        (assignmentData.isGroupAssignment && req.body.groupSet
-          ? await GroupSet.findById(req.body.groupSet).select('course').lean().then((g) => g?.course)
-          : null);
-      assignmentData.gradingPeriodId = periodCourseId
-        ? await gradingPeriodAssignmentService.resolvePeriodIdForCourseDueDate(periodCourseId, dueDate)
+      assignmentData.gradingPeriodId = course?._id
+        ? await gradingPeriodAssignmentService.resolvePeriodIdForCourseDueDate(course._id, dueDate)
         : null;
     }
 
@@ -459,8 +466,9 @@ exports.updateAssignment = async (req, res) => {
       return res.status(404).json({ message: 'Assignment not found' });
     }
     
-    // Check if user is the creator
-    if (assignment.createdBy.toString() !== req.user._id.toString()) {
+    // The route already checked for course staff. Work that belongs to no course stays with its creator.
+    const course = await resolveCourseForAssignment(assignment._id);
+    if (!course && String(assignment.createdBy) !== String(req.user._id)) {
       return res.status(403).json({ message: 'Not authorized to update this assignment' });
     }
 
@@ -468,7 +476,6 @@ exports.updateAssignment = async (req, res) => {
     const submissionCount = await Submission.countDocuments({ assignment: req.params.id });
     const hasSubmissions = submissionCount > 0;
     
-    const course = await resolveCourseForAssignment(assignment._id);
     let removeIds = req.body.removeFileAssetIds;
     if (typeof removeIds === 'string') {
       try {
@@ -659,6 +666,12 @@ exports.updateAssignment = async (req, res) => {
       }
     }
 
+    if (questions) {
+      const problem = questionProblem(assignment.questions, assignment);
+      if (problem) return res.status(400).json({ message: problem });
+    }
+    clearOnlineOnlyOptions(assignment);
+
     if (assignment.quizSubmissionMode === 'paper_upload') {
       const validationErrors = validatePaperUploadQuizPayload({
         isGradedQuiz: assignment.isGradedQuiz,
@@ -730,13 +743,9 @@ exports.deleteAssignment = async (req, res) => {
       console.error('[DeleteAssignment] Assignment not found:', req.params.id);
       return res.status(404).json({ message: 'Assignment not found' });
     }
-    if (!assignment.createdBy) {
-      console.error('[DeleteAssignment] Assignment has no creator:', assignment);
-      return res.status(500).json({ message: 'Assignment has no creator. Cannot verify permissions.' });
-    }
-    // Check if user is the creator
-    if (assignment.createdBy.toString() !== req.user._id.toString()) {
-      console.error('[DeleteAssignment] Not authorized. Assignment creator:', assignment.createdBy, 'User:', req.user._id);
+    // The route already checked for course staff. Work that belongs to no course stays with its creator.
+    const course = await resolveCourseForAssignment(assignment._id);
+    if (!course && String(assignment.createdBy) !== String(req.user._id)) {
       return res.status(403).json({ message: 'Not authorized to delete this assignment' });
     }
     // Delete all files
@@ -883,9 +892,19 @@ exports.heartbeatTimedQuizAttempt = async (req, res) => {
 exports.getGroupSetAssignments = async (req, res) => {
   try {
     const groupSetId = req.params.groupSetId;
+    // Students see only what their teacher has published.
+    const groupSet = mongoose.isValidObjectId(groupSetId)
+      ? await GroupSet.findById(groupSetId).populate('course').lean()
+      : null;
+    if (!groupSet?.course) return res.status(404).json({ message: 'Group set not found' });
+    if (!evaluateCourseAccess(req, groupSet.course, 'member').allowed) {
+      return res.status(403).json({ message: 'Not authorized for this course' });
+    }
+    const isStaff = evaluateCourseAccess(req, groupSet.course, 'staff').allowed;
     const assignments = await Assignment.find({
       isGroupAssignment: true,
-      groupSet: groupSetId
+      groupSet: groupSetId,
+      ...(isStaff ? {} : { published: true }),
     })
       .populate('createdBy', 'firstName lastName profilePicture')
       .sort({ createdAt: -1 });
@@ -959,10 +978,17 @@ exports.getStudentAssignmentsDueThisWeek = async (req, res) => {
     
 
     
+    const courseIds = await require('../models/course.model').find({ students: userId, published: true }).distinct('_id');
+    const [moduleIds, groupSetIds] = await Promise.all([
+      Module.find({ course: { $in: courseIds } }).distinct('_id'),
+      GroupSet.find({ course: { $in: courseIds } }).distinct('_id'),
+    ]);
+
     // Find assignments where dueDate is this week and user is enrolled
     const assignments = await Assignment.find({
       dueDate: { $gte: weekStart, $lte: weekEnd },
       published: true,
+      $or: [{ module: { $in: moduleIds } }, { groupSet: { $in: groupSetIds } }],
     })
       .populate({
         path: 'module',

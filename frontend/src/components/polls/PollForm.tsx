@@ -127,7 +127,7 @@ const PollForm: React.FC<PollFormProps> = ({ courseId, poll, onClose, onSuccess 
        const month = String(pollEndDate.getMonth() + 1).padStart(2, '0');
        const day = String(pollEndDate.getDate()).padStart(2, '0');
        const hours = String(pollEndDate.getHours()).padStart(2, '0');
-       const minutesStr = String(minutes).padStart(2, '0');
+       const minutesStr = String(pollEndDate.getMinutes()).padStart(2, '0');
        const formattedEndDate = `${year}-${month}-${day}T${hours}:${minutesStr}`;
       
       setFormData({
@@ -157,7 +157,7 @@ const PollForm: React.FC<PollFormProps> = ({ courseId, poll, onClose, onSuccess 
       const month = String(date.getMonth() + 1).padStart(2, '0');
       const day = String(date.getDate()).padStart(2, '0');
       const hours = String(date.getHours()).padStart(2, '0');
-      const minutesStr = String(minutes).padStart(2, '0');
+      const minutesStr = String(date.getMinutes()).padStart(2, '0');
       const formattedDate = `${year}-${month}-${day}T${hours}:${minutesStr}`;
       
       setFormData(prev => ({

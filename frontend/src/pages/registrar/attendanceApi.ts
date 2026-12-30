@@ -1,3 +1,4 @@
+import { localDay } from '../../utils/localDateTime';
 import axios from 'axios';
 import { registrarAuthHeaders, registrarGet, registrarPatch, registrarPost, registrarUrl } from './registrarApi';
 
@@ -84,7 +85,7 @@ export type LeaveRequest = {
 };
 
 export const studentName = (s?: StudentLite | null) => (s ? [s.firstName, s.middleName, s.lastName].filter(Boolean).join(' ') : 'Unknown');
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+export const todayIso = () => localDay();
 
 const base = '/api/sis/attendance';
 
