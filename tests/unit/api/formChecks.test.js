@@ -68,7 +68,56 @@ describe('field checks', () => {
   });
 });
 
+describe('office forms', () => {
+  it('checks the length of an APAAR ID and a PIN code, and leaves old values alone', async () => {
+    await refused(office.post('/api/sis/students').send({ firstName: 'Tejas', ids: { apaarId: '123' } }), /12 digits/);
+    await refused(office.post('/api/sis/students').send({ firstName: 'Tejas', address: { pincode: '12' } }), /6 digits/);
+    const made = await office.post('/api/sis/students').send({ firstName: 'Tejas', address: { pincode: '380 015' } });
+    expect(made.status).toBe(201);
+    const id = made.body.data._id;
+    await refused(office.patch(`/api/sis/students/${id}`).send({ address: { pincode: '38' } }), /6 digits/);
+    const Student = require('../../../models/sis/studentRecord.model');
+    await Student.collection.updateOne({ admissionNumber: made.body.data.admissionNumber }, { $set: { 'address.pincode': '99' } });
+    expect((await office.patch(`/api/sis/students/${id}`).send({ house: 'Ruby', address: { pincode: '99' } })).status).toBe(200);
+  });
+
+  it('refuses an admission test score above the total or below zero', async () => {
+    const App = require('../../../models/sis/admissionApplication.model');
+    const row = await App.create({ rootAccountId: root._id, applicationNumber: 'APP-1', cycleId: new mongoose.Types.ObjectId(), classLevel: '1', applicant: { firstName: 'Tanvi', dateOfBirth: new Date('2020-05-05') }, guardian: { name: 'Hema', phone: '5550001' } });
+    const { updateApplication } = require('../../../services/sis/admissions.service');
+    const ctx = { tenantId: root._id, user: { role: 'registrar' } };
+    await expect(updateApplication(ctx, row._id, { test: { score: 60, maxScore: 50 } })).rejects.toMatchObject({ status: 400 });
+    await expect(updateApplication(ctx, row._id, { test: { score: -1, maxScore: 50 } })).rejects.toMatchObject({ status: 400 });
+    await App.deleteMany({ rootAccountId: root._id });
+  });
+
+  it('finds people by their full name wherever staff search', async () => {
+    const made = await office.post('/api/sis/students').send({ firstName: 'Bala', lastName: 'Mehta', admissionNumber: 'FN-1' });
+    expect(made.status).toBe(201);
+    await User.create({ firstName: 'Bala', lastName: 'Mehta', email: `bala${DOMAIN}`, password: PW, role: 'student', rootAccountId: root._id, accountId: root._id });
+    const found = async (url) => {
+      const res = await admin.get(url);
+      const rows = [res.body.data, res.body.data?.rows, res.body].find(Array.isArray) || [];
+      return { url, status: res.status, count: rows.length };
+    };
+    for (const path of ['/api/fees/students?search=', '/api/sis/welfare/students?q=', '/api/admin/users?search=', '/api/users/search?name=', '/api/registrar/students/search?q=']) {
+      expect(await found(`${path}Bala%20Mehta`)).toEqual({ url: `${path}Bala%20Mehta`, status: 200, count: 1 });
+      expect((await found(`${path}Bala%20Shah`)).count).toBe(0);
+    }
+  });
+});
+
 describe('admin forms', () => {
+  it('puts a year-long course in the school year, not in a season', async () => {
+    const Course = require('../../../models/course.model');
+    const teacher = await User.findOne({ email: `admin${DOMAIN}` });
+    const res = await admin.post('/api/courses').send({ title: 'Mathematics 7', description: 'Class 7 mathematics', instructorId: teacher._id, scheduleType: 'full_year' });
+    expect({ status: res.status, message: res.body.message }).toMatchObject({ status: 201 });
+    const course = await Course.findOne({ title: 'Mathematics 7' }).lean();
+    expect(course.semester.term).not.toMatch(/Fall|Winter|Spring|Summer/);
+    await Course.deleteMany({ title: 'Mathematics 7' });
+  });
+
   it('checks the user form and explains each problem', async () => {
     const good = { firstName: 'Tara', lastName: 'Rao', email: `tara${DOMAIN}`, password: PW, role: 'teacher' };
     await refused(admin.post('/api/admin/users').send({ ...good, email: 'nope' }), /valid email/);

@@ -10,6 +10,7 @@
  * - Teachers (and any staff with a login): their own record (bank masked), their own
  *   attendance, leave requests and balances, and their own appraisal.
  */
+const { everyWord } = require('../../utils/wordSearch');
 const mongoose = require('mongoose');
 const StaffRecord = require('../../models/hr/staffRecord.model');
 const StaffAttendance = require('../../models/hr/staffAttendance.model');
@@ -166,8 +167,7 @@ async function listStaff(ctx, { q, status = 'active', department, staffType } = 
   if (department) f.department = String(department);
   if (staffType) f.staffType = String(staffType);
   if (q) {
-    const rx = new RegExp(String(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 60), 'i');
-    f.$or = [{ firstName: rx }, { lastName: rx }, { employeeCode: rx }, { designation: rx }, { phone: rx }];
+    f.$and = everyWord(q, ['firstName', 'lastName', 'employeeCode', 'designation', 'phone']);
   }
   const rows = await StaffRecord.find(f).sort({ firstName: 1, lastName: 1 }).limit(1000).lean();
   return rows.map((r) => view(ctx, r));

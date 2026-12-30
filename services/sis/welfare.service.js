@@ -15,6 +15,7 @@
  *   Every read of note text is audited.
  * - Health visits: the Office and named nurses record and read; parents see their child's.
  */
+const { everyWord, classAndSection } = require('../../utils/wordSearch');
 const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const Incident = require('../../models/sis/incident.model');
@@ -121,15 +122,8 @@ async function findStudents(ctx, { q } = {}) {
   const tenantId = tenantOf(ctx);
   const text = String(q || '').trim();
   if (text.length < 2) return [];
-  const rx = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const or = [{ firstName: rx }, { lastName: rx }, { admissionNumber: rx }];
-  const classMatch = text.match(/^([A-Za-z0-9]+)\s*[-/]\s*([A-Za-z0-9]+)$/);
-  if (classMatch) {
-    const level = classMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const section = classMatch[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    or.push({ classLevel: new RegExp(`^${level}$`, 'i'), section: new RegExp(`^${section}$`, 'i') });
-  }
-  const filter = { rootAccountId: tenantId, status: 'enrolled', $or: or };
+  const words = everyWord(text.replace(/\s*([-/])\s*/g, '$1'), (rx, word) => [{ firstName: rx }, { lastName: rx }, { admissionNumber: rx }, classAndSection(word)].filter(Boolean));
+  const filter = { rootAccountId: tenantId, status: 'enrolled', $and: words };
   if (!isOffice(ctx)) {
     const mine = await myClassStudents(ctx, tenantId);
     if (!mine.studentIds.length) return [];

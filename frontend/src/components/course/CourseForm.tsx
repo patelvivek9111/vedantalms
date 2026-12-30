@@ -460,7 +460,11 @@ const CourseForm: React.FC<CourseFormProps> = ({ mode }) => {
       const selectedTerm = academicTerms.find((t) => t._id === formData.academicTermId);
       const fromTerm = selectedTerm ? semesterFromTerm(selectedTerm) : null;
       const semesterData = {
-        term: fromTerm?.term || formData.semesterTerm || 'Fall',
+        term:
+          fromTerm?.term ||
+          (mode === 'create' && formData.scheduleType === 'full_year'
+            ? academicDefaults?.reportingTermSchool || 'Academic Year'
+            : formData.semesterTerm || 'Fall'),
         year: parseInt(fromTerm?.year || formData.semesterYear, 10) || new Date().getFullYear(),
       };
 

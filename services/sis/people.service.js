@@ -145,6 +145,15 @@ function pickFields(body, fields, existing = null) {
   return out;
 }
 
+/** Typed numbers that must have a set length. What was already on the record is left alone. */
+function assertNumberLengths(update, existing = {}) {
+  const apaar = String(update.ids?.apaarId || '').replace(/\D/g, '');
+  if (apaar && apaar.length !== 12 && apaar !== existing.ids?.apaarId) throw httpError(400, 'An APAAR ID has 12 digits');
+  const { pincode, country } = update.address || {};
+  const pin = String(pincode || '').replace(/\s/g, '');
+  if (pin && pincode !== existing.address?.pincode && /^(india|in|)$/i.test(String(country || '').trim()) && !/^[1-9]\d{5}$/.test(pin)) throw httpError(400, 'A PIN code has 6 digits');
+}
+
 /** Aadhaar: never keep more than the last four digits, whatever the client sends. */
 function normaliseIds(update) {
   if (update.section !== undefined) update.section = String(update.section || '').trim().toUpperCase();
@@ -468,6 +477,7 @@ async function createStudent(ctx, body = {}, { classYear } = {}) {
   checkAdmissionDate(fields);
   // Left blank, the student gets the school's next admission number.
   if (!String(fields.admissionNumber || '').trim()) fields.admissionNumber = await nextAdmissionNumber(tenantId);
+  assertNumberLengths(fields);
   normaliseIds(fields);
   await assertApaarFree(tenantId, fields.ids);
   await assertPlace(tenantId, fields);
@@ -545,6 +555,7 @@ async function updateStudent(ctx, studentId, body = {}) {
   const before = auditView(student);
   if (body.admissionNumber !== undefined) await assertAdmissionNumberFree(tenantId, body.admissionNumber, student._id);
   const fields = pickFields(body, STUDENT_FIELDS, student);
+  assertNumberLengths(fields, before);
   normaliseIds(fields);
   if (body.ids?.apaarId !== undefined) await assertApaarFree(tenantId, fields.ids, student._id);
   const userId = await assertLoginInSchool(tenantId, body.userId, ['student']);

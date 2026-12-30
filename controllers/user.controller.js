@@ -1,3 +1,4 @@
+const { everyWord } = require('../utils/wordSearch');
 const { permissionRole } = require('../utils/roles');
 const User = require('../models/user.model');
 const bcrypt = require('bcryptjs');
@@ -29,8 +30,7 @@ exports.searchUsers = async (req, res) => {
       const searchTerm = email; // or name, they're the same
       orConditions.push(
         { email: { $regex: escapeRegex(searchTerm), $options: 'i' } },
-        { firstName: { $regex: escapeRegex(searchTerm), $options: 'i' } },
-        { lastName: { $regex: escapeRegex(searchTerm), $options: 'i' } }
+        { $and: everyWord(searchTerm, ['firstName', 'lastName']) }
       );
     } else {
       // Handle individual parameters
@@ -38,8 +38,7 @@ exports.searchUsers = async (req, res) => {
         orConditions.push({ email: { $regex: escapeRegex(email), $options: 'i' } });
       }
       if (name) {
-        orConditions.push({ firstName: { $regex: escapeRegex(name), $options: 'i' } });
-        orConditions.push({ lastName: { $regex: escapeRegex(name), $options: 'i' } });
+        orConditions.push({ $and: everyWord(name, ['firstName', 'lastName']) });
       }
     }
 

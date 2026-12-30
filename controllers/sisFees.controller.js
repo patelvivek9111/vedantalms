@@ -1,3 +1,4 @@
+const { everyWord, classAndSection } = require('../utils/wordSearch');
 const fees = require('../services/sis/fees.service');
 const { plainValidationMessage } = require('../utils/fieldChecks');
 const gateway = require('../services/sis/feeGateway.service');
@@ -78,22 +79,11 @@ exports.tally = async (req, res) => {
 /** Student search and class list for the fees desk (accountants cannot use the records API). */
 exports.students = handle(async (req, ctx) => {
   const filter = { rootAccountId: ctx.tenantId };
-  const q = String(req.query.search || '').trim().slice(0, 80);
-  if (q) {
-    const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    filter.$or = [
-      { firstName: new RegExp(safe, 'i') },
-      { middleName: new RegExp(safe, 'i') },
-      { lastName: new RegExp(safe, 'i') },
-      { admissionNumber: new RegExp(`^${safe}`, 'i') },
-    ];
-    const classMatch = q.match(/^([A-Za-z0-9]+)\s*[-/]\s*([A-Za-z0-9]+)$/);
-    if (classMatch) {
-      const level = classMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const section = classMatch[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter.$or.push({ classLevel: new RegExp(`^${level}$`, 'i'), section: new RegExp(`^${section}$`, 'i') });
-    }
-  }
+  // "6 - A" is one class; every other word must match some part of the student.
+  const words = everyWord(String(req.query.search || '').replace(/\s*([-/])\s*/g, '$1'), (rx, word) => [
+    { firstName: rx }, { middleName: rx }, { lastName: rx }, { admissionNumber: new RegExp(`^${rx.source}`, 'i') }, ...[classAndSection(word)].filter(Boolean),
+  ]);
+  if (words.length) filter.$and = words;
   if (req.query.classLevel) filter.classLevel = String(req.query.classLevel);
   if (req.query.section) filter.section = String(req.query.section);
   return StudentRecord.find(filter).select('firstName middleName lastName admissionNumber classLevel section rollNumber status').sort({ firstName: 1 }).limit(Math.min(200, Number(req.query.limit) || 20)).lean();

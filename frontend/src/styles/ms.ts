@@ -23,7 +23,7 @@ export const ms = {
   btnGilt: `${button} bg-ms-gilt text-ms-field-deep hover:bg-ms-gilt-hover`,
   btnOnField: `${button} border border-ms-field-line text-ms-on-field hover:bg-ms-field-line/60`,
 
-  label: 'text-[15px] font-medium text-ms-ink',
+  label: 'block text-[15px] font-medium text-ms-ink',
   input:
     'mt-1.5 w-full rounded-md border border-ms-line bg-ms-page px-3.5 py-2.5 text-[16px] text-ms-ink outline-none transition-colors placeholder:text-ms-muted/80 focus:border-ms-accent focus:ring-1 focus:ring-ms-accent focus-visible:!outline-none',
   /** Search box with room for a leading icon; the page's main control, so taller than `input`. */

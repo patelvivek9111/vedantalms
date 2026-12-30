@@ -257,7 +257,11 @@ export function RegistrarSis() {
         `/api/registrar/sis/import/${kind}`,
         { csvText, provider: 'csv' }
       );
-      setMessage(`Staged ${res.data?.staged || 0} ${kind} rows (batch ${res.data?.batchId})`);
+      if (!res.data?.staged) {
+        setCsvFileError(`No ${kind} rows were found. The first line must hold the column names, as in the template.`);
+        return;
+      }
+      setMessage(`Staged ${res.data.staged} ${kind} rows (batch ${res.data.batchId})`);
       setBatchId(res.data?.batchId || '');
       setTab('inbox');
       await loadInbox();

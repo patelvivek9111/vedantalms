@@ -1,3 +1,4 @@
+const { everyWord } = require('../utils/wordSearch');
 const { permissionRole } = require('../utils/roles');
 const Group = require('../models/Group');
 const User = require('../models/user.model');
@@ -89,11 +90,7 @@ exports.getAvailableStudentsForGroupSet = async (req, res) => {
     let availableStudents = await User.find({
       _id: { $in: course.students.filter(sid => !membersInGroups.has(sid.toString())) },
       role: 'student',
-      $or: [
-        { firstName: { $regex: search, $options: 'i' } },
-        { lastName: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } }
-      ]
+      ...(String(search || '').trim() ? { $and: everyWord(search, ['firstName', 'lastName', 'email']) } : {}),
     }).select('firstName lastName email profilePicture');
     res.json(availableStudents);
   } catch (err) {

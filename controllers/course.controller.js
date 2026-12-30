@@ -122,7 +122,9 @@ exports.createCourse = async (req, res) => {
       mergedCatalog.creditHours = instDefaults.creditHours;
     }
 
-    const finalSemester = defaultSemester;
+    // A year-long course belongs to the school year, not to whichever season it was made in.
+    const finalSemester =
+      resolvedScheduleType === 'full_year' && !(semester?.term && semester?.year) ? instDefaults.semester : defaultSemester;
     const rootId = req.rootAccountId || req.user.rootAccountId;
     const catalogProblem = await tidyCourseCatalog(mergedCatalog, rootId, {
       mayChangeJoining: permissionRole(req.user) === 'admin',

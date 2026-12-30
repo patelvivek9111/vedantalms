@@ -1,3 +1,4 @@
+const { everyWord } = require('../utils/wordSearch');
 const { permissionRole } = require('../utils/roles');
 const { isEmail, academicSettingsProblem } = require('../utils/fieldChecks');
 const mongoose = require('mongoose');
@@ -475,11 +476,7 @@ exports.getAllUsers = async (req, res) => {
       query.role = role;
     }
     if (search) {
-      query.$or = [
-        { firstName: { $regex: search, $options: 'i' } },
-        { lastName: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } }
-      ];
+      query.$and = [...(query.$and || []), ...everyWord(search, ['firstName', 'lastName', 'email'])];
     }
     
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);

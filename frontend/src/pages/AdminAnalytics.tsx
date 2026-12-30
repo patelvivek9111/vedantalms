@@ -193,7 +193,7 @@ export function AdminAnalytics() {
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div>
-                <label htmlFor="analyticsPeriod" className={`${ms.label} block`}>
+                <label htmlFor="analyticsPeriod" className={ms.label}>
                   Period
                 </label>
                 <select

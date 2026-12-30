@@ -1,3 +1,4 @@
+const { everyWord } = require('../utils/wordSearch');
 const { permissionRole } = require('../utils/roles');
 const mongoose = require('mongoose');
 const Enrollment = require('../models/enrollment.model');
@@ -1175,12 +1176,7 @@ exports.searchStudents = async (req, res) => {
     }
 
     const or = [
-      { firstName: { $regex: q, $options: 'i' } },
-      { lastName: { $regex: q, $options: 'i' } },
-      { email: { $regex: q, $options: 'i' } },
-      { 'studentProfile.admissionNumber': { $regex: q, $options: 'i' } },
-      { 'studentProfile.studentId': { $regex: q, $options: 'i' } },
-      { 'studentProfile.externalIds.sis': { $regex: q, $options: 'i' } },
+      { $and: everyWord(q, ['firstName', 'lastName', 'email', 'studentProfile.admissionNumber', 'studentProfile.studentId', 'studentProfile.externalIds.sis']) },
     ];
     if (mongoose.Types.ObjectId.isValid(q) && String(new mongoose.Types.ObjectId(q)) === q) {
       or.push({ _id: q });
