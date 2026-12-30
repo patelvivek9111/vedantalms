@@ -37,10 +37,17 @@ function clearAuthCookie(res) {
   });
 }
 
+// A page opened in a new tab is signed in by the cookie alone and may send "Bearer null".
+// That names no token, so callers fall back to the cookie.
+function bearerToken(header) {
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const token = header.split(' ')[1];
+  return token && token !== 'null' && token !== 'undefined' ? token : null;
+}
+
 function extractTokenFromRequest(req) {
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-    return req.headers.authorization.split(' ')[1];
-  }
+  const fromHeader = bearerToken(req.headers.authorization);
+  if (fromHeader) return fromHeader;
   if (req.cookies && req.cookies[AUTH_COOKIE_NAME]) {
     return req.cookies[AUTH_COOKIE_NAME];
   }
@@ -51,10 +58,8 @@ function extractTokenFromSocketHandshake(socket) {
   const fromAuth = socket.handshake?.auth?.token;
   if (fromAuth) return fromAuth;
 
-  const fromHeader = socket.handshake?.headers?.authorization;
-  if (fromHeader && fromHeader.startsWith('Bearer ')) {
-    return fromHeader.split(' ')[1];
-  }
+  const fromHeader = bearerToken(socket.handshake?.headers?.authorization);
+  if (fromHeader) return fromHeader;
 
   const cookieHeader = socket.handshake?.headers?.cookie;
   if (!cookieHeader) return null;
