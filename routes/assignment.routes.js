@@ -1,9 +1,18 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const assignmentController = require('../controllers/assignment.controller');
 const { protect, authorize } = require('../middleware/auth');
-const { requireCourseStaff, checkCourseAccess, assignmentParam, moduleParam, fromParam } = require('../middleware/courseStaff');
+const { requireCourseStaff, checkCourseAccess, assignmentParam, moduleParam, fromParam, courseOfModule } = require('../middleware/courseStaff');
 const upload = require('../middleware/upload');
+
+// The course a new assignment is being put in: both must be the teacher's own.
+const newAssignmentModule = (req) => courseOfModule(req.body?.moduleId);
+const groupSetCourse = async (id) =>
+  mongoose.isValidObjectId(id)
+    ? (await mongoose.model('GroupSet').findById(id).select('course').lean())?.course || null
+    : null;
+const newAssignmentGroupSet = (req) => groupSetCourse(req.body?.groupSet);
 const { toggleAssignmentPublish, getUngradedAssignmentsTodo, getStudentAssignmentsDueThisWeek, getAllItemsDueThisWeek } = require('../controllers/assignment.controller');
 const rateLimit = require('express-rate-limit');
 
@@ -16,7 +25,7 @@ const quizAttemptLimiter = rateLimit({
 });
 
 // Create assignment (teacher/admin only)
-router.post('/', protect, authorize(['teacher', 'admin']), upload.array('attachments', 5), assignmentController.createAssignment);
+router.post('/', protect, authorize(['teacher', 'admin']), upload.array('attachments', 5), requireCourseStaff(newAssignmentModule), requireCourseStaff(newAssignmentGroupSet), assignmentController.createAssignment);
 
 // Get all assignments for a module
 router.get('/module/:moduleId', protect, checkCourseAccess(moduleParam('moduleId')), assignmentController.getModuleAssignments);
@@ -41,10 +50,10 @@ router.get('/metadata/bulk', protect, assignmentController.getAssignmentMetadata
 router.get('/:id', protect, assignmentController.getAssignment);
 
 // Update an assignment (teacher/admin only)
-router.put('/:id', protect, authorize(['teacher', 'admin']), upload.array('attachments', 5), assignmentController.updateAssignment);
+router.put('/:id', protect, authorize(['teacher', 'admin']), requireCourseStaff(assignmentParam('id')), upload.array('attachments', 5), assignmentController.updateAssignment);
 
 // Delete an assignment (teacher/admin only)
-router.delete('/:id', protect, authorize(['teacher', 'admin']), assignmentController.deleteAssignment);
+router.delete('/:id', protect, authorize(['teacher', 'admin']), requireCourseStaff(assignmentParam('id')), assignmentController.deleteAssignment);
 
 // Toggle assignment publish status (teacher/admin only)
 router.patch('/:id/publish', protect, authorize(['teacher', 'admin']), requireCourseStaff(assignmentParam('id')), toggleAssignmentPublish);
@@ -60,7 +69,7 @@ router.get('/groupset/:groupSetId', protect, assignmentController.getGroupSetAss
 router.get('/course/:courseId/group-assignments', protect, checkCourseAccess(fromParam('courseId')), assignmentController.getCourseGroupAssignments);
 
 // Get assignment statistics (teacher/admin only)
-router.get('/:id/stats', protect, authorize(['teacher', 'admin']), assignmentController.getAssignmentStats);
+router.get('/:id/stats', protect, authorize(['teacher', 'admin']), requireCourseStaff(assignmentParam('id')), assignmentController.getAssignmentStats);
 
 // Canvas-style Peer Reviews (nested under assignment)
 router.use('/:id/peer_reviews', require('./peerReview.routes'));

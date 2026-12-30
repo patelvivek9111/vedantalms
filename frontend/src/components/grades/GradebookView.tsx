@@ -1000,6 +1000,7 @@ const GradebookView: React.FC<GradebookViewProps> = ({
                             </div>
                           );
                         } else if (
+                          !hasSubmission &&
                           dueDate &&
                           now.getTime() > dueDate.getTime() &&
                           effectiveMissingMode !== 'exclude_until_graded'

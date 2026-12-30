@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { withAuthCredentials } from '../../utils/authToken';
+import { localDay } from '../../utils/localDateTime';
 import { useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { 
@@ -104,7 +105,7 @@ const generateCalendarDays = (dateString: string) => {
   if (!dateString) {
     // If no date provided, use current month
     const today = new Date();
-    dateString = today.toISOString().split('T')[0];
+    dateString = localDay(today);
   }
   // Add time to avoid timezone issues when parsing date
   const date = new Date(dateString + 'T00:00:00');
@@ -132,7 +133,7 @@ const generateCalendarDays = (dateString: string) => {
   for (let i = 1; i <= lastDate; i++) {
     const dayDate = new Date(year, month, i);
     days.push({
-      date: dayDate.toISOString().split('T')[0],
+      date: localDay(dayDate),
       isCurrentMonth: true,
       dayNumber: i
     });
@@ -393,12 +394,12 @@ const Attendance: React.FC = () => {
         );
         setIsInstructor(isUserInstructor);
 
-        if (isUserInstructor || user?.role === 'admin') {
+        if (isUserInstructor || user?.role === 'admin' || user?.role === 'student') {
           fetchAttendancePercentages();
         }
 
         // Fetch attendance data for the current date
-        const currentDate = new Date().toISOString().split('T')[0];
+        const currentDate = localDay();
         setSelectedDate(currentDate);
         
         try {
@@ -677,7 +678,7 @@ const Attendance: React.FC = () => {
       const authConfig = withAuthCredentials();
 
       // Get the current month's date range
-      const currentDate = new Date(selectedDate);
+      const currentDate = new Date(`${selectedDate}T00:00:00`);
       const year = currentDate.getFullYear();
       const month = currentDate.getMonth();
       const firstDay = new Date(year, month, 1);
@@ -688,7 +689,7 @@ const Attendance: React.FC = () => {
       
       for (let day = 1; day <= lastDay.getDate(); day++) {
         const date = new Date(year, month, day);
-        const dateString = date.toISOString().split('T')[0];
+        const dateString = localDay(date);
         
         try {
           const dayData = await fetchCourseAttendanceForDate(
@@ -760,11 +761,11 @@ const Attendance: React.FC = () => {
       // Fetch attendance data for selected students and date range
       const allAttendanceData: any[] = [];
       
-      const startDate = new Date(exportDateRange.startDate);
-      const endDate = new Date(exportDateRange.endDate);
+      const startDate = new Date(`${exportDateRange.startDate}T00:00:00`);
+      const endDate = new Date(`${exportDateRange.endDate}T00:00:00`);
       
       for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-        const dateString = d.toISOString().split('T')[0];
+        const dateString = localDay(d);
         
         try {
           const dayData = await fetchCourseAttendanceForDate(
@@ -857,8 +858,18 @@ const Attendance: React.FC = () => {
 
   // Fetch attendance percentages (instructors/admins only)
   const fetchAttendancePercentages = async () => {
-    if (user?.role !== 'teacher' && user?.role !== 'admin') return;
     try {
+      if (user?.role === 'student') {
+        // Students get their own days, counted the same way as on the teacher's page.
+        const { data } = await axios.get(`${API_URL}/api/courses/${courseId}/attendance/student`, withAuthCredentials());
+        const days = Array.isArray(data) ? data : [];
+        const attended = days.filter((d: any) => ['present', 'late', 'excused'].includes(d.status)).length;
+        setAttendancePercentages({
+          [user._id]: { percentage: days.length ? Math.round((attended / days.length) * 100) : 0 },
+        });
+        return;
+      }
+      if (user?.role !== 'teacher' && user?.role !== 'admin') return;
       const response = await axios.get(`${API_URL}/api/courses/${courseId}/attendance/percentages`, withAuthCredentials());
       setAttendancePercentages(response.data);
     } catch {
@@ -1069,12 +1080,12 @@ const Attendance: React.FC = () => {
                     onClick={() => {
                       if (!selectedDate) {
                         const today = new Date();
-                        setSelectedDate(today.toISOString().split('T')[0]);
+                        setSelectedDate(localDay(today));
                         return;
                       }
                       const currentDate = new Date(selectedDate + 'T00:00:00'); // Add time to avoid timezone issues
                       const prevMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
-                      setSelectedDate(prevMonth.toISOString().split('T')[0]);
+                      setSelectedDate(localDay(prevMonth));
                     }}
                     className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 transition-colors hover:bg-gray-100 touch-manipulation dark:hover:bg-gray-700"
                     aria-label="Previous month"
@@ -1090,12 +1101,12 @@ const Attendance: React.FC = () => {
                     onClick={() => {
                       if (!selectedDate) {
                         const today = new Date();
-                        setSelectedDate(today.toISOString().split('T')[0]);
+                        setSelectedDate(localDay(today));
                         return;
                       }
                       const currentDate = new Date(selectedDate + 'T00:00:00'); // Add time to avoid timezone issues
                       const nextMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
-                      setSelectedDate(nextMonth.toISOString().split('T')[0]);
+                      setSelectedDate(localDay(nextMonth));
                     }}
                     className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 transition-colors hover:bg-gray-100 touch-manipulation dark:hover:bg-gray-700"
                     aria-label="Next month"

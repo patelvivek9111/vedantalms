@@ -1,3 +1,4 @@
+import { localDay } from '../../utils/localDateTime';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTab } from './useTab';
 import { ru } from './registrarUi';
@@ -778,7 +779,7 @@ function GridTab({ year, classes, focusClassId }: { year: string; classes: Class
 }
 
 function CoverTab({ teachers }: { teachers: Teacher[] }) {
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localDay());
   const [absent, setAbsent] = useState<string[]>([]);
   const [slots, setSlots] = useState<Awaited<ReturnType<typeof timetableApi.coverNeeded>>['data']['slots']>([]);
   const [free, setFree] = useState<Record<string, { _id: string; name: string; periodsThatDay: number }[]>>({});

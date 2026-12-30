@@ -7,6 +7,7 @@ import {
   fetchPeerReviewDetail,
   savePeerReviewRubric,
   type PeerReviewAllocation,
+  type ReviewedQuestion,
 } from '../../services/peerReviewApi';
 import { useAuth } from '../../contexts/AuthContext';
 import { useFileDownload } from '../../hooks/useFileDownload';
@@ -28,6 +29,7 @@ const PeerReviewWorkbench: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { downloadFile } = useFileDownload();
+  const [questions, setQuestions] = useState<ReviewedQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [allocation, setAllocation] = useState<PeerReviewAllocation | null>(null);
@@ -62,6 +64,7 @@ const PeerReviewWorkbench: React.FC = () => {
         if (cancelled) return;
         setAllocation(data.allocation);
         setAssignmentTitle(data.assignment?.title || 'Peer review');
+        setQuestions(data.assignment?.questions || []);
         setRubric(data.assignment?.rubric || null);
         setAllowDocViewerAnnotate(data.assignment?.allowDocViewerAnnotate !== false);
         setAnonymous(Boolean(data.assignment?.anonymousPeerReviews));
@@ -116,6 +119,26 @@ const PeerReviewWorkbench: React.FC = () => {
       };
     });
   }, [submission]);
+
+  /** The classmate's answers, for work written on the page instead of in a file. */
+  const answered = useMemo(() => {
+    const answers = (submission as { answers?: Record<string, unknown> } | null)?.answers || {};
+    return questions.map((question, index) => {
+      let value = answers[String(index)];
+      if (question.type === 'matching' && typeof value === 'string') {
+        try {
+          value = JSON.parse(value);
+        } catch {
+          value = {};
+        }
+      }
+      const lines =
+        value && typeof value === 'object'
+          ? Object.entries(value).map(([left, right]) => `${question.leftItems[Number(left)] ?? ''}: ${String(right)}`)
+          : [String(value || 'No answer')];
+      return { question, index, lines };
+    });
+  }, [submission, questions]);
 
   useEffect(() => {
     if (!submissionFiles.length) {
@@ -255,6 +278,22 @@ const PeerReviewWorkbench: React.FC = () => {
                 {submission.submissionText}
               </div>
             ) : null}
+            {answered.length > 0 ? (
+              <ol className="mt-3 space-y-3" data-testid="peer-review-answers">
+                {answered.map(({ question, index, lines }) => (
+                  <li key={index} className="text-sm">
+                    <p className="font-medium text-slate-900 dark:text-slate-100">
+                      {index + 1}. {question.text}
+                    </p>
+                    {lines.map((line, i) => (
+                      <p key={i} className="mt-1 whitespace-pre-wrap break-words text-slate-700 dark:text-slate-300">
+                        {line}
+                      </p>
+                    ))}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
             {submissionFiles.length > 0 ? (
               <ul className="mt-3 space-y-2">
                 {submissionFiles.map((file, index) => {
@@ -282,7 +321,7 @@ const PeerReviewWorkbench: React.FC = () => {
                   );
                 })}
               </ul>
-            ) : !submission?.submissionText ? (
+            ) : !submission?.submissionText && !answered.length ? (
               <p className="mt-2 text-sm text-slate-500">No submission content available.</p>
             ) : null}
             {activeFile ? (

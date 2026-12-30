@@ -1,3 +1,4 @@
+import { localDay } from '../../utils/localDateTime';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTab } from '../registrar/useTab';
@@ -20,7 +21,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'setup', label: 'Set up' },
 ];
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => localDay();
 const monthStart = () => `${todayIso().slice(0, 8)}01`;
 
 /** The fees desk, for the accountant (on its own) and the Office (inside the Office pages). */

@@ -1,3 +1,4 @@
+import { localDay } from '../../utils/localDateTime';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
@@ -5,7 +6,7 @@ import { currentAcademicYear } from '../registrar/timetableApi';
 import { CONCESSION_TYPES, FeeHead, Ledger, MODES, Receipt, StudentLite, classOf, dateIn, feesApi, inr, nameOf, toPaise } from './feesApi';
 import { ReceiptView } from './ReceiptView';
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => localDay();
 
 /** The counter: find a student, see what they owe, take a payment, print the receipt. */
 export function FeesCollect({ canWrite, isAdmin, initialStudentId, embedded = false }: { canWrite: boolean; isAdmin: boolean; initialStudentId?: string; /** On the student's own page: no search box, and the name is already above. */ embedded?: boolean }) {

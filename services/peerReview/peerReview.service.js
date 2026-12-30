@@ -125,6 +125,39 @@ async function listForAssessor(assignmentId, assessorId) {
   }));
 }
 
+/** Finished reviews of this student's own work, for the student to read. */
+async function listReceivedBy(assignment, studentId) {
+  const rows = await PeerReviewAllocation.find({
+    assignment: assignment._id,
+    user: studentId,
+    workflowState: 'completed',
+    deletedAt: null,
+  })
+    .sort({ completedAt: 1 })
+    .lean();
+  const userMap = await resolveUsersByIds(rows.map((r) => r.assessor));
+  return rows.map((r) => {
+    const person = toPublicUser(userMap.get(asId(r.assessor)));
+    const name = person ? `${person.firstName || ''} ${person.lastName || ''}`.trim() : '';
+    return {
+      _id: r._id,
+      reviewer: assignment.anonymousPeerReviews ? 'A classmate' : name || 'A classmate',
+      completedAt: r.completedAt,
+      comments: (r.comments || []).map((c) => ({ body: c.body, createdAt: c.createdAt })),
+      rubricAssessment: r.rubricAssessment || null,
+    };
+  });
+}
+
+/** The questions a reviewer needs to follow the answers, without the correct ones. */
+function questionsForReviewer(assignment) {
+  return (assignment.questions || []).map((q) => ({
+    text: q.text,
+    type: q.type,
+    leftItems: (q.leftItems || []).map((x) => x.text),
+  }));
+}
+
 async function groupMemberIdsForUser(groupSetId, userId) {
   if (!groupSetId) return new Set();
   const groups = await Group.find({ groupSet: groupSetId }).select('members').lean();
@@ -432,6 +465,8 @@ module.exports = {
   getInstructorPeerReviewBoard,
   listAllocations,
   listForAssessor,
+  listReceivedBy,
+  questionsForReviewer,
   allocateManual,
   unassign,
   allocateAutomatic,

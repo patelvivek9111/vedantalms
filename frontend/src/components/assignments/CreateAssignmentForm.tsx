@@ -28,6 +28,8 @@ import {
   INFO_CALLOUT,
 } from '../common/formStyles';
 import { useDraftManager } from '../../hooks/useDraftManager';
+import { localInputToIso } from '../../utils/localDateTime';
+import { questionProblem } from '../../utils/assignmentQuestions';
 import ConfirmationModal from '../common/ConfirmationModal';
 import FileAttachmentPanel from '../files/FileAttachmentPanel';
 import GradingPeriodPicker from '../grades/GradingPeriodPicker';
@@ -237,6 +239,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
         dueDate: draft.dueDate ?? '',
         lockAt: draft.lockAt ?? '',
       }));
+      if (!draft.questions?.length && draft.totalPoints > 0) setTotalPointsInput(String(draft.totalPoints));
     }
   }, [editMode, draft]);
 
@@ -262,7 +265,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
         dueDate: '',
         lockAt: '',
         attachments: [],
-        moduleId: '',
+        moduleId: moduleId || '',
         totalPoints: 0,
         questions: [],
         isGroupAssignment: false,
@@ -292,6 +295,9 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
       setFieldErrors({});
       setCurrentStep(1);
       setNewOption({ text: '', isCorrect: false });
+      setAttachmentFiles([]);
+      setRubricDraft(null);
+      setRubricId(null);
   };
 
   useEffect(() => {
@@ -510,8 +516,8 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
         setRubricDraft(null);
         setRubricId(null);
       }
-      // Set totalPointsInput for offline assignments in edit mode
-      if (assignmentData.isOfflineAssignment || assignmentData.quizSubmissionMode === 'paper_upload') {
+      // Points typed by the teacher (work without questions) show again when editing
+      if (!assignmentData.questions?.length) {
         const calculatedTotalPoints = assignmentData.questions?.reduce((sum: number, q: any) => sum + (q.points || 0), 0) || assignmentData.totalPoints || 0;
         if (calculatedTotalPoints > 0) {
           setTotalPointsInput(calculatedTotalPoints.toString());
@@ -545,7 +551,10 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
 
   const removeQuestion = (index: number) => {
     const newQuestions = formData.questions.filter((_, i) => i !== index);
-    const newTotalPoints = newQuestions.reduce((sum, q) => sum + (q.points || 0), 0);
+    // With the last question gone, the points box is back in use.
+    const newTotalPoints = newQuestions.length
+      ? newQuestions.reduce((sum, q) => sum + (q.points || 0), 0)
+      : parseFloat(totalPointsInput) || 0;
     setFormData({
       ...formData,
       questions: newQuestions,
@@ -717,6 +726,51 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
     navigate('/dashboard');
   };
 
+  const totalPointsField = (required: boolean) => (
+    <div>
+      <label htmlFor="totalPoints" className="block text-[15px] font-medium text-ms-ink">
+        Total points {required && <span className="text-red-500">*</span>}
+      </label>
+      <input
+        type="number"
+        id="totalPoints"
+        name="totalPoints"
+        min="0"
+        step="0.01"
+        value={totalPointsInput}
+        onChange={(e) => {
+          const inputValue = e.target.value;
+          setTotalPointsInput(inputValue);
+          if (inputValue === '' || inputValue === null) {
+            setFormData({ ...formData, totalPoints: 0 });
+          } else {
+            const value = parseFloat(inputValue);
+            if (!isNaN(value) && value >= 0) {
+              setFormData({ ...formData, totalPoints: value });
+            }
+          }
+        }}
+        onBlur={(e) => {
+          const value = parseFloat(e.target.value);
+          if (isNaN(value) || value <= 0) {
+            setTotalPointsInput('');
+            setFormData({ ...formData, totalPoints: 0 });
+          } else {
+            setTotalPointsInput(value.toString());
+            setFormData({ ...formData, totalPoints: value });
+          }
+        }}
+        className={`${FORM_INPUT} mt-1.5 max-w-xs`}
+        placeholder="e.g. 100"
+      />
+      <p className="mt-2 text-[15px] text-ms-muted">
+        {required
+          ? 'Maximum points possible for this assignment.'
+          : 'What this work is marked out of. If you add questions or a rubric, their points are used instead. Leave empty for work that is not marked.'}
+      </p>
+    </div>
+  );
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
@@ -761,9 +815,10 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
       return;
     }
 
-    // Clear draft on successful submit
-    if (!editMode) {
-      clearDraft();
+    const problem = questionProblem(formData.questions, formData);
+    if (problem) {
+      setError(problem);
+      return;
     }
 
     setIsSubmitting(true);
@@ -775,12 +830,12 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
           : (formData.moduleId as { _id?: string })?._id || '';
       formDataToSend.append('title', formData.title);
       formDataToSend.append('description', formData.description);
-      formDataToSend.append('availableFrom', formData.availableFrom);
-      formDataToSend.append('dueDate', formData.dueDate);
-      formDataToSend.append('lockAt', formData.lockAt || '');
+      formDataToSend.append('availableFrom', localInputToIso(formData.availableFrom));
+      formDataToSend.append('dueDate', localInputToIso(formData.dueDate));
+      formDataToSend.append('lockAt', localInputToIso(formData.lockAt));
       if (moduleIdValue) formDataToSend.append('moduleId', moduleIdValue);
       formDataToSend.append('totalPoints', formData.totalPoints.toString());
-      formDataToSend.append('questions', JSON.stringify(formData.questions));
+      formDataToSend.append('questions', JSON.stringify(formData.isOfflineAssignment ? [] : formData.questions));
       formDataToSend.append('isGroupAssignment', formData.isGroupAssignment.toString());
       formDataToSend.append('allowStudentUploads', formData.allowStudentUploads.toString());
       formDataToSend.append('isStudentAnnotation', formData.isStudentAnnotation.toString());
@@ -811,7 +866,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
       formDataToSend.append('peerReviewCount', String(formData.peerReviewCount || 1));
       formDataToSend.append('anonymousPeerReviews', formData.anonymousPeerReviews.toString());
       formDataToSend.append('intraGroupPeerReviews', formData.intraGroupPeerReviews.toString());
-      formDataToSend.append('peerReviewsAssignAt', formData.peerReviewsAssignAt || '');
+      formDataToSend.append('peerReviewsAssignAt', localInputToIso(formData.peerReviewsAssignAt));
       if (rubricDraft?.criteria?.length) {
         formDataToSend.append('rubric', JSON.stringify(rubricDraft));
         formDataToSend.append('useRubricForGrading', 'true');
@@ -872,6 +927,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
         });
 
         if (response.data) {
+          clearDraft();
           // Determine where to redirect based on assignment/quiz type and module
           // Use the module ID from the form (user's selection) or fallback to URL param
           const selectedModuleId = (formData.moduleId && formData.moduleId.trim() !== '') 
@@ -1074,6 +1130,11 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                       <option key={g.name} value={g.name}>{g.name}</option>
                     ))}
                   </select>
+                  {!group && courseGroups.length > 0 && (
+                    <p className="mt-1.5 text-[14px] text-ms-muted">
+                      Without a group, this work does not count in the final grade.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1085,8 +1146,9 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                     ...formData,
                     isGradedQuiz: e.target.checked,
                     quizSubmissionMode: e.target.checked ? formData.quizSubmissionMode : 'online',
-                    gradeReleaseMode: e.target.checked ? 'manual' : formData.gradeReleaseMode,
-                    defaultGradeHidden: e.target.checked ? true : formData.defaultGradeHidden,
+                    isTimedQuiz: e.target.checked ? formData.isTimedQuiz : false,
+                    gradeReleaseMode: e.target.checked ? 'manual' : 'immediate',
+                    defaultGradeHidden: e.target.checked,
                   })}
                   title="Graded quiz"
                   description="Create an auto-graded or paper-upload quiz instead of a standard assignment."
@@ -1094,14 +1156,32 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                 <FormCheckboxOption
                   id="isOfflineAssignment"
                   checked={formData.isOfflineAssignment}
-                  onChange={(e) => setFormData({ ...formData, isOfflineAssignment: e.target.checked })}
+                  onChange={(e) => {
+                    const offline = e.target.checked;
+                    if (offline && formData.totalPoints > 0) setTotalPointsInput(String(formData.totalPoints));
+                    // Nothing is handed in online, so the online-only choices are switched off.
+                    setFormData({
+                      ...formData,
+                      isOfflineAssignment: offline,
+                      ...(offline
+                        ? {
+                            allowStudentUploads: false,
+                            isStudentAnnotation: false,
+                            isTimedQuiz: false,
+                            quizSubmissionMode: 'online' as const,
+                            peerReviews: false,
+                            automaticPeerReviews: false,
+                          }
+                        : {}),
+                    });
+                  }}
                   title="Offline assignment"
                   description="Paper-based work with manual grade entry in the gradebook."
                 />
               </div>
             </FormFieldGroup>
 
-            {import.meta.env.VITE_PEER_REVIEWS !== 'false' && (
+            {import.meta.env.VITE_PEER_REVIEWS !== 'false' && !formData.isOfflineAssignment && (
               <FormFieldGroup
                 title="Peer reviews"
                 description="Require students to review each other's submissions after they submit"
@@ -1200,7 +1280,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
             )}
 
             {/* Graded quiz options */}
-            {formData.isGradedQuiz && (
+            {formData.isGradedQuiz && !formData.isOfflineAssignment && (
               <FormFieldGroup
                 title="Quiz settings"
                 description="Configure how students take and submit this quiz"
@@ -1464,7 +1544,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                   Student file uploads are required for paper quizzes. Students will submit photos or scans of their completed work.
                 </p>
               </div>
-            ) : (
+            ) : formData.isOfflineAssignment ? null : (
               <FormFieldGroup
                 title="Student submissions"
                 description="Control whether students upload files or annotate a course document"
@@ -1594,46 +1674,7 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
                   </p>
                 </div>
 
-                <div>
-                  <label htmlFor="totalPoints" className="block text-[15px] font-medium text-ms-ink">
-                    Total points <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    id="totalPoints"
-                    name="totalPoints"
-                    min="0"
-                    step="0.01"
-                    value={totalPointsInput}
-                    onChange={(e) => {
-                      const inputValue = e.target.value;
-                      setTotalPointsInput(inputValue);
-                      if (inputValue === '' || inputValue === null) {
-                        setFormData({ ...formData, totalPoints: 0 });
-                      } else {
-                        const value = parseFloat(inputValue);
-                        if (!isNaN(value) && value >= 0) {
-                          setFormData({ ...formData, totalPoints: value });
-                        }
-                      }
-                    }}
-                    onBlur={(e) => {
-                      const value = parseFloat(e.target.value);
-                      if (isNaN(value) || value <= 0) {
-                        setTotalPointsInput('');
-                        setFormData({ ...formData, totalPoints: 0 });
-                      } else {
-                        setTotalPointsInput(value.toString());
-                        setFormData({ ...formData, totalPoints: value });
-                      }
-                    }}
-                    className={`${FORM_INPUT} mt-1.5 max-w-xs`}
-                    placeholder="e.g. 100"
-                  />
-                  <p className="mt-2 text-[15px] text-ms-muted">
-                    Maximum points possible for this assignment.
-                  </p>
-                </div>
+                {totalPointsField(true)}
 
                 <FileAttachmentPanel
                   files={attachmentFiles}
@@ -1649,13 +1690,24 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
               </FormFieldGroup>
             ) : (
               <>
-                <FormFieldGroup title="Scoring" description="Total points are calculated from your questions">
+                <FormFieldGroup
+                  title="Scoring"
+                  description={
+                    formData.questions.length > 0
+                      ? 'Total points are calculated from your questions'
+                      : 'Set the points, or add questions below'
+                  }
+                >
+                  {formData.questions.length === 0 && !formData.isGradedQuiz && !rubricDraft?.criteria?.length ? (
+                    totalPointsField(false)
+                  ) : (
                   <div className="inline-flex items-baseline gap-2 border-y border-ms-line px-1 py-3">
                     <span className="ms-display text-[32px] tabular-nums text-ms-ink">
                       {Number.isFinite(formData.totalPoints) ? formData.totalPoints : 0}
                     </span>
                     <span className="text-[16px] font-medium text-ms-muted">total points</span>
                   </div>
+                  )}
                 </FormFieldGroup>
 
                 <FormFieldGroup

@@ -35,7 +35,7 @@ import ConfirmationModal from '../common/ConfirmationModal';
 import BackButton from '../common/BackButton';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { resolveSubmissionDisplayGrade } from '../../utils/submissionGrades';
-import { RubricViewer } from './RubricViewer';
+import { RubricAssessmentViewer, RubricViewer } from './RubricViewer';
 import { CanvasAssignmentShowHeader } from './canvas/CanvasAssignmentShowHeader';
 import { resolveCanvasAvailability } from './canvas/canvasFormat';
 import { usePhoneDevice } from '../../utils/adminPhoneAccess';
@@ -325,7 +325,11 @@ function formatPointsValue(value: number): string {
   return num.toFixed(2).replace(/\.?0+$/, '');
 }
 
-function getQuestionEarnedGrade(submission: Submission, questionIndex: number): number | null {
+function getQuestionEarnedGrade(
+  submission: Submission,
+  questionIndex: number,
+  questionType?: string
+): number | null {
   const key = questionIndex.toString();
 
   if (submission.questionGrades) {
@@ -337,6 +341,9 @@ function getQuestionEarnedGrade(submission: Submission, questionIndex: number): 
     }
     if (typeof grade === 'number' && !Number.isNaN(grade)) return grade;
   }
+
+  // A written answer waits for the teacher; the automatic 0 stored for it is not a mark.
+  if (questionType === 'text') return null;
 
   if (submission.autoQuestionGrades) {
     let grade: number | undefined;
@@ -764,7 +771,8 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
         // If group assignment, fetch student's group
         if (assignmentData.isGroupAssignment && assignmentData.groupSet && user?.role === 'student') {
           const userId = user._id;
-          const groupsRes = await api.get(`/groups/sets/${assignmentData.groupSet}/groups`);
+          const groupSetId = assignmentData.groupSet._id || assignmentData.groupSet;
+          const groupsRes = await api.get(`/groups/sets/${groupSetId}/groups`);
           const groupsData = Array.isArray(groupsRes.data) ? groupsRes.data : [];
           const userGroup = groupsData.find((group: any) =>
             Array.isArray(group.members) && group.members.some((member: any) => String(member._id) === String(userId))
@@ -1499,10 +1507,17 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
               />
               {showStudentRubric && hasRubricForStudent && assignment.rubric ? (
                 <div className="mt-3">
-                  <RubricViewer
-                    rubric={assignment.rubric}
-                    title={assignment.rubric.title || 'Assignment rubric'}
-                  />
+                  {submission?.rubricAssessment?.criterionAssessments ? (
+                    <RubricAssessmentViewer
+                      rubric={assignment.rubric}
+                      assessment={submission.rubricAssessment}
+                    />
+                  ) : (
+                    <RubricViewer
+                      rubric={assignment.rubric}
+                      title={assignment.rubric.title || 'Assignment rubric'}
+                    />
+                  )}
                 </div>
               ) : null}
               {showStudentExperience && assignment?.peerReviews && id ? (
@@ -2334,7 +2349,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                             </div>
                             <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 sm:text-base">
                               {formatQuestionPointsDisplay(
-                                activeSubmission ? getQuestionEarnedGrade(activeSubmission, currentQuestion) : null,
+                                activeSubmission ? getQuestionEarnedGrade(activeSubmission, currentQuestion, assignment.questions[currentQuestion].type) : null,
                                 assignment.questions[currentQuestion].points || 0
                               )}
                             </span>
@@ -2922,7 +2937,7 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                               <div className="flex shrink-0 items-center">
                                 <span className="text-sm sm:text-base font-semibold text-gray-900 dark:text-gray-100">
                                   {formatQuestionPointsDisplay(
-                                    activeSubmission ? getQuestionEarnedGrade(activeSubmission, index) : null,
+                                    activeSubmission ? getQuestionEarnedGrade(activeSubmission, index, question.type) : null,
                                     question.points || 0
                                   )}
                                 </span>

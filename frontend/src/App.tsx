@@ -176,15 +176,19 @@ const JoinCoursePage = lazyWithRetry(() => import('./pages/JoinCoursePage'));
 const CoursePeople = lazyWithRetry(() => import('./pages/CoursePeople'));
 const CourseDetail = lazyWithRetry(() => import('./components/course/CourseDetail'));
 const QuizWaveDashboard = lazyWithRetry(() => import('./components/quizwave/QuizWaveDashboard'));
+const StudentQuizWaveView = lazyWithRetry(() => import('./components/quizwave/StudentQuizWaveView'));
 const StudentJoinScreen = lazyWithRetry(() => import('./components/quizwave/StudentJoinScreen'));
 const StudentGameScreen = lazyWithRetry(() => import('./components/quizwave/StudentGameScreen'));
 
 // Wrapper to get courseId from URL params
 const QuizWaveDashboardWrapper: React.FC = () => {
   const { courseId } = useParams<{ courseId: string }>();
+  const { user } = useAuth();
   if (!courseId) {
     return <div>Course ID is required</div>;
   }
+  // Students join a quiz here; creating and running one is for staff.
+  if (user?.role === 'student') return withRouteLoader(<StudentQuizWaveView courseId={courseId} />);
   return withRouteLoader(<QuizWaveDashboard courseId={courseId} />);
 };
 

@@ -78,6 +78,8 @@ export const useDraftManager = <T extends Record<string, any>>(
 
   // Clear draft
   const clearDraft = useCallback(() => {
+    // A save still waiting would bring the draft back.
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     try {
       const savedDrafts = localStorage.getItem(storageKey);
       if (savedDrafts) {

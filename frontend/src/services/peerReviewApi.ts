@@ -21,6 +21,7 @@ export type PeerReviewAllocation = {
         files?: Array<string | Record<string, unknown>>;
         fileAssets?: Array<string | Record<string, unknown>>;
         clientFiles?: Array<Record<string, unknown>>;
+        answers?: Record<string, unknown>;
       }
     | string;
   workflowState: 'assigned' | 'completed';
@@ -28,6 +29,17 @@ export type PeerReviewAllocation = {
   comments?: { _id?: string; author: string; body: string; createdAt: string }[];
   rubricAssessment?: Record<string, unknown>;
 };
+
+/** A finished review of the student's own work. */
+export type ReceivedPeerReview = {
+  _id: string;
+  reviewer: string;
+  completedAt?: string | null;
+  comments: { body: string; createdAt: string }[];
+  rubricAssessment?: Record<string, unknown> | null;
+};
+
+export type ReviewedQuestion = { text: string; type: string; leftItems: string[] };
 
 export async function fetchPeerReviews(assignmentId: string) {
   const res = await axios.get(`${API_URL}/api/assignments/${assignmentId}/peer_reviews`, {

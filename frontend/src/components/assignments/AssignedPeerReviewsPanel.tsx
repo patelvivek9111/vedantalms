@@ -5,6 +5,7 @@ import {
   displayName,
   fetchMyPeerReviews,
   type PeerReviewAllocation,
+  type ReceivedPeerReview,
 } from '../../services/peerReviewApi';
 import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
@@ -17,6 +18,7 @@ const AssignedPeerReviewsPanel: React.FC<Props> = ({ assignmentId, enabled = tru
   const isPhone = usePhoneDevice();
   const [loading, setLoading] = useState(false);
   const [allocations, setAllocations] = useState<PeerReviewAllocation[]>([]);
+  const [received, setReceived] = useState<ReceivedPeerReview[]>([]);
   const [mustSubmitFirst, setMustSubmitFirst] = useState(false);
   const [completionRule, setCompletionRule] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +33,7 @@ const AssignedPeerReviewsPanel: React.FC<Props> = ({ assignmentId, enabled = tru
         const data = await fetchMyPeerReviews(assignmentId);
         if (cancelled) return;
         setAllocations(data.allocations || []);
+        setReceived(data.received || []);
         setMustSubmitFirst(Boolean(data.mustSubmitFirst));
         setCompletionRule(data.config?.completionRule || '');
       } catch (err: unknown) {
@@ -100,6 +103,38 @@ const AssignedPeerReviewsPanel: React.FC<Props> = ({ assignmentId, enabled = tru
                 </li>
               ))}
             </ul>
+          )}
+          {received.length > 0 && (
+            <div className="mt-4" data-testid="received-peer-reviews">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Reviews of your work</h3>
+              <ul className="mt-2 space-y-2">
+                {received.map((r) => {
+                  const points = Object.values(r.rubricAssessment || {})
+                    .map((v) => Number(typeof v === 'object' && v ? (v as { points?: number }).points : v))
+                    .filter((n) => Number.isFinite(n));
+                  return (
+                    <li
+                      key={r._id}
+                      className="rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm dark:border-indigo-800 dark:bg-slate-900"
+                    >
+                      <p className="font-medium text-slate-900 dark:text-slate-100">
+                        {r.reviewer}
+                        {points.length > 0 ? (
+                          <span className="ml-2 font-normal text-slate-500">
+                            Rubric: {points.reduce((a, b) => a + b, 0)} points
+                          </span>
+                        ) : null}
+                      </p>
+                      {r.comments.map((c, i) => (
+                        <p key={i} className="mt-1 whitespace-pre-line break-words text-slate-700 dark:text-slate-300">
+                          {c.body}
+                        </p>
+                      ))}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
         </div>
       </div>
