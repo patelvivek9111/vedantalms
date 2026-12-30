@@ -7,7 +7,7 @@ const gradingPeriodAssignmentService = require('../services/gradingPeriodAssignm
 const fs = require('fs').promises;
 const path = require('path');
 const mongoose = require('mongoose');
-const { startOfWeek, endOfWeek } = require('date-fns');
+const { startOfWeek, endOfDay, addDays } = require('date-fns');
 const fileAssetService = require('../services/fileAsset.service');
 const { resolveCourseForAssignment, assertCourseFilesMutable } = require('../services/fileLifecycle.service');
 const assignmentAccess = require('../services/assignmentAccess.service');
@@ -974,7 +974,7 @@ exports.getStudentAssignmentsDueThisWeek = async (req, res) => {
     const userId = req.user._id;
     const now = new Date();
     const weekStart = startOfWeek(now, { weekStartsOn: 1 });
-    const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+    const weekEnd = endOfDay(addDays(now, 7)); // the next seven days, so Monday's work shows on Sunday
     
 
     

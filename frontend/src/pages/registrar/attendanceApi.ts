@@ -34,7 +34,7 @@ export type StudentLite = {
   section?: string;
 };
 
-export type MyClass = { _id: string; academicYear: string; label: string; isClassTeacher: boolean; markedToday: boolean };
+export type MyClass = { _id: string; academicYear: string; label: string; isClassTeacher: boolean; markedToday: boolean; wholeDay?: boolean; periods?: { index: number; label: string; days: number[] | null }[] };
 
 export type Register = {
   class: { _id: string; label: string; academicYear: string };

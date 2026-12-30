@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { startOfWeek, endOfWeek } = require('date-fns');
+const { startOfWeek, endOfDay, addDays } = require('date-fns');
 const Course = require('../../models/course.model');
 const Module = require('../../models/module.model');
 const Assignment = require('../../models/Assignment');
@@ -267,7 +267,7 @@ async function getStudentDueAllItemsThisWeek(userId, options = {}) {
 
   const now = new Date();
   const weekStart = startOfWeek(now, { weekStartsOn: 1 });
-  const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+  const weekEnd = endOfDay(addDays(now, 7)); // the next seven days, so Monday's work shows on Sunday
 
   const sharedContext = options.plannerContext;
   const ctx = sharedContext || (await loadStudentEnrolledPlannerContext(userId));

@@ -1,5 +1,5 @@
 const Todo = require('../../models/todo.model');
-const { startOfWeek, endOfWeek, isWithinInterval } = require('date-fns');
+const { startOfWeek, endOfDay, addDays, isWithinInterval } = require('date-fns');
 const todoQueryService = require('./todoQuery.service');
 const {
   isPlannerMissingAssignmentsEnabled,
@@ -48,7 +48,7 @@ async function getPersonalTodosThisWeek(userId) {
 
   const now = new Date();
   const weekStart = startOfWeek(now, { weekStartsOn: 1 });
-  const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+  const weekEnd = endOfDay(addDays(now, 7)); // the next seven days, so Monday's work shows on Sunday
 
   const todos = await Todo.find({ user: userId, completed: false })
     .sort({ dueDate: 1 })

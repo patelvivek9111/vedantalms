@@ -86,6 +86,26 @@ async function setup() {
 }
 
 describe('SIS attendance', () => {
+  it('offers a subject teacher only the periods they teach, by name', async () => {
+    const { cls } = await setup();
+    const t = { rootAccountId: rootA._id, accountId: rootA._id };
+    const extra = [require('../../../models/sis/classSubject.model'), require('../../../models/sis/timetableSlot.model'), require('../../../models/sis/bellSchedule.model')];
+    await Promise.all(extra.map((m) => m.deleteMany({ rootAccountId: rootA._id })));
+    const [Subject, Slot, Bell] = extra;
+    const period = (index, label, isBreak = false) => ({ index, label, start: '08:00', end: '08:40', isBreak });
+    await Bell.create({ ...t, name: 'Day', isDefault: true, periods: [period(0, 'Period 1'), period(1, 'Break', true), period(2, 'Period 2')] });
+    const subject = await Subject.create({ ...t, academicYear: YEAR, classGroupId: cls._id, subject: 'Science', teacherId: u.other.user._id });
+    await Slot.create({ ...t, academicYear: YEAR, classGroupId: cls._id, day: 3, periodIndex: 2, classSubjectId: subject._id, teacherId: u.other.user._id });
+
+    const own = (await as(u.other.token).get('/api/sis/attendance/my-classes')).body.data[0];
+    expect(own.wholeDay).toBe(false);
+    expect(own.periods).toEqual([{ index: 2, label: 'Period 2', days: [3] }]);
+    const whole = (await as(u.ct.token).get('/api/sis/attendance/my-classes')).body.data[0];
+    expect(whole.wholeDay).toBe(true);
+    expect(whole.periods.map((p) => p.label)).toEqual(['Period 1', 'Period 2']);
+    await Promise.all(extra.map((m) => m.deleteMany({ rootAccountId: rootA._id })));
+  });
+
   it('lets the class teacher take the register, alerts parents once, and records corrections', async () => {
     const { cls, s } = await setup();
     const mine = (await as(u.ct.token).get('/api/sis/attendance/my-classes')).body.data;

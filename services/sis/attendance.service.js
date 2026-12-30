@@ -12,6 +12,7 @@ const LeaveRequest = require('../../models/sis/leaveRequest.model');
 const ClassGroup = require('../../models/sis/classGroup.model');
 const ClassSubject = require('../../models/sis/classSubject.model');
 const TimetableSlot = require('../../models/sis/timetableSlot.model');
+const BellSchedule = require('../../models/sis/bellSchedule.model');
 const Substitution = require('../../models/sis/substitution.model');
 const StudentRecord = require('../../models/sis/studentRecord.model');
 const Guardian = require('../../models/sis/guardian.model');
@@ -88,6 +89,19 @@ async function rosterOf(tenantId, cls) {
 }
 
 /** Classes a teacher can take attendance for: class teacher of, or teaches a subject in. */
+/** The teaching periods of a class, by name. A subject teacher gets only their own, with the days they teach them. */
+function periodsFor(cls, schedules, slots, all) {
+  const schedule = schedules.find((s) => String(s._id) === String(cls.bellScheduleId || '')) || schedules[0];
+  return (schedule?.periods || [])
+    .filter((p) => !p.isBreak)
+    .map((p) => ({
+      index: p.index,
+      label: p.label || `Period ${p.index + 1}`,
+      days: all ? null : slots.filter((s) => String(s.classGroupId) === String(cls._id) && s.periodIndex === p.index).map((s) => s.day),
+    }))
+    .filter((p) => !p.days || p.days.length);
+}
+
 async function myClasses(ctx) {
   const tenantId = tenantOf(ctx);
   const office = isOffice(ctx.user);
@@ -97,6 +111,8 @@ async function myClasses(ctx) {
     filter.$or = [{ classTeacherId: ctx.actorId }, { _id: { $in: taught } }];
   }
   const classes = await ClassGroup.find(filter).lean();
+  const slots = office ? [] : await TimetableSlot.find({ rootAccountId: tenantId, teacherId: ctx.actorId, classGroupId: { $in: classes.map((c) => c._id) } }).select('classGroupId day periodIndex').lean();
+  const schedules = await BellSchedule.find({ rootAccountId: tenantId }).sort({ isDefault: -1 }).lean();
   const today = todayUtc();
   const marked = await DailyAttendance.find({ rootAccountId: tenantId, date: today, period: -1, classGroupId: { $in: classes.map((c) => c._id) } })
     .select('classGroupId')
@@ -108,6 +124,8 @@ async function myClasses(ctx) {
       academicYear: c.academicYear,
       label: c.section ? `${c.classLevel}-${c.section}` : c.classLevel,
       isClassTeacher: String(c.classTeacherId || '') === String(ctx.actorId),
+      wholeDay: office || String(c.classTeacherId || '') === String(ctx.actorId),
+      periods: periodsFor(c, schedules, slots, office || String(c.classTeacherId || '') === String(ctx.actorId)),
       markedToday: markedSet.has(String(c._id)),
     }))
     .sort((a, b) => Number(b.isClassTeacher) - Number(a.isClassTeacher) || compareClasses(a.label, b.label));
