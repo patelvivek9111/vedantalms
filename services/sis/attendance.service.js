@@ -5,6 +5,7 @@
  * Attendance % = (present + late + half a day for half_day) / days marked, leaving out
  * days marked "excused". Leave counts as absent, as most Indian boards require.
  */
+const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const DailyAttendance = require('../../models/sis/dailyAttendance.model');
 const LeaveRequest = require('../../models/sis/leaveRequest.model');
@@ -109,7 +110,7 @@ async function myClasses(ctx) {
       isClassTeacher: String(c.classTeacherId || '') === String(ctx.actorId),
       markedToday: markedSet.has(String(c._id)),
     }))
-    .sort((a, b) => Number(b.isClassTeacher) - Number(a.isClassTeacher) || a.label.localeCompare(b.label, undefined, { numeric: true }));
+    .sort((a, b) => Number(b.isClassTeacher) - Number(a.isClassTeacher) || compareClasses(a.label, b.label));
 }
 
 async function approvedLeaveOn(tenantId, studentIds, date) {
@@ -333,7 +334,7 @@ async function schoolDay(ctx, { date } = {}) {
         ...(r ? summarise(r.entries.map((e) => e.status)) : { counts: null, percent: null }),
       };
     })
-    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    .sort((a, b) => compareClasses(a.label, b.label));
   return { date: d, classes: rows, notMarked: rows.filter((r) => !r.marked).map((r) => r.label), absentees };
 }
 

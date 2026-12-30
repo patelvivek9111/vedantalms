@@ -9,6 +9,7 @@
  *   fees (name, class, guardian contact, fee columns). No attendance, welfare or health.
  * Counts never include counselling note content. Every report export is audited.
  */
+const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const StudentRecord = require('../../models/sis/studentRecord.model');
 const ClassGroup = require('../../models/sis/classGroup.model');
@@ -179,7 +180,7 @@ async function overview(ctx, { date } = {}) {
     leftThisYear: students.filter((s) => s.status !== 'enrolled' && s.leftDate && s.leftDate >= ys).length,
     byClass: Object.entries(byClass)
       .map(([classLevel, count]) => ({ classLevel, count }))
-      .sort((a, b) => a.classLevel.localeCompare(b.classLevel, 'en', { numeric: true })),
+      .sort((a, b) => compareClasses(a.classLevel, b.classLevel)),
     byGender,
   };
   out.attendance = attendance;

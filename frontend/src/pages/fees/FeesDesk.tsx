@@ -1,3 +1,4 @@
+import { compareClasses } from '../../utils/classOrder';
 import { localDay } from '../../utils/localDateTime';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -235,7 +236,7 @@ function Dues({ canWrite, onOpen }: { canWrite: boolean; onOpen: (studentId: str
   useEffect(() => {
     feesApi
       .classes()
-      .then((r) => setClasses([...new Set(r.data.map((c) => c.classLevel))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))))
+      .then((r) => setClasses([...new Set(r.data.map((c) => c.classLevel))].sort(compareClasses)))
       .catch(() => setClasses([]));
   }, []);
   const load = () =>

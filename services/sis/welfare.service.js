@@ -15,6 +15,7 @@
  *   Every read of note text is audited.
  * - Health visits: the Office and named nurses record and read; parents see their child's.
  */
+const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const Incident = require('../../models/sis/incident.model');
 const CounsellingNote = require('../../models/sis/counsellingNote.model');
@@ -155,7 +156,7 @@ async function listPickerClasses(ctx) {
   }
   return classes
     .map((c) => ({ _id: c._id, label: classLabelOf(c), classLevel: c.classLevel, section: c.section, academicYear: c.academicYear }))
-    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    .sort((a, b) => compareClasses(a.label, b.label));
 }
 
 /** Enrolled students in a class. Teachers may only open classes they teach. */

@@ -4,6 +4,7 @@
  * Clash rules: a teacher, a room and a class can each be in one place per day and period.
  * They are enforced here (with clear messages) and by unique indexes as a backstop.
  */
+const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const ClassGroup = require('../../models/sis/classGroup.model');
 const ClassSubject = require('../../models/sis/classSubject.model');
@@ -92,7 +93,7 @@ async function listClasses(ctx, { academicYear } = {}) {
   classes.sort(
     (a, b) =>
       a.academicYear.localeCompare(b.academicYear) ||
-      a.classLevel.localeCompare(b.classLevel, undefined, { numeric: true }) ||
+      compareClasses(a.classLevel, b.classLevel) ||
       a.section.localeCompare(b.section)
   );
   const counts = await StudentRecord.aggregate([
@@ -151,7 +152,7 @@ async function listUnplacedClasses(ctx, { academicYear } = {}) {
       ...p,
       label: p.section ? `${p.classLevel}-${p.section}` : p.classLevel,
     }))
-    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    .sort((a, b) => compareClasses(a.label, b.label));
 }
 
 async function createClass(ctx, body = {}) {

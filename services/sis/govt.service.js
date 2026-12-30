@@ -3,6 +3,7 @@
  * CBSE registration (classes 9 and 11) and LOC (classes 10 and 12), and APAAR ID tracking.
  * Office only (enforced in routes). Every query is scoped to the caller's school.
  */
+const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const SchoolProfile = require('../../models/sis/schoolProfile.model');
 const StudentRecord = require('../../models/sis/studentRecord.model');
@@ -76,7 +77,7 @@ async function enrolled(tenantId, { classLevel, section, classLevels } = {}) {
   const list = await StudentRecord.find(f).select('-medical').lean();
   return list.sort(
     (a, b) =>
-      String(a.classLevel).localeCompare(String(b.classLevel), undefined, { numeric: true }) ||
+      compareClasses(a.classLevel, b.classLevel) ||
       String(a.section).localeCompare(String(b.section)) ||
       String(a.rollNumber || '').localeCompare(String(b.rollNumber || ''), undefined, { numeric: true }) ||
       a.firstName.localeCompare(b.firstName)
@@ -192,7 +193,7 @@ async function udise(ctx, { classLevel, section } = {}) {
     columns: UDISE_COLUMNS,
     rows,
     complete: rows.filter((r) => !r.missing.length).length,
-    enrolment: [...byClass.values()].sort((a, b) => String(a.classLevel).localeCompare(String(b.classLevel), undefined, { numeric: true })),
+    enrolment: [...byClass.values()].sort((a, b) => compareClasses(a.classLevel, b.classLevel)),
     profileMissing: profile.udiseCode ? [] : ['UDISE+ code'],
   };
 }

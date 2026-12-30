@@ -3,6 +3,7 @@
  * enquiry to enrolled. Enrolling creates the student record and guardian through
  * the people service, so the student is on the roll the moment they are admitted.
  */
+const { compareClasses } = require('../../utils/classOrder');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const AdmissionCycle = require('../../models/sis/admissionCycle.model');
@@ -159,7 +160,7 @@ async function seatMatrix(ctx, cycleId) {
     else if (!['rejected', 'withdrawn'].includes(c._id.stage)) row.pipeline += c.n;
   }
   const list = [...rows.values()].map((r) => ({ ...r, available: Math.max(0, r.capacity - r.taken) }));
-  list.sort((a, b) => a.classLevel.localeCompare(b.classLevel, undefined, { numeric: true }) || a.quota.localeCompare(b.quota));
+  list.sort((a, b) => compareClasses(a.classLevel, b.classLevel) || a.quota.localeCompare(b.quota));
   return { cycle, seats: list };
 }
 

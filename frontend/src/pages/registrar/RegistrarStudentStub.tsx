@@ -1,3 +1,4 @@
+import { compareClasses } from '../../utils/classOrder';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
@@ -298,7 +299,7 @@ export function RegistrarStudent360() {
           if (c.section) secs.add(String(c.section));
         }
         setBatchOptions([...years].sort());
-        setClassLevels([...levels].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
+        setClassLevels([...levels].sort(compareClasses));
         setSections([...secs].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
       })
       .catch(() => undefined);
