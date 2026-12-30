@@ -493,6 +493,14 @@ async function runMongoStartupTasks() {
   const { refreshSecurityPolicyCache } = require('./services/securityPolicy.service');
   await refreshSecurityPolicyCache(rootAccount._id);
   try {
+    const { bootstrapPlatformAdminFromEnv } = require('./services/tenancy/platformAdminBootstrap.service');
+    const result = await bootstrapPlatformAdminFromEnv(rootAccount._id);
+    if (result.status !== 'skipped') logger.info(result, 'platform_admin.bootstrap');
+  } catch (err) {
+    // A bad setting here must not take the whole site down.
+    logger.error({ reason: err.message }, 'platform_admin.bootstrap_failed');
+  }
+  try {
     const { warmDedicatedShards } = require('./services/db/shardRegistry');
     await warmDedicatedShards();
   } catch (err) {

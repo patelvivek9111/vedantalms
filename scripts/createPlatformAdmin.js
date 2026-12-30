@@ -2,16 +2,20 @@
  * Bootstrap a platform_admin (not creatable from school Admin UI).
  *
  * Usage:
- *   node scripts/createPlatformAdmin.js --email you@example.com --password 'YourPass123'
- *   node scripts/createPlatformAdmin.js --email you@example.com --password 'YourPass123' --promote
+ *   node scripts/createPlatformAdmin.js --list
+ *   node scripts/createPlatformAdmin.js --email you@example.com --password 'YourPass12345'
+ *   node scripts/createPlatformAdmin.js --email you@example.com --promote
  *
  * Env alternatives: PLATFORM_ADMIN_EMAIL, PLATFORM_ADMIN_PASSWORD
- * --promote: if email exists, only set role to platform_admin (password unchanged unless --password given)
+ * Running it again for an existing platform admin resets that admin's password.
+ * --promote: convert an existing school account (password unchanged unless --password given)
  */
 require('dotenv').config();
 const mongoose = require('mongoose');
 const User = require('../models/user.model');
+const { resolveMongoDbName } = require('./resolveMongoDbName');
 const { ensureDefaultRootAccount } = require('../services/tenancy/ensureDefaultRootAccount.service');
+const { upsertPlatformAdmin } = require('../services/tenancy/platformAdminBootstrap.service');
 
 function arg(name) {
   const i = process.argv.indexOf(`--${name}`);
@@ -26,59 +30,47 @@ function hasFlag(name) {
 }
 
 async function main() {
+  const list = hasFlag('list');
   const email = String(arg('email') || process.env.PLATFORM_ADMIN_EMAIL || '')
     .toLowerCase()
     .trim();
   const password = arg('password') || process.env.PLATFORM_ADMIN_PASSWORD || '';
-  const firstName = arg('firstName') || 'Platform';
-  const lastName = arg('lastName') || 'Admin';
   const promote = hasFlag('promote');
 
-  if (!email) {
+  if (!list && !email) {
     throw new Error('Provide --email or PLATFORM_ADMIN_EMAIL');
   }
-  if (!promote && (!password || password.length < 8)) {
-    throw new Error('Provide --password (min 8) or PLATFORM_ADMIN_PASSWORD (or use --promote on existing user)');
+  if (!list && !promote && !password) {
+    throw new Error('Provide --password or PLATFORM_ADMIN_PASSWORD (or use --promote on existing user)');
   }
 
-  const uri = process.env.MONGODB_URI;
+  const uri = (process.env.MONGODB_URI || '').trim();
   if (!uri) throw new Error('MONGODB_URI is required');
 
-  await mongoose.connect(uri);
-  const root = await ensureDefaultRootAccount();
+  // Use the same database the server picks, or the account lands where login never looks.
+  const dbName = resolveMongoDbName(uri);
+  await mongoose.connect(uri, { dbName });
+  console.log(`Database: ${dbName}`);
 
-  let user = await User.findOne({ email }).select('+password');
-  if (user) {
-    user.role = 'platform_admin';
-    user.accountStatus = 'active';
-    if (!user.rootAccountId) {
-      user.rootAccountId = root._id;
-      user.accountId = root._id;
-    }
-    if (password && password.length >= 8) {
-      user.password = password;
-    }
-    await user.save();
-    console.log(`Updated existing user → platform_admin: ${email} (id=${user._id})`);
-  } else {
-    if (!password || password.length < 8) {
-      throw new Error('New user requires --password (min 8 characters)');
-    }
-    user = await User.create({
-      firstName,
-      lastName,
-      email,
-      password,
-      role: 'platform_admin',
-      accountStatus: 'active',
-      rootAccountId: root._id,
-      accountId: root._id,
-    });
-    console.log(`Created platform_admin: ${email} (id=${user._id})`);
+  if (list) {
+    const admins = await User.find({ role: 'platform_admin' }).select('email accountStatus').lean();
+    if (!admins.length) console.log('No platform admins found.');
+    for (const admin of admins) console.log(`${admin.email} (${admin.accountStatus || 'active'})`);
+    await mongoose.disconnect();
+    return;
   }
 
-  console.log('Log in on the normal /login page with that email and password.');
-  console.log('Then open Admin → Institutions (/admin/institutions).');
+  const root = await ensureDefaultRootAccount();
+  const { user, created } = await upsertPlatformAdmin({
+    rootAccountId: root._id,
+    email,
+    password,
+    firstName: arg('firstName') || 'Platform',
+    lastName: arg('lastName') || 'Admin',
+    promote,
+  });
+  console.log(`${created ? 'Created' : 'Updated'} platform_admin: ${email} (id=${user._id})`);
+  console.log(`Log in at /login?account=${encodeURIComponent(root.code)} with that email and password.`);
   await mongoose.disconnect();
 }
 
