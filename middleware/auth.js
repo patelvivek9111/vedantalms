@@ -1,6 +1,7 @@
 const { isPreReleaseRole, isPathAllowedForPreReleaseRole, permissionRole } = require('../utils/roles');
 const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
+const Account = require('../models/account.model');
 const { extractTokenFromRequest } = require('../utils/authCookie');
 const { isTokenRevoked } = require('../services/tokenRevocation.service');
 const { withTenantFilter, setRequestTenant, runWithTenant, getTenantContext } = require('../utils/tenantContext');
@@ -144,6 +145,23 @@ exports.protect = async (req, res, next) => {
       void sessionActive;
     }
 
+    // On the shared address (mysl8te.com) a request that names no school resolves to the
+    // default school. That is a fallback, not a choice, so use the signed-in person's own school.
+    // A school named by code, id or its own domain is a choice and must still match below.
+    let ownSchool = null;
+    if (
+      !req.isPlatformAdmin &&
+      ['marketing', 'default'].includes(req.tenantResolvedVia) &&
+      user.rootAccountId &&
+      String(user.rootAccountId) !== String(req.rootAccountId || '')
+    ) {
+      ownSchool = await Account.findOne({ _id: user.rootAccountId, parentAccountId: null, workflowState: 'active' });
+      if (ownSchool) {
+        req.rootAccountId = ownSchool._id;
+        req.accountId = ownSchool._id;
+      }
+    }
+
     // Hard tenancy: non-platform users must match resolved root account
     // (impersonation tokens act as the target user and must also match)
     if (!req.isPlatformAdmin && user.rootAccountId && req.rootAccountId) {
@@ -160,6 +178,7 @@ exports.protect = async (req, res, next) => {
     const ctx = getTenantContext() || {};
     const nextCtx = {
       ...ctx,
+      ...(ownSchool ? { account: ownSchool, isMarketingPortal: false, resolvedVia: 'user' } : {}),
       rootAccountId: req.rootAccountId || user.rootAccountId || ctx.rootAccountId,
       accountId: req.accountId || req.rootAccountId || user.rootAccountId,
       isPlatformAdmin: req.isPlatformAdmin,

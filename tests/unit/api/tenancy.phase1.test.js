@@ -187,6 +187,30 @@ describe('Phase 1 multi-tenant isolation', () => {
     expect(wrongSchool.body.message).toMatch(/Incorrect login details or school selected/i);
   });
 
+  it('on the shared address, a request that names no school uses the signed-in person’s own school', async () => {
+    const login = await request(app)
+      .post('/api/auth/login')
+      .set('Host', 'localhost')
+      .set('X-Account-Code', 'SCHOOLB')
+      .send({ email: 'teacher-b@tenant-phase1.example.com', password: 'Password1!' });
+    expect(login.status).toBe(200);
+    const list = (code) => {
+      const r = request(app).get('/api/courses').set('Host', 'localhost').set('Authorization', `Bearer ${login.body.token}`);
+      return code ? r.set('X-Account-Code', code) : r;
+    };
+
+    const own = await list();
+    expect(own.status).toBe(200);
+    expect(JSON.stringify(own.body)).not.toContain('Tenant Phase1 Course A');
+
+    // Naming another school is still refused.
+    expect((await list(rootA.code)).status).toBe(403);
+
+    // A suspended school gets no fallback.
+    await Account.updateOne({ _id: rootB._id }, { $set: { workflowState: 'suspended' } });
+    expect((await list()).status).toBe(403);
+  });
+
   it('teacher from A cannot list courses when Host is school B', async () => {
     const login = await request(app)
       .post('/api/auth/login')
