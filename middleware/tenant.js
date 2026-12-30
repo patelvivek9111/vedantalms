@@ -11,6 +11,8 @@ const {
   findRootAccountByCode,
 } = require('../services/tenancy/institutionDirectory.service');
 
+const SUSPENDED_MESSAGE = 'MySl8te is paused for your school. Please contact your school office.';
+
 let defaultRootCache = { id: null, loadedAt: 0 };
 const DEFAULT_CACHE_MS = 60_000;
 
@@ -72,6 +74,8 @@ async function resolveTenant(req, res, next) {
       if (account) {
         rootAccountId = account._id;
         resolvedVia = 'accountCode';
+      } else if (await Account.exists({ parentAccountId: null, code: accountCode, workflowState: 'suspended' })) {
+        return res.status(403).json({ success: false, message: SUSPENDED_MESSAGE, error: SUSPENDED_MESSAGE, code: 'INSTITUTION_SUSPENDED' });
       } else {
         return res.status(404).json({
           success: false,
@@ -143,6 +147,7 @@ function clearTenantCache() {
 }
 
 module.exports = {
+  SUSPENDED_MESSAGE,
   resolveTenant,
   hostFromRequest,
   clearTenantCache,

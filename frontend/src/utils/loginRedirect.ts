@@ -1,11 +1,14 @@
 import type { Location } from 'react-router-dom';
 import { isPhoneDevice } from './adminPhoneAccess';
 
+/** First page for the MySl8te team. */
+export const PLATFORM_HOME = '/admin/platform';
+
 /** Default post-login home by role (teaching dashboard vs admin vs registrar office). */
 export function homePathForRole(role: string | undefined | null): string {
   const r = String(role || '').toLowerCase();
   if (r === 'registrar' || r === 'department_admin') return '/registrar';
-  if (r === 'platform_admin') return '/admin/institutions';
+  if (r === 'platform_admin') return PLATFORM_HOME;
   if (r === 'admin') return '/dashboard';
   if (r === 'parent') return '/parent';
   if (r === 'accountant') return '/fees';
@@ -28,6 +31,7 @@ export const isHelpPath = (pathname: string): boolean => pathname === '/help' ||
 /** Paths a platform_admin may use (tenant boss — not school LMS). */
 export function isPlatformAdminAllowedPath(pathname: string): boolean {
   return (
+    pathname === PLATFORM_HOME ||
     pathname.startsWith('/admin/institutions') ||
     pathname.startsWith('/account') ||
     pathname === '/login' ||
@@ -84,7 +88,7 @@ function roleCanAccessPath(role: string | undefined | null, pathname: string): b
   if (r === 'accountant') {
     return isAccountantAllowedPath(pathname);
   }
-  if (pathname.startsWith('/admin/institutions')) {
+  if (pathname === PLATFORM_HOME || pathname.startsWith('/admin/institutions')) {
     return false;
   }
   if (pathname.startsWith('/admin')) {

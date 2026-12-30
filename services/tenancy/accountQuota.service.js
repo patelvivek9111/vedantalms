@@ -38,6 +38,7 @@ async function getQuota(rootAccountId) {
 
 async function updateQuota(rootAccountId, patch = {}) {
   const doc = await ensureQuota(rootAccountId, { planCode: patch.planCode });
+  const planChanged = Boolean(patch.planCode) && patch.planCode !== doc.planCode;
   const allowed = [
     'planCode',
     'maxSeats',
@@ -48,11 +49,10 @@ async function updateQuota(rootAccountId, patch = {}) {
   for (const key of allowed) {
     if (patch[key] !== undefined) doc[key] = patch[key];
   }
-  if (patch.planCode && !patch.maxSeats && !patch.maxStorageBytes) {
+  if (planChanged) {
+    // A new plan brings its own limits, except one that was set in the same change.
     const defaults = AccountQuota.defaultsForPlan(patch.planCode);
-    doc.maxSeats = defaults.maxSeats;
-    doc.maxStorageBytes = defaults.maxStorageBytes;
-    doc.apiRateLimitPerMinute = defaults.apiRateLimitPerMinute;
+    for (const key of Object.keys(defaults)) if (patch[key] === undefined) doc[key] = defaults[key];
   }
   await doc.save();
 

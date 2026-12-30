@@ -67,7 +67,8 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
     const institutionCode = resolveInstitutionCodeFromLocation();
-    if (institutionCode) {
+    // A call can name its own school, or none with an empty value.
+    if (institutionCode && config.headers['X-Account-Code'] === undefined) {
       config.headers['X-Account-Code'] = institutionCode;
     }
     return config;

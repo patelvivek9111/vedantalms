@@ -89,7 +89,7 @@ export type RequestDetail = RequestSummary & {
   others?: { total: number; recent: { id: string; number: number; subject: string; status: RequestStatus; canMerge: boolean }[] };
 };
 
-export type DeskView = 'open' | 'late' | 'unassigned' | 'mine' | 'waiting' | 'platform' | 'solved' | 'all';
+export type DeskView = 'open' | 'escalated' | 'late' | 'unassigned' | 'mine' | 'waiting' | 'platform' | 'solved' | 'all';
 export type DeskSort = 'due' | 'newest' | 'oldest' | 'active' | 'priority';
 
 export type DeskRow = RequestSummary & {
@@ -101,6 +101,8 @@ export type DeskRow = RequestSummary & {
   role: string;
   assignee: string | null;
   school: string | null;
+  /** How a school's request reached MySl8te. Empty when it started there. */
+  escalatedBy: 'school' | 'late' | null;
 };
 
 export type DeskQuery = Partial<Record<'view' | 'q' | 'topic' | 'priority' | 'assignee' | 'tag' | 'school' | 'sort' | 'page', string>>;
@@ -293,6 +295,8 @@ export const formatDay = (iso: string) =>
 
 export const formatDayTime = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+export const ARRIVED = { school: 'Passed on by the school', late: 'The school did not reply in time' } as const;
 
 /** Statuses as the person who asked sees them, and as the people answering see them. */
 export const ASKER_STATUS: Record<RequestStatus, string> = {

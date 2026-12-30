@@ -202,7 +202,7 @@ describe('BottomNav', () => {
     expect(localStorage.getItem('bottomNavItems')).toBeTruthy();
   });
 
-  it('gives MySl8te staff Help with the number waiting', async () => {
+  it('gives MySl8te staff the help desk with the number waiting', async () => {
     mockedUseAuth.mockReturnValue({ user: { _id: '1', role: 'platform_admin' } });
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -211,6 +211,7 @@ describe('BottomNav', () => {
         </BrowserRouter>
       </QueryClientProvider>
     );
-    expect(await screen.findByRole('link', { name: /1 request waiting/ })).toHaveAttribute('href', '/help');
+    expect(await screen.findByRole('link', { name: /1 request waiting/ })).toHaveAttribute('href', '/help/desk');
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/platform', '/admin/institutions', '/help/desk', '/account']);
   });
 });
