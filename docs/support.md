@@ -24,6 +24,11 @@ and teacher dashboard has a bell, so other roles get an email instead. A desk's
 emails go to the address in its settings. Requester
 links open `/help/requests/<id>`. Staff links open `/help/desk/<id>`.
 
+MySl8te's own admins land on `/admin/platform`. It lists requests that schools
+passed on (`escalatedBy: 'school'`) or did not answer in time (`'late'`) first,
+then their other late requests, new enquiries, and every school. Help desk is in
+their menu, and its **Passed on** list holds the same requests.
+
 ## The desk
 
 | | Registrar | School admin | MySl8te support |

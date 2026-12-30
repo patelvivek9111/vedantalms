@@ -29,6 +29,7 @@ import { useCollegeAcademics } from '../../hooks/useCollegeAcademics';
 import { getImageUrl } from '../../services/api';
 import { NavCountBadge } from '../common/NavCountBadge';
 import { WaitingBadge } from '../../pages/help/WaitingCount';
+import { isHelpPath, PLATFORM_HOME } from '../../utils/loginRedirect';
 import { performLogout } from '../../utils/authLogout';
 import '../../styles/msTheme.css';
 
@@ -39,8 +40,9 @@ const getNavItems = (userRole: string, college: boolean, institutionMode?: strin
   if (userRole === 'platform_admin') {
     return [
       { label: 'Account', icon: User, to: '/account' },
+      { label: 'Home', icon: Gauge, to: PLATFORM_HOME },
       { label: 'Institutions', icon: Database, to: '/admin/institutions' },
-      HELP,
+      { label: 'Help desk', icon: HelpCircle, to: '/help/desk' },
     ];
   }
 
@@ -350,7 +352,8 @@ export default function GlobalSidebar() {
           const isActive =
             (label === 'Courses' && (location.pathname.startsWith('/courses') || location.pathname === '/teacher/courses') && !location.pathname.startsWith('/admin/courses')) ||
             (label === 'Office' && location.pathname.startsWith('/registrar')) ||
-            (label === 'Help' && location.pathname.startsWith('/help/')) ||
+            (['Help', 'Help desk'].includes(label) && isHelpPath(location.pathname)) ||
+            (label === 'Institutions' && location.pathname.startsWith('/admin/institutions/')) ||
             (label === 'Account' && (location.pathname === '/account' || location.pathname === '/reports/transcript' || location.pathname === '/my-library')) ||
             (location.pathname === to && label !== 'Courses' && label !== 'Office' && label !== 'Account');
           

@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal } from 'lucide-react';
 import { ms } from '../../../styles/ms';
 import {
-  DESK_STATUS, formatDayTime, helpApi, helpError, PRIORITIES, REQUEST_TOPICS, topicLabel, type DeskChange, type DeskChoices, type DeskList, type DeskQuery, type DeskRow, type DeskView,
+  ARRIVED, DESK_STATUS, formatDayTime, helpApi, helpError, PRIORITIES, REQUEST_TOPICS, topicLabel, type DeskChange, type DeskChoices, type DeskList, type DeskQuery, type DeskRow, type DeskView,
 } from '../helpApi';
 import { helpUi } from '../helpUi';
 import { WAITING_KEY } from '../WaitingCount';
@@ -13,6 +13,7 @@ import { rememberList } from './deskTrail';
 
 const VIEWS: { id: DeskView; label: string; empty: string }[] = [
   { id: 'open', label: 'Needs a reply', empty: 'Nobody is waiting for a reply.' },
+  { id: 'escalated', label: 'Passed on', empty: 'No school has passed a request on.' },
   { id: 'late', label: 'Late', empty: 'No reply is late.' },
   { id: 'unassigned', label: 'Nobody answering', empty: 'Every request that needs a reply has someone answering.' },
   { id: 'mine', label: 'Mine', empty: 'You are not answering any open requests.' },
@@ -52,6 +53,7 @@ function Row({ row, platform, checked, onCheck, onOpen }: { row: DeskRow; platfo
             {row.role && `, ${row.role.toLowerCase()}`}
             {platform && row.school ? `, ${row.school}` : ''} · {topicLabel(row.topic)}
           </span>
+          {platform && row.escalatedBy && <span className="mt-0.5 block text-[15px] text-ms-muted">{ARRIVED[row.escalatedBy]}</span>}
           {row.tags.length > 0 && <span className="mt-0.5 block break-words text-[15px] text-ms-muted">Tags: {row.tags.join(', ')}</span>}
         </span>
         <span className="contents max-lg:flex max-lg:flex-wrap max-lg:gap-x-5 max-lg:gap-y-1 max-lg:text-[15px]">
@@ -239,7 +241,7 @@ export function DeskQueue({ platform }: { platform: boolean }) {
     }
   };
 
-  const views = VIEWS.filter((v) => !(platform && v.id === 'platform'));
+  const views = VIEWS.filter((v) => v.id !== (platform ? 'platform' : 'escalated'));
   const rows = list?.requests ?? [];
   const allPicked = rows.length > 0 && rows.every((r) => picked.has(r.id));
   const narrowed = Boolean(q) || active.length > 0;
@@ -366,7 +368,7 @@ export function DeskQueue({ platform }: { platform: boolean }) {
                   <span>Request</span>
                   <span>Priority</span>
                   <span>Answering</span>
-                  <span>{['open', 'late', 'unassigned'].includes(list.view) ? 'Reply' : 'Status'}</span>
+                  <span>{['open', 'escalated', 'late', 'unassigned'].includes(list.view) ? 'Reply' : 'Status'}</span>
                 </div>
               </div>
               <ul>

@@ -16,6 +16,7 @@ import {
   updateUserPreferences, getLoginActivity 
 } from '../../services/api';
 import api from '../../services/api';
+import { PLATFORM_HOME } from '../../utils/loginRedirect';
 import { NavCustomizationModal, NavItem } from '../layout/NavCustomizationModal';
 import { ChangeUserModal } from '../modals/ChangeUserModal';
 import { NotificationPreferencesPanel } from '../notifications/NotificationPreferencesPanel';
@@ -479,18 +480,24 @@ export const BurgerMenu: React.FC<BurgerMenuProps> = ({
                     Platform
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowBurgerMenu(false);
-                    setBurgerMenuSection(null);
-                    navigate('/admin/institutions');
-                  }}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 touch-manipulation dark:text-gray-300 dark:hover:bg-gray-700"
-                >
-                  <Database className="h-5 w-5 text-gray-500 dark:text-gray-400" />
-                  <span>Institutions</span>
-                </button>
+                {[
+                  { label: 'Home', to: PLATFORM_HOME, icon: Gauge },
+                  { label: 'Institutions', to: '/admin/institutions', icon: Database },
+                ].map(({ label, to, icon: Icon }) => (
+                  <button
+                    key={to}
+                    type="button"
+                    onClick={() => {
+                      setShowBurgerMenu(false);
+                      setBurgerMenuSection(null);
+                      navigate(to);
+                    }}
+                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 touch-manipulation dark:text-gray-300 dark:hover:bg-gray-700"
+                  >
+                    <Icon className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <span>{label}</span>
+                  </button>
+                ))}
               </div>
             )}
 
@@ -661,12 +668,12 @@ export const BurgerMenu: React.FC<BurgerMenuProps> = ({
                 onClick={() => {
                   setShowBurgerMenu(false);
                   setBurgerMenuSection(null);
-                  navigate('/help');
+                  navigate(user?.role === 'platform_admin' ? '/help/desk' : '/help');
                 }}
                 className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors flex items-center gap-3 touch-manipulation"
               >
                 <HelpCircle className="h-5 w-5 text-gray-500 dark:text-gray-400" />
-                <span>Help</span>
+                <span>{user?.role === 'platform_admin' ? 'Help desk' : 'Help'}</span>
                 <WaitingCount show={(count) => <span className="ml-auto text-[15px] font-semibold tabular-nums" aria-hidden>{count > 99 ? '99+' : count}</span>} />
               </button>
               <button

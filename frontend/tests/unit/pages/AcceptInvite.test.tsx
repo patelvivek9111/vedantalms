@@ -94,4 +94,14 @@ describe('AcceptInvite', () => {
     expect(screen.queryByTestId('activation-verified-name')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
   });
+
+  it('names the school that sent the invite and keeps it for signing in', async () => {
+    mockedApi.get.mockResolvedValue({
+      data: { success: true, data: { email: 'head@hill.example.com', role: 'admin', school: { name: 'Hill School', code: 'HILL' } } },
+    });
+    renderWithToken('t');
+    expect(await screen.findByRole('heading', { name: /Hill School/ })).toBeInTheDocument();
+    expect(sessionStorage.getItem('lms:institutionCode')).toBe('HILL');
+    sessionStorage.clear();
+  });
 });

@@ -91,6 +91,8 @@ const supportRequestSchema = new mongoose.Schema(
     /** Lowercase words the desk search looks through. Built on save. */
     search: { type: String, default: '' },
     escalatedAt: { type: Date, default: null },
+    /** How it reached MySl8te: a school sent it, or left it late. Empty for older ones and for requests that started there. */
+    escalatedBy: { type: String, enum: ['', 'school', 'late'], default: '' },
     solvedAt: { type: Date, default: null },
     lastActivityAt: { type: Date, default: Date.now },
   },

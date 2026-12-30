@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTenant } from '../contexts/TenantContext';
 import FloatingLabelInput from '../components/common/FloatingLabelInput';
 import FloatingLabelPasswordInput from '../components/common/FloatingLabelPasswordInput';
+import { setStoredInstitutionCode } from '../utils/institutionSession';
 import { homePathForRole } from '../utils/loginRedirect';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -40,9 +41,10 @@ export function AcceptInvite() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  const [school, setSchool] = useState('');
   const title = useMemo(
-    () => tenant?.brand?.displayName || tenant?.name || 'MySl8te',
-    [tenant]
+    () => school || tenant?.brand?.displayName || tenant?.name || 'MySl8te',
+    [school, tenant]
   );
 
   useEffect(() => {
@@ -58,6 +60,11 @@ export function AcceptInvite() {
           const data = res.data.data;
           setEmail(data.email);
           setRole(data.role);
+          if (data.school?.code) {
+            setSchool(data.school.name);
+            // The sign-in after this must go to the school that sent the invitation.
+            setStoredInstitutionCode(data.school.code);
+          }
           const isActivation = Boolean(data.pendingPasswordSetup);
           setPendingPasswordSetup(isActivation);
           if (isActivation) {

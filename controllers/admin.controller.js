@@ -8,6 +8,7 @@ const Submission = require('../models/Submission');
 const Module = require('../models/module.model');
 const LoginActivity = require('../models/loginActivity.model');
 const SystemSettings = require('../models/systemSettings.model');
+const Account = require('../models/account.model');
 const AccountInvite = require('../models/accountInvite.model');
 const { ACCOUNT_INVITE_ROLES } = require('../models/accountInvite.model');
 const fs = require('fs');
@@ -720,7 +721,6 @@ exports.updateUser = async (req, res) => {
         if (!mongoose.Types.ObjectId.isValid(branchId)) {
           return res.status(400).json({ success: false, message: 'Invalid branch account ID' });
         }
-        const Account = require('../models/account.model');
         const branch = await Account.findOne({ _id: branchId, rootAccountId: rootAccountIdFromRequest(req) })
           .select('_id')
           .lean();
@@ -1077,11 +1077,14 @@ exports.getAccountInvite = async (req, res) => {
       .lean();
 
     const pendingPasswordSetup = Boolean(existing?.pendingPasswordSetup);
+    const school = await Account.findById(invite.rootAccountId).select('name code').lean();
 
     return res.json({
       success: true,
       data: {
         email: invite.email,
+        // Signing in on the shared address needs the school's code.
+        school: school ? { name: school.name, code: school.code } : null,
         role: invite.role,
         rootAccountId: invite.rootAccountId,
         expiresAt: invite.expiresAt,

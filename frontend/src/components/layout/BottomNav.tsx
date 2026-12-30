@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Gauge, ClipboardList, Inbox, User, Calendar, Search, Users, BookOpen } from 'lucide-react';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { useAuth } from '../../contexts/AuthContext';
-import { NavItem, ALL_NAV_OPTIONS, getDefaultNavItemIds } from '../layout/NavCustomizationModal';
+import { NavItem, ALL_NAV_OPTIONS, getDefaultNavItemIds, PLATFORM_NAV } from '../layout/NavCustomizationModal';
 import { hapticNavigation } from '../../utils/hapticFeedback';
 import SwipeableContainer from '../common/SwipeableContainer';
 import { NavCountBadge } from '../common/NavCountBadge';
@@ -15,9 +15,9 @@ import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 function filterBottomNavForRole(items: NavItem[], role?: string, isPhone = false): NavItem[] {
   return items.filter((item) => {
     if (role === 'platform_admin') {
-      return ['institutions', 'help', 'account'].includes(item.id);
+      return PLATFORM_NAV.includes(item.id);
     }
-    if (item.id === 'help') return false;
+    if (['help', 'help-desk', 'platform-home'].includes(item.id)) return false;
     if (item.id === 'institutions') return false;
     if (item.id === 'report') return false;
     if (item.id.startsWith('admin-') && role !== 'admin') return false;
@@ -50,7 +50,8 @@ const BottomNav: React.FC = () => {
   useEffect(() => {
     const loadNavItems = () => {
       try {
-        const saved = localStorage.getItem('bottomNavItems');
+        // A bar saved by someone else on this device, or before Home existed, would hide parts of it.
+        const saved = user?.role === 'platform_admin' ? null : localStorage.getItem('bottomNavItems');
         if (saved) {
           const savedItems = JSON.parse(saved);
           // Map saved items to NavItem format with icons
@@ -96,7 +97,7 @@ const BottomNav: React.FC = () => {
   // Listen for storage changes to update nav items
   useEffect(() => {
     const handleStorageChange = () => {
-      const saved = localStorage.getItem('bottomNavItems');
+      const saved = user?.role === 'platform_admin' ? null : localStorage.getItem('bottomNavItems');
       if (saved) {
         try {
           const savedItems = JSON.parse(saved);
@@ -200,7 +201,7 @@ const BottomNav: React.FC = () => {
                 {showBadge && badgeCount != null && (
                   <NavCountBadge count={badgeCount} variant="light" />
                 )}
-                {item.id === 'help' && <WaitingBadge variant="light" />}
+                {item.id === 'help-desk' && <WaitingBadge variant="light" />}
               </div>
               <span className="max-w-full truncate text-[13px] font-medium leading-none">{item.label}</span>
             </Link>
