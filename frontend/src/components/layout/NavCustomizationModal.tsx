@@ -17,6 +17,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { PLATFORM_HOME } from '../../utils/loginRedirect';
 import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 
 const CONTROL =
@@ -145,6 +146,20 @@ export const ALL_NAV_OPTIONS: NavItem[] = [
     activePaths: ['/registrar'],
   },
   {
+    id: 'platform-home',
+    label: 'Home',
+    icon: Gauge,
+    to: PLATFORM_HOME,
+    activePaths: [PLATFORM_HOME],
+  },
+  {
+    id: 'help-desk',
+    label: 'Help desk',
+    icon: HelpCircle,
+    to: '/help/desk',
+    activePaths: ['/help'],
+  },
+  {
     id: 'institutions',
     label: 'Institutions',
     icon: Database,
@@ -160,12 +175,15 @@ export const ALL_NAV_OPTIONS: NavItem[] = [
   },
 ];
 
+/** The MySl8te team's bar. It is the same for everyone in it. */
+export const PLATFORM_NAV = ['platform-home', 'institutions', 'help-desk', 'account'];
+
 export const DEFAULT_NAV_ITEMS = ['dashboard', 'inbox', 'calendar', 'groups'];
 
 export function getDefaultNavItemIds(role?: string): string[] {
   switch (role) {
     case 'platform_admin':
-      return ['institutions', 'help', 'account'];
+      return PLATFORM_NAV;
     case 'admin':
       return ['dashboard', 'inbox', 'admin-users', 'registrar'];
     case 'registrar':
@@ -199,9 +217,9 @@ export const NavCustomizationModal: React.FC<NavCustomizationModalProps> = ({
   // Filter available options based on user role
   const availableOptions = ALL_NAV_OPTIONS.filter(option => {
     if (user?.role === 'platform_admin') {
-      return ['institutions', 'help', 'account'].includes(option.id);
+      return PLATFORM_NAV.includes(option.id);
     }
-    if (option.id === 'help') return false;
+    if (['help', 'help-desk', 'platform-home'].includes(option.id)) return false;
     if (option.id === 'institutions') {
       return user?.role === 'platform_admin';
     }

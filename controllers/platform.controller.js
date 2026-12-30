@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { permissionRole } = require('../utils/roles');
 const Account = require('../models/account.model');
 const AccountDomain = require('../models/accountDomain.model');
@@ -8,7 +9,8 @@ const AuthenticationProvider = require('../models/authenticationProvider.model')
 const ContactLead = require('../models/contactLead.model');
 const SystemAuditEvent = require('../models/systemAuditEvent.model');
 const { ensureDefaultRootAccount } = require('../services/tenancy/ensureDefaultRootAccount.service');
-const { provisionRootAccount, provisionFromContactLead } = require('../services/tenancy/provisionAccount.service');
+const { provisionRootAccount, provisionFromContactLead, checkSchoolFields } = require('../services/tenancy/provisionAccount.service');
+const schools = require('../services/tenancy/platformSchools.service');
 const {
   getQuota,
   updateQuota,
@@ -26,6 +28,21 @@ const { clearTenantCache } = require('../middleware/tenant');
 const { isPublicRegistrationDisabled } = require('../services/securityPolicy.service');
 const { enqueueJob } = require('../services/jobQueue.service');
 
+/** Sends an error on, with a wrong value in a form as the sender's mistake and not the server's. */
+function sendError(res, err) {
+  const wrongValue = err.name === 'ValidationError' && Object.values(err.errors || {})[0];
+  if (wrongValue) return res.status(400).json({ success: false, message: wrongValue.message });
+  return res.status(err.status || 500).json({ success: false, message: err.message });
+}
+
+const handle = (fn, status = 200) => async (req, res) => {
+  try {
+    return res.status(status).json({ success: true, data: await fn(req) });
+  } catch (err) {
+    return sendError(res, err);
+  }
+};
+
 function requirePlatformAdmin(req, res, next) {
   if (permissionRole(req.user) !== 'platform_admin') {
     return res.status(403).json({
@@ -37,6 +54,7 @@ function requirePlatformAdmin(req, res, next) {
 }
 
 async function loadRootAccount(id) {
+  if (!mongoose.isValidObjectId(id)) return null;
   return Account.findOne({ _id: id, parentAccountId: null, workflowState: { $ne: 'deleted' } });
 }
 
@@ -117,14 +135,31 @@ exports.getCurrentTenant = async (req, res) => {
 
 exports.listAccounts = async (req, res) => {
   try {
-    const accounts = await Account.find({ parentAccountId: null, workflowState: { $ne: 'deleted' } })
-      .sort({ name: 1 })
-      .lean();
-    return res.json({ success: true, count: accounts.length, data: accounts });
+    const data = await schools.listSchools();
+    return res.json({ success: true, count: data.length, data });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return sendError(res, err);
   }
 };
+
+exports.getOverview = handle(() => schools.overview());
+
+async function rootOr404(id) {
+  const account = await loadRootAccount(id);
+  if (!account) throw Object.assign(new Error('We could not find that school.'), { status: 404 });
+  return account;
+}
+
+exports.getAccount = handle(async (req) => schools.getSchool(await rootOr404(req.params.id), req.user));
+
+exports.inviteAdmin = handle(async (req) => schools.inviteAdmin(req.user, await rootOr404(req.params.id), req.body?.email), 201);
+
+exports.removeInvite = handle(async (req) => {
+  await schools.removeInvite(await rootOr404(req.params.id), req.params.inviteId);
+  return { removed: true };
+});
+
+exports.updateContactLead = handle((req) => schools.updateLead(req.params.id, req.body));
 
 exports.createRootAccount = async (req, res) => {
   try {
@@ -139,6 +174,7 @@ exports.createRootAccount = async (req, res) => {
       adminFirstName,
       adminLastName,
       planCode,
+      leadId,
     } = req.body || {};
 
     const result = await provisionRootAccount({
@@ -153,19 +189,38 @@ exports.createRootAccount = async (req, res) => {
       adminLastName: adminLastName || 'Admin',
       planCode: planCode || 'standard',
     });
+    const { account } = result;
+    await schools.record(req.user, account, 'created');
+    if (leadId) await schools.closeLead(leadId, account, req.user);
+    // Without a password there is no login yet, so the admin gets a link to choose one. The school
+    // exists either way: if this fails, the invitation can be sent from its page.
+    const invite =
+      adminEmail && !adminPassword
+        ? await schools.inviteAdmin(req.user, account, adminEmail).catch((err) => {
+            console.error('Could not invite the first admin:', err.message);
+            return null;
+          })
+        : null;
 
     return res.status(201).json({
       success: true,
       data: {
-        account: result.account,
+        account,
         adminUserId: result.adminUser?._id || null,
+        invite,
         quota: result.quota || null,
       },
     });
   } catch (err) {
-    return res.status(err.status || 500).json({ success: false, message: err.message });
+    return sendError(res, err);
   }
 };
+
+/** Suspending the school that MySl8te's admins belong to would shut them out, with nobody left to undo it. */
+function refuseOwnSchool(req, account) {
+  if (String(req.user.rootAccountId) !== String(account._id)) return;
+  throw Object.assign(new Error('MySl8te admins sign in through this one, so it cannot be suspended.'), { status: 400 });
+}
 
 exports.updateRootAccount = async (req, res) => {
   try {
@@ -182,6 +237,15 @@ exports.updateRootAccount = async (req, res) => {
       domain,
       studentEmailMode,
     } = req.body || {};
+
+    checkSchoolFields({
+      name: name ?? undefined,
+      timezone: timezone ?? undefined,
+      institutionMode: institutionMode ?? undefined,
+      planCode: planCode ?? undefined,
+    });
+    const stateBefore = account.workflowState;
+    if (workflowState != null && workflowState !== 'active') refuseOwnSchool(req, account);
 
     if (name != null) account.name = String(name).trim();
     if (timezone != null) account.timezone = timezone;
@@ -249,9 +313,12 @@ exports.updateRootAccount = async (req, res) => {
       await syncInstitutionIdentity(account._id, account.name);
     }
     clearTenantCache();
+    if (account.workflowState !== stateBefore) {
+      await schools.record(req.user, account, account.workflowState === 'active' ? 'restored' : account.workflowState);
+    }
     return res.json({ success: true, data: account });
   } catch (err) {
-    return res.status(err.status || 500).json({ success: false, message: err.message });
+    return sendError(res, err);
   }
 };
 
@@ -287,7 +354,7 @@ exports.putAccountQuota = async (req, res) => {
     }
     return res.json({ success: true, data: quota });
   } catch (err) {
-    return res.status(err.status || 500).json({ success: false, message: err.message });
+    return sendError(res, err);
   }
 };
 
@@ -380,6 +447,8 @@ exports.offboardAccount = async (req, res) => {
     const account = await loadRootAccount(req.params.id);
     if (!account) return res.status(404).json({ success: false, message: 'Account not found' });
 
+    refuseOwnSchool(req, account);
+
     const { job } = await enqueueJob(
       'export.institution',
       {
@@ -394,6 +463,7 @@ exports.offboardAccount = async (req, res) => {
     account.workflowState = 'suspended';
     await account.save();
     clearTenantCache();
+    await schools.record(req.user, account, 'suspended');
 
     return res.json({
       success: true,

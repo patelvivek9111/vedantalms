@@ -30,7 +30,7 @@ import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useMessagingSocketConnection } from './hooks/inbox/useMessagingSocketConnection';
 import { useNotificationSocketConnection } from './hooks/notifications/useNotificationSocketConnection';
 import { useNotificationCrossTabSync } from './hooks/notifications/useNotificationCrossTabSync';
-import { loginRedirectPath, sessionHomePath, isPlatformAdminAllowedPath, isParentAllowedPath, isAccountantAllowedPath, hasOwnApp } from './utils/loginRedirect';
+import { loginRedirectPath, sessionHomePath, isPlatformAdminAllowedPath, PLATFORM_HOME, isParentAllowedPath, isAccountantAllowedPath, hasOwnApp } from './utils/loginRedirect';
 import { usePhoneDevice } from './utils/adminPhoneAccess';
 import { AdminPhoneGate } from './components/admin/AdminPhoneGate';
 import { PhoneCapabilityGate } from './components/common/PhoneCapabilityGate';
@@ -94,9 +94,10 @@ const GroupMeetings = lazyWithRetry(() => import('./components/groups/GroupMeeti
 
 const AdminDashboard = lazyWithRetry(() => import('./pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const AdminAccountTree = lazyWithRetry(() => import('./pages/AdminAccountTree').then(m => ({ default: m.AdminAccountTree })));
-const AdminPlatformInstitutions = lazyWithRetry(() =>
-  import('./pages/AdminPlatformInstitutions').then((m) => ({ default: m.AdminPlatformInstitutions }))
-);
+const PlatformHome = lazyWithRetry(() => import('./pages/platform/PlatformHome').then((m) => ({ default: m.PlatformHome })));
+const Institutions = lazyWithRetry(() => import('./pages/platform/Institutions').then((m) => ({ default: m.Institutions })));
+const NewInstitution = lazyWithRetry(() => import('./pages/platform/NewInstitution').then((m) => ({ default: m.NewInstitution })));
+const InstitutionPage = lazyWithRetry(() => import('./pages/platform/InstitutionPage').then((m) => ({ default: m.InstitutionPage })));
 const AdminUserManagement = lazyWithRetry(() => import('./pages/AdminUserManagement').then(m => ({ default: m.AdminUserManagement })));
 const AdminAnalytics = lazyWithRetry(() => import('./pages/AdminAnalytics').then(m => ({ default: m.AdminAnalytics })));
 const AdminSystemSettings = lazyWithRetry(() => import('./pages/AdminSystemSettings').then(m => ({ default: m.AdminSystemSettings })));
@@ -252,7 +253,7 @@ function DashboardWrapper() {
 
   // Platform admins manage tenants — not school admin stats APIs
   if (user?.role === 'platform_admin') {
-    return <Navigate to="/admin/institutions" replace />;
+    return <Navigate to={PLATFORM_HOME} replace />;
   }
 
   if (user?.role === 'parent') {
@@ -343,7 +344,7 @@ function AppContent() {
     user?.role === 'platform_admin' &&
     !isPlatformAdminAllowedPath(location.pathname)
   ) {
-    return <Navigate to="/admin/institutions" replace />;
+    return <Navigate to={PLATFORM_HOME} replace />;
   }
 
   if (isParent && !isParentAllowedPath(location.pathname)) {
@@ -841,16 +842,14 @@ function AppContent() {
               </AdminRoute>
             }
           />
-          <Route
-            path="/admin/institutions"
-            element={
-              <PrivateRoute allowedRoles={['platform_admin']}>
-                <AdminPhoneGate>
-                  {withRouteLoader(<AdminPlatformInstitutions />)}
-                </AdminPhoneGate>
-              </PrivateRoute>
-            }
-          />
+          {[
+            { path: PLATFORM_HOME, page: <PlatformHome /> },
+            { path: '/admin/institutions', page: <Institutions /> },
+            { path: '/admin/institutions/new', page: <NewInstitution /> },
+            { path: '/admin/institutions/:id', page: <InstitutionPage /> },
+          ].map(({ path, page }) => (
+            <Route key={path} path={path} element={<PrivateRoute allowedRoles={['platform_admin']}>{withRouteLoader(page)}</PrivateRoute>} />
+          ))}
           <Route
             path="/registrar"
             element={

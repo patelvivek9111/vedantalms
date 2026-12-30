@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, type Context } from 'react';
 import api from '../services/api';
+import { clearStoredInstitutionCode } from '../utils/institutionSession';
 import { disconnectMessagingSocket } from '../utils/messagingSocket';
 import { clearDownloadTokenCache } from '../services/fileUploadApi';
 import { setMemoryAuthToken } from '../utils/authToken';
@@ -79,6 +80,30 @@ function mapUser(userData: Record<string, unknown>): User {
   };
 }
 
+/**
+ * The MySl8te team works across schools, so their requests must not name one. A school picked earlier
+ * in this tab would otherwise go along, and shut them out if that school is suspended.
+ */
+function forgetSchoolForPlatform(user: User) {
+  if (user.role === 'platform_admin') clearStoredInstitutionCode();
+}
+
+/**
+ * Who is signed in. The link of a suspended school answers "paused" to everyone, so ask once more
+ * without the school in case this is the MySl8te team, who still have to be able to restore it.
+ */
+async function fetchMe() {
+  try {
+    return await api.get('/auth/me');
+  } catch (err) {
+    const code = (err as { response?: { data?: { code?: string } } }).response?.data?.code;
+    if (code !== 'INSTITUTION_SUSPENDED') throw err;
+    const again = await api.get('/auth/me', { headers: { 'X-Account-Code': '' } });
+    if (again.data?.user?.role !== 'platform_admin') throw err;
+    return again;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -87,12 +112,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
-    api
-      .get('/auth/me')
+    fetchMe()
       .then((response) => {
         if (cancelled) return;
         if (response.data.success) {
-          setUser(mapUser(response.data.user));
+          const mapped = mapUser(response.data.user);
+          forgetSchoolForPlatform(mapped);
+          setUser(mapped);
         } else {
           setUser(null);
           setToken(null);
@@ -123,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const mapped = mapUser(userData);
     setMemoryAuthToken(authToken);
     setToken(authToken);
+    forgetSchoolForPlatform(mapped);
     setUser(mapped);
     return mapped;
   };

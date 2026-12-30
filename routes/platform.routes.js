@@ -20,6 +20,13 @@ router.post(
   platformController.createRootAccount
 );
 
+const platformOnly = [protect, authorize('platform_admin')];
+router.get('/platform/overview', platformOnly, platformController.getOverview);
+router.get('/platform/accounts/:id', platformOnly, platformController.getAccount);
+router.post('/platform/accounts/:id/admin-invites', platformOnly, platformController.inviteAdmin);
+router.delete('/platform/accounts/:id/admin-invites/:inviteId', platformOnly, platformController.removeInvite);
+router.patch('/platform/leads/:id', platformOnly, platformController.updateContactLead);
+
 router.patch(
   '/platform/accounts/:id',
   protect,

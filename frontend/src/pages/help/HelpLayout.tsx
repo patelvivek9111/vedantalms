@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { getStoredInstitutionCode } from '../../utils/institutionSession';
-import { hasOwnApp, sessionHomePath } from '../../utils/loginRedirect';
+import { hasOwnApp, PLATFORM_HOME, sessionHomePath } from '../../utils/loginRedirect';
 import { ms } from '../../styles/ms';
 import '../../styles/msTheme.css';
 import { helpUi } from './helpUi';
@@ -24,6 +24,12 @@ export function HelpLayout() {
     if (row && current) row.scrollLeft = current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2;
   }, [pathname]);
 
+  // Arriving from a long page elsewhere would otherwise open this one part-way down.
+  const arrivedByLink = useRef(useNavigationType() !== 'POP' && !hash);
+  useEffect(() => {
+    if (arrivedByLink.current) window.scrollTo(0, 0);
+  }, []);
+
   useEffect(() => {
     if (lastPath.current === pathname) return;
     lastPath.current = pathname;
@@ -35,13 +41,21 @@ export function HelpLayout() {
 
   const code = getStoredInstitutionCode();
   const signIn = code ? `/login?account=${encodeURIComponent(code)}` : '/find-school';
+  const platform = user?.role === 'platform_admin';
   const links = [
+    // Phones have these in the bar at the bottom.
+    ...(platform
+      ? [
+          { to: PLATFORM_HOME, label: 'Home', short: 'Home', wide: true },
+          { to: '/admin/institutions', label: 'Institutions', short: 'Institutions', wide: true },
+        ]
+      : []),
     ...(canUseDesk(user?.role) ? [{ to: '/help/desk', label: 'Help desk', short: 'Help desk' }] : []),
     { to: '/help/contact', label: 'Contact support', short: 'Contact' },
-    ...(user && user.role !== 'platform_admin' ? [{ to: '/help/requests', label: 'Your requests', short: 'Requests' }] : []),
+    ...(user && !platform ? [{ to: '/help/requests', label: 'Your requests', short: 'Requests' }] : []),
     { to: '/help/status', label: 'Service status', short: 'Status' },
     { to: '/help', label: 'Guides', short: 'Guides', end: true },
-  ].filter((l) => !(user?.role === 'platform_admin' && l.to === '/help/contact'));
+  ].filter((l) => !(platform && l.to === '/help/contact'));
 
   return (
     <div className={`ms-theme flex min-h-dvh flex-1 flex-col bg-ms-page text-ms-ink ${user ? 'ms-app ms-app-page' : ''}`}>
@@ -79,7 +93,7 @@ export function HelpLayout() {
               to={l.to}
               end={l.end}
               className={({ isActive }) =>
-                helpUi.tab(isActive || (l.to === '/help' && pathname.startsWith('/help/articles')))
+                `${helpUi.tab(isActive || (l.to === '/help' && pathname.startsWith('/help/articles')))} ${'wide' in l && l.wide ? 'max-lg:hidden' : ''}`
               }
             >
               <span className="sm:hidden" aria-hidden>

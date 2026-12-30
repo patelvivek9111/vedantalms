@@ -437,10 +437,13 @@ async function rateRequest(user, id, body) {
 
 const rateGuest = async (token, body) => rate(await guestRequest(token), body);
 
-async function handOver(request, to, now = new Date()) {
+async function handOver(request, to, { now = new Date(), by = 'school' } = {}) {
   request.level = to;
   request.assignee = null;
-  if (to === 'platform') request.escalatedAt = now;
+  if (to === 'platform') {
+    request.escalatedAt = now;
+    request.escalatedBy = by;
+  }
   // The other desk has its own hours and reply times, so its wait starts now.
   stopClock(request);
   await setStatus(request, 'open', { now });
@@ -455,7 +458,7 @@ async function passOnLate(id, now) {
   // A full request still has to move, even without a line about it.
   if (request.messages.length < MAX_MESSAGES) addMessage(request, { from: 'system', body: 'Sent to MySl8te because the school had not replied in time' });
   const eventKey = `passed:${request._id}:${request.passOnAt.getTime()}`;
-  await handOver(request, 'platform', now);
+  await handOver(request, 'platform', { now, by: 'late' });
   notify.inBackground(() => notify.tellDesk(request, { title: 'A school did not answer a help request in time', eventKey }));
   return true;
 }
@@ -499,6 +502,7 @@ const viewFilters = (user) => {
   const atDesk = isPlatform(user) ? {} : { level: 'school' };
   return {
     open: { ...atDesk, status: 'open' },
+    ...(isPlatform(user) && { escalated: { escalatedAt: { $ne: null }, status: { $ne: 'solved' } } }),
     late: { ...atDesk, status: 'open', dueAt: { $lt: new Date() } },
     unassigned: { ...atDesk, status: 'open', assignee: null },
     mine: { assignee: user._id, status: { $ne: 'solved' } },
@@ -535,7 +539,7 @@ function deskQuery(user, query = {}) {
   if (/^#?\d{4,}$/.test(q)) and.push({ $or: [{ number: Number(q.replace('#', '')) }, { search: new RegExp(escapeRegex(q)) }] });
   // Every word must appear, in any order.
   else for (const word of q.split(/\s+/).filter(Boolean).slice(0, 8)) and.push({ search: new RegExp(escapeRegex(word)) });
-  const sort = Object.hasOwn(SORTS, String(query.sort)) ? String(query.sort) : ['open', 'late', 'unassigned'].includes(view) ? 'due' : 'active';
+  const sort = Object.hasOwn(SORTS, String(query.sort)) ? String(query.sort) : ['open', 'escalated', 'late', 'unassigned'].includes(view) ? 'due' : 'active';
   return { base, views, view, filter: { $and: and }, sort };
 }
 
@@ -549,6 +553,8 @@ const deskRow = (r) => ({
   role: r.requester ? roleLabel(r.requester.role) : r.guest?.email ? 'Not signed in' : '',
   assignee: r.assignee ? fullName(r.assignee) : null,
   school: r.rootAccountId?.name || null,
+  // Only while it is with MySl8te. A school that got one back has no use for this.
+  escalatedBy: r.level === 'platform' && r.escalatedAt ? r.escalatedBy || 'school' : null,
 });
 
 const findRows = (filter, sort) =>

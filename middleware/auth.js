@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
 const Account = require('../models/account.model');
 const { extractTokenFromRequest } = require('../utils/authCookie');
+const { SUSPENDED_MESSAGE } = require('./tenant');
 const { isTokenRevoked } = require('../services/tokenRevocation.service');
 const { guardAnswerKeys } = require('../utils/answerKey');
 const { withTenantFilter, setRequestTenant, runWithTenant, getTenantContext } = require('../utils/tenantContext');
@@ -167,6 +168,9 @@ exports.protect = async (req, res, next) => {
     // (impersonation tokens act as the target user and must also match)
     if (!req.isPlatformAdmin && user.rootAccountId && req.rootAccountId) {
       if (String(user.rootAccountId) !== String(req.rootAccountId)) {
+        if (await Account.exists({ _id: user.rootAccountId, workflowState: 'suspended' })) {
+          return res.status(403).json({ success: false, error: SUSPENDED_MESSAGE, code: 'INSTITUTION_SUSPENDED' });
+        }
         return res.status(403).json({
           success: false,
           error: 'This account belongs to a different institution.',
