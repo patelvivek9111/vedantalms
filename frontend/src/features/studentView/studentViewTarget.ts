@@ -65,3 +65,13 @@ export function resolveStudentViewTarget(
   const path = sectionPath(course, courseId, (root === 'courses' && kind) || 'overview');
   return { path, fallbackPath: path };
 }
+
+/** Teachers can open every course page a student can, so leaving stays put. */
+export function resolveLeaveStudentViewPath(pathname: string, courseId: string): string {
+  const [root, id, section] = pathname.split('/').filter(Boolean);
+  if (root === 'assignments' && id) return `/assignments/${id}/view`;
+  if (root === 'courses' && id === courseId && section) {
+    return section === 'grades' ? `/courses/${courseId}/gradebook` : pathname;
+  }
+  return `/courses/${courseId}/overview`;
+}

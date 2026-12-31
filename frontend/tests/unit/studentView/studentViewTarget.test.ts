@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { resolveStudentViewTarget } from '../../../src/features/studentView/studentViewTarget';
+import {
+  resolveLeaveStudentViewPath,
+  resolveStudentViewTarget,
+} from '../../../src/features/studentView/studentViewTarget';
 import { canManageStudentView } from '../../../src/features/studentView/studentViewUi';
 
 const path = (from: string, course = {}) => resolveStudentViewTarget(from, 'c1', course).path;
@@ -51,5 +54,18 @@ describe('canManageStudentView', () => {
     expect(canManageStudentView({ _id: 'x', role: 'admin' }, course)).toBe(true);
     expect(canManageStudentView({ _id: 't2', role: 'teacher' }, course)).toBe(false);
     expect(canManageStudentView({ _id: 's1', role: 'student' }, course)).toBe(false);
+  });
+});
+
+describe('resolveLeaveStudentViewPath', () => {
+  it('keeps the course page, and opens Gradebook from Grades', () => {
+    const leave = (from: string) => resolveLeaveStudentViewPath(from, 'c1');
+    expect(leave('/courses/c1/discussions')).toBe('/courses/c1/discussions');
+    expect(leave('/courses/c1/threads/t1')).toBe('/courses/c1/threads/t1');
+    expect(leave('/assignments/a1/view')).toBe('/assignments/a1/view');
+    expect(leave('/courses/c1/grades')).toBe('/courses/c1/gradebook');
+    expect(leave('/courses/c1')).toBe('/courses/c1/overview');
+    expect(leave('/courses/c2/discussions')).toBe('/courses/c1/overview');
+    expect(leave('/dashboard')).toBe('/courses/c1/overview');
   });
 });
