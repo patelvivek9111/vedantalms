@@ -19,6 +19,7 @@ const FileAsset = require('../../models/fileAsset.model');
 const SystemAuditEvent = require('../../models/systemAuditEvent.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
+const { describe, EDITS } = require('./historyText');
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const DOC_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
@@ -250,54 +251,6 @@ async function photoFile(ctx, studentId) {
 
 // ═════════ History ═════════
 
-const SKIP = new Set(['_id', 'updatedAt', 'createdAt', 'updatedBy', 'createdBy', 'rootAccountId', 'accountId', '__v']);
-const LABELS = {
-  firstName: 'First name',
-  middleName: 'Middle name',
-  lastName: 'Last name',
-  admissionNumber: 'Admission number',
-  classLevel: 'Class',
-  section: 'Section',
-  rollNumber: 'Roll number',
-  status: 'Status',
-  dateOfBirth: 'Date of birth',
-  gender: 'Gender',
-  medical: 'Medical notes',
-  userId: 'Student login',
-  photoFileId: 'Photo',
-};
-const ACTION_TEXT = {
-  'sis.student.created': 'Record created',
-  'sis.student.updated': 'Details changed',
-  'sis.student.document_saved': 'Paper saved',
-  'sis.student.document_removed': 'Paper removed',
-  'sis.student.document_viewed': 'Scan opened',
-  'sis.student.photo_changed': 'Photo changed',
-  'sis.student.photo_removed': 'Photo removed',
-  'sis.guardian.linked': 'Parent or guardian added',
-  'sis.guardian.unlinked': 'Parent or guardian removed',
-  'sis.guardian_link.updated': 'Parent or guardian details changed',
-};
-const show = (v) => {
-  if (v === null || v === undefined || v === '') return '';
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return v.slice(0, 10);
-  if (typeof v === 'object') return JSON.stringify(v).slice(0, 120);
-  return String(v).slice(0, 120);
-};
-function diff(before, after) {
-  if (!before || !after) return [];
-  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  const out = [];
-  for (const k of keys) {
-    if (SKIP.has(k)) continue;
-    const a = show(before[k]);
-    const b = show(after[k]);
-    if (a !== b) out.push(k === 'medical' ? { field: LABELS.medical, from: '', to: '(changed)' } : { field: LABELS[k] || k, from: a, to: b });
-  }
-  return out;
-}
-
 /** Every change to the record, newest first: who, when, and what changed from what. */
 async function history(ctx, studentId, { limit = 200 } = {}) {
   const tenantId = asOffice(ctx);
@@ -314,19 +267,21 @@ async function history(ctx, studentId, { limit = 200 } = {}) {
     .limit(Math.min(500, Number(limit) || 200))
     .lean();
   const User = require('../../models/user.model');
-  const users = new Map((await User.find({ _id: { $in: [...new Set(events.map((e) => String(e.actor)))] } }).select('firstName lastName role').setOptions({ skipTenantScope: true }).lean()).map((u) => [String(u._id), u]));
-  return events.map((e) => {
-    const u = users.get(String(e.actor));
-    const changes = e.action === 'sis.student.updated' ? diff(e.before, e.after) : [];
-    return {
-      at: e.createdAt,
-      by: u ? `${u.firstName || ''} ${u.lastName || ''}`.trim() : 'Unknown',
-      action: e.action,
-      text: ACTION_TEXT[e.action] || e.action,
-      changes,
-      detail: e.action.startsWith('sis.student.document') ? [e.after?.type, e.after?.status].filter(Boolean).join(': ') : '',
-    };
-  }).filter((x) => x.action !== 'sis.student.updated' || x.changes.length);
+  const Program = require('../../models/program.model');
+  // The saved entries hold ids for programs and guardians, so look up their names.
+  const saved = (key) => [...new Set(events.flatMap((e) => [e.before?.[key], e.after?.[key]]).filter(Boolean).map(String))];
+  const [users, programs, guardians] = await Promise.all([
+    User.find({ _id: { $in: [...new Set(events.map((e) => String(e.actor)))] } }).select('firstName lastName role').setOptions({ skipTenantScope: true }).lean(),
+    Program.find({ rootAccountId: tenantId, _id: { $in: saved('programId') } }).select('name').lean(),
+    Guardian.find({ rootAccountId: tenantId, _id: { $in: saved('guardianId') } }).select('firstName lastName').lean(),
+  ]);
+  const byId = (rows, name) => new Map(rows.map((r) => [String(r._id), name(r)]));
+  const fullName = (r) => [r.firstName, r.lastName].filter(Boolean).join(' ').trim();
+  const people = byId(users, fullName);
+  const names = { programs: byId(programs, (p) => p.name), guardians: byId(guardians, fullName) };
+  return events
+    .map((e) => ({ at: e.createdAt, by: people.get(String(e.actor)) || 'Unknown', action: e.action, ...describe(e, names) }))
+    .filter((x) => !EDITS.has(x.action) || x.changes.length);
 }
 
 // ═════════ Siblings ═════════
@@ -349,4 +304,4 @@ async function siblings(ctx, studentId) {
     .sort((a, b) => compareClasses(a.student.classLevel, b.student.classLevel));
 }
 
-module.exports = { listDocuments, addDocument, copyFromAdmission, updateDocument, removeDocument, documentFile, setPhoto, removePhoto, photoFile, history, siblings, diff };
+module.exports = { listDocuments, addDocument, copyFromAdmission, updateDocument, removeDocument, documentFile, setPhoto, removePhoto, photoFile, history, siblings };

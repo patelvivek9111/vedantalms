@@ -131,6 +131,16 @@ describe('Student papers and photo', () => {
     expect(changed.by).toBe('office T');
     expect(changed.changes).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'Section', to: 'B' }), expect.objectContaining({ field: 'Roll number', to: '12' })]));
     expect(h.body.data[0].action).toBe('sis.student.document_saved');
+
+    // Saving again without a change leaves no line; a parent's entry says who and what.
+    await off.patch(`/api/sis/students/${asha._id}`).send({ section: 'B', address: { city: 'Pune' } });
+    await off.patch(`/api/sis/students/${asha._id}`).send({ section: 'B' });
+    const link = await models.guardianLink.findOne({ studentId: asha._id });
+    expect((await off.patch(`/api/sis/guardian-links/${link._id}`).send({ canPickUp: false })).status).toBe(200);
+    const later = (await off.get(`/api/sis/students/${asha._id}/history`)).body.data;
+    expect(later[0]).toMatchObject({ detail: 'Mom (mother)', changes: [{ field: 'Can pick up', from: 'Yes', to: 'No' }] });
+    expect(later[1].changes).toEqual([{ field: 'City or village', from: '', to: 'Pune' }]);
+    expect(later).toHaveLength(h.body.data.length + 2);
     expect((await as(u.teacher.token).get(`/api/sis/students/${asha._id}/history`)).status).toBe(403);
 
     const sib = await off.get(`/api/sis/students/${asha._id}/siblings`);
