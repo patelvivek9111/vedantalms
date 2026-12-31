@@ -61,7 +61,6 @@ exports.getModulesByCourse = async (req, res) => {
       .populate({
         path: 'pages',
         select: 'title attachments fileAssets createdAt updatedAt published',
-        ...(isStudent ? { match: { published: true } } : {}),
       });
     res.json({ 
       success: true, 
@@ -98,7 +97,6 @@ exports.getModuleById = async (req, res) => {
       .populate({
         path: 'pages',
         select: 'title content attachments createdAt updatedAt published',
-        ...(isStudent ? { match: { published: true } } : {}),
       });
 
     if (!module) {

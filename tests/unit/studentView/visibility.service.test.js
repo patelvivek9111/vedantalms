@@ -5,7 +5,6 @@ const {
   treatAsStudent,
   studentModuleQuery,
   studentAssignmentListQuery,
-  studentPageListQuery,
   assertStudentModuleReadable,
   assertStudentPageReadable,
 } = require('../../../services/studentView/visibility.service');
@@ -55,15 +54,9 @@ describe('studentView visibility.service (Phase 3)', () => {
       expect(studentAssignmentListQuery(false, now)).toEqual({});
     });
 
-    it('hides unpublished pages for students (P3-T1)', () => {
-      expect(studentPageListQuery(true)).toEqual({ published: true });
-      expect(studentPageListQuery(false)).toEqual({});
-    });
-
     it('published filters remain empty for instructors after Leave (P3-T1 leave path)', () => {
       expect(studentModuleQuery(false)).toEqual({});
       expect(studentAssignmentListQuery(false)).toEqual({});
-      expect(studentPageListQuery(false)).toEqual({});
     });
   });
 
@@ -86,19 +79,20 @@ describe('studentView visibility.service (Phase 3)', () => {
       });
     });
 
-    it('denies unpublished page or parent module for students (P3-T1)', () => {
+    it('opens and closes a module page with its module (P3-T1, P3-T3)', () => {
+      const page = { module: 'm1', published: false };
+      expect(assertStudentPageReadable(true, page, { published: true })).toEqual({ ok: true });
       expect(
-        assertStudentPageReadable(true, { published: true }, { published: false })
+        assertStudentPageReadable(true, { ...page, published: true }, { published: false })
       ).toMatchObject({ ok: false, status: 404 });
-      expect(
-        assertStudentPageReadable(true, { published: false }, { published: true })
-      ).toMatchObject({ ok: false, status: 404 });
+      expect(assertStudentPageReadable(true, page, null)).toMatchObject({ ok: false, status: 404 });
+      expect(assertStudentPageReadable(false, page, { published: false })).toEqual({ ok: true });
     });
 
-    it('allows published page under published module in SV (P3-T3)', () => {
+    it('keeps an unpublished group page closed to students', () => {
       expect(
-        assertStudentPageReadable(true, { published: true }, { published: true })
-      ).toEqual({ ok: true });
+        assertStudentPageReadable(true, { groupSet: 'g1', published: false }, null)
+      ).toMatchObject({ ok: false, status: 404 });
     });
   });
 });

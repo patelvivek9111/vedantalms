@@ -127,22 +127,9 @@ exports.getPagesByModule = async (req, res) => {
       });
     }
 
-    const {
-      treatAsStudent,
-      studentPageListQuery,
-    } = require('../services/studentView/visibility.service');
-    const isStudent = treatAsStudent(req);
-    let pages;
-    if (isStudent) {
-      if (!module.published) {
-        pages = [];
-      } else {
-        pages = await Page.find({ module: moduleId, ...studentPageListQuery(true) });
-      }
-    } else {
-      // Teacher/admin: return all pages
-      pages = await Page.find({ module: moduleId });
-    }
+    const { treatAsStudent, assertStudentModuleReadable } = require('../services/studentView/visibility.service');
+    const readable = assertStudentModuleReadable(treatAsStudent(req), module);
+    const pages = readable.ok ? await Page.find({ module: moduleId }) : [];
 
     
     res.json({

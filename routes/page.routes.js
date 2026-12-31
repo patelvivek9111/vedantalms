@@ -7,6 +7,7 @@ const upload = require('../middleware/upload');
 const { createPage, getPagesByModule, getPageById, updatePage, getPagesByGroupSet, deletePage } = require('../controllers/page.controller');
 const Page = require('../models/page.model');
 const Module = require('../models/module.model');
+const { treatAsStudent, studentModuleQuery } = require('../services/studentView/visibility.service');
 
 // Validation middleware
 const pageValidation = [
@@ -41,7 +42,10 @@ router.get('/course/:courseId', protect, checkCourseAccess(fromParam('courseId')
     }
     
     // Find all modules for the course
-    const modules = await Module.find({ course: courseId }).select('_id');
+    const modules = await Module.find({
+      course: courseId,
+      ...studentModuleQuery(treatAsStudent(req)),
+    }).select('_id');
     const moduleIds = modules.map(m => m._id);
     // Find all pages for those modules
     const pages = await Page.find({ module: { $in: moduleIds } });
