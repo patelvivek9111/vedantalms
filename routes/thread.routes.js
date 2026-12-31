@@ -1019,6 +1019,12 @@ router.delete('/:threadId', protect, async (req, res) => {
       before: { title: thread.title },
       after: { deletedAt: thread.deletedAt },
     });
+    // It no longer counts, so saved totals and cached grades that include it are out of date.
+    if (thread.isGraded) {
+      await require('../services/workflowCache.service')
+        .invalidateAllStudentCourseGrades(thread.course)
+        .catch((err) => console.error('Grade refresh after deleting a discussion failed:', err));
+    }
 
     res.json({
       success: true,

@@ -92,7 +92,7 @@ async function loadCourseGradeAssignments(courseId, options = {}) {
         }).lean()
       : [];
 
-  const threads = await Thread.find({ course: courseId, isGraded: true }).lean();
+  const threads = await Thread.find({ course: courseId, isGraded: true, deletedAt: null }).lean();
   const discussions = threads.map((thread) => ({
     _id: thread._id,
     title: thread.title,

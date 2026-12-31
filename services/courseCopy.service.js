@@ -179,7 +179,7 @@ async function copyCourseContent(sourceCourseId, {
   }
 
   if (includeDiscussions) {
-    const threads = await Thread.find({ course: sourceCourseId }).lean();
+    const threads = await Thread.find({ course: sourceCourseId, deletedAt: null }).lean();
     for (const t of threads) {
       const clonedFiles = await fileAssetService.cloneFileAssetIdsForCourseCopy(t.fileAssets || [], {
         ...fileCloneOpts,
