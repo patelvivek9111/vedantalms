@@ -147,4 +147,22 @@ describe('Student papers and photo', () => {
     expect(sib.body.data).toEqual([expect.objectContaining({ student: expect.objectContaining({ admissionNumber: 'S-2' }), through: ['Mom'] })]);
     expect((await off.get(`/api/sis/students/${ravi._id}/siblings`)).body.data[0].student.admissionNumber).toBe('S-1');
   });
+
+  it('says who changed the medical notes, never what they say', async () => {
+    const { asha } = await setup();
+    const off = as(u.office.token);
+    const history = async () => (await off.get(`/api/sis/students/${asha._id}/history`)).body.data;
+    await off.patch(`/api/sis/students/${asha._id}`).send({ medical: { allergies: 'Peanuts' } });
+    // The record form sends every field each time, so the same notes again are not a change.
+    await off.patch(`/api/sis/students/${asha._id}`).send({ house: 'Blue', medical: { allergies: 'Peanuts ', conditions: '' } });
+    await as(u.admin.token).patch(`/api/sis/students/${asha._id}`).send({ medical: { allergies: '' } });
+    const rows = await history();
+    expect(rows.map((r) => [r.by, r.changes.map((c) => [c.field, c.note || c.to])])).toEqual([
+      ['admin T', [['Medical notes', 'changed']]],
+      ['office T', [['House', 'Blue']]],
+      ['office T', [['Medical notes', 'changed']]],
+    ]);
+    const saved = await require('../../../models/systemAuditEvent.model').find({ entityId: String(asha._id) }).setOptions({ skipTenantScope: true }).lean();
+    expect(JSON.stringify([rows, saved])).not.toContain('Peanuts');
+  });
 });
