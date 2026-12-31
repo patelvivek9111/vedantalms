@@ -31,6 +31,7 @@ const PurchaseRequest = require('../../models/sis/purchaseRequest.model');
 const SavedReport = require('../../models/sis/savedReport.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
+const { show } = require('./historyText');
 
 const DAY = 24 * 60 * 60 * 1000;
 const PRESENT = ['present', 'late', 'half_day'];
@@ -208,14 +209,14 @@ const COLUMNS = {
   classLevel: { label: 'Class', get: (s) => s.classLevel },
   section: { label: 'Section', get: (s) => s.section },
   rollNumber: { label: 'Roll no.', get: (s) => s.rollNumber },
-  status: { label: 'Status', get: (s) => s.status },
+  status: { label: 'Status', get: (s) => show('status', s.status) },
   guardianName: { label: 'Guardian', need: 'guardian', get: (s, x) => x.guardian?.name || '' },
   guardianPhone: { label: 'Guardian phone', need: 'guardian', get: (s, x) => x.guardian?.phone || '' },
   guardianEmail: { label: 'Guardian email', need: 'guardian', get: (s, x) => x.guardian?.email || '' },
   feeDue: { label: 'Fee due (₹)', need: 'fees', money: true, get: (s, x) => (x.fees?.due || 0) / 100 },
   feeOverdue: { label: 'Fee overdue (₹)', need: 'fees', money: true, get: (s, x) => (x.fees?.overdue || 0) / 100 },
-  gender: { label: 'Gender', school: true, get: (s) => s.gender },
-  socialCategory: { label: 'Category', school: true, get: (s) => s.socialCategory },
+  gender: { label: 'Gender', school: true, get: (s) => show('gender', s.gender) },
+  socialCategory: { label: 'Category', school: true, get: (s) => show('socialCategory', s.socialCategory) },
   dateOfBirth: { label: 'Date of birth', school: true, get: (s) => (s.dateOfBirth ? isoDay(s.dateOfBirth) : '') },
   admissionDate: { label: 'Admitted on', school: true, get: (s) => (s.admissionDate ? isoDay(s.admissionDate) : '') },
   house: { label: 'House', school: true, get: (s) => s.house },
@@ -225,8 +226,8 @@ const COLUMNS = {
     school: true,
     get: (s) => {
       const stored = s.ids?.apaarStatus || '';
-      if ((!stored || stored === 'not_started') && String(s.ids?.apaarId || '').replace(/\D/g, '').length === 12) return 'linked';
-      return stored;
+      if ((!stored || stored === 'not_started') && String(s.ids?.apaarId || '').replace(/\D/g, '').length === 12) return show('ids.apaarStatus', 'linked');
+      return show('ids.apaarStatus', stored);
     },
   },
   attendancePercent: { label: 'Attendance %', need: 'attendance', school: true, get: (s, x) => x.attendance ?? '' },

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { ru } from './registrarUi';
 import { registrarAuthHeaders, registrarGet, registrarPatch, registrarPost, registrarUrl } from './registrarApi';
 import { errorMessage } from './sisPeopleApi';
+import { words } from '../../utils/plainText';
 
 type Endpoint = { _id: string; url: string; description: string; events: string[]; active: boolean; consecutiveFailures: number; disabledReason: string; lastDeliveryAt: string | null; lastStatus: number | null; secret?: string };
 type Delivery = { _id: string; event: string; status: 'pending' | 'sent' | 'failed'; attempts: number; responseStatus: number | null; lastError: string; createdAt: string };
@@ -175,7 +176,7 @@ export function Webhooks() {
                   {log.rows.length === 0 && <li className="text-gray-500">Nothing sent yet.</li>}
                   {log.rows.map((d) => (
                     <li key={d._id}>
-                      {when(d.createdAt)} · {d.event} · {d.status}
+                      {when(d.createdAt)} · {label(d.event)} · {words(d.status)}
                       {d.responseStatus ? ` (${d.responseStatus})` : ''}
                       {d.attempts > 1 ? ` · ${d.attempts} tries` : ''}
                       {d.lastError && d.status !== 'sent' ? ` · ${d.lastError}` : ''}

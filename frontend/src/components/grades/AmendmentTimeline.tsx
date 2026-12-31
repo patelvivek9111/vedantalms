@@ -1,5 +1,6 @@
 import React from 'react';
 import type { TimelineEntry } from '../../hooks/useCourseGradeLifecycle';
+import { words } from '../../utils/plainText';
 
 interface AmendmentTimelineProps {
   entries: TimelineEntry[];
@@ -32,7 +33,7 @@ const AmendmentTimeline: React.FC<AmendmentTimelineProps> = ({ entries, loading 
           </time>
           <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{entry.summary}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {entry.category} · {entry.action}
+            {words(entry.category)}
             {entry.actor?.name ? ` · ${entry.actor.name}` : ''}
           </p>
         </li>

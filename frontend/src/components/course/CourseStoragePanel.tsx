@@ -3,6 +3,7 @@ import api from '../../services/api';
 import { LoadingInline } from '../../design-system';
 import { useAsyncJob } from '../../hooks/useAsyncJob';
 import { openJobDownload } from '../../services/jobsApi';
+import { words } from '../../utils/plainText';
 
 const formatBytes = (n: number) => {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -169,7 +170,7 @@ const CourseStoragePanel: React.FC<CourseStoragePanelProps> = ({ courseId }) => 
                 key={row.category}
                 className="rounded-lg border border-gray-200 p-3 dark:border-gray-700"
               >
-                <div className="font-medium text-gray-900 dark:text-gray-100">{row.category}</div>
+                <div className="font-medium text-gray-900 dark:text-gray-100">{words(row.category)}</div>
                 <div className="mt-1 flex justify-between text-xs text-gray-600 dark:text-gray-400">
                   <span>{row.count} files</span>
                   <span>{formatBytes(row.bytes)}</span>
@@ -189,7 +190,7 @@ const CourseStoragePanel: React.FC<CourseStoragePanelProps> = ({ courseId }) => 
               <tbody>
                 {byCategory.map((row) => (
                   <tr key={row.category} className="border-t border-gray-100 dark:border-gray-800">
-                    <td className="py-1">{row.category}</td>
+                    <td className="py-1">{words(row.category)}</td>
                     <td>{row.count}</td>
                     <td>{formatBytes(row.bytes)}</td>
                   </tr>
@@ -214,7 +215,7 @@ const CourseStoragePanel: React.FC<CourseStoragePanelProps> = ({ courseId }) => 
                 <div className="flex shrink-0 items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                   <span className="tabular-nums">{formatBytes(f.size)}</span>
                   <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium capitalize text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                    {f.category}
+                    {words(f.category)}
                   </span>
                 </div>
               </div>

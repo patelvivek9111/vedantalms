@@ -19,6 +19,7 @@ import {
   studentName,
   todayIso,
 } from './attendanceApi';
+import { dayText, words } from '../../utils/plainText';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -613,8 +614,8 @@ function LeaveTab({ classes }: { classes: ClassGroup[] }) {
             <span>
               <strong>{studentName(l.student)}</strong>{' '}
               <span className={ru.muted}>
-                {l.fromDate.slice(0, 10)}
-                {l.toDate.slice(0, 10) !== l.fromDate.slice(0, 10) ? ` to ${l.toDate.slice(0, 10)}` : ''} · {l.type} · {l.reason}
+                {dayText(l.fromDate)}
+                {l.toDate.slice(0, 10) !== l.fromDate.slice(0, 10) ? ` to ${dayText(l.toDate)}` : ''} · {words(l.type)} · {l.reason}
               </span>
             </span>
             {l.status === 'pending' ? (
@@ -627,7 +628,7 @@ function LeaveTab({ classes }: { classes: ClassGroup[] }) {
                 </button>
               </span>
             ) : (
-              <span className={l.status === 'approved' ? ru.pillOk : ru.pillOff}>{l.status}</span>
+              <span className={l.status === 'approved' ? ru.pillOk : ru.pillOff}>{words(l.status)}</span>
             )}
           </div>
         ))}

@@ -16,6 +16,7 @@ import {
   type NormalizedFile,
 } from '../../utils/fileTypes';
 import PeerReviewDocumentPane from './PeerReviewDocumentPane';
+import { words } from '../../utils/plainText';
 
 type RubricCriterion = {
   id?: string;
@@ -236,7 +237,7 @@ const PeerReviewWorkbench: React.FC = () => {
                   · Reviewer {displayName(allocation?.assessor)}
                 </>
               ) : null}{' '}
-              · Status: <strong>{allocation?.workflowState}</strong>
+              · Status: <strong>{words(allocation?.workflowState)}</strong>
             </p>
           </div>
           <button

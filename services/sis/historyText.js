@@ -5,6 +5,7 @@
 const StudentRecord = require('../../models/sis/studentRecord.model');
 const GuardianLink = require('../../models/sis/guardianLink.model');
 const dayText = require('../../utils/dayText');
+const inWords = require('../../utils/plainWords');
 
 // Ids and dates the system keeps for itself. They change along with something else that is shown.
 const SKIP = new Set(['_id', '__v', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'rootAccountId', 'accountId', 'studentId', 'guardianId', 'ids.apaarUpdatedAt']);
@@ -53,9 +54,6 @@ const VALUES = {
 /** Fields picked from a list, saved as lower-case codes. */
 const CODED = new Set([...Object.keys(VALUES), 'relationship']);
 
-const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-/** "previousSchool" or "login_granted" as "Previous school" or "Login granted". */
-const inWords = (code) => capital(String(code).replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
 const labelOf = (path) => LABELS[path] || inWords(path.split('.').pop());
 
 const isGroup = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date) && !v._bsontype;
@@ -174,4 +172,4 @@ function describe(event, { programs = new Map(), guardians = new Map() } = {}) {
   return { text: typeof entry.text === 'function' ? entry.text(before, after) : entry.text, detail, changes };
 }
 
-module.exports = { describe, EDITS };
+module.exports = { describe, EDITS, show };

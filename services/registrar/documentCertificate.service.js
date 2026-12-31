@@ -4,6 +4,7 @@ const Enrollment = require('../../models/enrollment.model');
 const Course = require('../../models/course.model');
 const Account = require('../../models/account.model');
 const { withTenantFilter } = require('../../utils/tenantContext');
+const dayText = require('../../utils/dayText');
 
 const LABELS = {
   en: {
@@ -103,7 +104,7 @@ async function renderBonafidePdf({ tenantId, studentId, locale = 'en', notes }) 
   if (notes) lines.push({ type: 'spacer' }, { type: 'text', text: String(notes), size: 10 });
   lines.push(
     { type: 'spacer', n: 2 },
-    { type: 'text', text: `${L.issuedOn}: ${new Date().toISOString().slice(0, 10)}` },
+    { type: 'text', text: `${L.issuedOn}: ${dayText(new Date())}` },
     { type: 'spacer', n: 2 },
     { type: 'text', text: L.registrar }
   );
@@ -140,7 +141,7 @@ async function renderMigrationTcPdf({ tenantId, studentId, locale = 'en', notes 
   if (notes) lines.push({ type: 'spacer' }, { type: 'text', text: String(notes), size: 10 });
   lines.push(
     { type: 'spacer', n: 2 },
-    { type: 'text', text: `${L.issuedOn}: ${new Date().toISOString().slice(0, 10)}` },
+    { type: 'text', text: `${L.issuedOn}: ${dayText(new Date())}` },
     { type: 'spacer', n: 2 },
     { type: 'text', text: L.registrar }
   );

@@ -23,6 +23,8 @@ import { NotificationPreferencesPanel } from '../notifications/NotificationPrefe
 import { useCollegeAcademics } from '../../hooks/useCollegeAcademics';
 import { performLogout } from '../../utils/authLogout';
 import { WaitingCount } from '../../pages/help/WaitingCount';
+import { roleLabel } from '../../utils/roles';
+import { words } from '../../utils/plainText';
 
 interface BurgerMenuProps {
   showBurgerMenu: boolean;
@@ -448,8 +450,8 @@ export const BurgerMenu: React.FC<BurgerMenuProps> = ({
                     {user?.email}
                   </div>
                   {user?.role && (
-                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 capitalize">
-                      {user.role}
+                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {words(roleLabel(user.role))}
                     </div>
                   )}
                 </div>

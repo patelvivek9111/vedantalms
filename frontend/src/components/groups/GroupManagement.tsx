@@ -6,6 +6,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 import ConfirmationModal from '../common/ConfirmationModal';
 import '../../styles/msTheme.css';
+import { words } from '../../utils/plainText';
 
 interface GroupSet {
   _id: string;
@@ -950,7 +951,7 @@ const GroupManagement: React.FC<GroupManagementProps> = ({ courseId }) => {
                             submission.status === 'graded' ? 'text-green-600 dark:text-green-400' :
                             submission.status === 'submitted' ? 'text-blue-600 dark:text-blue-400' :
                             'text-yellow-600 dark:text-yellow-400'
-                          }`}>{submission.status}</span>
+                          }`}>{words(submission.status)}</span>
                         </p>
                       </div>
                     ))}

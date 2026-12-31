@@ -13,6 +13,7 @@ import {
   studentName,
   todayIso,
 } from './registrar/attendanceApi';
+import { dayText } from '../utils/plainText';
 
 const TONE: Record<AttendanceStatus, string> = {
   present: 'bg-emerald-600 text-white border-emerald-600',
@@ -191,8 +192,8 @@ export function TakeAttendance() {
             {leave.map((l) => (
               <li key={l._id} className="flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <strong>{studentName(l.student)}</strong> {l.fromDate.slice(0, 10)}
-                  {l.toDate.slice(0, 10) !== l.fromDate.slice(0, 10) ? ` to ${l.toDate.slice(0, 10)}` : ''}: {l.reason}
+                  <strong>{studentName(l.student)}</strong> {dayText(l.fromDate)}
+                  {l.toDate.slice(0, 10) !== l.fromDate.slice(0, 10) ? ` to ${dayText(l.toDate)}` : ''}: {l.reason}
                 </span>
                 <span className="flex gap-2">
                   <button className={ru.btnSecondary} onClick={() => decide(l._id, 'approved')}>

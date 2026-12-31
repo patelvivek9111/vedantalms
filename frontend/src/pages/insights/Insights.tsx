@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ru } from '../registrar/registrarUi';
 import { downloadCsv } from '../registrar/registrarApi';
 import { errorMessage } from '../registrar/sisPeopleApi';
+import { dayText } from '../../utils/plainText';
 import { MODE_TEXT, Overview, ReportColumn, ReportFilters, ReportResult, STAGE_TEXT, SavedReport, inr, insightsApi } from '../registrar/insightsApi';
 
 /** Build a list of students with the columns and filters you need, download it, and save it for next time. */
@@ -449,7 +450,7 @@ export function ReportBuilder() {
                   <tr key={i} className="border-t border-gray-100 dark:border-gray-800">
                     {result.columns.map((c) => (
                       <td key={c.key} className="py-1 pr-3">
-                        {String(r[c.key] ?? '')}
+                        {/^\d{4}-\d{2}-\d{2}$/.test(String(r[c.key])) ? dayText(String(r[c.key])) : String(r[c.key] ?? '')}
                       </td>
                     ))}
                   </tr>

@@ -13,6 +13,7 @@ import PolicyImpactPreview from '../../components/grades/PolicyImpactPreview';
 import { downloadPolicyImpactCsv } from '../../utils/exportImpactCsv';
 import { useRegistrarMode } from './useRegistrarMode';
 import type { GradeSubTab } from './registrarMode';
+import { words } from '../../utils/plainText';
 
 type GradeRow = {
   courseId: string;
@@ -283,7 +284,7 @@ export function RegistrarGradeStatus() {
     setJobStatus(res.data?.status || '');
     const p = res.data?.progress;
     setMessage(
-      `Job ${res.data?.status}${p ? ` · ${p.completed}/${p.total}` : ''}`
+      `Job ${words(res.data?.status).toLowerCase()}${p ? ` · ${p.completed}/${p.total}` : ''}`
     );
     if (res.data?.status === 'completed') await loadDashboard(termId);
   };
@@ -454,7 +455,7 @@ export function RegistrarGradeStatus() {
                       {r.title}
                     </td>
                     <td className="px-3 py-2">{r.sectionNumber || '—'}</td>
-                    <td className="px-3 py-2 font-medium">{r.lifecycleStatus}</td>
+                    <td className="px-3 py-2 font-medium">{words(r.lifecycleStatus)}</td>
                     <td className="px-3 py-2">{r.studentCount ?? '—'}</td>
                     <td className="px-3 py-2">{r.studentSnapshotCount}</td>
                     <td className="px-3 py-2">
@@ -574,7 +575,7 @@ export function RegistrarGradeStatus() {
                     <div className="font-medium">
                       {s.offeringCode || ''} {s.offeringTitle || 'Offering'} · sec {s.sectionNumber || '—'}
                     </div>
-                    <div className="text-gray-500">{s.status} · {s.repairHint}</div>
+                    <div className="text-gray-500">{words(s.status)} · {s.repairHint}</div>
                   </div>
                   <button
                     type="button"
@@ -602,7 +603,7 @@ export function RegistrarGradeStatus() {
                       {r.title}
                     </div>
                     <div className="text-gray-500">
-                      {r.lifecycleStatus} · students {r.studentCount ?? '—'} · snapshots{' '}
+                      {words(r.lifecycleStatus)} · students {r.studentCount ?? '—'} · snapshots{' '}
                       {r.studentSnapshotCount}
                     </div>
                   </div>
@@ -661,7 +662,7 @@ export function RegistrarGradeStatus() {
                     {p.name} <span className="text-gray-500 font-normal">#{p.position}</span>
                   </div>
                   <div className="text-gray-500">
-                    {p.status}
+                    {words(p.status)}
                     {p.weight != null ? ` · weight ${p.weight}` : ''}
                   </div>
                 </div>
@@ -695,7 +696,7 @@ export function RegistrarGradeStatus() {
               {policyChanges.map((p) => (
                 <li key={p._id} className="px-3 py-2">
                   <div className="font-medium">
-                    {p.action || 'policy change'} · {p.entityType || 'entity'}
+                    {words(p.action || 'policy_change')}{p.entityType ? ` · ${words(p.entityType)}` : ''}
                   </div>
                   <div className="text-gray-500">
                     {p.actor?.email || 'system'}

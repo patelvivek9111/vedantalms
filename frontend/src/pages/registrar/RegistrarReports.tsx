@@ -10,6 +10,7 @@ import {
   registrarPost,
   registrarUrl,
 } from './registrarApi';
+import { words } from '../../utils/plainText';
 
 type ReportKey = 'term-completion' | 'amendments' | 'policy-changes' | 'finalized-courses';
 
@@ -142,9 +143,9 @@ export function RegistrarReports() {
       });
       const d = res.data;
       if (d?.submitted) {
-        setSubmitMsg(`Submitted via ${d.mode}`);
+        setSubmitMsg(`Submitted (${words(d.mode)})`);
       } else {
-        setSubmitMsg(d?.message || `Mode: ${d?.mode || 'export_only'} (CSV download still available)`);
+        setSubmitMsg(d?.message || `${words(d?.mode || 'export_only')} (CSV download still available)`);
         setBoardNote(d?.message || '');
       }
     } catch (err: unknown) {

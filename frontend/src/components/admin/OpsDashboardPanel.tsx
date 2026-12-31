@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { ErrorBanner, LoadingInline } from '../../design-system';
 import { dismissJob, fetchOpsDashboard, retryJob } from '../../services/opsApi';
 import { ms } from '../../styles/ms';
+import { words } from '../../utils/plainText';
 
 interface JobRow {
   _id: string;
@@ -23,7 +24,6 @@ interface FileMetrics {
   security?: { unsafeFileCount?: number; failedUploadsLast7d?: number };
 }
 
-const formatJobType = (type: string) => type.replace(/\./g, ' · ');
 
 const OpsDashboardPanel: React.FC = () => {
   const [initialLoading, setInitialLoading] = useState(true);
@@ -153,8 +153,8 @@ const OpsDashboardPanel: React.FC = () => {
             {jobs.map((j) => (
               <li key={j._id} className="space-y-1 px-4 py-3 text-[16px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[15px]">{formatJobType(j.type)}</span>
-                  <span className="capitalize text-ms-muted">{j.status}</span>
+                  <span className="text-[15px]">{words(j.type)}</span>
+                  <span className="text-ms-muted">{words(j.status)}</span>
                 </div>
                 {j.error && (
                   <p className="break-words text-[15px] text-red-700">{j.error}</p>

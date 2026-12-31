@@ -19,6 +19,7 @@ const Guardian = require('../../models/sis/guardian.model');
 const GuardianLink = require('../../models/sis/guardianLink.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
+const dayText = require('../../utils/dayText');
 const { classFor } = require('./courseEnrollment.service');
 
 const { STATUSES } = DailyAttendance;
@@ -262,7 +263,7 @@ async function alertParents(tenantId, studentIds, date) {
     const n = await createNotification(userId, {
       type: 'system',
       title: 'Absent today',
-      message: `${nameOf.get(String(link.studentId)) || 'Your child'} was marked absent today (${day}). Please contact the class teacher if this is not expected.`,
+      message: `${nameOf.get(String(link.studentId)) || 'Your child'} was marked absent today (${dayText(date)}). Please contact the class teacher if this is not expected.`,
       priority: 'high',
       metadata: { kind: 'sis_absence', studentId: String(link.studentId), date: day },
       dedupeKey: `sis-absence:${link.studentId}:${day}:${userId}`,

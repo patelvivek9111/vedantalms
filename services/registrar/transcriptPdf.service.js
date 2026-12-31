@@ -1,5 +1,6 @@
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
+const dayText = require('../../utils/dayText');
 
 const LOCALE_STRINGS = {
   en: {
@@ -137,7 +138,7 @@ async function renderOfficialTranscriptPdf({
       [S.email, student.email || '—'],
       [S.admission, student.studentProfile?.admissionNumber || '—'],
       [S.term, `${term} ${year}`],
-      [S.issued, new Date().toISOString().slice(0, 10)],
+      [S.issued, dayText(new Date())],
     ];
     const lineGap = 18;
     const infoPad = 12;

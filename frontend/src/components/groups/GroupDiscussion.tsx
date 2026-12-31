@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { roleLabel } from '../../utils/roles';
 import { getMemoryAuthToken, authFetchInit } from '../../utils/authToken';
 import { useNavigate, useParams, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -442,7 +443,7 @@ const GroupDiscussion: React.FC = () => {
                                 <span className="truncate">
                                   {thread.author.firstName} {thread.author.lastName}
                                   <span className={`ml-1 ${isMobileDevice ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'} font-medium bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 rounded-full`}>
-                                    {thread.author.role}
+                                    {roleLabel(thread.author.role)}
                                   </span>
                                 </span>
                               </div>
@@ -574,7 +575,7 @@ const GroupDiscussion: React.FC = () => {
                                 <span className="truncate">
                                   {thread.author.firstName} {thread.author.lastName}
                                   <span className={`ml-1 ${isMobileDevice ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'} font-medium bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 rounded-full`}>
-                                    {thread.author.role}
+                                    {roleLabel(thread.author.role)}
                                   </span>
                                 </span>
                               </div>

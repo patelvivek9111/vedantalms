@@ -20,6 +20,7 @@ import {
   Template,
   circularsApi,
 } from './circularsApi';
+import { words } from '../../utils/plainText';
 
 type Tab = 'sent' | 'write' | 'received' | 'templates';
 const EMPTY: Draft = { title: '', body: '', category: 'general', scope: 'school', classGroupIds: [], groups: ['parents'], channels: ['in_app'] };
@@ -408,7 +409,7 @@ function ReportView({ id, onBack }: { id: string; onBack: () => void }) {
                       const s = r.channels.find((x) => x.channel === c);
                       return (
                         <td key={c} className="p-2" title={s?.reason || ''}>
-                          {s ? <span className={s.status === 'sent' ? ru.pillOk : s.status === 'failed' ? ru.pillWarn : ru.pillOff}>{s.status}</span> : '–'}
+                          {s ? <span className={s.status === 'sent' ? ru.pillOk : s.status === 'failed' ? ru.pillWarn : ru.pillOff}>{words(s.status)}</span> : '–'}
                         </td>
                       );
                     })}
