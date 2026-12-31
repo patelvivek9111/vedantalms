@@ -6,8 +6,14 @@ describe('docviewer FE flags', () => {
     vi.resetModules();
   });
 
-  it('is disabled by default', async () => {
+  it('is on by default, like the API', async () => {
     vi.stubEnv('VITE_DOCVIEWER_ANNOTATIONS', '');
+    const { isDocViewerAnnotationsEnabled } = await import('../../../src/features/docviewer/flags');
+    expect(isDocViewerAnnotationsEnabled()).toBe(true);
+  });
+
+  it('turns off when VITE_DOCVIEWER_ANNOTATIONS=false', async () => {
+    vi.stubEnv('VITE_DOCVIEWER_ANNOTATIONS', 'false');
     const { isDocViewerAnnotationsEnabled } = await import('../../../src/features/docviewer/flags');
     expect(isDocViewerAnnotationsEnabled()).toBe(false);
   });
