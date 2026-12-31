@@ -214,6 +214,9 @@ function auditView(doc) {
   return o;
 }
 
+/** One text to compare before and after a save. It is never stored. */
+const medicalText = (student) => JSON.stringify(['allergies', 'conditions', 'emergencyNotes'].map((k) => student.medical?.[k] || ''));
+
 async function findStudentOr404(tenantId, studentId) {
   const student = await StudentRecord.findOne({ _id: oid(studentId, 'student id'), rootAccountId: tenantId });
   if (!student) throw httpError(404, 'Student not found');
@@ -553,6 +556,7 @@ async function updateStudent(ctx, studentId, body = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   const student = await findStudentOr404(tenantId, studentId);
   const before = auditView(student);
+  const medicalBefore = medicalText(student);
   if (body.admissionNumber !== undefined) await assertAdmissionNumberFree(tenantId, body.admissionNumber, student._id);
   const fields = pickFields(body, STUDENT_FIELDS, student);
   assertNumberLengths(fields, before);
@@ -571,9 +575,12 @@ async function updateStudent(ctx, studentId, body = {}) {
     duplicateToHttp(err, 'A student with this admission number or login already exists');
   }
   if (student.userId && (fields.userId !== undefined || before.admissionNumber !== student.admissionNumber)) await syncLoginProfile(student);
+  const after = auditView(student);
+  // Says that the notes changed, never what they say. The change history looks for the difference.
+  if (medicalText(student) !== medicalBefore) after.medical = '[restricted, changed]';
   await audit(ctx, 'sis.student', student._id, 'sis.student.updated', {
     before,
-    after: auditView(student),
+    after,
     severity: body.status && body.status !== before.status ? 'warning' : 'info',
   });
   if (before.status !== student.status) {
