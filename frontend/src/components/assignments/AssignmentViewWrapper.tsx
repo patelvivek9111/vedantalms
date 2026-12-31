@@ -7,6 +7,7 @@ import { API_URL } from '../../config';
 import ViewAssignment from './ViewAssignment';
 import Breadcrumb from '../common/Breadcrumb';
 import CourseSidebar from '../course/CourseSidebar';
+import StudentViewButton from '../course/StudentViewButton';
 import { useSidebarConfig } from '../../hooks/useSidebarConfig';
 import { useCourseShellMobile } from '../../hooks/useCourseShellMobile';
 
@@ -113,7 +114,7 @@ const AssignmentViewWrapper: React.FC = () => {
     <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950">
       <div className="sticky top-0 z-[35] mx-auto hidden w-full max-w-7xl bg-slate-50 px-4 pt-2 dark:bg-slate-950 lg:block print:hidden">
         <div className="flex flex-col">
-          <div className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
             <Breadcrumb
               className="mb-0"
               items={[
@@ -124,6 +125,7 @@ const AssignmentViewWrapper: React.FC = () => {
                 { label: 'View Assignment', path: location.pathname },
               ]}
             />
+            <StudentViewButton course={course} />
           </div>
           <div className="h-px w-full shrink-0 bg-gray-200 dark:bg-gray-700" aria-hidden />
           <div className="h-3 shrink-0" aria-hidden />

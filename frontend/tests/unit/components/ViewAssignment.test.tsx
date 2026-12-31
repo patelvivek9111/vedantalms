@@ -11,6 +11,7 @@ vi.mock('@/contexts/AuthContext', () => ({
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ id: 'assign1' }),
   useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: '/assignments/assign1/view' }),
   useSearchParams: () => [new URLSearchParams()],
 }));
 

@@ -10,7 +10,7 @@ Student View lets you experience **this course** as a synthetic **Test Student**
 ## How to use it
 
 1. Open a course you teach (or admin/TA manage).
-2. Click **View as Student** (overview or course chrome).
+2. Click **Student View** on any course tab, or on an open discussion, page or assignment. You stay on that page. If students cannot see it, the nearest page they can see opens instead.
 3. Work as the Test Student (modules, assignments, quizzes, discussions, course grades).
 4. Use the amber banner to **Leave Student View** (returns you to instructor) or **Reset Student View** (wipes Test Student history for this course only).
 

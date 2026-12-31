@@ -41,13 +41,12 @@ import { resolveCanvasAvailability } from './canvas/canvasFormat';
 import { usePhoneDevice } from '../../utils/adminPhoneAccess';
 import StudentSubmissionSidebar from './StudentSubmissionSidebar';
 import AssignedPeerReviewsPanel from './AssignedPeerReviewsPanel';
-import { toast } from 'react-toastify';
 import { isStudentViewUiEnabled } from '../../features/studentView/flags';
 import {
   STUDENT_PREVIEW_DESCRIPTION,
   STUDENT_PREVIEW_LABEL,
 } from '../../features/studentView/limits';
-import { enterStudentView } from '../../services/studentViewApi';
+import { useEnterStudentView } from '../../hooks/useEnterStudentView';
 
 interface ViewAssignmentProps {
   courseId?: string;
@@ -457,6 +456,10 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [courseId, setCourseId] = useState<string | undefined>(propCourseId);
+  const { entering: enteringFullStudentView, enter: openFullStudentView } = useEnterStudentView(
+    courseId,
+    undefined
+  );
   
   // Track courseId changes
   useEffect(() => {
@@ -475,9 +478,8 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
   );
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
-  const { user, loginWithToken } = useAuth();
+  const { user } = useAuth();
   const isPhone = usePhoneDevice();
-  const [enteringFullStudentView, setEnteringFullStudentView] = useState(false);
   const [answers, setAnswers] = useState<Answers>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isStartingQuiz, setIsStartingQuiz] = useState<boolean>(false);
@@ -535,23 +537,6 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
     studentPreviewParam === 'yes';
   const viewAsStudent = isInstructor && studentPreviewMode;
   const showStudentExperience = isStudent || viewAsStudent;
-
-  const openFullStudentView = async () => {
-    if (!courseId || enteringFullStudentView || !isStudentViewUiEnabled()) return;
-    setEnteringFullStudentView(true);
-    try {
-      const data = await enterStudentView(courseId);
-      await loginWithToken(data.token);
-      toast.success('Entered Student View');
-      navigate(`/courses/${courseId}/overview`, { replace: true });
-    } catch (err: any) {
-      toast.error(
-        err?.response?.data?.message || err?.message || 'Failed to enter Student View'
-      );
-    } finally {
-      setEnteringFullStudentView(false);
-    }
-  };
 
   const exitStudentPreview = () => {
     const next = new URLSearchParams(searchParams);

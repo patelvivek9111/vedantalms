@@ -9,6 +9,7 @@ import Breadcrumb from '../common/Breadcrumb';
 import { useSidebarConfig } from '../../hooks/useSidebarConfig';
 import { useCourseShellMobile } from '../../hooks/useCourseShellMobile';
 import CourseSidebar from '../course/CourseSidebar';
+import StudentViewButton from '../course/StudentViewButton';
 
 const ThreadViewWrapper: React.FC = () => {
   const { courseId, groupId } = useParams<{
@@ -81,7 +82,7 @@ const ThreadViewWrapper: React.FC = () => {
       {showCourseBreadcrumb && (
         <div className="sticky top-0 z-[35] mx-auto hidden w-full max-w-7xl bg-gray-50 px-4 pt-2 dark:bg-gray-900 lg:block print:hidden">
           <div className="flex flex-col">
-            <div className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
               <Breadcrumb
                 className="mb-0"
                 items={[
@@ -92,6 +93,7 @@ const ThreadViewWrapper: React.FC = () => {
                   { label: 'Discussion Thread', path: location.pathname },
                 ]}
               />
+              <StudentViewButton course={course} />
             </div>
             <div className="h-px w-full shrink-0 bg-gray-200 dark:bg-gray-700" aria-hidden />
             <div className="h-3 shrink-0" aria-hidden />
