@@ -46,10 +46,13 @@ const getNavItems = (userRole: string, college: boolean, institutionMode?: strin
     ];
   }
 
+  // Groups sits beside Courses for the roles that have it.
+  const hasGroups = !['admin', 'registrar', 'department_admin'].includes(userRole);
   const baseItems = [
     { label: 'Account', icon: User, to: '/account' },
     { label: 'Dashboard', icon: Gauge, to: '/dashboard' },
     { label: 'Courses', icon: BookOpen, to: '/courses' },
+    ...(hasGroups ? [{ label: 'Groups', icon: Users, to: '/groups' }] : []),
     { label: 'Calendar', icon: Calendar, to: '/calendar' },
     { label: 'Inbox', icon: Inbox, to: '/inbox' },
   ];
@@ -86,13 +89,12 @@ const getNavItems = (userRole: string, college: boolean, institutionMode?: strin
       ...(institutionMode === 'college' ? [] : [{ label: 'Marks', icon: ClipboardList, to: '/exam-marks' }]),
       { label: 'Welfare', icon: Shield, to: '/welfare' },
       { label: 'Parents', icon: MessageSquare, to: '/parent-messages' },
-      { label: 'Groups', icon: Users, to: '/groups' },
       { label: 'Catalog', icon: Search, to: '/catalog' },
       HELP,
     ];
   }
 
-  // Add Groups, Catalog, and Reports for students
+  // Add Catalog and Reports for students
   const studentItems = userRole === 'student' 
     ? [
         { label: 'Timetable', icon: Clock, to: '/my-timetable' },
@@ -101,7 +103,7 @@ const getNavItems = (userRole: string, college: boolean, institutionMode?: strin
         ...(college ? [{ label: 'My semester', icon: GraduationCap, to: '/my-college' }] : []),
       ]
     : [];
-  return [...baseItems, { label: 'Groups', icon: Users, to: '/groups' }, { label: 'Catalog', icon: Search, to: '/catalog' }, ...studentItems, HELP];
+  return [...baseItems, { label: 'Catalog', icon: Search, to: '/catalog' }, ...studentItems, HELP];
 };
 
 /** Tile in the bottom dock. The focus ring is inset because the dock clips its edges. */
