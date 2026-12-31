@@ -63,18 +63,20 @@ async function setDemoDates(account, courseId, body = {}) {
   const changed = {};
   const skipped = [];
   const set = async (name, filter, $set) => {
-    if (!Object.keys($set).length) return;
+    if (!Object.keys($set).length) return 0;
     const r = await db.collection(name).updateMany(filter, { $set });
     changed[name] = (changed[name] || 0) + r.matchedCount;
+    return r.matchedCount;
   };
   const notices = ({ user, ...filter }, at) => set('notifications', { ...filter, user: { $in: user ? people.filter((id) => id.equals(user)) : people } }, bothAt(at));
 
-  const moduleIds = (await db.collection('modules').find({ course: course._id }).project({ _id: 1 }).toArray()).map((m) => m._id);
-  const ours = { rootAccountId: school, module: { $in: moduleIds } };
+  // Work belongs to the course through its module, and team work through its set of teams.
+  const idsOf = async (name) => (await db.collection(name).find({ course: course._id }).project({ _id: 1 }).toArray()).map((x) => x._id);
+  const ours = { rootAccountId: school, $or: [{ module: { $in: await idsOf('modules') } }, { groupSet: { $in: await idsOf('groupsets') } }] };
 
   for (const [id, w] of Object.entries(body.work || {})) {
     const at = day(w?.at);
-    await set(w.page ? 'pages' : 'assignments', { _id: oid(id), ...ours }, bothAt(at));
+    if (!(await set(w.page ? 'pages' : 'assignments', { _id: oid(id), ...ours }, bothAt(at)))) skipped.push(id);
   }
 
   for (const [id, w] of Object.entries(body.submissions || {})) {

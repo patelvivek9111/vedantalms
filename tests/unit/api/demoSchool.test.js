@@ -12,7 +12,7 @@ const id = () => new mongoose.Types.ObjectId();
 const AT = '2026-06-26T14:15:00.000Z';
 const MARKED = '2026-06-28T10:31:00.000Z';
 const LOADED = new Date('2026-12-01T09:00:00.000Z');
-const COLLECTIONS = ['courses', 'modules', 'assignments', 'submissions', 'fileassets', 'notifications', 'threads', 'discussionreplies', 'announcements', 'polls'];
+const COLLECTIONS = ['courses', 'modules', 'groupsets', 'assignments', 'submissions', 'fileassets', 'notifications', 'threads', 'discussionreplies', 'announcements', 'polls'];
 
 let app;
 let Account;
@@ -95,6 +95,16 @@ test('moves the dates of work, and nothing else about it', async () => {
   expect(await find('notifications', x.note)).toMatchObject({ createdAt: new Date(AT), read: true });
 });
 
+test('team work, which has no module, gets its dates too', async () => {
+  const x = await course(demo);
+  const teams = id();
+  await col('groupsets').insertOne({ _id: teams, fixture: 'demoSchool', course: x.course });
+  await col('assignments').updateOne({ _id: x.work }, { $unset: { module: 1 }, $set: { groupSet: teams } });
+  expect((await move(demo, x)).body.data.skipped).toEqual([]);
+  expect((await find('assignments', x.work)).createdAt.toISOString()).toBe(AT);
+  expect((await find('submissions', x.sub)).submittedAt.toISOString()).toBe(AT);
+});
+
 test('a real school is refused, and cannot be turned into a demo', async () => {
   const x = await course(real);
   expect((await move(real, x)).status).toBe(403);
@@ -113,7 +123,7 @@ test('work of another school is left alone, even when a demo names it', async ()
   const mine = await course(demo);
   expect((await move(demo, theirs)).status).toBe(404);
   const r = await move(demo, mine, theirs.body);
-  expect(r.body.data.skipped).toHaveLength(2);
+  expect(r.body.data.skipped).toHaveLength(3);
   expect((await find('submissions', theirs.sub)).submittedAt).toEqual(LOADED);
   expect((await find('assignments', theirs.work)).createdAt).toEqual(LOADED);
   expect((await find('discussionreplies', theirs.reply)).createdAt).toEqual(LOADED);
