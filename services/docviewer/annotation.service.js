@@ -3,6 +3,8 @@ const crypto = require('crypto');
 const DocumentAnnotation = require('../../models/documentAnnotation.model');
 const Submission = require('../../models/Submission');
 const Assignment = require('../../models/Assignment');
+const FileAsset = require('../../models/fileAsset.model');
+const Group = require('../../models/Group');
 const { resolveStudentGradeVisibility } = require('../gradeRelease.service');
 const sessionService = require('./session.service');
 const permissions = require('./permissions.service');
@@ -12,6 +14,9 @@ const {
   normalizeColor,
 } = require('./geometry.service');
 const { ADMIN_ROLES } = require('../../middleware/academicPermissions');
+
+/** Marks a feedback file as the copy made by "Add to student feedback". */
+const ANNOTATED_PDF_SOURCE = 'docviewer-annotated-pdf';
 
 function scopeFilter(session) {
   return {
@@ -57,15 +62,69 @@ async function loadSessionContext(user, sessionId, { ip, requestId } = {}) {
   return { session, asset };
 }
 
-/** A teacher's marks on the page reach the student together with the grade, never before it. */
-async function marksReleased(submissionId) {
-  if (!submissionId) return true;
-  const submission = await Submission.findById(submissionId).lean();
-  if (!submission) return true;
+/** When the teacher last sent this file's marks with "Add to student feedback", or null if never. */
+async function marksSentAt(submission, session) {
+  const ids = submission.teacherFeedbackFileAssets || [];
+  if (!ids.length) return null;
+  const copies = await FileAsset.find({
+    _id: { $in: ids },
+    isDeleted: { $ne: true },
+    'metadata.source': ANNOTATED_PDF_SOURCE,
+  })
+    .select('createdAt metadata')
+    .lean();
+  const times = copies
+    // Copies sent before the source file was recorded count for every file of the submission.
+    .filter(({ metadata: m }) => !m.sourceFileAssetId || String(m.sourceFileAssetId) === String(session.fileAssetId))
+    .map((copy) => new Date(copy.metadata.marksAt || copy.createdAt).getTime());
+  return times.length ? Math.max(...times) : null;
+}
+
+/**
+ * Marks as this user may see them, each flagged with whether a student made it.
+ * A student gets the teacher's marks and comments once the teacher has sent them as
+ * feedback and the grade is released. Anything added after that waits for the next send.
+ */
+async function toViewer(user, session, docs) {
+  const rows = docs.map(toPublic);
+  if (!rows.length || !session.submissionId) return rows;
+  const submission = await Submission.findById(session.submissionId).lean();
+  if (!submission) return rows;
+
+  const students = new Set([String(submission.student)]);
+  if (submission.group) {
+    const group = await Group.findById(submission.group).select('members').lean();
+    (group?.members || []).forEach((id) => students.add(String(id)));
+  }
+  const flagged = rows.map((row) => ({
+    ...row,
+    fromStudent: students.has(row.createdBy),
+    comments: row.comments.map((c) => ({ ...c, fromStudent: students.has(c.authorId) })),
+  }));
+  if (permissionRole(user) !== 'student') return flagged;
+
   const assignment = await Assignment.findById(submission.assignment)
     .select('gradeReleaseMode defaultGradeHidden showCorrectAnswers showStudentAnswers')
     .lean();
-  return resolveStudentGradeVisibility(submission, assignment).scoreVisible;
+  const released = resolveStudentGradeVisibility(submission, assignment).scoreVisible;
+  const sentAt = released ? await marksSentAt(submission, session) : null;
+  const visible = (item) =>
+    item.fromStudent || (sentAt !== null && new Date(item.createdAt).getTime() <= sentAt);
+  return flagged
+    .filter(visible)
+    .map((row) => ({ ...row, comments: row.comments.filter(visible) }));
+}
+
+async function toViewerOne(user, session, doc) {
+  const [row] = await toViewer(user, session, [doc]);
+  if (!row) throw notFound();
+  return row;
+}
+
+function notFound() {
+  const err = new Error('Annotation not found');
+  err.statusCode = 404;
+  return err;
 }
 
 async function listAnnotations(user, sessionId, opts = {}) {
@@ -78,10 +137,7 @@ async function listAnnotations(user, sessionId, opts = {}) {
   });
 
   const rows = await DocumentAnnotation.find(scopeFilter(session)).sort({ createdAt: 1 }).lean();
-  if (rows.length && permissionRole(user) === 'student' && !(await marksReleased(session.submissionId))) {
-    return rows.filter((row) => String(row.createdBy) === String(user._id)).map(toPublic);
-  }
-  return rows.map(toPublic);
+  return toViewer(user, session, rows);
 }
 
 async function createAnnotation(user, sessionId, body = {}, opts = {}) {
@@ -128,7 +184,7 @@ async function createAnnotation(user, sessionId, body = {}, opts = {}) {
     rootAccountId: session.rootAccountId || user.rootAccountId,
   });
 
-  return toPublic(doc);
+  return toViewerOne(user, session, doc);
 }
 
 async function findActiveAnnotation(session, aid) {
@@ -137,9 +193,7 @@ async function findActiveAnnotation(session, aid) {
     uuid: String(aid),
   });
   if (!doc) {
-    const err = new Error('Annotation not found');
-    err.statusCode = 404;
-    throw err;
+    throw notFound();
   }
   return doc;
 }
@@ -162,7 +216,7 @@ async function updateAnnotation(user, sessionId, aid, body = {}, opts = {}) {
   if (body.page != null) doc.page = Math.max(1, Number(body.page) || doc.page);
   doc.updatedBy = user._id;
   await doc.save();
-  return toPublic(doc);
+  return toViewerOne(user, session, doc);
 }
 
 async function softDeleteAnnotation(user, sessionId, aid, opts = {}) {
@@ -199,6 +253,7 @@ async function addComment(user, sessionId, aid, body = {}, opts = {}) {
   }
 
   const doc = await findActiveAnnotation(session, aid);
+  await toViewerOne(user, session, doc);
   const comment = {
     uuid: body.uuid || crypto.randomUUID(),
     author: user._id,
@@ -208,7 +263,7 @@ async function addComment(user, sessionId, aid, body = {}, opts = {}) {
   doc.comments.push(comment);
   doc.updatedBy = user._id;
   await doc.save();
-  return toPublic(doc);
+  return toViewerOne(user, session, doc);
 }
 
 function canEditComment(user, comment) {
@@ -261,10 +316,11 @@ async function updateComment(user, sessionId, aid, cid, body = {}, opts = {}) {
   comment.body = text;
   doc.updatedBy = user._id;
   await doc.save();
-  return toPublic(doc);
+  return toViewerOne(user, session, doc);
 }
 
 module.exports = {
+  ANNOTATED_PDF_SOURCE,
   toPublic,
   listAnnotations,
   createAnnotation,

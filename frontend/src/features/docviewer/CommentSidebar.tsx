@@ -33,6 +33,8 @@ const CommentSidebar: React.FC<CommentSidebarProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState('');
   const selected = annotations.find((a) => a.uuid === selectedId) || null;
+  // The list is for teacher feedback. Student answers stay on the page and open here when clicked.
+  const listed = annotations.filter((a) => !a.fromStudent || a.comments.some((c) => !c.fromStudent));
   const showPageLabel = pageCount > 1;
 
   return (
@@ -42,14 +44,15 @@ const CommentSidebar: React.FC<CommentSidebarProps> = ({
       aria-label="Annotation comments"
     >
       <div className="border-b border-gray-200 px-3 py-2 text-sm font-medium dark:border-gray-700">
-        Comments ({annotations.length})
+        Comments ({listed.length})
       </div>
       <ul className="flex-1 overflow-auto p-2 text-sm">
-        {annotations.length === 0 && (
-          <li className="px-2 py-3 text-gray-500">No annotations yet.</li>
+        {listed.length === 0 && (
+          <li className="px-2 py-3 text-gray-500">No teacher comments yet.</li>
         )}
-        {annotations.map((a) => {
+        {listed.map((a) => {
           const hex = (COLOR_HEX as Record<string, string>)[a.color] || '#EE0612';
+          const teacherComment = a.comments.find((c) => !c.fromStudent)?.body;
           const replyCount = a.comments.length;
           return (
             <li key={a.uuid}>
@@ -74,7 +77,7 @@ const CommentSidebar: React.FC<CommentSidebarProps> = ({
                   )}
                 </div>
                 <div className="mt-1 text-xs text-gray-600 dark:text-gray-300">
-                  {(a.comments[0]?.body || a.text || 'No comment').slice(0, 80)}
+                  {(teacherComment || a.comments[0]?.body || a.text || 'No comment').slice(0, 80)}
                 </div>
                 {replyCount > 0 && (
                   <div className="mt-0.5 text-xs text-gray-400">

@@ -42,6 +42,16 @@ describe('student annotation permissions (DV-6-02)', () => {
     expect(allowed).toBe(true);
   });
 
+  it('handed-in work is read-only for the student', async () => {
+    Assignment.findOne.mockReturnValue({ select: () => ({ lean: async () => ({ _id: assignmentId }) }) });
+    Submission.findById.mockReturnValue({
+      select: () => ({
+        lean: async () => ({ student: student._id, assignment: assignmentId, attemptStatus: 'submitted' }),
+      }),
+    });
+    expect(await permissions.canAnnotateAsset(student, asset, null, { submissionId })).toBe(false);
+  });
+
   it('DV-6-02: student cannot annotate without matching assignment/submission', async () => {
     Assignment.findOne.mockReturnValue({
       select: () => ({

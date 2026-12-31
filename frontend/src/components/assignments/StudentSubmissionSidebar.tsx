@@ -20,6 +20,8 @@ type Props = {
   onPreviewFile?: (file: NormalizedFile) => void;
   /** Opens the student's own file with the teacher's marks on it. Leave out until the grade is released. */
   onViewMarks?: (file: NormalizedFile) => void;
+  /** The teacher's sheet the student marked their answers on, when that is the assignment. */
+  answerSheet?: NormalizedFile;
   className?: string;
 };
 
@@ -42,6 +44,7 @@ export default function StudentSubmissionSidebar({
   finalGradeLabel,
   onPreviewFile,
   onViewMarks,
+  answerSheet,
   className = '',
 }: Props) {
   const [detailsOpen, setDetailsOpen] = useState(true);
@@ -120,6 +123,12 @@ export default function StudentSubmissionSidebar({
 
             {detailsOpen ? (
               <div className="space-y-2 pl-0.5">
+                {answerSheet && onViewMarks ? (
+                  <button type="button" onClick={() => onViewMarks(answerSheet)} className={linkClass}>
+                    <PenLine className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    See teacher&apos;s marks
+                  </button>
+                ) : null}
                 {allDetailFiles.length > 0 ? (
                   allDetailFiles.map((file, index) => (
                     <div key={file.fileAssetId || file.url || index} className="space-y-1">
@@ -155,7 +164,7 @@ export default function StudentSubmissionSidebar({
                       ) : null}
                     </div>
                   ))
-                ) : (
+                ) : answerSheet && onViewMarks ? null : (
                   <p className="flex items-start gap-1.5 text-sm text-slate-500 dark:text-slate-400">
                     <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                     No files attached

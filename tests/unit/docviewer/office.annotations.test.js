@@ -12,6 +12,7 @@ jest.mock('../../../services/docviewer/permissions.service', () => ({
   isStaffRole: jest.fn().mockReturnValue(true),
 }));
 jest.mock('../../../models/documentAnnotation.model');
+jest.mock('../../../models/Submission', () => ({ findById: () => ({ lean: async () => null }) }));
 jest.mock('../../../services/fileAccess.service', () => ({
   assertCanAccessFileAsset: jest.fn(),
   resolveCourseContext: jest.fn().mockResolvedValue(null),

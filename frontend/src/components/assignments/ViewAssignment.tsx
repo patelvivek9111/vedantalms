@@ -1572,6 +1572,11 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                   : null
               }
               onPreviewFile={setPreviewModalFile}
+              answerSheet={
+                showStudentAnnotationSection && submission?.attemptStatus === 'submitted'
+                  ? annotatableTeacherFiles[0]
+                  : undefined
+              }
               onViewMarks={
                 isStudent && submission?.gradeVisibility?.scoreVisible
                   ? (f) =>
