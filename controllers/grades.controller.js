@@ -175,7 +175,7 @@ exports.getStudentCourseGradeLegacy = async (req, res) => {
     });
 
     // Fetch all graded discussions (threads) for the course
-    const threads = await Thread.find({ course: courseId, isGraded: true });
+    const threads = await Thread.find({ course: courseId, isGraded: true, deletedAt: null });
     const repliedThreadIds = await discussionReplyService.batchThreadIdsRepliedByUser(
       threads.map((t) => t._id),
       studentId

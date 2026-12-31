@@ -81,8 +81,9 @@ async function buildTranscriptHashPayload(
             (livePercent == null || Number(livePercent) === 0) &&
             (!liveLetter || liveLetter === 'F');
           if (!emptyLive) {
-            if (finalPercent == null && livePercent != null) finalPercent = livePercent;
-            if (!letterGrade && liveLetter) letterGrade = liveLetter;
+            // Only finalised rows are official; otherwise the latest marks win.
+            if (livePercent != null) finalPercent = livePercent;
+            if (liveLetter) letterGrade = liveLetter;
             if (!gradingPolicyHash) gradingPolicyHash = live.policyHash || null;
             if (!gradingPolicyVersion) gradingPolicyVersion = live.policyVersion || null;
             if (!gradingEngineVersion) gradingEngineVersion = live.gradingEngineVersion || null;

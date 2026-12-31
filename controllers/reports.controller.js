@@ -136,7 +136,7 @@ exports.getStudentTranscript = async (req, res) => {
       });
 
       // Fetch all graded discussions (threads) for the course
-      const threads = await Thread.find({ course: course._id, isGraded: true });
+      const threads = await Thread.find({ course: course._id, isGraded: true, deletedAt: null });
       
       const repliedThreadIds = await discussionReplyService.batchThreadIdsRepliedByUser(
         threads.map((t) => t._id),
@@ -209,7 +209,6 @@ exports.getStudentTranscript = async (req, res) => {
         submissionMap,
         {
           useFrozenTranscriptSnapshot: true,
-          persistTranscriptSnapshot: true,
           term,
           year: yearNum,
         }
