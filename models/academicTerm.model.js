@@ -43,11 +43,20 @@ academicTermSchema.index(
 );
 academicTermSchema.index({ rootAccountId: 1, status: 1, startDate: 1 });
 
+/** The last moment to enrol. A closing day is saved as its midnight, and the whole of that day still counts. */
+academicTermSchema.statics.enrollmentClosesAt = function enrollmentClosesAt(term) {
+  if (!term?.enrollmentCloseDate) return null;
+  const closes = new Date(term.enrollmentCloseDate);
+  const isDayOnly = closes.getTime() % 86400000 === 0;
+  return isDayOnly ? new Date(closes.getTime() + 86400000 - 1) : closes;
+};
+
 academicTermSchema.statics.isEnrollmentOpen = function isEnrollmentOpen(term, at = new Date()) {
   if (!term) return true; // legacy courses without term
   if (term.status === 'closed' || term.status === 'archived') return false;
   if (term.enrollmentOpenDate && at < new Date(term.enrollmentOpenDate)) return false;
-  if (term.enrollmentCloseDate && at > new Date(term.enrollmentCloseDate)) return false;
+  const closes = this.enrollmentClosesAt(term);
+  if (closes && at > closes) return false;
   return true;
 };
 

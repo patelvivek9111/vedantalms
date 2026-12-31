@@ -194,7 +194,7 @@ async function myStudentRecord(ctx) {
 
 function windowState(term, now = new Date()) {
   const opens = term.enrollmentOpenDate ? new Date(term.enrollmentOpenDate) : null;
-  const closes = term.enrollmentCloseDate ? new Date(term.enrollmentCloseDate) : null;
+  const closes = AcademicTerm.enrollmentClosesAt(term);
   const open = (!opens || now >= opens) && (!closes || now <= closes);
   return { opens, closes, open };
 }
