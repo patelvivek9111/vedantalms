@@ -8,6 +8,7 @@ import { API_URL } from '../../config';
 import PageView from './PageView';
 import MobileNavigation from '../course/MobileNavigation';
 import CourseSidebar from '../course/CourseSidebar';
+import StudentViewButton from '../course/StudentViewButton';
 import { useSidebarConfig } from '../../hooks/useSidebarConfig';
 import { useCourseShellMobile } from '../../hooks/useCourseShellMobile';
 import Breadcrumb from '../common/Breadcrumb';
@@ -96,7 +97,7 @@ const PageViewWrapper: React.FC = () => {
       {pageHead && (
         <div className="sticky top-0 z-[35] mx-auto hidden w-full max-w-7xl bg-gray-50 px-4 pt-2 dark:bg-gray-900 lg:block print:hidden">
           <div className="flex flex-col">
-            <div className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
               <Breadcrumb
                 className="mb-0"
                 lastItemClassName="max-w-[min(100%,28rem)] min-w-0 shrink truncate"
@@ -112,6 +113,7 @@ const PageViewWrapper: React.FC = () => {
                   },
                 ]}
               />
+              <StudentViewButton course={course} />
             </div>
             <div className="h-px w-full shrink-0 bg-gray-200 dark:bg-gray-700" aria-hidden />
             <div className="h-3 shrink-0" aria-hidden />

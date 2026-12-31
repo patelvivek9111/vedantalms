@@ -10,6 +10,7 @@ import Breadcrumb from '../common/Breadcrumb';
 import BackButton from '../common/BackButton';
 import MobileNavigation from '../course/MobileNavigation';
 import CourseSidebar from '../course/CourseSidebar';
+import StudentViewButton from '../course/StudentViewButton';
 import { useSidebarConfig } from '../../hooks/useSidebarConfig';
 import { useCourseShellMobile } from '../../hooks/useCourseShellMobile';
 
@@ -122,8 +123,9 @@ const AssignmentDetailsWrapper: React.FC = () => {
             />
           </div>
           {course && (
-            <div className="mb-4 hidden lg:block">
+            <div className="mb-4 hidden items-center justify-between gap-2 lg:flex">
               <Breadcrumb
+                className="mb-0"
                 items={[
                   { label: 'Dashboard', path: '/dashboard' },
                   { label: 'Courses', path: '/courses' },
@@ -141,6 +143,7 @@ const AssignmentDetailsWrapper: React.FC = () => {
                   },
                 ]}
               />
+              <StudentViewButton course={course} />
             </div>
           )}
           <AssignmentDetails />

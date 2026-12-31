@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useState, useRef, useCallback } from 'react';
-import { getMemoryAuthToken, setMemoryAuthToken, authFetchInit } from '../../utils/authToken';
+import { getMemoryAuthToken, authFetchInit } from '../../utils/authToken';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { useCourse } from '../../contexts/CourseContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -95,11 +95,12 @@ import Breadcrumb from '../common/Breadcrumb';
 import { useCourseSectionSwipe } from '../../hooks/useCourseSectionSwipe';
 import { isStudentViewUiEnabled } from '../../features/studentView/flags';
 import {
+  canManageStudentView,
   canShowViewAsStudentControl,
   isStudentViewActiveForCourse,
   studentViewUnpublishedMessage,
 } from '../../features/studentView/studentViewUi';
-import { enterStudentView } from '../../services/studentViewApi';
+import { useEnterStudentView } from '../../hooks/useEnterStudentView';
 import { ms } from '../../styles/ms';
 import '../../styles/msTheme.css';
 
@@ -115,7 +116,7 @@ const CourseDetail: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { getCourse, getCourses, loading, error, enrollStudent, unenrollStudent, courses } = useCourse();
-  const { user, logout, loginWithToken } = useAuth();
+  const { user, logout } = useAuth();
   const isPhone = usePhoneDevice();
   const [course, setCourse] = useState<any>(null);
   const [modules, setModules] = useState<any[]>([]);
@@ -230,47 +231,22 @@ const CourseDetail: React.FC = () => {
   const [showChangeUserModal, setShowChangeUserModal] = useState(false);
   const isMobileDevice = useCourseShellMobile();
   const [showCourseDropdown, setShowCourseDropdown] = useState(false);
-  const [enteringStudentView, setEnteringStudentView] = useState(false);
+  const { entering: enteringStudentView, enter: handleEnterStudentView } = useEnterStudentView(
+    id || course?._id,
+    course
+  );
 
   const initialSection = section || 'overview';
   const studentViewActive = isStudentViewActiveForCourse(user, id || course?._id);
-  const listedAsCourseTa =
-    Array.isArray(course?.teachingAssistants) &&
-    course.teachingAssistants.some(
-      (ta: unknown) => normalizeMongoIdRef(ta) === normalizeMongoIdRef(user?._id)
-    );
   const showViewAsStudent = canShowViewAsStudentControl({
     flagEnabled: isStudentViewUiEnabled(),
-    canManageCourse: Boolean(
-      isInstructor || isAdmin || isCourseTeachingAssistant || listedAsCourseTa
-    ),
+    canManageCourse: canManageStudentView(user, course),
     isStudentViewActive: studentViewActive,
   });
   const unpublishedStudentViewMessage = studentViewUnpublishedMessage(
     studentViewActive,
     course?.published
   );
-
-  const handleEnterStudentView = useCallback(async () => {
-    const courseId = id || course?._id;
-    if (!courseId || enteringStudentView) return;
-    setEnteringStudentView(true);
-    try {
-      const data = await enterStudentView(courseId);
-      if (data?.token) {
-        setMemoryAuthToken(data.token);
-      }
-      await loginWithToken(data.token);
-      toast.success('Entered Student View');
-      navigate(`/courses/${courseId}/overview`, { replace: true });
-    } catch (err: any) {
-      const message =
-        err?.response?.data?.message || err?.message || 'Failed to enter Student View';
-      toast.error(message);
-    } finally {
-      setEnteringStudentView(false);
-    }
-  }, [id, course?._id, enteringStudentView, loginWithToken, navigate]);
 
   // Sync section with URL on mount and when location changes
   useEffect(() => {

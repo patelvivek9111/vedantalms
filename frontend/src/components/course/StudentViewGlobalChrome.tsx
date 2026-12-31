@@ -1,8 +1,9 @@
 import React, { useCallback, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../contexts/AuthContext';
 import { isStudentViewUiEnabled } from '../../features/studentView/flags';
+import { resolveLeaveStudentViewPath } from '../../features/studentView/studentViewTarget';
 import { leaveStudentView, resetTestStudent } from '../../services/studentViewApi';
 import { setMemoryAuthToken } from '../../utils/authToken';
 import ConfirmationModal from '../common/ConfirmationModal';
@@ -15,6 +16,7 @@ import StudentViewBanner from './StudentViewBanner';
 const StudentViewGlobalChrome: React.FC = () => {
   const { user, loginWithToken } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [leaving, setLeaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -40,7 +42,7 @@ const StudentViewGlobalChrome: React.FC = () => {
       }
       await loginWithToken(data.token);
       toast.success('Left Student View');
-      navigate(`/courses/${courseId}/overview`, { replace: true });
+      navigate(resolveLeaveStudentViewPath(pathname, courseId), { replace: true });
     } catch (err: any) {
       const message =
         err?.response?.data?.message || err?.message || 'Failed to leave Student View';
@@ -48,7 +50,7 @@ const StudentViewGlobalChrome: React.FC = () => {
     } finally {
       setLeaving(false);
     }
-  }, [courseId, leaving, loginWithToken, navigate]);
+  }, [courseId, leaving, loginWithToken, navigate, pathname]);
 
   const handleConfirmReset = useCallback(async () => {
     if (!courseId || resetting) return;

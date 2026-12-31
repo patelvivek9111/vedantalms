@@ -387,7 +387,8 @@ function AppContent() {
         }
       >
         <PhoneCapabilityGate>
-        <Routes>
+        {/* Entering or leaving Student View changes who is looking, so the open page loads again. */}
+        <Routes key={user?.studentView?.sessionId || 'self'}>
           {/* Public Routes */}
           <Route path="/" element={isAuthenticated ? <Navigate to={sessionHomePath(user?.role)} replace /> : <LandingPage />} />
           <Route path="/login" element={<LoginRoute />} />
