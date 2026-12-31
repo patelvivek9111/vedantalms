@@ -67,7 +67,10 @@ export async function createDocViewerSession(input: {
   return res.data.data;
 }
 
-export async function ensureStudentAnnotationDraft(assignmentId: string): Promise<{
+export async function ensureStudentAnnotationDraft(
+  assignmentId: string,
+  options: { newAttempt?: boolean } = {}
+): Promise<{
   submissionId: string;
   annotationAttempt: number;
   annotatableAttachmentId: string;
@@ -81,7 +84,10 @@ export async function ensureStudentAnnotationDraft(assignmentId: string): Promis
       annotatableAttachmentId: string;
       assignmentId: string;
     };
-  }>('/submissions/student-annotation/draft', { assignmentId });
+  }>('/submissions/student-annotation/draft', {
+    assignmentId,
+    ...(options.newAttempt ? { newAttempt: true } : {}),
+  });
   return res.data.data;
 }
 

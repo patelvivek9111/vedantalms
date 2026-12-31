@@ -1,6 +1,7 @@
 const { permissionRole } = require('../../utils/roles');
 const Assignment = require('../../models/Assignment');
 const Submission = require('../../models/Submission');
+const DocumentAnnotation = require('../../models/documentAnnotation.model');
 const FileAsset = require('../../models/fileAsset.model');
 const { isConvertibleAsset } = require('./convert.service');
 const assignmentAccess = require('../assignmentAccess.service');
@@ -71,10 +72,51 @@ async function applyStudentAnnotationFields(body, assignmentData, { existing } =
   return assignmentData;
 }
 
+function httpError(statusCode, code, message) {
+  return Object.assign(new Error(message), { statusCode, code });
+}
+
+/** Why handed-in work can't be replaced by another try, or null if it can. */
+function newAttemptProblem(submission, assignment, now = new Date()) {
+  if (submission.gradedAt || submission.grade != null || submission.finalGrade != null) {
+    return httpError(409, 'ALREADY_MARKED', 'Your teacher has already marked this work, so it can\'t be replaced.');
+  }
+  if (assignment.dueDate && now > new Date(assignment.dueDate)) {
+    return httpError(409, 'PAST_DUE', 'The due date has passed, so the work you handed in stays as it is.');
+  }
+  return null;
+}
+
+/**
+ * Turn the student's new try into the handed-in work. The caller saves.
+ * Until this point the earlier work is still what everyone sees.
+ */
+async function handInNewAttempt(submission, assignment) {
+  const attempt = submission.annotationDraftAttempt;
+  if (!attempt) {
+    throw httpError(409, 'ALREADY_HANDED_IN', 'You have already handed this in.');
+  }
+  const problem = newAttemptProblem(submission, assignment);
+  if (problem) throw problem;
+  const drawn = await DocumentAnnotation.exists({
+    submission: submission._id,
+    attempt,
+    createdBy: submission.student,
+    deletedAt: null,
+  });
+  if (!drawn) {
+    throw httpError(400, 'EMPTY_ATTEMPT', 'Your new try is empty. Add your marks to the sheet first.');
+  }
+  submission.annotationAttempt = attempt;
+  submission.annotationDraftAttempt = null;
+}
+
 /**
  * Ensure a draft Submission exists so DocViewer marks can be attempt-scoped.
+ * Handed-in work is never touched here: another try starts only when asked for with `newAttempt`,
+ * and it waits next to the handed-in work until it is submitted.
  */
-async function ensureDraftSubmission(user, assignmentId) {
+async function ensureDraftSubmission(user, assignmentId, { newAttempt = false } = {}) {
   if (!user || permissionRole(user) !== 'student') {
     const err = new Error('Only students can open a student annotation draft');
     err.statusCode = 403;
@@ -120,18 +162,21 @@ async function ensureDraftSubmission(user, assignmentId) {
       fileAssets: [],
     });
   } else if (submission.attemptStatus === 'submitted') {
-    // New Attempt: isolate marks under the next annotationAttempt (BT-305–308).
-    const submissionVersionService = require('../submissionVersion.service');
-    await submissionVersionService.snapshotSubmission(submission, { actorId: user._id });
-    submission.annotationAttempt = Math.max(1, Number(submission.annotationAttempt) || 1) + 1;
-    submission.attemptStatus = 'in_progress';
-    submission.submittedBy = user._id;
-    await submission.save();
+    if (!submission.annotationDraftAttempt && !newAttempt) {
+      throw httpError(409, 'ALREADY_HANDED_IN', 'You have already handed this in.');
+    }
+    const problem = newAttemptProblem(submission, assignment);
+    if (problem) throw problem;
+    if (!submission.annotationDraftAttempt) {
+      submission.annotationDraftAttempt = Math.max(1, Number(submission.annotationAttempt) || 1) + 1;
+      await submission.save();
+    }
   }
 
   return {
     submissionId: String(submission._id),
-    annotationAttempt: Math.max(1, Number(submission.annotationAttempt) || 1),
+    annotationAttempt:
+      submission.annotationDraftAttempt || Math.max(1, Number(submission.annotationAttempt) || 1),
     annotatableAttachmentId: String(assignment.annotatableAttachmentId),
     assignmentId: String(assignment._id),
   };
@@ -140,5 +185,7 @@ async function ensureDraftSubmission(user, assignmentId) {
 module.exports = {
   applyStudentAnnotationFields,
   ensureDraftSubmission,
+  handInNewAttempt,
+  newAttemptProblem,
   parseBool,
 };

@@ -4,7 +4,6 @@ const Assignment = require('../../../models/Assignment');
 const Submission = require('../../../models/Submission');
 const assignmentAccess = require('../../../services/assignmentAccess.service');
 const convertService = require('../../../services/docviewer/convert.service');
-const submissionVersionService = require('../../../services/submissionVersion.service');
 
 jest.mock('../../../models/fileAsset.model');
 jest.mock('../../../models/Assignment');
@@ -12,9 +11,6 @@ jest.mock('../../../models/Submission');
 jest.mock('../../../services/assignmentAccess.service');
 jest.mock('../../../services/docviewer/convert.service', () => ({
   isConvertibleAsset: jest.fn(() => true),
-}));
-jest.mock('../../../services/submissionVersion.service', () => ({
-  snapshotSubmission: jest.fn().mockResolvedValue({}),
 }));
 
 describe('studentAnnotation.service (DV-6-01 / DV-6-03)', () => {
@@ -57,7 +53,7 @@ describe('studentAnnotation.service (DV-6-01 / DV-6-03)', () => {
     expect(data.isGradedQuiz).toBe(false);
   });
 
-  it('DV-6-03: ensureDraftSubmission bumps annotationAttempt after submitted', async () => {
+  it('DV-6-03: another try gets its own attempt and leaves the handed-in one alone', async () => {
     const student = { _id: '507f1f77bcf86cd799439011', role: 'student' };
     Assignment.findById.mockResolvedValue({
       _id: '507f1f77bcf86cd799439022',
@@ -79,12 +75,13 @@ describe('studentAnnotation.service (DV-6-01 / DV-6-03)', () => {
 
     const out = await studentAnnotationService.ensureDraftSubmission(
       student,
-      '507f1f77bcf86cd799439022'
+      '507f1f77bcf86cd799439022',
+      { newAttempt: true }
     );
 
-    expect(submissionVersionService.snapshotSubmission).toHaveBeenCalled();
-    expect(submission.annotationAttempt).toBe(2);
-    expect(submission.attemptStatus).toBe('in_progress');
+    expect(submission.annotationAttempt).toBe(1);
+    expect(submission.annotationDraftAttempt).toBe(2);
+    expect(submission.attemptStatus).toBe('submitted');
     expect(out.annotationAttempt).toBe(2);
   });
 });

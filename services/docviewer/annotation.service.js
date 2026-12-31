@@ -143,6 +143,7 @@ async function listAnnotations(user, sessionId, opts = {}) {
 async function createAnnotation(user, sessionId, body = {}, opts = {}) {
   const { session } = await loadSessionContext(user, sessionId, opts);
   await permissions.assertCanAnnotate(user, session.fileAssetId, {
+    attempt: session.attempt,
     ip: opts.ip,
     requestId: opts.requestId,
     rootAccountId: session.rootAccountId || user.rootAccountId,
@@ -201,6 +202,7 @@ async function findActiveAnnotation(session, aid) {
 async function updateAnnotation(user, sessionId, aid, body = {}, opts = {}) {
   const { session } = await loadSessionContext(user, sessionId, opts);
   await permissions.assertCanAnnotate(user, session.fileAssetId, {
+    attempt: session.attempt,
     ip: opts.ip,
     requestId: opts.requestId,
     rootAccountId: session.rootAccountId || user.rootAccountId,
@@ -222,6 +224,7 @@ async function updateAnnotation(user, sessionId, aid, body = {}, opts = {}) {
 async function softDeleteAnnotation(user, sessionId, aid, opts = {}) {
   const { session } = await loadSessionContext(user, sessionId, opts);
   await permissions.assertCanAnnotate(user, session.fileAssetId, {
+    attempt: session.attempt,
     ip: opts.ip,
     requestId: opts.requestId,
     rootAccountId: session.rootAccountId || user.rootAccountId,
@@ -300,6 +303,7 @@ async function updateComment(user, sessionId, aid, cid, body = {}, opts = {}) {
 
   const staffOk = await permissions
     .assertCanAnnotate(user, session.fileAssetId, {
+      attempt: session.attempt,
       ip: opts.ip,
       requestId: opts.requestId,
       rootAccountId: session.rootAccountId || user.rootAccountId,

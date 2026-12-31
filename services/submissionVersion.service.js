@@ -40,6 +40,7 @@ async function snapshotSubmission(submission, { actorId } = {}) {
     submissionText: submission.submissionText,
     files: submission.files || [],
     fileAssets: submission.fileAssets || [],
+    annotationAttempt: submission.annotationAttempt,
     submittedAt: submission.submittedAt,
     submittedBy: submission.submittedBy,
     autoGradeSnapshot: {

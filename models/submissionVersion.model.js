@@ -35,6 +35,8 @@ const submissionVersionSchema = new mongoose.Schema(
     submissionText: String,
     files: [String],
     fileAssets: [{ type: mongoose.Schema.Types.ObjectId, ref: 'FileAsset' }],
+    /** Which DocViewer marks belong to this version (student_annotation only uses it). */
+    annotationAttempt: Number,
     submittedAt: Date,
     submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     autoGradeSnapshot: {
