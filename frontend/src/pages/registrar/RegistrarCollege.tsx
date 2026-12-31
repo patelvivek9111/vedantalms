@@ -27,6 +27,7 @@ import { CourseChoice } from '../college/CourseChoice';
 import { CollegeMarkSheet } from '../college/CollegeMarkSheet';
 import { HallTicketView } from '../college/HallTicketView';
 import { DegreeAudit, ResultsView } from '../college/DegreeAudit';
+import { words } from '../../utils/plainText';
 
 type Tab = 'courses' | 'structure' | 'choice' | 'exams';
 
@@ -532,7 +533,7 @@ function ChoiceTab({ terms }: { terms: Term[] }) {
                   <td>{r.credits}</td>
                   <td className="text-xs">{r.courses.join(', ')}</td>
                   <td>
-                    {r.status}
+                    {words(r.status)}
                     {(r.notEnrolled || []).length > 0 && (
                       <ul className="text-xs text-amber-700 dark:text-amber-400" aria-label={`Not enrolled yet, ${r.student?.admissionNumber}`}>
                         {(r.notEnrolled || []).map((g) => (
@@ -892,7 +893,7 @@ function FormsPanel({ exam }: { exam: UniExam }) {
                     )}
                   </td>
                   <td>
-                    {f.status}
+                    {words(f.status)}
                     {f.hallTicketNumber && <span className="block text-xs">{f.hallTicketNumber}</span>}
                   </td>
                   <td className="space-x-2 text-right">

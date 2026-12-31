@@ -15,6 +15,7 @@ const AccountsSettings = require('../../models/accounts/accountsSettings.model')
 const SisCounter = require('../../models/sis/sisCounter.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
+const inWords = require('../../utils/plainWords');
 
 const DAY = 86400000;
 const TYPES = ['asset', 'liability', 'equity', 'income', 'expense'];
@@ -496,7 +497,7 @@ async function reportCsv(ctx, report, query = {}) {
     for (const e of entries) {
       for (const l of e.lines) {
         const a = accts.get(String(l.accountId));
-        rows.push([e.date.toISOString().slice(0, 10), e.number, e.kind, e.narration, a?.code, a?.name, rs(l.debit), rs(l.credit), e.source?.type || 'manual', users.get(String(e.createdBy)) || (e.createdBy ? '' : 'Automatic'), e.createdAt?.toISOString(), e.reversalOf ? byId.get(String(e.reversalOf)) || String(e.reversalOf) : '', e.reversedBy ? byId.get(String(e.reversedBy)) || String(e.reversedBy) : '']);
+        rows.push([e.date.toISOString().slice(0, 10), e.number, inWords(e.kind), e.narration, a?.code, a?.name, rs(l.debit), rs(l.credit), inWords(e.source?.type || 'manual'), users.get(String(e.createdBy)) || (e.createdBy ? '' : 'Automatic'), e.createdAt?.toISOString(), e.reversalOf ? byId.get(String(e.reversalOf)) || String(e.reversalOf) : '', e.reversedBy ? byId.get(String(e.reversedBy)) || String(e.reversedBy) : '']);
       }
     }
   } else if (report === 'gst-summary') {

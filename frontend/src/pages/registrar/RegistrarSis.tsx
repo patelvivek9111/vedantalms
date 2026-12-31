@@ -7,6 +7,8 @@ import { useRegistrarMode } from './useRegistrarMode';
 import type { SisSubTab } from './registrarMode';
 import { API_URL } from '../../config';
 import { getMemoryAuthToken } from '../../utils/authToken';
+import { valueText, words } from '../../utils/plainText';
+import PlainFields from '../../components/common/PlainFields';
 
 /** Soft cap — institutional CSVs are typically well under this. */
 const MAX_CSV_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -530,18 +532,18 @@ export function RegistrarSis() {
           <div className={`${ru.card} max-w-lg w-full space-y-3`}>
             <h3 className="font-medium text-sm">Override SIS conflict</h3>
             <p className="text-xs text-gray-600 dark:text-gray-400">
-              {conflictRow.entityType} · {conflictRow.externalKey}. Approving overwrites LMS values with
+              {words(conflictRow.entityType)} · {conflictRow.externalKey}. Approving overwrites LMS values with
               proposed SIS data. Provide an audit reason (min 8 characters).
             </p>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <pre className="bg-gray-50 dark:bg-gray-950 p-2 rounded overflow-auto max-h-40">
-                Current:{'\n'}
-                {JSON.stringify(conflictRow.current, null, 2)}
-              </pre>
-              <pre className="bg-gray-50 dark:bg-gray-950 p-2 rounded overflow-auto max-h-40">
-                Proposed:{'\n'}
-                {JSON.stringify(conflictRow.proposed, null, 2)}
-              </pre>
+              <div className="bg-gray-50 dark:bg-gray-950 p-2 rounded overflow-auto max-h-40">
+                <p className="mb-1 font-semibold">Current</p>
+                <PlainFields data={conflictRow.current} empty="No record yet." />
+              </div>
+              <div className="bg-gray-50 dark:bg-gray-950 p-2 rounded overflow-auto max-h-40">
+                <p className="mb-1 font-semibold">Proposed</p>
+                <PlainFields data={conflictRow.proposed} />
+              </div>
             </div>
             <textarea
               className={`${ru.textarea} min-h-[72px] text-sm font-sans`}
@@ -716,7 +718,7 @@ export function RegistrarSis() {
                         .filter((p) => p != null && String(p).trim() !== '')
                         .join(' '),
                       proposed.studentId ? `ID ${String(proposed.studentId)}` : '',
-                      proposed.status ? `status ${String(proposed.status)}` : '',
+                      proposed.status ? words(proposed.status) : '',
                     ]
                       .filter(Boolean)
                       .join(' · ')
@@ -725,7 +727,7 @@ export function RegistrarSis() {
               <li key={row._id} className="px-3 py-2 space-y-1">
                 <div className="flex flex-wrap justify-between gap-2">
                   <span>
-                    <strong>{row.entityType}</strong> · {row.externalKey} · {row.status}
+                    <strong>{words(row.entityType)}</strong> · {row.externalKey} · {words(row.status)}
                     {row.applyError ? ` · ${row.applyError}` : ''}
                   </span>
                   {(row.status === 'pending' || row.status === 'conflict') && (
@@ -747,9 +749,13 @@ export function RegistrarSis() {
                   <div className="text-xs text-gray-600 dark:text-gray-400">{rosterSummary}</div>
                 )}
                 {row.diff?.fields && Object.keys(row.diff.fields).length > 0 && (
-                  <pre className="text-xs bg-gray-50 dark:bg-gray-900 p-2 rounded overflow-auto">
-                    {JSON.stringify(row.diff.fields, null, 2)}
-                  </pre>
+                  <ul className="text-xs bg-gray-50 dark:bg-gray-900 p-2 rounded break-words">
+                    {Object.entries(row.diff.fields as Record<string, { from?: unknown; to?: unknown }>).map(([k, c]) => (
+                      <li key={k}>
+                        {words(k)}: {valueText(c?.from)} → {valueText(c?.to)}
+                      </li>
+                    ))}
+                  </ul>
                 )}
                 {row.diff?.created && <div className="text-xs text-gray-500">New record (create on apply)</div>}
               </li>
@@ -764,7 +770,7 @@ export function RegistrarSis() {
         <ul className={ru.list}>
           {jobs.map((j) => (
             <li key={j._id} className="px-3 py-2">
-              {j.jobType} · batch {j.batchId} · {j.status} · staged {j.stagedCount ?? 0} · applied{' '}
+              {words(j.jobType)} · batch {j.batchId} · {words(j.status)} · staged {j.stagedCount ?? 0} · applied{' '}
               {j.appliedCount ?? 0} · rejected {j.rejectedCount ?? 0} ·{' '}
               {j.createdAt ? new Date(j.createdAt).toLocaleString() : ''}
             </li>
@@ -813,11 +819,11 @@ export function RegistrarSis() {
             <dl className="grid grid-cols-2 gap-2">
               <div>
                 <dt className="text-xs text-gray-500">Provider</dt>
-                <dd>{health.provider}</dd>
+                <dd>{words(health.provider)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-gray-500">Schedule</dt>
-                <dd>{health.schedule}</dd>
+                <dd>{words(health.schedule)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-gray-500">Last sync</dt>
@@ -825,7 +831,7 @@ export function RegistrarSis() {
               </div>
               <div>
                 <dt className="text-xs text-gray-500">Last status</dt>
-                <dd>{health.lastSyncStatus || '—'}</dd>
+                <dd>{words(health.lastSyncStatus) || '—'}</dd>
               </div>
               <div>
                 <dt className="text-xs text-gray-500">Error rate (last 20)</dt>
@@ -950,7 +956,7 @@ export function RegistrarSis() {
           </div>
           {config.lastSyncAt && (
             <p className="text-xs text-gray-500">
-              Last sync: {new Date(config.lastSyncAt).toLocaleString()} · {config.lastSyncStatus || '—'}
+              Last sync: {new Date(config.lastSyncAt).toLocaleString()} · {words(config.lastSyncStatus) || '—'}
               {config.lastSyncError ? ` · ${config.lastSyncError}` : ''}
             </p>
           )}

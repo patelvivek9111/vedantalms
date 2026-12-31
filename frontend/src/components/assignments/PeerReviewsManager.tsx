@@ -11,6 +11,7 @@ import {
   fetchPeerReviews,
   type PeerReviewAllocation,
 } from '../../services/peerReviewApi';
+import { words } from '../../utils/plainText';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -373,7 +374,7 @@ const PeerReviewsManager: React.FC = () => {
                                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
                                     }`}
                                   >
-                                    {a.workflowState}
+                                    {words(a.workflowState)}
                                   </span>
                                 </span>
                                 <span className="flex shrink-0 items-center gap-3">

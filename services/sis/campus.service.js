@@ -24,6 +24,7 @@ const SisCounter = require('../../models/sis/sisCounter.model');
 const User = require('../../models/user.model');
 const { permissionRole } = require('../../utils/roles');
 const { recordAuditEvent } = require('../academicAudit.service');
+const dayText = require('../../utils/dayText');
 const { staffSettings } = require('./welfare.service');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -214,7 +215,7 @@ async function wardenLeave(ctx, body = {}) {
   l.status = 'approved';
   l.decidedBy = ctx.actorId;
   await l.save();
-  await notifyParents(tenantId, sid, { title: 'Out-pass approved', message: `Out-pass from ${l.from.toDateString()} to ${l.to.toDateString()}: ${l.reason}` });
+  await notifyParents(tenantId, sid, { title: 'Out-pass approved', message: `Out-pass from ${dayText(l.from)} to ${dayText(l.to)}: ${l.reason}` });
   return l.toObject();
 }
 

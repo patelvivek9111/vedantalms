@@ -29,6 +29,7 @@ import axios from 'axios';
 import { API_URL } from '../../config';
 import { resolveSecureFileUrl } from '../../services/fileUploadApi';
 import DatePicker from './DatePicker';
+import { words } from '../../utils/plainText';
 
 // Attendance status types
 const ATTENDANCE_STATUSES = {
@@ -1254,7 +1255,7 @@ const Attendance: React.FC = () => {
                       <p className="font-medium text-sm sm:text-base text-gray-900 dark:text-gray-100 truncate">{record.studentName}</p>
                       <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">{record.email}</p>
                       <div className="flex flex-wrap items-center gap-2 mt-1">
-                        <p className="text-xs text-gray-400 dark:text-gray-500">Current: <span className="capitalize">{record.status}</span></p>
+                        <p className="text-xs text-gray-400 dark:text-gray-500">Current: <span>{words(record.status)}</span></p>
                         <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">
                           {getStudentAttendancePercentage(record.studentId)}% overall
                         </span>

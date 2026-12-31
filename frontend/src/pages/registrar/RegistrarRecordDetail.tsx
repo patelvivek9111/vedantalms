@@ -17,6 +17,7 @@ import {
   fullName,
   sisPeople,
 } from './sisPeopleApi';
+import { APAAR_LABEL, ApaarStatus } from './govtApi';
 import { StudentHistory, StudentPapers, StudentPhoto, StudentSiblings } from './StudentExtras';
 import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
 import { ClassGroupFields } from './ClassGroupFields';
@@ -595,7 +596,7 @@ export function RegistrarRecordDetail() {
                 <div className={ru.label}>
                   APAAR status
                   <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-                    {cap((s.ids?.apaarStatus || 'not_started').replace('_', ' '))}
+                    {APAAR_LABEL[(s.ids?.apaarStatus || 'not_started') as ApaarStatus]}
                   </p>
                 </div>
                 {input('pen', 'PEN (UDISE+)', { inputMode: 'numeric' })}

@@ -18,6 +18,7 @@ import { AttachmentCount, AttachmentList } from '../welfare/Attachments';
 import { ParentCourseGrades } from './ParentCourseGrades';
 import { CONSENT_TEXT, ChildConduct, ConductReport, Child, ChildAttendance, ChildTimetable, Consent, ParentCourse, Thread, parentApi } from './parentApi';
 import '../../styles/msTheme.css';
+import { dayText as dateText, words } from '../../utils/plainText';
 
 type Tab = 'notices' | 'fees' | 'results' | 'conduct' | 'bus' | 'campus' | 'attendance' | 'timetable' | 'leave' | 'messages' | 'consent';
 const TABS: { id: Tab; label: string }[] = [
@@ -294,8 +295,8 @@ function LeaveTab({ id }: { id: string }) {
         {data?.map((l) => (
           <li key={l._id} className={`${ru.listItem} flex flex-wrap items-center justify-between gap-2`}>
             <span>
-              {l.fromDate.slice(0, 10)}
-              {l.toDate.slice(0, 10) !== l.fromDate.slice(0, 10) ? ` to ${l.toDate.slice(0, 10)}` : ''} · {l.reason}
+              {dateText(l.fromDate)}
+              {l.toDate.slice(0, 10) !== l.fromDate.slice(0, 10) ? ` to ${dateText(l.toDate)}` : ''} · {l.reason}
             </span>
             <span className="flex items-center gap-3">
               <span className="text-[16px] font-medium text-ms-ink">
@@ -645,7 +646,7 @@ export function CampusTab({ id }: { id: string }) {
               <ul className="text-[16px] text-ms-ink">
                 {h.leaves.map((l) => (
                   <li key={l._id}>
-                    {dayText(l.from)} to {dayText(l.to)} · {l.reason} · <span className="text-ms-muted">{l.status}</span>
+                    {dayText(l.from)} to {dayText(l.to)} · {l.reason} · <span className="text-ms-muted">{words(l.status)}</span>
                   </li>
                 ))}
               </ul>

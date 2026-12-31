@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { registrarGet } from './registrarApi';
 import { ru } from './registrarUi';
+import { words } from '../../utils/plainText';
 
 type DashboardData = {
   enrollments: { total: number; byStatus: { _id: string; count: number }[] };
@@ -202,7 +203,7 @@ export function RegistrarDashboard() {
                     ok={sis.lastSyncStatus === 'ok' || sis.lastSyncStatus === 'completed'}
                     warn={Boolean(sis.errorRate && sis.errorRate > 0)}
                   >
-                    {sis.lastSyncStatus || '—'} · {sis.errorRate ?? 0}% errors
+                    {words(sis.lastSyncStatus) || '—'} · {sis.errorRate ?? 0}% errors
                   </StatusPill>
                 </div>
               </div>

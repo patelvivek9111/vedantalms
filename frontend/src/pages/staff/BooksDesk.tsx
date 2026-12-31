@@ -4,6 +4,7 @@ import { ru } from '../registrar/registrarUi';
 import { downloadCsv } from '../registrar/registrarApi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { AccountType, AuditChecks, BooksSettings, Expense, LedgerAccount, Rec, ReportRow, SOURCE_TEXT, TYPE_TEXT, Voucher, booksApi, fyOf, inr, iso, rupees, toPaise, today } from './hrApi';
+import { dayText } from '../../utils/plainText';
 
 type Tab = 'accounts' | 'vouchers' | 'bills' | 'bank' | 'reports' | 'budget' | 'settings';
 const fyStart = () => `${fyOf().slice(0, 4)}-04-01`;
@@ -193,7 +194,7 @@ function Ledger({ account, onBack }: { account: LedgerAccount; onBack: () => voi
             </tr>
             {data.rows.map((r, i) => (
               <tr key={i} className={`border-t border-slate-100 dark:border-slate-800 ${r.reversed ? 'text-slate-400' : ''}`}>
-                <td className="py-1">{iso(r.date)}</td>
+                <td className="py-1">{dayText(r.date)}</td>
                 <td>{r.number}</td>
                 <td>{r.narration}</td>
                 <td>{r.against}</td>
@@ -248,7 +249,7 @@ function Vouchers({ chart, isAdmin }: { chart: LedgerAccount[]; isAdmin: boolean
           <div key={v._id} className={ru.listItem}>
             <div className="flex flex-wrap justify-between gap-2">
               <span>
-                <span className="font-medium">{v.number}</span> · {iso(v.date)} · {v.narration} <span className={ru.pill}>{SOURCE_TEXT[v.source?.type] || v.source?.type}</span>
+                <span className="font-medium">{v.number}</span> · {dayText(v.date)} · {v.narration} <span className={ru.pill}>{SOURCE_TEXT[v.source?.type] || v.source?.type}</span>
                 {v.reversedBy && <span className={`${ru.pillOff} ml-1`}>Reversed</span>}
                 {v.reversalOf && <span className={`${ru.pillWarn} ml-1`}>Reversal</span>}
               </span>
@@ -404,7 +405,7 @@ function Bills({ chart }: { chart: LedgerAccount[] }) {
         {data?.rows.map((e) => (
           <div key={e._id} className={`${ru.listItem} flex flex-wrap justify-between gap-2 ${e.status === 'cancelled' ? 'text-slate-400' : ''}`}>
             <span>
-              <span className="font-medium">{e.number}</span> · {iso(e.date)} · {e.vendor} · {names.get(e.accountId)}
+              <span className="font-medium">{e.number}</span> · {dayText(e.date)} · {e.vendor} · {names.get(e.accountId)}
               {e.billNumber && <span className={ru.muted}> · bill {e.billNumber}</span>}
             </span>
             <span className="flex items-center gap-2">
@@ -474,7 +475,7 @@ function Bank({ chart }: { chart: LedgerAccount[] }) {
           <div className="mt-2 text-xl font-semibold">{inr(rec.bookBalance)}</div>
         </div>
         <div className={ru.kpi}>
-          <div className={ru.kpiLabel}>Bank says{rec.statementDate ? ` (${iso(rec.statementDate)})` : ''}</div>
+          <div className={ru.kpiLabel}>Bank says{rec.statementDate ? ` (${dayText(rec.statementDate)})` : ''}</div>
           <div className="mt-2 text-xl font-semibold">{rec.statementBalance === null ? '–' : inr(rec.statementBalance)}</div>
         </div>
         <div className={ru.kpi}>
@@ -489,7 +490,7 @@ function Bank({ chart }: { chart: LedgerAccount[] }) {
           {rec.unmatchedStatement.map((s) => (
             <div key={s._id} className={`${ru.listItem} flex flex-wrap items-center justify-between gap-2`}>
               <span>
-                {iso(s.date)} · {s.description} {s.reference && <span className={ru.muted}>({s.reference})</span>}
+                {dayText(s.date)} · {s.description} {s.reference && <span className={ru.muted}>({s.reference})</span>}
               </span>
               <span className="flex flex-wrap items-center gap-2">
                 <span className={s.amount < 0 ? 'text-red-700' : 'text-emerald-700'}>{inr(s.amount)}</span>
@@ -499,7 +500,7 @@ function Bank({ chart }: { chart: LedgerAccount[] }) {
                     .filter((b) => b.amount === s.amount)
                     .map((b) => (
                       <option key={b.lineId} value={b.lineId}>
-                        {iso(b.date)} {b.number} {b.narration.slice(0, 40)}
+                        {dayText(b.date)} {b.number} {b.narration.slice(0, 40)}
                       </option>
                     ))}
                 </select>
@@ -528,7 +529,7 @@ function Bank({ chart }: { chart: LedgerAccount[] }) {
           {rec.unmatchedBook.slice(0, 200).map((b) => (
             <div key={b.lineId} className={`${ru.listItem} flex justify-between`}>
               <span>
-                {iso(b.date)} · {b.number} · {b.narration}
+                {dayText(b.date)} · {b.number} · {b.narration}
               </span>
               <span>{inr(b.amount)}</span>
             </div>
@@ -766,7 +767,7 @@ function AuditView({ d }: { d: AuditChecks }) {
           </div>
         ))}
         <p className={`${ru.muted} mt-2`}>
-          {d.reversals} reversals in this period. {d.closedUpTo ? `Books closed up to ${iso(d.closedUpTo)}.` : 'No period is closed yet.'}
+          {d.reversals} reversals in this period. {d.closedUpTo ? `Books closed up to ${dayText(d.closedUpTo)}.` : 'No period is closed yet.'}
         </p>
       </div>
     </div>

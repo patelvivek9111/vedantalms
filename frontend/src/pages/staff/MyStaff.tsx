@@ -3,6 +3,7 @@ import { monthLabel } from '../../utils/localDateTime';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { APPRAISAL_STATUS, Appraisal, LEAVE_STATUS, Letterhead, MyOverview, Payslip, hrApi, inr, iso, payrollApi, today } from './hrApi';
+import { dayText } from '../../utils/plainText';
 
 type Tab = 'leave' | 'payslips' | 'review';
 
@@ -126,8 +127,8 @@ function MyLeave({ data, onChange }: { data: MyOverview; onChange: () => void })
         {data.leave.map((l) => (
           <div key={l._id} className={`${ru.listItem} flex flex-wrap items-center justify-between gap-2`}>
             <span>
-              {l.typeCode} · {iso(l.from)}
-              {l.to !== l.from ? ` to ${iso(l.to)}` : ''} ({l.days} day{l.days === 1 ? '' : 's'}){l.decisionNote && <span className={`${ru.muted} block`}>{l.decisionNote}</span>}
+              {l.typeCode} · {dayText(l.from)}
+              {l.to !== l.from ? ` to ${dayText(l.to)}` : ''} ({l.days} day{l.days === 1 ? '' : 's'}){l.decisionNote && <span className={`${ru.muted} block`}>{l.decisionNote}</span>}
             </span>
             <span className="flex items-center gap-2">
               <span className={l.status === 'approved' ? ru.pillOk : l.status === 'requested' ? ru.pillWarn : ru.pillOff}>{LEAVE_STATUS[l.status]}</span>

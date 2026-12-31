@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { fetchEffectiveCoursePolicy } from '../../services/gradingApi';
 import { ErrorBanner } from '../../design-system';
+import PlainFields from '../common/PlainFields';
 
 interface EffectivePolicyPreviewProps {
   courseId: string;
@@ -19,9 +20,9 @@ function missingModeLabel(mode?: string | null): string {
 const PolicyBlock: React.FC<{ title: string; data: unknown }> = ({ title, data }) => (
   <section>
     <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h4>
-    <pre className="mt-2 max-h-48 overflow-auto rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs dark:border-gray-700 dark:bg-gray-800">
-      {JSON.stringify(data, null, 2)}
-    </pre>
+    <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800">
+      <PlainFields data={data} />
+    </div>
   </section>
 );
 
@@ -117,8 +118,8 @@ const EffectivePolicyPreview: React.FC<EffectivePolicyPreviewProps> = ({ courseI
           </p>
         )}
       </div>
-      <PolicyBlock title="Institution defaults" data={data.institutionPolicy ?? '(none)'} />
-      <PolicyBlock title="Course overrides" data={data.coursePolicy ?? '(none)'} />
+      <PolicyBlock title="Institution defaults" data={data.institutionPolicy} />
+      <PolicyBlock title="Course overrides" data={data.coursePolicy} />
       <PolicyBlock title="Resolved policy (used for calculation)" data={data.resolvedPolicy} />
     </div>
   );

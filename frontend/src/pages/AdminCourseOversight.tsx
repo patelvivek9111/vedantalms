@@ -23,6 +23,7 @@ import DataTable, { Column } from '../components/common/DataTable';
 import ConfirmationModal from '../components/common/ConfirmationModal';
 import { MobileAppShell } from '../components/common/MobileAppShell';
 import { attachClassAveragesToCourses } from '../services/gradeAveragesService';
+import { words } from '../utils/plainText';
 
 interface Course {
   _id: string;
@@ -431,7 +432,7 @@ export function AdminCourseOversight() {
       sortable: true,
       render: (course) => (
         <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(course.status)}`}>
-          {course.status}
+          {words(course.status)}
         </span>
       ),
       className: 'whitespace-nowrap',
@@ -696,7 +697,7 @@ export function AdminCourseOversight() {
             <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">{course.instructor}</p>
             <div className="mb-3 flex flex-wrap gap-2">
               <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(course.status)}`}>
-                {course.status}
+                {words(course.status)}
               </span>
               <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getPublishedColor(course.published)}`}>
                 {course.published ? 'Published' : 'Unpublished'}

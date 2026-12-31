@@ -44,7 +44,7 @@ describe('FileAuditTimeline', () => {
 
     render(<FileAuditTimeline fileAssetId="file-1" />);
 
-    expect(await screen.findByText('ferpa_suspicious_access')).toBeInTheDocument();
+    expect(await screen.findByText('FERPA suspicious access')).toBeInTheDocument();
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
     expect(screen.getByText('invalid_file_download_token')).toBeInTheDocument();
     expect(screen.getByText('Suspicious')).toBeInTheDocument();
@@ -58,8 +58,8 @@ describe('FileAuditTimeline', () => {
 
     render(<FileAuditTimeline fileAssetId="file-1" />);
 
-    expect(await screen.findByText('file_recovery_restored')).toBeInTheDocument();
-    expect(screen.getByText('(info)')).toBeInTheDocument();
+    expect(await screen.findByText('File recovery restored')).toBeInTheDocument();
+    expect(screen.getByText('(Info)')).toBeInTheDocument();
     expect(fetchTimeline).toHaveBeenCalledWith('file-1');
   });
 
@@ -77,7 +77,7 @@ describe('FileAuditTimeline', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
-    expect(await screen.findByText('file_quarantined')).toBeInTheDocument();
+    expect(await screen.findByText('File quarantined')).toBeInTheDocument();
     expect(fetchTimeline).toHaveBeenCalledTimes(2);
   });
 
@@ -94,7 +94,7 @@ describe('FileAuditTimeline', () => {
       data: { events: [{ _id: 'b1', action: 'file_b_event', createdAt: '2026-02-01T00:00:00.000Z' }] },
     });
 
-    expect(await screen.findByText('file_b_event')).toBeInTheDocument();
+    expect(await screen.findByText('File b event')).toBeInTheDocument();
 
     first.resolve({
       success: true,
@@ -102,8 +102,8 @@ describe('FileAuditTimeline', () => {
     });
 
     await waitFor(() => expect(fetchTimeline).toHaveBeenCalledWith('file-b'));
-    expect(screen.getByText('file_b_event')).toBeInTheDocument();
-    expect(screen.queryByText('file_a_event')).not.toBeInTheDocument();
+    expect(screen.getByText('File b event')).toBeInTheDocument();
+    expect(screen.queryByText('File a event')).not.toBeInTheDocument();
   });
 
   it('reloads when refreshKey changes', async () => {
@@ -113,7 +113,7 @@ describe('FileAuditTimeline', () => {
     });
 
     const { rerender } = render(<FileAuditTimeline fileAssetId="file-1" refreshKey={0} />);
-    await screen.findByText('file_recovery_restored');
+    await screen.findByText('File recovery restored');
 
     fetchTimeline.mockResolvedValue({
       success: true,
@@ -121,7 +121,7 @@ describe('FileAuditTimeline', () => {
     });
     rerender(<FileAuditTimeline fileAssetId="file-1" refreshKey={1} />);
 
-    expect(await screen.findByText('file_quarantined')).toBeInTheDocument();
-    expect(screen.queryByText('file_recovery_restored')).not.toBeInTheDocument();
+    expect(await screen.findByText('File quarantined')).toBeInTheDocument();
+    expect(screen.queryByText('File recovery restored')).not.toBeInTheDocument();
   });
 });

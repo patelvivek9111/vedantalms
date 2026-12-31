@@ -4,6 +4,7 @@ import { useTab } from '../registrar/useTab';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { APPRAISAL_STATUS, Appraisal, HrSettings, LEAVE_STATUS, Leave, MonthDays, REGISTER_STATUS, RegisterRow, Staff, WEEKDAYS, fullName, fyOf, hrApi, iso, thisMonth, today } from './hrApi';
+import { dayText } from '../../utils/plainText';
 
 type Tab = 'staff' | 'register' | 'leave' | 'appraisals' | 'settings';
 
@@ -407,8 +408,8 @@ function LeaveDesk({ canDecide }: { canDecide: boolean }) {
         {rows.map((l) => (
           <div key={l._id} className={`${ru.listItem} flex flex-wrap items-center justify-between gap-2`}>
             <span>
-              <span className="font-medium">{fullName(l.staff)}</span> · {l.typeCode} · {iso(l.from)}
-              {l.to !== l.from ? ` to ${iso(l.to)}` : ''} ({l.days} day{l.days === 1 ? '' : 's'})<span className={`${ru.muted} block`}>{l.reason}</span>
+              <span className="font-medium">{fullName(l.staff)}</span> · {l.typeCode} · {dayText(l.from)}
+              {l.to !== l.from ? ` to ${dayText(l.to)}` : ''} ({l.days} day{l.days === 1 ? '' : 's'})<span className={`${ru.muted} block`}>{l.reason}</span>
             </span>
             {l.status === 'requested' && canDecide ? (
               <span className="flex gap-2">

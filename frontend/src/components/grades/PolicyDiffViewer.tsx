@@ -1,5 +1,6 @@
 import React from 'react';
 import { diffPolicies } from '../../utils/gradeUtils';
+import { pathText, valueText } from '../../utils/plainText';
 
 interface PolicyDiffViewerProps {
   oldPolicy: Record<string, unknown> | null;
@@ -24,13 +25,13 @@ const PolicyDiffViewer: React.FC<PolicyDiffViewerProps> = ({ oldPolicy, newPolic
                 key={row.path}
                 className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800/50"
               >
-                <code className="text-[15px] text-blue-700 dark:text-blue-300">{row.path}</code>
+                <span className="font-medium text-gray-900 dark:text-gray-100">{pathText(row.path)}</span>
                 <div className="mt-1 grid gap-1 sm:grid-cols-2">
                   <span className="text-red-700 dark:text-red-300">
-                    Before: {JSON.stringify(row.before)}
+                    Before: {valueText(row.before)}
                   </span>
                   <span className="text-green-700 dark:text-green-300">
-                    After: {JSON.stringify(row.after)}
+                    After: {valueText(row.after)}
                   </span>
                 </div>
               </li>
@@ -43,7 +44,7 @@ const PolicyDiffViewer: React.FC<PolicyDiffViewerProps> = ({ oldPolicy, newPolic
           <h4 className="font-medium text-green-700 dark:text-green-300">Added</h4>
           <ul className="mt-1 list-inside list-disc text-gray-600 dark:text-gray-400">
             {diff.added.map((p) => (
-              <li key={p}>{p}</li>
+              <li key={p}>{pathText(p)}</li>
             ))}
           </ul>
         </div>
@@ -53,7 +54,7 @@ const PolicyDiffViewer: React.FC<PolicyDiffViewerProps> = ({ oldPolicy, newPolic
           <h4 className="font-medium text-red-700 dark:text-red-300">Removed</h4>
           <ul className="mt-1 list-inside list-disc text-gray-600 dark:text-gray-400">
             {diff.removed.map((p) => (
-              <li key={p}>{p}</li>
+              <li key={p}>{pathText(p)}</li>
             ))}
           </ul>
         </div>

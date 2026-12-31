@@ -21,6 +21,7 @@ const { recordAuditEvent } = require('../academicAudit.service');
 
 const DAY = 86400000;
 const { PAYMENT_MODES } = FeePayment;
+const MODE_TEXT = { cash: 'Cash', cheque: 'Cheque', dd: 'Demand draft', upi: 'UPI', card: 'Card', bank_transfer: 'Bank transfer', online: 'Online' };
 
 const { withTransaction } = require('../../utils/withTransaction');
 
@@ -850,7 +851,7 @@ async function ledger(ctx, studentId, { forParent } = {}) {
     if (p.status !== 'valid') continue;
     const late = p.allocations.reduce((a, x) => a + (x.lateFee || 0), 0);
     if (late) entries.push({ date: p.paidOn, kind: 'late_fee', text: `Late fee (${p.receiptNumber})`, debit: late, credit: 0 });
-    entries.push({ date: p.paidOn, kind: 'payment', text: `Receipt ${p.receiptNumber} (${p.mode})`, debit: 0, credit: p.amount, paymentId: p._id });
+    entries.push({ date: p.paidOn, kind: 'payment', text: `Receipt ${p.receiptNumber} (${MODE_TEXT[p.mode] || p.mode})`, debit: 0, credit: p.amount, paymentId: p._id });
   }
   entries.sort((a, b) => new Date(a.date) - new Date(b.date) || (a.kind === 'bill' ? -1 : 1));
   let running = 0;

@@ -5,6 +5,7 @@ import { errorMessage } from '../registrar/sisPeopleApi';
 import { currentAcademicYear } from '../registrar/timetableApi';
 import { CONCESSION_TYPES, FeeHead, Ledger, MODES, Receipt, StudentLite, classOf, dateIn, feesApi, inr, nameOf, toPaise } from './feesApi';
 import { ReceiptView } from './ReceiptView';
+import { words } from '../../utils/plainText';
 
 const todayIso = () => localDay();
 
@@ -310,7 +311,7 @@ function Receipts({ ledger, canWrite, onOpen, onChanged }: { ledger: Ledger; can
               <span className="flex items-center gap-2">
                 {inr(p.amount)}
                 {p.status !== 'valid' ? (
-                  <span className={ru.pillOff}>{p.status}</span>
+                  <span className={ru.pillOff}>{words(p.status)}</span>
                 ) : (
                   canWrite && (
                     <>
@@ -436,7 +437,7 @@ function StudentExtras({ ledger, heads, isAdmin, onChanged }: { ledger: Ledger; 
             <p className={`${ru.muted} text-xs`}>
               {ledger.hold.onHold ? 'On hold.' : 'Not on hold.'} Overdue {inr(ledger.hold.overdue)}
               {ledger.hold.threshold ? `, automatic hold above ${inr(ledger.hold.threshold)}` : ''}.
-              {ledger.hold.override ? ` Manual ${ledger.hold.override.action}: ${ledger.hold.override.reason}` : ''}
+              {ledger.hold.override ? ` ${words(ledger.hold.override.action)} by hand: ${ledger.hold.override.reason}` : ''}
             </p>
             <div className="mt-2 flex gap-2">
               {!ledger.hold.onHold && (

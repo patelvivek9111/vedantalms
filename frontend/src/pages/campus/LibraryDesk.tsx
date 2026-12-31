@@ -8,6 +8,7 @@ import '../../styles/msTheme.css';
 import { ru } from '../registrar/registrarUi';
 import { errorMessage } from '../registrar/sisPeopleApi';
 import { Book, LibraryRules, Loan, campusApi, day, rupees, who } from '../registrar/campusApi';
+import { words } from '../../utils/plainText';
 
 type Tab = 'desk' | 'catalogue' | 'overdue' | 'fines' | 'rules';
 
@@ -290,7 +291,7 @@ function Catalogue() {
                 <p className="text-xs text-gray-500">
                   {b.available} of {b.total} on the shelf
                   {b.isbn ? ` · ISBN ${b.isbn}` : ''}
-                  {b.copies ? ` · ${b.copies.map((c) => `${c.accession}${c.status !== 'available' ? ` (${c.status})` : ''}`).join(', ')}` : ''}
+                  {b.copies ? ` · ${b.copies.map((c) => `${c.accession}${c.status !== 'available' ? ` (${words(c.status).toLowerCase()})` : ''}`).join(', ')}` : ''}
                 </p>
                 <button
                   type="button"

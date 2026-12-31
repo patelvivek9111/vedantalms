@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { fetchFileAuditTimeline } from '../../services/recoveryApi';
 import { ErrorBanner, LoadingInline } from '../../design-system';
+import { words } from '../../utils/plainText';
 
 interface AuditActor {
   firstName?: string;
@@ -135,8 +136,8 @@ const FileAuditTimeline: React.FC<{ fileAssetId: string | null; refreshKey?: num
             key={event._id || index}
             className={`border-l-2 py-1 pl-3 ${suspicious ? 'border-red-500' : 'border-ms-accent'}`}
           >
-            <span className="font-medium text-ms-ink">{event.action}</span>
-            {event.severity && <span className="ml-2 text-ms-muted">({event.severity})</span>}
+            <span className="font-medium text-ms-ink">{words(event.action)}</span>
+            {event.severity && <span className="ml-2 text-ms-muted">({words(event.severity)})</span>}
             {suspicious && <span className="ml-2 text-red-700">Suspicious</span>}
             {who && <div className="text-ms-muted">{who}</div>}
             {reason && <div className="text-ms-muted">{reason}</div>}

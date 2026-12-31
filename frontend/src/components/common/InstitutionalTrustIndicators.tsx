@@ -1,5 +1,6 @@
 import React from 'react';
 import { StatusBadge } from '../../design-system';
+import { words } from '../../utils/plainText';
 
 interface InstitutionalTrustIndicatorsProps {
   lifecycleStatus?: string;
@@ -17,7 +18,7 @@ const InstitutionalTrustIndicators: React.FC<InstitutionalTrustIndicatorsProps> 
   <div className={`flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-400 ${className}`}>
     {lifecycleStatus && (
       <StatusBadge tone={lifecycleStatus === 'FINALIZED' ? 'success' : 'info'}>
-        Lifecycle: {lifecycleStatus}
+        Lifecycle: {words(lifecycleStatus)}
       </StatusBadge>
     )}
     {lastCalculatedAt && <span>Last calculated: {new Date(lastCalculatedAt).toLocaleString()}</span>}

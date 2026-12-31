@@ -8,6 +8,7 @@ import { ru } from './registrarUi';
 import { useReportingTerm } from './useReportingTerm';
 import { currentAcademicYear, timetableApi } from './timetableApi';
 import type { ParentCourseGradebook } from '../parent/parentApi';
+import { words } from '../../utils/plainText';
 
 const INDIAN_STATES = [
   'Andaman and Nicobar Islands',
@@ -353,7 +354,7 @@ export function RegistrarStudent360() {
         year: Number(docForm.year),
         notes: docForm.notes,
       });
-      setMessage(`${docForm.type} request queued`);
+      setMessage(`${words(docForm.type)} request queued`);
       await load();
     } catch (err: unknown) {
       setError(
@@ -534,8 +535,8 @@ export function RegistrarStudent360() {
                 {e.academicTermId?.name ? ` · ${e.academicTermId.name}` : ''}
               </span>
               <span className="text-gray-500">
-                {e.status}
-                {e.enrollmentType ? ` · ${e.enrollmentType}` : ''}
+                {words(e.status)}
+                {e.enrollmentType ? ` · ${words(e.enrollmentType)}` : ''}
               </span>
             </li>
           ))}
@@ -594,7 +595,7 @@ export function RegistrarStudent360() {
                       </td>
                       <td className="px-3 py-2 font-medium">{g.letterGrade}</td>
                       <td className="px-3 py-2">{g.finalPercent ?? '—'}</td>
-                      <td className="px-3 py-2">{g.lifecycleStatus || '—'}</td>
+                      <td className="px-3 py-2">{words(g.lifecycleStatus) || '—'}</td>
                     </tr>
                   ))}
                   {!data.grades.length && (
@@ -637,7 +638,7 @@ export function RegistrarStudent360() {
           {data.holds.map((h) => (
             <li key={h._id} className="px-3 py-2">
               <div className="font-medium">
-                {h.holdType}{' '}
+                {words(h.holdType)}{' '}
                 <span className="font-normal text-gray-500">{h.isActive === false ? '(released)' : '(active)'}</span>
               </div>
               <div className="text-gray-600 dark:text-gray-400">{h.reason}</div>
@@ -659,11 +660,11 @@ export function RegistrarStudent360() {
             <ul className={ru.list}>
               {(data.audit?.registrar || []).map((ev, i) => (
                 <li key={i} className="px-3 py-2">
-                  <div className="font-medium">{ev.action}</div>
+                  <div className="font-medium">{words(ev.action)}</div>
                   <div className="text-gray-600 dark:text-gray-400">
                     {ev.actor?.email || 'system'}
-                    {ev.metadata?.type ? ` · ${String(ev.metadata.type)}` : ''}
-                    {ev.metadata?.holdType ? ` · ${String(ev.metadata.holdType)}` : ''}
+                    {ev.metadata?.type ? ` · ${words(ev.metadata.type)}` : ''}
+                    {ev.metadata?.holdType ? ` · ${words(ev.metadata.holdType)}` : ''}
                     {ev.metadata?.term ? ` · ${String(ev.metadata.term)} ${String(ev.metadata.year || '')}` : ''}
                   </div>
                   <div className="text-xs text-gray-500">
@@ -672,7 +673,7 @@ export function RegistrarStudent360() {
                 </li>
               ))}
               {!data.audit?.registrar?.length && (
-                <li className={ru.empty}>No registrar.* events for this student yet.</li>
+                <li className={ru.empty}>No Office events for this student yet.</li>
               )}
             </ul>
           </section>
@@ -681,7 +682,7 @@ export function RegistrarStudent360() {
             <ul className={ru.list}>
               {(data.audit?.enrollmentHistory || []).map((h, i) => (
                 <li key={i} className="px-3 py-2">
-                  {h.status} — {h.reason || '—'} · {h.course?.title || ''}
+                  {words(h.status)} — {h.reason || '—'} · {h.course?.title || ''}
                   <div className="text-xs text-gray-500">{h.at ? new Date(h.at).toLocaleString() : ''}</div>
                 </li>
               ))}
@@ -711,7 +712,7 @@ export function RegistrarStudent360() {
             <ul className={ru.list}>
               {(data.audit?.system || []).map((ev, i) => (
                 <li key={i} className="px-3 py-2">
-                  {ev.action} · {ev.actor?.email || 'system'}
+                  {words(ev.action)} · {ev.actor?.email || 'system'}
                   <div className="text-xs text-gray-500">
                     {ev.createdAt ? new Date(ev.createdAt).toLocaleString() : ''}
                   </div>
@@ -790,7 +791,7 @@ export function RegistrarStudent360() {
                 <li key={r._id} className="px-3 py-2 flex justify-between gap-2 items-start">
                   <div>
                     <div className="font-medium">
-                      {r.type} · {r.status}
+                      {words(r.type)} · {words(r.status)}
                     </div>
                     <div className="text-gray-500">
                       {r.term} {r.year}

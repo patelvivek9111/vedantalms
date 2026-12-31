@@ -34,9 +34,11 @@ describe('Student record extras', () => {
   });
 
   it('shows who changed what', async () => {
-    get.mockResolvedValue({ data: [{ at: '2026-12-15T05:00:00Z', by: 'Office T', action: 'sis.student.updated', text: 'Details changed', detail: '', changes: [{ field: 'Section', from: 'A', to: 'B' }] }] });
+    get.mockResolvedValue({ data: [{ at: '2026-12-15T05:00:00Z', by: 'Office T', action: 'sis.student.updated', text: 'Details changed', detail: '', changes: [{ field: 'Section', from: 'A', to: 'B' }, { field: 'Medical notes', from: '', to: '', note: 'changed' }] }] });
     render(<StudentHistory studentId="s1" />);
     fireEvent.click(screen.getByText('Show'));
     expect(await screen.findByText('Section: A → B')).toBeTruthy();
+    expect(screen.getByText('Medical notes changed')).toBeTruthy();
+    expect(document.body.textContent).toContain('15 Dec 2026');
   });
 });

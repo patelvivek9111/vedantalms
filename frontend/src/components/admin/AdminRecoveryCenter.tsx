@@ -11,6 +11,7 @@ import {
   postBulkRecovery,
   type RecoverableFile,
 } from '../../services/recoveryApi';
+import PlainFields from '../common/PlainFields';
 
 const AdminRecoveryCenter: React.FC = () => {
   const [filter, setFilter] = useState('deleted');
@@ -115,9 +116,9 @@ const AdminRecoveryCenter: React.FC = () => {
                   </>
                 )}
                 {restorePreview && (
-                  <pre className="max-h-32 w-full overflow-auto rounded-md bg-ms-sunk p-3 text-[15px] text-ms-ink">
-                    {JSON.stringify(restorePreview, null, 2)}
-                  </pre>
+                  <div className="max-h-48 w-full overflow-auto rounded-md bg-ms-sunk p-3 text-[15px] text-ms-ink">
+                    <PlainFields data={restorePreview} />
+                  </div>
                 )}
                 <button
                   type="button"

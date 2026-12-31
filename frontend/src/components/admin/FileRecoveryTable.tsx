@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { fetchRecoverableFiles, type RecoverableFile } from '../../services/recoveryApi';
 import { ErrorBanner, LoadingInline } from '../../design-system';
+import { words } from '../../utils/plainText';
 
 const PAGE_SIZE = 50;
 const ROW_H = 44;
@@ -18,7 +19,7 @@ function statusLabel(file: RecoverableFile, filter: string) {
   if (file.isDeleted) return 'deleted';
   if (file.scanStatus === 'unsafe') return 'unsafe';
   if (filter === 'quarantine') return 'quarantine';
-  return file.category || 'file';
+  return words(file.category || 'file');
 }
 
 const FileRecoveryTable: React.FC<FileRecoveryTableProps> = ({

@@ -6,6 +6,7 @@ import axios from 'axios';
 import { API_URL } from '../../config';
 import { useAuth } from '../../contexts/AuthContext';
 import ProfileImage from '../common/ProfileImage';
+import { words } from '../../utils/plainText';
 
 interface GroupInfo {
   _id: string;
@@ -339,7 +340,7 @@ const GroupHome: React.FC = () => {
                           : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
                     }`}
                   >
-                    {task.priority}
+                    {words(task.priority)}
                   </span>
                 </button>
               ))}

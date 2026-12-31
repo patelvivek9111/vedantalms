@@ -7,6 +7,7 @@ const gradeLifecycleService = require('./gradeLifecycle.service');
 const gradingPolicyService = require('./gradingPolicy.service');
 const { getGradingEngineVersion } = require('../shared/grading/gradingEngineVersion.cjs');
 const { getSemesterFromCourse } = require('../utils/semesterUtils');
+const inWords = require('../utils/plainWords');
 
 function toTimelineEntry({ id, at, category, action, summary, actor, severity, metadata }) {
   return {
@@ -134,7 +135,7 @@ async function getCourseAuditTimeline(course, { limit = 100 } = {}) {
         at: e.createdAt,
         category: 'system',
         action: e.action,
-        summary: e.action.replace(/_/g, ' '),
+        summary: inWords(e.action),
         actor: e.actor,
         severity: e.severity,
         metadata: { before: e.before, after: e.after, ...e.metadata },
@@ -189,7 +190,7 @@ async function getCourseAuditTimeline(course, { limit = 100 } = {}) {
         at: j.updatedAt || j.createdAt,
         category: 'job',
         action: j.type,
-        summary: `Background job ${j.type} — ${j.status}`,
+        summary: `Background job: ${inWords(j.type)}, ${inWords(j.status).toLowerCase()}`,
         actor: j.requestedBy,
         severity: j.status === 'failed' ? 'warning' : 'info',
         metadata: { status: j.status, result: j.result, error: j.error },

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ds } from '../../design-system';
+import { words } from '../../utils/plainText';
 
 export interface AuditFilters {
   search: string;
@@ -32,7 +33,7 @@ const AuditFilterBar: React.FC<AuditFilterBarProps> = ({ filters, onChange, cate
       <option value="">All categories</option>
       {categories.map((c) => (
         <option key={c} value={c}>
-          {c}
+          {words(c)}
         </option>
       ))}
     </select>

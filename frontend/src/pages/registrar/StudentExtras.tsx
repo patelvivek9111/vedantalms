@@ -6,9 +6,10 @@ import { registrarAuthHeaders, registrarGet, registrarPatch, registrarUrl } from
 import { errorMessage } from './sisPeopleApi';
 
 type Paper = { _id: string; type: string; label?: string; status: 'pending' | 'received' | 'verified'; note?: string; fileAssetId?: string | null; fileName?: string; fileSize?: number; updatedAt: string };
-type HistoryRow = { at: string; by: string; action: string; text: string; changes: { field: string; from: string; to: string }[]; detail: string };
+type HistoryRow = { at: string; by: string; action: string; text: string; changes: { field: string; from: string; to: string; note?: string }[]; detail: string };
 type Sibling = { student: { _id: string; admissionNumber: string; firstName: string; lastName?: string; classLevel?: string; section?: string; status: string }; through: string[] };
 
+const dayTime = (d: string) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const PAPER_STATUS: Record<string, string> = { pending: 'Still to come', received: 'Received', verified: 'Checked' };
 const send = async <T,>(method: 'post' | 'delete', path: string, body?: FormData | object) => (await axios[method](registrarUrl(path), method === 'delete' ? { headers: registrarAuthHeaders() } : body, method === 'delete' ? undefined : { headers: registrarAuthHeaders() })).data as { data: T };
 async function blobUrl(path: string) {
@@ -250,14 +251,14 @@ export function StudentHistory({ studentId, refresh = 0, startOpen = false }: { 
                   {h.detail ? ` · ${h.detail}` : ''}
                 </span>
                 <span className={ru.muted}>
-                  {h.by} · {new Date(h.at).toLocaleString()}
+                  {h.by} · {dayTime(h.at)}
                 </span>
               </div>
               {h.changes.length > 0 && (
-                <ul className={`${ru.muted} mt-1 text-xs`}>
+                <ul className={`${ru.muted} mt-1 break-words text-sm`}>
                   {h.changes.map((c, j) => (
                     <li key={j}>
-                      {c.field}: {c.from || '(blank)'} → {c.to || '(blank)'}
+                      {c.note ? `${c.field} ${c.note}` : `${c.field}: ${c.from || '(blank)'} → ${c.to || '(blank)'}`}
                     </li>
                   ))}
                 </ul>

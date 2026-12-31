@@ -11,6 +11,7 @@ import { FeesCollect } from './FeesCollect';
 import { FeesSetup } from './FeesSetup';
 import { ReceiptView } from './ReceiptView';
 import { ReportBuilder } from '../insights/Insights';
+import { words } from '../../utils/plainText';
 
 type Tab = 'overview' | 'collect' | 'dues' | 'receipts' | 'reports' | 'setup';
 const TABS: { id: Tab; label: string }[] = [
@@ -468,7 +469,7 @@ function ReceiptsList({ canWrite }: { canWrite: boolean }) {
                       {p.reference ? <span className={`${ru.muted} block text-xs`}>{p.reference}</span> : null}
                     </td>
                     <td className="p-2 text-right">{inr(p.amount)}</td>
-                    <td className="p-2">{p.status === 'valid' ? <span className={ru.pillOk}>Valid</span> : <span className={ru.pillOff}>{p.status}</span>}</td>
+                    <td className="p-2">{p.status === 'valid' ? <span className={ru.pillOk}>Valid</span> : <span className={ru.pillOff}>{words(p.status)}</span>}</td>
                   </tr>
                 ))}
               </tbody>

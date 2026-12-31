@@ -5,6 +5,7 @@ import { registrarGet, registrarPost, registrarPatch, downloadPdfBase64, downloa
 import { ru } from './registrarUi';
 import { useReportingTerm } from './useReportingTerm';
 import { StudentAccountPicker, type AccountMatch } from './OfficePickers';
+import { words } from '../../utils/plainText';
 
 type Tab = 'issue' | 'requests' | 'bulk';
 
@@ -278,7 +279,7 @@ export function RegistrarTranscripts() {
       }
       const p = res.data?.progress;
       setMessage(
-        `Bulk job ${res.data?.status}${p ? ` · ${p.completed}/${p.total}` : ''}${
+        `Bulk job ${words(res.data?.status).toLowerCase()}${p ? ` · ${p.completed}/${p.total}` : ''}${
           res.data?.hasDownload ? ' · ZIP ready' : ''
         }`
       );
@@ -475,8 +476,8 @@ export function RegistrarTranscripts() {
             {requests.map((r) => (
               <li key={r._id} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  {r.studentId?.firstName} {r.studentId?.lastName} · {r.type} · {r.term} {r.year} ·{' '}
-                  <strong>{r.status}</strong>
+                  {r.studentId?.firstName} {r.studentId?.lastName} · {words(r.type)} · {r.term} {r.year} ·{' '}
+                  <strong>{words(r.status)}</strong>
                 </span>
                 {(r.status === 'pending' || r.status === 'approved') && (
                   <span className="flex gap-2">

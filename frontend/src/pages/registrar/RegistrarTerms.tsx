@@ -3,6 +3,7 @@ import axios from 'axios';
 import { AcademicTerm, registrarGet, registrarPatch, registrarPost } from './registrarApi';
 import { ru } from './registrarUi';
 import { currentAcademicYear } from './timetableApi';
+import { dayText, words } from '../../utils/plainText';
 
 const SEASONS = ['Fall', 'Spring', 'Summer', 'Winter'] as const;
 
@@ -348,10 +349,10 @@ export function RegistrarTerms() {
                     {t.name} <span className="font-normal text-gray-500">({t.code})</span>
                   </div>
                   <div className={`${ru.muted} mt-0.5`}>
-                    {t.status} · {t.termType}
+                    {words(t.status)} · {words(t.termType)}
                     {t.academicYearLabel ? ` · ${t.academicYearLabel}` : ''}
                     {t.startDate || t.endDate
-                      ? ` · ${toDateInput(t.startDate) || '—'} → ${toDateInput(t.endDate) || '—'}`
+                      ? ` · ${dayText(t.startDate) || '—'} to ${dayText(t.endDate) || '—'}`
                       : ''}
                   </div>
                 </div>
