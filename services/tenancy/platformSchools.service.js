@@ -133,7 +133,7 @@ async function inviteAdmin(actor, account, rawEmail) {
   });
   const inviteUrl = `${frontendBase()}/accept-invite?token=${encodeURIComponent(rawToken)}`;
   const mail = buildAccountInviteEmail({ accountName: account.name, role: 'admin', inviteUrl, expiresAt: invite.expiresAt });
-  const sent = await sendPlatformMail({ to: email, subject: mail.subject, text: mail.text, html: mail.html }).catch(() => null);
+  const sent = await sendPlatformMail({ to: email, subject: mail.subject, text: mail.text, html: mail.html, schoolId: account._id }).catch(() => null);
   await record(actor, account, 'admin_invited', { email });
   return { email, expiresAt: invite.expiresAt, inviteUrl, emailed: Boolean(sent?.success) };
 }

@@ -15,6 +15,7 @@ const CHANGES: Record<SchoolChange['action'], string> = {
   restored: 'Restored',
   admin_invited: 'Admin invited',
   deleted: 'Deleted',
+  demo_dates: 'Demo dates set',
 };
 
 /** Runs a change, then reloads what the page shows. `note` is what to tell the person. */
@@ -433,6 +434,7 @@ export function InstitutionPage() {
       <h1 className={`${helpUi.h1} break-words lg:mt-3`}>{school.name}</h1>
       <p className={`${ms.body} mt-2`}>
         {school.code} · {typeLabel(school.institutionMode)} · Added {formatDay(school.createdAt)}
+        {school.isDemo && ' · Demo, sends no email'}
         {flag && <span className="font-semibold text-amber-800 dark:text-amber-300"> · {flag}</span>}
       </p>
       {arrived?.made && (

@@ -973,7 +973,8 @@ exports.createAccountInvite = async (req, res) => {
         String(email).toLowerCase().trim(),
         mail.subject,
         mail.html,
-        mail.text
+        mail.text,
+        { schoolId: tenantId }
       );
     } catch (mailErr) {
       console.warn('Invite email failed:', mailErr.message);

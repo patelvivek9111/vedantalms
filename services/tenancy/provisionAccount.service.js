@@ -89,6 +89,7 @@ async function provisionRootAccount({
   adminFirstName = 'Institution',
   adminLastName = 'Admin',
   planCode = 'standard',
+  isDemo = false,
 }) {
   if (!name || !code) throw fail(400, 'name and code are required');
   checkSchoolFields({ name, institutionMode, planCode: planCode || 'standard', timezone });
@@ -119,6 +120,7 @@ async function provisionRootAccount({
     institutionMode,
     timezone,
     planCode: planCode || 'standard',
+    isDemo: isDemo === true,
   });
 
   try {

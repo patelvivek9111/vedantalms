@@ -46,6 +46,11 @@ const accountSchema = new mongoose.Schema(
       default: 'active',
       index: true,
     },
+    /**
+     * Made-up people for showing the product. Set when the school is created and never after, because it
+     * lets the MySl8te team move dates there and stops every email to its people.
+     */
+    isDemo: { type: Boolean, default: false, immutable: true },
     /** Commercial / ops plan label (detailed limits live on AccountQuota). */
     planCode: {
       type: String,

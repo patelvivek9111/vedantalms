@@ -19,6 +19,7 @@ const {
   recountStorage,
   ensureQuota,
 } = require('../services/tenancy/accountQuota.service');
+const { setDemoDates } = require('../services/tenancy/demoDates.service');
 const domainTls = require('../services/tenancy/domainTls.service');
 const {
   startImpersonation,
@@ -159,6 +160,13 @@ exports.removeInvite = handle(async (req) => {
   return { removed: true };
 });
 
+exports.setDemoDates = handle(async (req) => {
+  const account = await rootOr404(req.params.id);
+  const result = await setDemoDates(account, req.params.courseId, req.body);
+  await schools.record(req.user, account, 'demo_dates');
+  return result;
+});
+
 exports.updateContactLead = handle((req) => schools.updateLead(req.params.id, req.body));
 
 exports.createRootAccount = async (req, res) => {
@@ -175,6 +183,7 @@ exports.createRootAccount = async (req, res) => {
       adminLastName,
       planCode,
       leadId,
+      isDemo,
     } = req.body || {};
 
     const result = await provisionRootAccount({
@@ -188,6 +197,7 @@ exports.createRootAccount = async (req, res) => {
       adminFirstName: adminFirstName || 'Institution',
       adminLastName: adminLastName || 'Admin',
       planCode: planCode || 'standard',
+      isDemo: isDemo === true,
     });
     const { account } = result;
     await schools.record(req.user, account, 'created');
