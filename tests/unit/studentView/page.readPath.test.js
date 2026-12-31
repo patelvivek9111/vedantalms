@@ -47,7 +47,7 @@ describe('page read-path gates (Phase 3)', () => {
     expect(Page.find).not.toHaveBeenCalled();
   });
 
-  it('P3-T1: published module queries only published pages for SV', async () => {
+  it('P3-T1: published module lists all its pages for SV', async () => {
     Module.findById.mockResolvedValue({ _id: 'm1', published: true });
     Page.find.mockResolvedValue([{ _id: 'p1', published: true, title: 'Open' }]);
     const req = {
@@ -59,12 +59,11 @@ describe('page read-path gates (Phase 3)', () => {
     await pageController.getPagesByModule(req, res);
     expect(Page.find).toHaveBeenCalledWith({
       module: '507f1f77bcf86cd799439011',
-      published: true,
     });
     expect(res.body.data).toHaveLength(1);
   });
 
-  it('P3-T4: real student uses same published page filter', async () => {
+  it('P3-T4: real student gets the same list', async () => {
     Module.findById.mockResolvedValue({ _id: 'm1', published: true });
     Page.find.mockResolvedValue([]);
     const req = {
@@ -75,7 +74,6 @@ describe('page read-path gates (Phase 3)', () => {
     await pageController.getPagesByModule(req, res);
     expect(Page.find).toHaveBeenCalledWith({
       module: '507f1f77bcf86cd799439011',
-      published: true,
     });
   });
 
@@ -93,15 +91,15 @@ describe('page read-path gates (Phase 3)', () => {
     });
   });
 
-  it('P3-T1: getPageById 404 when page unpublished for SV', async () => {
+  it('P3-T1: getPageById 404 when the module is unpublished for SV', async () => {
     Page.findById.mockResolvedValue({
       _id: 'p1',
-      published: false,
+      published: true,
       module: '507f1f77bcf86cd799439011',
     });
     Module.findById.mockReturnValue({
       select: jest.fn().mockReturnValue({
-        lean: jest.fn().mockResolvedValue({ published: true }),
+        lean: jest.fn().mockResolvedValue({ published: false }),
       }),
     });
     const req = {
@@ -114,10 +112,10 @@ describe('page read-path gates (Phase 3)', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it('P3-T3: getPageById allows published page under published module in SV', async () => {
+  it('P3-T3: getPageById opens a page under a published module in SV', async () => {
     Page.findById.mockResolvedValue({
       _id: 'p1',
-      published: true,
+      published: false,
       title: 'Syllabus',
       module: '507f1f77bcf86cd799439011',
     });

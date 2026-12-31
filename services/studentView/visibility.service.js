@@ -38,11 +38,6 @@ function studentAssignmentListQuery(isStudent, now = new Date()) {
   };
 }
 
-/** Page list query fragment under a published module. */
-function studentPageListQuery(isStudent) {
-  return isStudent ? { published: true } : {};
-}
-
 /**
  * Deny unpublished module for student/SV detail GETs.
  * @returns {{ ok: true } | { ok: false, status: number, message: string }}
@@ -59,17 +54,16 @@ function assertStudentModuleReadable(isStudent, moduleDoc) {
 }
 
 /**
- * Deny page when parent module unpublished or page unpublished (student/SV).
+ * Pages have no publish control of their own: a module's pages open and close with the module.
+ * Group pages have no module, so they still go by their own flag.
  */
 function assertStudentPageReadable(isStudent, pageDoc, moduleDoc) {
   if (!isStudent) return { ok: true };
   if (!pageDoc) {
     return { ok: false, status: 404, message: 'Page not found' };
   }
-  if (moduleDoc && moduleDoc.published === false) {
-    return { ok: false, status: 404, message: 'Page not found' };
-  }
-  if (pageDoc.published === false) {
+  const open = pageDoc.module ? moduleDoc?.published === true : pageDoc.published !== false;
+  if (!open) {
     return { ok: false, status: 404, message: 'Page not found' };
   }
   return { ok: true };
@@ -79,7 +73,6 @@ module.exports = {
   treatAsStudent,
   studentModuleQuery,
   studentAssignmentListQuery,
-  studentPageListQuery,
   assertStudentModuleReadable,
   assertStudentPageReadable,
 };
