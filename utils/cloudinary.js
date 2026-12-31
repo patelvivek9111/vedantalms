@@ -225,6 +225,21 @@ const isCloudinaryConfigured = () => {
   );
 };
 
+/** A short-lived address for the original file, for accounts that refuse PDFs at their public address. */
+function getPrivateDownloadUrl(url) {
+  const publicId = url && url.includes('cloudinary.com') ? extractPublicId(url) : null;
+  if (!publicId) return null;
+  const extension = (url.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i) || [])[1] || '';
+  const resourceType = inferResourceTypeFromUrl(url, 'image');
+  // Raw files keep the extension in their id; images and PDFs give it as the format.
+  const raw = resourceType === 'raw' && extension;
+  return cloudinary.utils.private_download_url(raw ? `${publicId}.${extension}` : publicId, raw ? '' : extension, {
+    resource_type: resourceType,
+    type: 'upload',
+    expires_at: Math.floor(Date.now() / 1000) + 300,
+  });
+}
+
 module.exports = {
   uploadToCloudinary,
   uploadBufferToCloudinary,
@@ -234,6 +249,7 @@ module.exports = {
   extractPublicId,
   inferResourceTypeFromUrl,
   getSignedCloudinaryUrl,
+  getPrivateDownloadUrl,
   isCloudinaryConfigured,
   cloudinary
 };

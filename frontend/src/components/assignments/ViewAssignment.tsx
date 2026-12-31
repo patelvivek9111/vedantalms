@@ -1572,6 +1572,17 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
                   : null
               }
               onPreviewFile={setPreviewModalFile}
+              onViewMarks={
+                isStudent && submission?.gradeVisibility?.scoreVisible
+                  ? (f) =>
+                      setDocViewerTarget({
+                        fileAssetId: f.fileAssetId!,
+                        submissionId: submission?._id,
+                        attempt: submission?.annotationAttempt || 1,
+                        title: f.name || 'Annotated feedback',
+                      })
+                  : undefined
+              }
             />
           </div>
         ) : null}

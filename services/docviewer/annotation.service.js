@@ -1,6 +1,9 @@
 const { permissionRole } = require('../../utils/roles');
 const crypto = require('crypto');
 const DocumentAnnotation = require('../../models/documentAnnotation.model');
+const Submission = require('../../models/Submission');
+const Assignment = require('../../models/Assignment');
+const { resolveStudentGradeVisibility } = require('../gradeRelease.service');
 const sessionService = require('./session.service');
 const permissions = require('./permissions.service');
 const {
@@ -54,6 +57,17 @@ async function loadSessionContext(user, sessionId, { ip, requestId } = {}) {
   return { session, asset };
 }
 
+/** A teacher's marks on the page reach the student together with the grade, never before it. */
+async function marksReleased(submissionId) {
+  if (!submissionId) return true;
+  const submission = await Submission.findById(submissionId).lean();
+  if (!submission) return true;
+  const assignment = await Assignment.findById(submission.assignment)
+    .select('gradeReleaseMode defaultGradeHidden showCorrectAnswers showStudentAnswers')
+    .lean();
+  return resolveStudentGradeVisibility(submission, assignment).scoreVisible;
+}
+
 async function listAnnotations(user, sessionId, opts = {}) {
   const { session } = await loadSessionContext(user, sessionId, opts);
   await permissions.assertCanReadAnnotations(user, session.fileAssetId, {
@@ -64,6 +78,9 @@ async function listAnnotations(user, sessionId, opts = {}) {
   });
 
   const rows = await DocumentAnnotation.find(scopeFilter(session)).sort({ createdAt: 1 }).lean();
+  if (rows.length && permissionRole(user) === 'student' && !(await marksReleased(session.submissionId))) {
+    return rows.filter((row) => String(row.createdBy) === String(user._id)).map(toPublic);
+  }
   return rows.map(toPublic);
 }
 

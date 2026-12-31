@@ -6,6 +6,15 @@ const DocumentAnnotation = require('../../../models/documentAnnotation.model');
 jest.mock('../../../services/docviewer/session.service');
 jest.mock('../../../services/docviewer/permissions.service');
 jest.mock('../../../models/documentAnnotation.model');
+jest.mock('../../../models/Submission', () => ({ findById: jest.fn() }));
+jest.mock('../../../models/Assignment', () => ({ findById: jest.fn() }));
+const Submission = require('../../../models/Submission');
+const Assignment = require('../../../models/Assignment');
+
+const workIs = (submission) => {
+  Submission.findById.mockReturnValue({ lean: async () => ({ assignment: 'a1', ...submission }) });
+  Assignment.findById.mockReturnValue({ select: () => ({ lean: async () => ({ gradeReleaseMode: 'manual' }) }) });
+};
 
 describe('docviewer student annotation access (DV-3-03 / DV-3-04)', () => {
   const student = { _id: '507f1f77bcf86cd7994390aa', role: 'student', rootAccountId: 'acc1' };
@@ -27,7 +36,25 @@ describe('docviewer student annotation access (DV-3-03 / DV-3-04)', () => {
     });
   });
 
+  it("a student sees the teacher's marks only once the grade is released", async () => {
+    permissions.assertCanReadAnnotations.mockResolvedValue({});
+    const mark = (uuid, createdBy) => ({ uuid, createdBy, type: 'point', page: 1, geometry: {}, comments: [], attempt: 1 });
+    DocumentAnnotation.find.mockReturnValue({
+      sort: () => ({ lean: async () => [mark('teacher', 'kavita'), mark('mine', student._id)] }),
+    });
+
+    workIs({ grade: 7 });
+    expect((await annotationService.listAnnotations(student, 'sess-stu')).map((a) => a.uuid)).toEqual(['mine']);
+
+    workIs({ grade: 7, gradesReleasedAt: new Date() });
+    expect(await annotationService.listAnnotations(student, 'sess-stu')).toHaveLength(2);
+
+    workIs({ grade: 7 });
+    expect(await annotationService.listAnnotations({ ...student, role: 'teacher' }, 'sess-stu')).toHaveLength(2);
+  });
+
   it('DV-3-03: student can list annotations for own submission', async () => {
+    workIs({ grade: 7, gradesReleasedAt: new Date() });
     permissions.assertCanReadAnnotations.mockResolvedValue({});
     DocumentAnnotation.find.mockReturnValue({
       sort: () => ({

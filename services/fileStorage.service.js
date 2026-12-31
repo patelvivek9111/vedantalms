@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const { getStorageService } = require('./storage');
 const r2 = require('../utils/r2');
-const { isCloudinaryConfigured } = require('../utils/cloudinary');
+const { isCloudinaryConfigured, getSignedCloudinaryUrl, getPrivateDownloadUrl } = require('../utils/cloudinary');
 const { CloudStorageAdapter } = require('../adapters/storage/cloudStorageAdapter');
 const { paths, isPathInside } = require('../config/paths');
 
@@ -41,13 +41,26 @@ async function storeMulterFile(file, options = {}) {
   };
 }
 
+/** Cloudinary accounts can refuse PDFs at their plain address, so fall back to addresses signed with our keys. */
+async function readCloudinaryContent(fileAsset) {
+  const url = fileAsset.metadata.providerUrl;
+  const addresses = [() => url];
+  if (isCloudinaryConfigured()) {
+    addresses.push(() => getSignedCloudinaryUrl(url, { fileName: fileAsset.originalName }), () => getPrivateDownloadUrl(url));
+  }
+  for (const address of addresses) {
+    const target = address();
+    const res = target && (await fetch(target).catch(() => null));
+    if (res?.ok) return Buffer.from(await res.arrayBuffer());
+  }
+  throw new Error('This file could not be fetched from storage');
+}
+
 async function readStoredContent(fileAsset) {
   if (fileAsset.provider === 'r2') return r2.getObjectBuffer(fileAsset.path);
   const storage = getStorageService();
   if (fileAsset.provider === 'cloudinary' && fileAsset.metadata?.providerUrl) {
-    const res = await fetch(fileAsset.metadata.providerUrl);
-    if (!res.ok) throw new Error('Failed to fetch cloud file');
-    return Buffer.from(await res.arrayBuffer());
+    return readCloudinaryContent(fileAsset);
   }
 
   const relative = fileAsset.storageKey || fileAsset.path;
