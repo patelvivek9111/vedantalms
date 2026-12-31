@@ -143,6 +143,7 @@ const DocViewerApp: React.FC<DocViewerAppProps> = ({
         text,
       });
       setAnnotations((prev) => [...prev, created]);
+      setAttachDone(false);
       setSelectedId(created.uuid);
     } catch (err: unknown) {
       const ax = err as { response?: { data?: { message?: string } }; message?: string };
@@ -179,6 +180,7 @@ const DocViewerApp: React.FC<DocViewerAppProps> = ({
     try {
       await deleteAnnotation(session.id, id);
       setAnnotations((prev) => prev.filter((a) => a.uuid !== id));
+      setAttachDone(false);
       if (selectedId === id) setSelectedId(null);
     } catch (err: unknown) {
       const ax = err as { response?: { data?: { message?: string } }; message?: string };
@@ -190,6 +192,7 @@ const DocViewerApp: React.FC<DocViewerAppProps> = ({
     if (!session) return;
     const updated = await addAnnotationComment(session.id, id, body);
     setAnnotations((prev) => prev.map((a) => (a.uuid === id ? updated : a)));
+    setAttachDone(false);
   };
 
   const handleEditComment = async (annotationId: string, commentId: string, body: string) => {

@@ -5,6 +5,7 @@ const { resolveCourseForAssignment, assertCourseFilesMutable } = require('../fil
 const { isCourseGradingStaff, ADMIN_ROLES } = require('../../middleware/academicPermissions');
 const exportService = require('./export.service');
 const sessionService = require('./session.service');
+const { ANNOTATED_PDF_SOURCE } = require('./annotation.service');
 
 function deny(message, statusCode = 403) {
   const err = new Error(message);
@@ -49,6 +50,7 @@ async function attachAnnotatedPdfToFeedback(user, sessionId, opts = {}) {
     await assertCourseFilesMutable(course, user, { action: 'feedback_file_update' });
   }
 
+  const marksAt = new Date();
   const exported = await exportService.buildAnnotatedPdf(user, sessionId, opts);
   const file = {
     buffer: exported.buffer,
@@ -66,7 +68,13 @@ async function attachAnnotatedPdfToFeedback(user, sessionId, opts = {}) {
     courseId: course?._id || null,
     assignmentId: submission.assignment,
     submissionId: submission._id,
-    metadata: { ip: opts.ip, requestId: opts.requestId, source: 'docviewer-annotated-pdf' },
+    metadata: {
+      ip: opts.ip,
+      requestId: opts.requestId,
+      source: ANNOTATED_PDF_SOURCE,
+      sourceFileAssetId: String(session.fileAssetId),
+      marksAt,
+    },
   });
 
   const previousIds = (submission.teacherFeedbackFileAssets || []).map(String);

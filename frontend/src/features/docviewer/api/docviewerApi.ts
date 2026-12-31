@@ -34,6 +34,8 @@ export type AnnotationComment = {
   authorId: string | null;
   body: string;
   createdAt?: string;
+  /** Written by the student who handed in the work, not by staff */
+  fromStudent?: boolean;
 };
 
 export type DocumentAnnotation = {
@@ -50,6 +52,8 @@ export type DocumentAnnotation = {
   attempt: number;
   fileAssetId: string | null;
   createdBy: string | null;
+  /** Made by the student who handed in the work, not by staff */
+  fromStudent?: boolean;
   createdAt?: string;
   updatedAt?: string;
 };

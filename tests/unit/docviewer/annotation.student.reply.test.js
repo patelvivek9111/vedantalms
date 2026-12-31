@@ -6,6 +6,7 @@ const DocumentAnnotation = require('../../../models/documentAnnotation.model');
 jest.mock('../../../services/docviewer/session.service');
 jest.mock('../../../services/docviewer/permissions.service');
 jest.mock('../../../models/documentAnnotation.model');
+jest.mock('../../../models/Submission', () => ({ findById: () => ({ lean: async () => null }) }));
 
 describe('docviewer student reply (DV-4-04 / DV-4-05)', () => {
   const student = { _id: '507f1f77bcf86cd7994390aa', role: 'student', rootAccountId: 'acc1' };

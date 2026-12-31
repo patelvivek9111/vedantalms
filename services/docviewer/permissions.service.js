@@ -36,10 +36,12 @@ async function canStudentAnnotateCourseFile(user, asset, { submissionId } = {}) 
     .lean();
   if (!assignment) return false;
 
-  const sub = await Submission.findById(submissionId).select('student assignment').lean();
+  const sub = await Submission.findById(submissionId).select('student assignment attemptStatus').lean();
   if (!sub) return false;
   if (String(sub.student) !== String(user._id)) return false;
   if (String(sub.assignment) !== String(assignment._id)) return false;
+  // Handed-in work is read-only; a new attempt reopens it under its own marks.
+  if (sub.attemptStatus === 'submitted') return false;
   return true;
 }
 
