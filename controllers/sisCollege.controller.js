@@ -1,4 +1,5 @@
 const college = require('../services/sis/college.service');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const exams = require('../services/sis/uniExams.service');
 const semesterEnd = require('../services/sis/semesterEnd.service');
 const Program = require('../models/program.model');
@@ -17,7 +18,7 @@ function handle(fn, { created = false } = {}) {
       res.status(created ? 201 : 200).json({ success: true, data: await fn(req, ctxFrom(req)) });
     } catch (err) {
       if (err.status) return res.status(err.status).json({ success: false, message: err.message, code: err.code });
-      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: err.message });
+      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
       if (err.code === 11000) return res.status(409).json({ success: false, message: 'That already exists' });
       console.error('College request failed:', req.originalUrl, err.message);
       return res.status(500).json({ success: false, message: 'Something went wrong' });

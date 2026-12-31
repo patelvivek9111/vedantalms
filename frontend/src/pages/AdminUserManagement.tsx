@@ -623,11 +623,11 @@ export function AdminUserManagement() {
                       autoComplete="new-password"
                       type="password"
                       required
-                      minLength={6}
+                      minLength={8}
                       value={newUser.password}
                       onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                       className={ms.input}
-                      placeholder="At least 6 characters"
+                      placeholder="At least 8 characters, with a letter and a number"
                     />
                   </div>
                   <div>

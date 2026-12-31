@@ -137,7 +137,7 @@ export function AdminAccountTree() {
           <div>
             <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">Sub-accounts</h1>
             <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-              Canvas-style account tree for departments and campuses.
+              Departments and campuses inside this school.
             </p>
           </div>
           <Link to="/admin" className="text-sm text-blue-600 hover:underline">

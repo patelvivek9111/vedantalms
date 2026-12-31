@@ -4,6 +4,7 @@
  * Clash rules: a teacher, a room and a class can each be in one place per day and period.
  * They are enforced here (with clear messages) and by unique indexes as a backstop.
  */
+const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const ClassGroup = require('../../models/sis/classGroup.model');
 const ClassSubject = require('../../models/sis/classSubject.model');
@@ -92,7 +93,7 @@ async function listClasses(ctx, { academicYear } = {}) {
   classes.sort(
     (a, b) =>
       a.academicYear.localeCompare(b.academicYear) ||
-      a.classLevel.localeCompare(b.classLevel, undefined, { numeric: true }) ||
+      compareClasses(a.classLevel, b.classLevel) ||
       a.section.localeCompare(b.section)
   );
   const counts = await StudentRecord.aggregate([
@@ -151,7 +152,7 @@ async function listUnplacedClasses(ctx, { academicYear } = {}) {
       ...p,
       label: p.section ? `${p.classLevel}-${p.section}` : p.classLevel,
     }))
-    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    .sort((a, b) => compareClasses(a.label, b.label));
 }
 
 async function createClass(ctx, body = {}) {
@@ -446,6 +447,12 @@ function validatePeriods(periods, schoolDays) {
       }
     }
   }
+  const daysOf = (p) => (Array.isArray(p.days) && p.days.length ? p.days : allowed || [1, 2, 3, 4, 5, 6, 7]);
+  const sorted = [...periods].sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  sorted.forEach((p, i) => {
+    const clash = sorted.slice(i + 1).find((q) => q.start < p.end && daysOf(q).some((d) => daysOf(p).includes(d)));
+    if (clash) throw httpError(400, `Periods ${p.label || p.index + 1} and ${clash.label || clash.index + 1} overlap`);
+  });
 }
 
 function normalizePeriods(periods, schoolDays) {
@@ -473,6 +480,7 @@ async function saveBellSchedule(ctx, id, body = {}) {
   if (body.days !== undefined && (!Array.isArray(body.days) || body.days.some((d) => !(d >= 1 && d <= 7)))) {
     throw httpError(400, 'Days must be numbers 1 (Monday) to 7 (Sunday)');
   }
+  if (body.days !== undefined && !body.days.length) throw httpError(400, 'Choose at least one school day');
   let doc;
   if (id) {
     doc = await BellSchedule.findOne({ _id: oid(id, 'schedule id'), rootAccountId: tenantId });

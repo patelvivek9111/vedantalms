@@ -67,6 +67,50 @@ describe('DELETE /api/submissions/:id (graded submissions)', () => {
   const mkSubmission = (fields = {}) =>
     Submission.create({ assignment: assignment._id, student: student._id, submittedBy: student._id, submittedAt: new Date(), submissionText: 'hi', ...fields });
 
+  it('keeps the dashboard total right when an offline mark is added and removed', async () => {
+    const Total = require('../../../models/courseEnrollmentGrade.model');
+    const total = async (want) => {
+      for (let i = 0; i < 50; i += 1) {
+        const row = await Total.findOne({ student: student._id }).lean();
+        if (row && row.currentPercent === want) return row.currentPercent;
+        await new Promise((done) => setTimeout(done, 50));
+      }
+      return (await Total.findOne({ student: student._id }).lean())?.currentPercent;
+    };
+    await Assignment.updateOne({ _id: assignment._id }, { $set: { isOfflineAssignment: true } });
+    const auth = (r) => r.set('Authorization', `Bearer ${tokens.teacher}`);
+    const mark = await auth(request(app).post('/api/submissions/manual-grade')).send({ assignmentId: assignment._id, studentId: student._id, grade: 8 });
+    expect(mark.status).toBe(200);
+    expect(await total(80)).toBe(80);
+    expect((await auth(request(app).delete(`/api/submissions/${mark.body._id}`))).status).toBe(200);
+    expect(await total(null)).toBe(null);
+  });
+
+  it('counts work that fell due without being handed in, once the dashboard is opened', async () => {
+    const Total = require('../../../models/courseEnrollmentGrade.model');
+    const course = await Course.findOne({ title: 'Submission Delete Course' }).lean();
+    await Assignment.updateOne({ _id: assignment._id }, { $set: { dueDate: new Date(Date.now() - 60000) } });
+    await Total.create({ course: course._id, student: student._id, currentPercent: 95, computedAt: new Date(Date.now() - 3600000) });
+    await Course.updateOne({ _id: course._id }, { $set: { dashboardGradeSummary: { classAverage: 95, studentCount: 1, gradedCount: 1, computedAt: new Date(Date.now() - 3600000) } } });
+    await require('../../../services/dashboardGradeSummary.service').scheduleStaleClassAverageRefreshes([course._id]);
+    let average = 95;
+    for (let i = 0; i < 50 && average === 95; i += 1) {
+      await new Promise((done) => setTimeout(done, 50));
+      average = (await Course.findById(course._id).lean()).dashboardGradeSummary.classAverage;
+    }
+    expect(average).toBe(0);
+    expect((await Total.findOne({ student: student._id }).lean()).currentPercent).toBe(0);
+  });
+
+  it('records who marked the work, so the marking list stops counting it', async () => {
+    const sub = await mkSubmission();
+    const res = await request(app).put(`/api/submissions/${sub._id}`).set('Authorization', `Bearer ${tokens.teacher}`).send({ grade: 8 });
+    expect(res.status).toBe(200);
+    const saved = await Submission.findById(sub._id).lean();
+    expect(saved.gradedBy).toBeTruthy();
+    expect(saved.gradedAt).toBeTruthy();
+  });
+
   const del = (id, token) => request(app).delete(`/api/submissions/${id}`).set('Authorization', `Bearer ${token}`);
 
   it('lets a student delete their own ungraded submission', async () => {

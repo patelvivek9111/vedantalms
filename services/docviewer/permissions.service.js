@@ -95,9 +95,9 @@ async function assertCanReadAnnotations(
   const resolvedCourse = course || (await fileAccessService.resolveCourseContext(asset));
 
   if (submissionId && permissionRole(user) === 'student') {
-    const sub = await Submission.findById(submissionId).select('student').lean();
+    const sub = await Submission.findById(submissionId).select('student group').lean();
     if (!sub) deny('Submission not found');
-    if (String(sub.student) !== String(user._id)) {
+    if (!(await fileAccessService.isOwnOrTeamSubmission(user, sub))) {
       deny('Cannot view annotations for another student');
     }
   }

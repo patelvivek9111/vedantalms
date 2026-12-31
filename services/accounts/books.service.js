@@ -6,6 +6,7 @@
  * start of the books. Vouchers are never edited or deleted: a mistake is undone by a
  * reversing voucher, so the trail stays whole. Amounts are in paise.
  */
+const dayText = require('../../utils/dayText');
 const mongoose = require('mongoose');
 const LedgerAccount = require('../../models/accounts/ledgerAccount.model');
 const JournalEntry = require('../../models/accounts/journalEntry.model');
@@ -232,7 +233,7 @@ async function post(tenantId, { date, kind = 'journal', narration = '', lines, s
   let d = day(date);
   const open = openFrom(settings);
   if (open && d < open) {
-    if (!moveIntoOpenPeriod) throw httpError(409, `The books are closed up to ${settings.closedUpTo.toISOString().slice(0, 10)}`, 'PERIOD_CLOSED');
+    if (!moveIntoOpenPeriod) throw httpError(409, `The books are closed up to ${dayText(settings.closedUpTo)}`, 'PERIOD_CLOSED');
     narration = `${narration} (dated ${d.toISOString().slice(0, 10)}, posted after the period was closed)`.trim();
     d = open;
   }
@@ -284,6 +285,7 @@ async function reverse(tenantId, entry, { date = new Date(), narration, createdB
 async function createVoucher(ctx, body = {}) {
   const tenantId = asBooks(ctx);
   const kind = ['receipt', 'payment', 'journal', 'contra'].includes(body.kind) ? body.kind : 'journal';
+  if (day(body.date).getTime() > Date.now() + 366 * 86400000) throw httpError(400, 'Check the voucher date: it is more than a year away');
   const doc = await post(tenantId, { date: body.date, kind, narration: body.narration, lines: body.lines, createdBy: ctx.actorId });
   await audit(ctx, tenantId, 'accounts.journal', doc._id, 'accounts.voucher.created', { number: doc.number, total: doc.total });
   return doc;
@@ -497,6 +499,10 @@ async function reportCsv(ctx, report, query = {}) {
         rows.push([e.date.toISOString().slice(0, 10), e.number, e.kind, e.narration, a?.code, a?.name, rs(l.debit), rs(l.credit), e.source?.type || 'manual', users.get(String(e.createdBy)) || (e.createdBy ? '' : 'Automatic'), e.createdAt?.toISOString(), e.reversalOf ? byId.get(String(e.reversalOf)) || String(e.reversalOf) : '', e.reversedBy ? byId.get(String(e.reversedBy)) || String(e.reversedBy) : '']);
       }
     }
+  } else if (report === 'gst-summary') {
+    // Required here because the expenses service itself uses the books.
+    const g = await require('./expenses.service').gstSummary(ctx, query);
+    rows = [['Side', 'Rate %', 'Taxable', 'GST', 'Claimable', 'Bills'], ...g.output.map((r) => ['Collected on fees', r.rate, rs(r.taxable), rs(r.gst), '', '']), ...g.input.map((r) => ['Paid on bills', r.rate, rs(r.taxable), rs(r.gst), rs(r.claimable), r.bills]), ['GST to pay', '', '', rs(g.payable), '', '']];
   } else throw httpError(404, 'No such report');
   await audit(ctx, tenantId, 'accounts.report', tenantId, 'accounts.report.exported', { report, query: { from: query.from, to: query.to, year: query.year } });
   return { filename: `${report}.csv`, text: csv(rows) };

@@ -345,7 +345,7 @@ async function listRuns(ctx) {
 
 async function startRun(ctx, { month } = {}) {
   const tenantId = asPayroll(ctx);
-  monthStart(month);
+  if (monthStart(month).getTime() > Date.now() + 86400000) throw httpError(400, 'You cannot run payroll for a month that has not started');
   let run = await PayrollRun.findOne({ rootAccountId: tenantId, month }).lean();
   if (run && run.status !== 'draft') throw httpError(409, `Payroll for ${month} is already ${run.status}`, 'MONTH_LOCKED');
   if (!run) {

@@ -11,9 +11,11 @@ describe('docviewer flags (DV-0-01)', () => {
     else process.env.DOCVIEWER_ANNOTATIONS_ENABLED = original;
   });
 
-  it('defaults to disabled when unset', () => {
+  it('is on when the setting is missing or empty', () => {
     delete process.env.DOCVIEWER_ANNOTATIONS_ENABLED;
-    expect(isDocViewerAnnotationsEnabled()).toBe(false);
+    expect(isDocViewerAnnotationsEnabled()).toBe(true);
+    process.env.DOCVIEWER_ANNOTATIONS_ENABLED = '';
+    expect(isDocViewerAnnotationsEnabled()).toBe(true);
   });
 
   it('parses true-ish values', () => {

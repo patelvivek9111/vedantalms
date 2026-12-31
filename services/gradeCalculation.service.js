@@ -5,6 +5,7 @@ const {
   courseContextFromResolvedPolicy,
 } = require('../utils/gradeCalculation');
 const { generateResolvedPolicySnapshot } = require('../shared/grading/policySnapshot.cjs');
+const { assignmentContributesToGradeCurrent } = require('../shared/grading/groupActivation.cjs');
 const { getGradingEngineVersion } = require('../shared/grading/gradingEngineVersion.cjs');
 const { enrichResolvedForAssignmentOrder } = require('../shared/grading/policyApplication.cjs');
 const gradingPolicySnapshotService = require('./gradingPolicySnapshot.service');
@@ -160,8 +161,16 @@ async function computeStudentCourseGrade(course, studentId, options = {}) {
   }
 
   if (options.summaryOnly) {
+    // Nothing marked yet is not the same as 0%.
+    const now = new Date();
+    const nothingCounts =
+      dualTotals.currentPercent === 0 &&
+      !allAssignments.some((a) =>
+        assignmentContributesToGradeCurrent(a, sid, grades, submissionMap, now, resolved, courseContext.groups || [])
+      );
     return {
       ...dualTotals,
+      nothingCounts,
       studentId: sid,
       audience,
       ...(gradingPeriodBreakdown ? { gradingPeriodBreakdown } : {}),

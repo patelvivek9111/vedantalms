@@ -1,4 +1,5 @@
 const p = require('../services/payroll/payroll.service');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 
 function ctxFrom(req) {
@@ -6,7 +7,7 @@ function ctxFrom(req) {
 }
 function fail(res, req, err) {
   if (err.status) return res.status(err.status).json({ success: false, message: err.message, code: err.code });
-  if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: Object.values(err.errors || {}).map((e) => e.message).join('; ') || err.message });
+  if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
   console.error('Payroll request failed:', req.originalUrl, err.message);
   return res.status(500).json({ success: false, message: 'Something went wrong' });
 }

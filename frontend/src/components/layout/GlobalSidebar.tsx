@@ -96,6 +96,8 @@ const getNavItems = (userRole: string, college: boolean, institutionMode?: strin
   const studentItems = userRole === 'student' 
     ? [
         { label: 'Timetable', icon: Clock, to: '/my-timetable' },
+        // Class exams and report cards. Colleges give results by semester instead.
+        ...(institutionMode === 'college' ? [] : [{ label: 'Report card', icon: ClipboardList, to: '/my-report-card' }]),
         ...(college ? [{ label: 'My semester', icon: GraduationCap, to: '/my-college' }] : []),
       ]
     : [];

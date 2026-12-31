@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { registrarGet, registrarPost, registrarPatch } from './registrarApi';
+import { useReportingTerm } from './useReportingTerm';
 import { ru } from './registrarUi';
 import { useRegistrarMode } from './useRegistrarMode';
 import type { SisSubTab } from './registrarMode';
@@ -136,6 +137,10 @@ export function RegistrarSis() {
   const [batchId, setBatchId] = useState('');
   const [term, setTerm] = useState('Fall');
   const [year, setYear] = useState(String(new Date().getFullYear()));
+  useReportingTerm((nextTerm, nextYear) => {
+    setTerm(nextTerm);
+    setYear(nextYear);
+  });
   const [config, setConfig] = useState<SisConfig | null>(null);
   const [health, setHealth] = useState<SisHealth | null>(null);
   const [mapDraft, setMapDraft] = useState({
@@ -252,7 +257,11 @@ export function RegistrarSis() {
         `/api/registrar/sis/import/${kind}`,
         { csvText, provider: 'csv' }
       );
-      setMessage(`Staged ${res.data?.staged || 0} ${kind} rows (batch ${res.data?.batchId})`);
+      if (!res.data?.staged) {
+        setCsvFileError(`No ${kind} rows were found. The first line must hold the column names, as in the template.`);
+        return;
+      }
+      setMessage(`Staged ${res.data.staged} ${kind} rows (batch ${res.data.batchId})`);
       setBatchId(res.data?.batchId || '');
       setTab('inbox');
       await loadInbox();

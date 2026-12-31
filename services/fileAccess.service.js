@@ -44,6 +44,14 @@ async function resolveCourseContext(asset) {
   return null;
 }
 
+/** Handed in by this student, or by the team they are in: a team shares its work, its mark and its feedback. */
+async function isOwnOrTeamSubmission(user, sub) {
+  if (String(sub.student) === String(user._id)) return true;
+  if (!sub.group) return false;
+  const Group = require('../models/Group');
+  return Boolean(await Group.exists({ _id: sub.group, members: user._id }));
+}
+
 /**
  * True when the user is an active peer-review assessor for this submission.
  * Used only for read access (preview/download/stream/metadata) — not annotate.
@@ -140,7 +148,7 @@ async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, root
       : null;
     if (permissionRole(user) === 'student') {
       if (!isEnrolledStudent(user, course)) throw accessDenied();
-      if (sub && String(sub.student) !== String(user._id)) {
+      if (sub && !(await isOwnOrTeamSubmission(user, sub))) {
         // Peer reviewers need read access to the submission they were assigned to review.
         const allowedAsPeerReviewer = await isAssignedPeerReviewerForSubmission(
           user._id,
@@ -178,7 +186,7 @@ async function assertCanAccessFileAsset(user, fileAssetId, { ip, requestId, root
       : null;
     if (permissionRole(user) === 'student') {
       if (!isEnrolledStudent(user, course)) throw accessDenied();
-      if (sub && String(sub.student) !== String(user._id)) {
+      if (sub && !(await isOwnOrTeamSubmission(user, sub))) {
         throw accessDenied('Cannot access another student feedback file');
       }
       if (sub) {
@@ -291,6 +299,7 @@ module.exports = {
   loadFileAsset,
   resolveCourseContext,
   isAssignedPeerReviewerForSubmission,
+  isOwnOrTeamSubmission,
   assertCanAccessFileAsset,
   createFileDownloadToken,
   verifyFileDownloadToken,

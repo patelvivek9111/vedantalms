@@ -1,4 +1,6 @@
+const { everyWord } = require('../utils/wordSearch');
 const { permissionRole } = require('../utils/roles');
+const { isEmail, academicSettingsProblem } = require('../utils/fieldChecks');
 const mongoose = require('mongoose');
 const User = require('../models/user.model');
 const Course = require('../models/course.model');
@@ -15,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { deleteUserAndRelatedData } = require('../services/userDeleteCascade.service');
 const { withTenantFilter, rootAccountIdFromRequest } = require('../utils/tenantContext');
-const { ensureAccountMembership } = require('../services/tenancy/accountMembership.service');
+const { ensureAccountMembership, retireLoginId } = require('../services/tenancy/accountMembership.service');
 const { accountSubtreeFilter } = require('../services/tenancy/academicStructure.service');
 const { validatePassword } = require('../utils/passwordPolicy');
 const { sendEmail } = require('../utils/emailService');
@@ -434,6 +436,7 @@ exports.getAnalytics = async (req, res) => {
       data: {
         userGrowth,
         courseEngagement,
+        publishedCourses: await Course.countDocuments({ published: true }),
         systemUsage,
         topCourses: topCoursesData,
         recentActivity
@@ -473,11 +476,7 @@ exports.getAllUsers = async (req, res) => {
       query.role = role;
     }
     if (search) {
-      query.$or = [
-        { firstName: { $regex: search, $options: 'i' } },
-        { lastName: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } }
-      ];
+      query.$and = [...(query.$and || []), ...everyWord(search, ['firstName', 'lastName', 'email'])];
     }
     
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -647,6 +646,17 @@ exports.deleteUser = async (req, res) => {
   }
 };
 
+/** Says what is wrong with the name or email typed for a user, or nothing. Fields left out are not checked. */
+function userFormProblem({ firstName, lastName, email }) {
+  for (const [label, value] of [['First name', firstName], ['Last name', lastName]]) {
+    if (value === undefined) continue;
+    if (typeof value !== 'string' || !value.trim()) return `${label} is required`;
+    if (value.trim().length > 100) return `${label} is too long (up to 100 characters)`;
+  }
+  if (email !== undefined && (typeof email !== 'string' || !email.trim() || !isEmail(email))) return 'Enter a valid email address';
+  return '';
+}
+
 // Update a user's profile fields (admin only): firstName, lastName, email, role.
 // Account status is managed separately via updateUserStatus.
 exports.updateUser = async (req, res) => {
@@ -667,6 +677,8 @@ exports.updateUser = async (req, res) => {
     if (rejectPlatformAdminTarget(user, res)) return;
 
     const { firstName, lastName, email, role } = req.body;
+    const wrong = userFormProblem({ firstName, lastName, email });
+    if (wrong) return res.status(400).json({ success: false, message: wrong });
 
     // Keeping an account's current legacy role is allowed; giving it a new one is not.
     if (role && role !== user.role) {
@@ -688,6 +700,7 @@ exports.updateUser = async (req, res) => {
       }
     }
 
+    let oldEmail = '';
     if (typeof email === 'string' && email.trim()) {
       const normalized = email.trim().toLowerCase();
       if (normalized !== String(user.email).toLowerCase()) {
@@ -697,6 +710,7 @@ exports.updateUser = async (req, res) => {
         if (existing) {
           return res.status(409).json({ success: false, message: 'Email already in use' });
         }
+        oldEmail = user.email;
         user.email = normalized;
       }
     }
@@ -740,6 +754,8 @@ exports.updateUser = async (req, res) => {
         accountId: req.rootAccountId,
         role: user.role,
       });
+      // The old address must stop working once the new one is in place.
+      if (oldEmail) await retireLoginId({ userId: user._id, rootAccountId: req.rootAccountId, uniqueId: oldEmail });
     }
 
     const safe = user.toObject();
@@ -825,8 +841,13 @@ exports.createInstitutionUser = async (req, res) => {
     if (!firstName || !lastName || !email || !password) {
       return res.status(400).json({
         success: false,
-        message: 'firstName, lastName, email, and password are required',
+        message: 'First name, last name, email and password are required',
       });
+    }
+    const wrong = userFormProblem({ firstName, lastName, email });
+    if (wrong) return res.status(400).json({ success: false, message: wrong });
+    if (role && !isSchoolRole(role) && !retiredRoleError(role)) {
+      return res.status(400).json({ success: false, message: 'Choose a role from the list' });
     }
 
     const retiredCreate = retiredRoleError(role);
@@ -911,8 +932,8 @@ exports.createAccountInvite = async (req, res) => {
   try {
     const tenantId = rootAccountIdFromRequest(req);
     const { email, role } = req.body || {};
-    if (!email) {
-      return res.status(400).json({ success: false, message: 'email is required' });
+    if (typeof email !== 'string' || !email.trim() || !isEmail(email)) {
+      return res.status(400).json({ success: false, message: 'Enter a valid email address' });
     }
     const retiredInvite = retiredRoleError(role);
     if (retiredInvite) return res.status(400).json(retiredInvite);
@@ -1534,11 +1555,42 @@ exports.getSystemSettings = async (req, res) => {
   }
 };
 
+/** Settings that must stay inside a range: a zero here could lock everyone out or stop all uploads. */
+const SETTING_LIMITS = [
+  ['general', 'maxFileSize', 'Maximum file size', 1, 2048],
+  ['security', 'passwordMinLength', 'Minimum password length', 6, 128],
+  ['security', 'sessionTimeout', 'Session timeout', 5, 60 * 24 * 30],
+  ['security', 'maxLoginAttempts', 'Maximum login attempts', 3, 20],
+  ['email', 'smtpPort', 'SMTP port', 1, 65535],
+  ['storage', 'maxStoragePerUser', 'Storage per user', 1, 100000],
+  ['storage', 'retentionDays', 'Retention days', 1, 3650],
+  ['storage', 'deletedBlobRetentionDays', 'Deleted blob retention', 1, 3650],
+  ['storage', 'deletedFileRetentionDays', 'Deleted file retention', 1, 3650],
+  ['storage', 'zipRetentionHours', 'ZIP export retention', 1, 8760],
+];
+
+function settingsProblem(body) {
+  for (const [group, key, label, min, max] of SETTING_LIMITS) {
+    const value = body[group]?.[key];
+    if (value === undefined || value === null) continue;
+    const n = value === '' ? NaN : Number(value);
+    if (!Number.isFinite(n) || n < min || n > max) return `${label} must be a number from ${min} to ${max}`;
+  }
+  const { siteName, siteDescription } = body.general || {};
+  if (siteName !== undefined && !String(siteName || '').trim()) return 'Give the school a name';
+  if (String(siteName || '').length > 200) return 'The school name is too long (up to 200 characters)';
+  if (String(siteDescription || '').length > 1000) return 'The description is too long (up to 1000 characters)';
+  if (body.email?.fromEmail && !isEmail(body.email.fromEmail)) return 'Enter a valid “from” email address';
+  return '';
+}
+
 // @desc    Update system settings
 // @route   PUT /api/admin/settings
 // @access  Private (Admin)
 exports.updateSystemSettings = async (req, res) => {
   try {
+    const wrong = settingsProblem(req.body || {});
+    if (wrong) return res.status(400).json({ success: false, message: wrong });
     const tenantId = rootAccountIdFromRequest(req);
     const settings = await SystemSettings.getSettings(tenantId);
 
@@ -1571,6 +1623,8 @@ exports.updateSystemSettings = async (req, res) => {
         ...(settings.academic?.toObject?.() || settings.academic || {}),
         ...req.body.academic,
       };
+      const wrongAcademic = academicSettingsProblem(req.body.academic);
+      if (wrongAcademic) return res.status(400).json({ success: false, message: wrongAcademic });
       if (req.body.academic.institutionMode != null && settings.rootAccountId) {
         const { setInstitutionMode } = require('../services/tenancy/institutionMode.service');
         await setInstitutionMode(settings.rootAccountId, req.body.academic.institutionMode);

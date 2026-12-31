@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { birthDateField, emailField, phoneField } = require('../../utils/fieldChecks');
 const { tenantScopePlugin } = require('../plugins/tenantScope.plugin');
 const { QUOTAS } = require('./admissionCycle.model');
 
@@ -55,7 +56,7 @@ const admissionApplicationSchema = new mongoose.Schema(
       firstName: { type: String, required: true, trim: true, maxlength: 120 },
       middleName: { type: String, default: '', trim: true, maxlength: 120 },
       lastName: { type: String, default: '', trim: true, maxlength: 120 },
-      dateOfBirth: { type: Date, default: null },
+      dateOfBirth: { type: Date, default: null, validate: birthDateField },
       gender: { type: String, enum: ['female', 'male', 'other', 'undisclosed'], default: 'undisclosed' },
       socialCategory: { type: String, enum: ['general', 'obc', 'sc', 'st', 'ews', 'other', 'undisclosed'], default: 'undisclosed' },
       previousSchool: { type: String, default: '', trim: true, maxlength: 300 },
@@ -63,8 +64,8 @@ const admissionApplicationSchema = new mongoose.Schema(
     guardian: {
       name: { type: String, default: '', trim: true, maxlength: 200 },
       relationship: { type: String, default: 'guardian', trim: true, maxlength: 32 },
-      phone: { type: String, default: '', trim: true, maxlength: 20 },
-      email: { type: String, default: '', trim: true, lowercase: true, maxlength: 200 },
+      phone: { type: String, default: '', trim: true, maxlength: 20, validate: phoneField },
+      email: { type: String, default: '', trim: true, lowercase: true, maxlength: 200, validate: emailField },
     },
     /** Applicant has a brother or sister already in the school (StudentRecord). */
     siblingStudentId: { type: mongoose.Schema.Types.ObjectId, ref: 'StudentRecord', default: null },

@@ -5,12 +5,14 @@
  * Attendance % = (present + late + half a day for half_day) / days marked, leaving out
  * days marked "excused". Leave counts as absent, as most Indian boards require.
  */
+const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const DailyAttendance = require('../../models/sis/dailyAttendance.model');
 const LeaveRequest = require('../../models/sis/leaveRequest.model');
 const ClassGroup = require('../../models/sis/classGroup.model');
 const ClassSubject = require('../../models/sis/classSubject.model');
 const TimetableSlot = require('../../models/sis/timetableSlot.model');
+const BellSchedule = require('../../models/sis/bellSchedule.model');
 const Substitution = require('../../models/sis/substitution.model');
 const StudentRecord = require('../../models/sis/studentRecord.model');
 const Guardian = require('../../models/sis/guardian.model');
@@ -87,6 +89,19 @@ async function rosterOf(tenantId, cls) {
 }
 
 /** Classes a teacher can take attendance for: class teacher of, or teaches a subject in. */
+/** The teaching periods of a class, by name. A subject teacher gets only their own, with the days they teach them. */
+function periodsFor(cls, schedules, slots, all) {
+  const schedule = schedules.find((s) => String(s._id) === String(cls.bellScheduleId || '')) || schedules[0];
+  return (schedule?.periods || [])
+    .filter((p) => !p.isBreak)
+    .map((p) => ({
+      index: p.index,
+      label: p.label || `Period ${p.index + 1}`,
+      days: all ? null : slots.filter((s) => String(s.classGroupId) === String(cls._id) && s.periodIndex === p.index).map((s) => s.day),
+    }))
+    .filter((p) => !p.days || p.days.length);
+}
+
 async function myClasses(ctx) {
   const tenantId = tenantOf(ctx);
   const office = isOffice(ctx.user);
@@ -96,6 +111,8 @@ async function myClasses(ctx) {
     filter.$or = [{ classTeacherId: ctx.actorId }, { _id: { $in: taught } }];
   }
   const classes = await ClassGroup.find(filter).lean();
+  const slots = office ? [] : await TimetableSlot.find({ rootAccountId: tenantId, teacherId: ctx.actorId, classGroupId: { $in: classes.map((c) => c._id) } }).select('classGroupId day periodIndex').lean();
+  const schedules = await BellSchedule.find({ rootAccountId: tenantId }).sort({ isDefault: -1 }).lean();
   const today = todayUtc();
   const marked = await DailyAttendance.find({ rootAccountId: tenantId, date: today, period: -1, classGroupId: { $in: classes.map((c) => c._id) } })
     .select('classGroupId')
@@ -107,9 +124,11 @@ async function myClasses(ctx) {
       academicYear: c.academicYear,
       label: c.section ? `${c.classLevel}-${c.section}` : c.classLevel,
       isClassTeacher: String(c.classTeacherId || '') === String(ctx.actorId),
+      wholeDay: office || String(c.classTeacherId || '') === String(ctx.actorId),
+      periods: periodsFor(c, schedules, slots, office || String(c.classTeacherId || '') === String(ctx.actorId)),
       markedToday: markedSet.has(String(c._id)),
     }))
-    .sort((a, b) => Number(b.isClassTeacher) - Number(a.isClassTeacher) || a.label.localeCompare(b.label, undefined, { numeric: true }));
+    .sort((a, b) => Number(b.isClassTeacher) - Number(a.isClassTeacher) || compareClasses(a.label, b.label));
 }
 
 async function approvedLeaveOn(tenantId, studentIds, date) {
@@ -156,6 +175,8 @@ async function saveRegister(ctx, classId, { date, period = -1, entries = [] } = 
   const p = Number(period);
   if (d > todayUtc()) throw httpError(400, 'Attendance cannot be taken for a future date');
   await assertCanMark(ctx, cls, d, p);
+  const firstYear = Number(/^\d{4}/.exec(String(cls.academicYear || ''))?.[0]);
+  if (firstYear && d.getUTCFullYear() < firstYear) throw httpError(400, `That date is before ${cls.academicYear}. Check the year.`);
   if (!isOffice(ctx.user) && (todayUtc() - d) / 86400000 > TEACHER_EDIT_DAYS) {
     throw httpError(403, `Teachers can change attendance up to ${TEACHER_EDIT_DAYS} days back; ask the Office for older days`, 'TOO_OLD');
   }
@@ -331,7 +352,7 @@ async function schoolDay(ctx, { date } = {}) {
         ...(r ? summarise(r.entries.map((e) => e.status)) : { counts: null, percent: null }),
       };
     })
-    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    .sort((a, b) => compareClasses(a.label, b.label));
   return { date: d, classes: rows, notMarked: rows.filter((r) => !r.marked).map((r) => r.label), absentees };
 }
 
@@ -395,6 +416,10 @@ async function requestLeave(ctx, body = {}) {
   const toDate = dayStart(body.toDate || body.fromDate);
   if (toDate < fromDate) throw httpError(400, 'Leave must end on or after the day it starts');
   if ((toDate - fromDate) / 86400000 > 60) throw httpError(400, 'Leave longer than 60 days needs the Office');
+  if (!String(body.reason || '').trim()) throw httpError(400, 'Give a reason for the leave');
+  if (await LeaveRequest.exists({ rootAccountId: tenantId, studentId: sid, status: { $in: ['pending', 'approved'] }, fromDate: { $lte: toDate }, toDate: { $gte: fromDate } })) {
+    throw httpError(409, 'Leave is already recorded for some of these days');
+  }
   const doc = await LeaveRequest.create({
     studentId: sid,
     fromDate,

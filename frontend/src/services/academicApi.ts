@@ -7,6 +7,7 @@ export type CalendarPresetKey =
   | 'us_quarters'
   | 'us_terms'
   | 'india_terms'
+  | 'india_quarters'
   | 'college_semesters';
 
 export interface AcademicSettings {

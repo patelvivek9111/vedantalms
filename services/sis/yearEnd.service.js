@@ -3,6 +3,7 @@
  * who passes out, and whether the new year's bills are made. The moves themselves, and the
  * record kept of each one, are in exams.service `promote`.
  */
+const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const ClassGroup = require('../../models/sis/classGroup.model');
 const StudentRecord = require('../../models/sis/studentRecord.model');
@@ -36,7 +37,7 @@ function tenantOf(ctx) {
 
 const label = (c) => (c.section ? `${c.classLevel}-${c.section}` : c.classLevel);
 const key = (level, section) => `${String(level || '').trim()}|${String(section || '').trim().toUpperCase()}`;
-const byClass = (a, b) => a.classLevel.localeCompare(b.classLevel, undefined, { numeric: true }) || a.section.localeCompare(b.section);
+const byClass = (a, b) => compareClasses(a.classLevel, b.classLevel) || a.section.localeCompare(b.section);
 
 /** Indian school years start in April: 2026-27 runs April 2026 to March 2027. */
 function yearStarting(y) {

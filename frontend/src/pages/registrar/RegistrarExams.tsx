@@ -1,3 +1,4 @@
+import { compareClasses } from '../../utils/classOrder';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -87,7 +88,7 @@ function ExamsTab({ year, exams, reload }: { year: string; exams: Exam[]; reload
   useEffect(() => {
     timetableApi
       .classes(year)
-      .then((r) => setLevels([...new Set(r.data.map((c) => c.classLevel))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))))
+      .then((r) => setLevels([...new Set(r.data.map((c) => c.classLevel))].sort(compareClasses)))
       .catch(() => setLevels([]));
   }, [year]);
 

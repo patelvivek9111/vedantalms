@@ -589,6 +589,20 @@ export const BurgerMenu: React.FC<BurgerMenuProps> = ({
                     <BookOpen className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                     <span>Library</span>
                   </button>
+                  {!college && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowBurgerMenu(false);
+                        setBurgerMenuSection(null);
+                        navigate('/my-report-card');
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors flex items-center gap-3 touch-manipulation"
+                    >
+                      <GraduationCap className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                      <span>Report card</span>
+                    </button>
+                  )}
                   {college && (
                     <button
                       type="button"

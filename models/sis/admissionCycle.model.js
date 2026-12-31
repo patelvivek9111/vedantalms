@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { academicYearField } = require('../../utils/fieldChecks');
 const { tenantScopePlugin } = require('../plugins/tenantScope.plugin');
 
 /**
@@ -19,7 +20,7 @@ const seatSchema = new mongoose.Schema(
 const admissionCycleSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
-    academicYear: { type: String, default: '', trim: true, maxlength: 32 },
+    academicYear: { type: String, default: '', trim: true, maxlength: 32, validate: academicYearField },
     opensAt: { type: Date, default: null },
     closesAt: { type: Date, default: null },
     isOpen: { type: Boolean, default: true },

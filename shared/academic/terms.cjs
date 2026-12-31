@@ -43,6 +43,15 @@ const CALENDAR_PRESETS = {
       { name: 'Term 2', weight: 50, startMonth: 1, startDay: 1, endMonth: 6, endDay: 30 },
     ],
   },
+  india_quarters: {
+    calendarType: 'quarters',
+    periods: [
+      { name: 'Quarter 1', weight: 25, startMonth: 4, startDay: 1, endMonth: 6, endDay: 30 },
+      { name: 'Quarter 2', weight: 25, startMonth: 7, startDay: 1, endMonth: 9, endDay: 30 },
+      { name: 'Quarter 3', weight: 25, startMonth: 10, startDay: 1, endMonth: 12, endDay: 31 },
+      { name: 'Quarter 4', weight: 25, startMonth: 1, startDay: 1, endMonth: 3, endDay: 31 },
+    ],
+  },
   india_terms: {
     calendarType: 'terms',
     periods: [
@@ -81,12 +90,10 @@ function resolveAcademicYearStart(calendarStyle, referenceDate = new Date()) {
   return month >= 8 ? year : year - 1;
 }
 
-function buildPeriodDates(periodDef, academicYearStart) {
-  const startYear = academicYearStart;
-  let endYear = academicYearStart;
-  if (periodDef.endMonth < periodDef.startMonth) {
-    endYear = academicYearStart + 1;
-  }
+/** `firstMonth` is the month the academic year opens; an earlier month belongs to the next calendar year. */
+function buildPeriodDates(periodDef, academicYearStart, firstMonth = periodDef.startMonth) {
+  const startYear = academicYearStart + (periodDef.startMonth < firstMonth ? 1 : 0);
+  const endYear = startYear + (periodDef.endMonth < periodDef.startMonth ? 1 : 0);
   const startDate = `${startYear}-${pad2(periodDef.startMonth)}-${pad2(periodDef.startDay)}`;
   const endDate = `${endYear}-${pad2(periodDef.endMonth)}-${pad2(periodDef.endDay)}`;
   return { startDate, endDate };
@@ -96,7 +103,7 @@ function buildPeriodRowsFromPreset(presetKey, academicYearStart) {
   const preset = CALENDAR_PRESETS[presetKey];
   if (!preset) return [];
   return preset.periods.map((p, i) => {
-    const { startDate, endDate } = buildPeriodDates(p, academicYearStart);
+    const { startDate, endDate } = buildPeriodDates(p, academicYearStart, preset.periods[0].startMonth);
     return {
       name: p.name,
       position: i,

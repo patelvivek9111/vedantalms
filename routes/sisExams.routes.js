@@ -21,6 +21,7 @@ router.put('/exams/:id/marks/:classSubjectId', staff, c.saveSheet);
 
 router.get('/classes/:classGroupId/assessments', staff, c.classAssessments);
 router.put('/students/:studentId/assessment', staff, c.saveAssessment);
+router.get('/exams/my-report-card', [protect, authorize('student')], c.myReportCard);
 router.get('/students/:studentId/report-card', staff, c.reportCard);
 router.get('/classes/:classGroupId/results', staff, c.classResults);
 

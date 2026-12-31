@@ -113,7 +113,7 @@ describe('Phase 4 enrollment of record + registrar', () => {
           code: `PHASE4F${Date.now()}`,
           status: 'active',
           enrollmentOpenDate: new Date('2026-01-01'),
-          enrollmentCloseDate: new Date('2026-12-31'),
+          enrollmentCloseDate: new Date('2099-12-31'),
           legacyTermLabel: 'Fall',
           legacyYear: 2026,
           rootAccountId: rootA._id,

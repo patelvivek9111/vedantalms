@@ -133,7 +133,7 @@ exports.applyGradingPeriodTemplate = async (req, res) => {
     const academicSettings = await academicCalendarService.getAcademicSettings();
 
     const presetMap = {
-      quarters: 'us_quarters',
+      quarters: academicSettings.calendarStyle === 'india' ? 'india_quarters' : 'us_quarters',
       semesters: 'college_semesters',
       terms: academicSettings.calendarStyle === 'india' ? 'india_terms' : 'us_terms',
     };

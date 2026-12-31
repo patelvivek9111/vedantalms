@@ -5,7 +5,7 @@ import api from '../../services/api';
 import { useUserPreferencesQuery } from '../../hooks/useUserPreferencesQuery';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCourse } from '../../contexts/CourseContext';
-import { startOfWeek, endOfWeek, isWithinInterval, parseISO, format, isToday, isTomorrow } from 'date-fns';
+import { startOfWeek, endOfDay, addDays, isWithinInterval, parseISO, format, isToday, isTomorrow } from 'date-fns';
 import { Check, Clock, X } from 'lucide-react';
 import { useMobileDevice } from '../../hooks/useMobileDevice';
 import {
@@ -185,7 +185,7 @@ export const ToDoPanel: React.FC = () => {
   // Filter personalTodos to only show those due this week (Monday to Sunday)
   const now = new Date();
   const weekStart = startOfWeek(now, { weekStartsOn: 1 });
-  const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+  const weekEnd = endOfDay(addDays(now, 7)); // the next seven days, so Monday's work shows on Sunday
   const personalTodosThisWeek = personalTodos.filter(todo => {
     if (!todo.dueDate) return false;
     const due = typeof todo.dueDate === 'string' ? parseISO(todo.dueDate) : new Date(todo.dueDate);

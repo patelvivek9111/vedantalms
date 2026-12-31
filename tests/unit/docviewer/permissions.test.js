@@ -6,6 +6,7 @@ const {
 jest.mock('../../../services/fileAccess.service', () => ({
   assertCanAccessFileAsset: jest.fn(),
   resolveCourseContext: jest.fn(),
+  isOwnOrTeamSubmission: async (user, sub) => String(sub.student) === String(user._id),
 }));
 
 jest.mock('../../../models/Submission', () => ({

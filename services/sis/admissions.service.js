@@ -3,6 +3,8 @@
  * enquiry to enrolled. Enrolling creates the student record and guardian through
  * the people service, so the student is on the roll the moment they are admitted.
  */
+const { everyWord } = require('../../utils/wordSearch');
+const { compareClasses } = require('../../utils/classOrder');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const AdmissionCycle = require('../../models/sis/admissionCycle.model');
@@ -93,6 +95,10 @@ function validateRequiredDocuments(list) {
   }
 }
 
+function checkCycleDates({ opensAt, closesAt }) {
+  if (opensAt && closesAt && new Date(opensAt) > new Date(closesAt)) throw httpError(400, 'Admissions must close after they open');
+}
+
 async function listCycles(ctx) {
   const tenantId = tenantOf(ctx);
   return AdmissionCycle.find({ rootAccountId: tenantId }).sort({ createdAt: -1 }).lean();
@@ -110,6 +116,7 @@ async function createCycle(ctx, body = {}) {
     accountId: tenantId,
     createdBy: ctx.actorId,
   });
+  checkCycleDates(doc);
   ensurePublicToken(doc);
   await doc.save();
   await audit(ctx, 'sis.admission_cycle', doc._id, 'sis.admission_cycle.created', { after: doc.toObject() });
@@ -123,6 +130,7 @@ async function updateCycle(ctx, cycleId, body = {}) {
   if (!doc) throw httpError(404, 'Admission cycle not found');
   const before = doc.toObject();
   doc.set(pick(body, CYCLE_FIELDS));
+  checkCycleDates(doc);
   if (body.regeneratePublicLink) doc.publicToken = null;
   ensurePublicToken(doc);
   await doc.save();
@@ -153,7 +161,7 @@ async function seatMatrix(ctx, cycleId) {
     else if (!['rejected', 'withdrawn'].includes(c._id.stage)) row.pipeline += c.n;
   }
   const list = [...rows.values()].map((r) => ({ ...r, available: Math.max(0, r.capacity - r.taken) }));
-  list.sort((a, b) => a.classLevel.localeCompare(b.classLevel, undefined, { numeric: true }) || a.quota.localeCompare(b.quota));
+  list.sort((a, b) => compareClasses(a.classLevel, b.classLevel) || a.quota.localeCompare(b.quota));
   return { cycle, seats: list };
 }
 
@@ -190,8 +198,8 @@ async function listApplications(ctx, query = {}) {
   if (query.quota) filter.quota = String(query.quota);
   if (query.followUpDue === 'true') filter.followUpAt = { $ne: null, $lte: new Date() };
   if (query.search) {
-    const rx = new RegExp(String(query.search).slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [{ 'applicant.firstName': rx }, { 'applicant.lastName': rx }, { applicationNumber: rx }, { 'guardian.phone': rx }, { 'guardian.name': rx }];
+    const words = everyWord(query.search, ['applicant.firstName', 'applicant.lastName', 'applicationNumber', 'guardian.phone', 'guardian.name']);
+    if (words.length) filter.$and = words;
   }
   const limit = Math.min(200, Math.max(1, parseInt(query.limit, 10) || 50));
   const page = Math.max(1, parseInt(query.page, 10) || 1);
@@ -258,6 +266,8 @@ async function updateApplication(ctx, id, body = {}) {
   if (body.applicant) app.applicant = mergeSub(app.applicant, body.applicant, APPLICANT_FIELDS);
   if (body.guardian) app.guardian = mergeSub(app.guardian, body.guardian, GUARDIAN_FIELDS);
   if (body.test) app.test = mergeSub(app.test, body.test, ['scheduledAt', 'score', 'maxScore', 'remarks']);
+  const { score, maxScore } = app.test || {};
+  if (body.test && score != null && (score < 0 || (maxScore != null && score > maxScore))) throw httpError(400, maxScore != null ? `The score must be from 0 to ${maxScore}` : 'The score cannot be below 0');
   for (const f of ['source', 'quota', 'classLevel', 'followUpAt']) if (body[f] !== undefined) app[f] = body[f];
   if (body.assignedTo !== undefined) app.assignedTo = body.assignedTo ? oid(body.assignedTo, 'user id') : null;
   if (body.offer) app.offer = mergeSub(app.offer, body.offer, ['expiresAt', 'section']);

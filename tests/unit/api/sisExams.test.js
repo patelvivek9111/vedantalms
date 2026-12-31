@@ -242,4 +242,28 @@ describe('Exams and report cards', () => {
     expect(rc.promotion).toMatchObject({ result: 'promoted', toClass: '10' });
     expect(rc.rows).toHaveLength(1);
   });
+
+  it('lets a student open only their own report card, with published results only', async () => {
+    const { maths, asha, bilal, half } = await setup();
+    const o = as(u.office.token);
+    const student = await makeUser('student', 'student');
+    const s = as(student.token);
+    expect((await s.get('/api/sis/exams/my-report-card')).body.code).toBe('NO_RECORD');
+    await models.studentRecord.updateOne({ _id: asha._id }, { $set: { userId: student.user._id } });
+
+    await o.post(`/api/sis/exams/${half._id}/status`).send({ status: 'marks_open' });
+    await as(u.maths.token).put(`/api/sis/exams/${half._id}/marks/${maths._id}`).send(sheet([{ studentId: asha._id, marks: { theory: 50, internal: 15 } }]));
+    expect((await s.get('/api/sis/exams/my-report-card')).body.data.card.rows).toHaveLength(0);
+    await o.post(`/api/sis/exams/${half._id}/status`).send({ status: 'locked' });
+    await o.post(`/api/sis/exams/${half._id}/status`).send({ status: 'published' });
+
+    const mine = await s.get('/api/sis/exams/my-report-card');
+    expect(mine.status).toBe(200);
+    expect(mine.body.data.card.student.firstName).toBe('Asha');
+    expect(mine.body.data.card.overall.percent).toBe(65);
+    expect(mine.body.data.years).toEqual([YEAR]);
+    // Nobody else's, and staff keep their own page.
+    expect((await s.get(`/api/sis/students/${bilal._id}/report-card`)).status).toBe(403);
+    expect((await as(u.maths.token).get('/api/sis/exams/my-report-card')).status).toBe(403);
+  });
 });

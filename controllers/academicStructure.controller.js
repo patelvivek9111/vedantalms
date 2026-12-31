@@ -1,4 +1,5 @@
 const { permissionRole } = require('../utils/roles');
+const { plainValidationMessage, isValidationProblem } = require('../utils/fieldChecks');
 const AcademicTerm = require('../models/academicTerm.model');
 const CourseOffering = require('../models/courseOffering.model');
 const CourseSection = require('../models/courseSection.model');
@@ -37,6 +38,14 @@ exports.listTerms = async (req, res) => {
   }
 };
 
+/** Says what is wrong with a term's dates, or nothing when they are fine. */
+function termDatesProblem({ startDate, endDate, enrollmentOpenDate, enrollmentCloseDate }) {
+  const after = (a, b) => a && b && new Date(a) > new Date(b);
+  if (after(startDate, endDate)) return 'The term must end after it starts';
+  if (after(enrollmentOpenDate, enrollmentCloseDate)) return 'Enrolment must close after it opens';
+  return '';
+}
+
 exports.createTerm = async (req, res) => {
   try {
     if (!canManageTerms(req.user)) {
@@ -65,6 +74,9 @@ exports.createTerm = async (req, res) => {
     if (!name || !code) {
       return res.status(400).json({ success: false, message: 'name and code are required' });
     }
+
+    const wrongDates = termDatesProblem({ startDate, endDate, enrollmentOpenDate, enrollmentCloseDate });
+    if (wrongDates) return res.status(400).json({ success: false, message: wrongDates });
 
     if (isDefault) {
       await AcademicTerm.updateMany(
@@ -98,6 +110,7 @@ exports.createTerm = async (req, res) => {
     if (err.code === 11000) {
       return res.status(409).json({ success: false, message: 'Term code already exists' });
     }
+    if (isValidationProblem(err)) return res.status(400).json({ success: false, message: plainValidationMessage(err) });
     return res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -130,6 +143,9 @@ exports.updateTerm = async (req, res) => {
     for (const key of allowed) {
       if (req.body[key] !== undefined) term[key] = req.body[key];
     }
+    const wrongDates = termDatesProblem(term);
+    if (wrongDates) return res.status(400).json({ success: false, message: wrongDates });
+    await term.validate();
     if (req.body.isDefault === true) {
       await AcademicTerm.updateMany(
         withTenantFilter({ isDefault: true, _id: { $ne: term._id } }, tenantId),
@@ -139,6 +155,7 @@ exports.updateTerm = async (req, res) => {
     await term.save();
     return res.json({ success: true, data: term });
   } catch (err) {
+    if (isValidationProblem(err)) return res.status(400).json({ success: false, message: plainValidationMessage(err) });
     return res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -207,7 +224,7 @@ exports.createOffering = async (req, res) => {
     if (err.code === 11000) {
       return res.status(409).json({ success: false, message: 'Course code already exists' });
     }
-    if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: err.message });
+    if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
     return res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -242,7 +259,7 @@ exports.updateOffering = async (req, res) => {
     await offering.save();
     return res.json({ success: true, data: offering });
   } catch (err) {
-    if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: err.message });
+    if (err.name === 'ValidationError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
     return res.status(500).json({ success: false, message: err.message });
   }
 };

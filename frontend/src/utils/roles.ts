@@ -24,7 +24,7 @@ export const LEGACY_ROLE_TARGETS: Record<string, SchoolRole> = {
 };
 
 /** Roles whose screens have not shipped yet; admins cannot give them out from the app. */
-export const PRE_RELEASE_ROLES: readonly SchoolRole[] = ['accountant', 'parent'];
+export const PRE_RELEASE_ROLES: readonly SchoolRole[] = ['parent'];
 
 /** Roles an admin can pick today, in display order. */
 export const ASSIGNABLE_ROLES: readonly SchoolRole[] = SCHOOL_ROLES.filter(

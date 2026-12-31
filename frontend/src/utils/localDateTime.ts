@@ -22,3 +22,15 @@ export function isoToLocalInput(value: string | Date | null | undefined): string
 export function localDay(date: Date = new Date()): string {
   return format(date, 'yyyy-MM-dd');
 }
+
+/** "2026-11" as "November 2026". */
+export function monthLabel(month: string): string {
+  const date = new Date(`${month}-01T00:00:00`);
+  return Number.isNaN(date.getTime()) ? month : date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
+
+/** "2026-12-30" as "30 December 2026". */
+export function dayLabel(day: string): string {
+  const date = new Date(`${day}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? day : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+}

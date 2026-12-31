@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { birthDateField, emailField, phoneField } = require('../../utils/fieldChecks');
 const { tenantScopePlugin } = require('../plugins/tenantScope.plugin');
 
 /**
@@ -34,7 +35,7 @@ const studentRecordSchema = new mongoose.Schema(
     lastName: { type: String, default: '', trim: true, maxlength: 120 },
     /** Name in a regional script, as printed on certificates. */
     nameRegional: { type: String, default: '', trim: true, maxlength: 300 },
-    dateOfBirth: { type: Date, default: null },
+    dateOfBirth: { type: Date, default: null, validate: birthDateField },
     gender: { type: String, enum: GENDERS, default: 'undisclosed' },
     socialCategory: { type: String, enum: SOCIAL_CATEGORIES, default: 'undisclosed' },
     bloodGroup: { type: String, default: '', trim: true, maxlength: 8 },
@@ -81,8 +82,8 @@ const studentRecordSchema = new mongoose.Schema(
       universityEnrollmentNumber: { type: String, default: '', trim: true, maxlength: 40 },
     },
     contact: {
-      phone: { type: String, default: '', trim: true, maxlength: 20 },
-      email: { type: String, default: '', trim: true, lowercase: true, maxlength: 200 },
+      phone: { type: String, default: '', trim: true, maxlength: 20, validate: phoneField },
+      email: { type: String, default: '', trim: true, lowercase: true, maxlength: 200, validate: emailField },
     },
     address: { type: addressSchema, default: () => ({}) },
     /** Restricted: returned only to School admin and Office staff. */

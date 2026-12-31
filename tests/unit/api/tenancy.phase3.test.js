@@ -102,7 +102,7 @@ describe('Phase 3 academic structure', () => {
         legacyYear: 2026,
         status: 'active',
         enrollmentOpenDate: new Date('2026-01-01'),
-        enrollmentCloseDate: new Date('2026-12-31'),
+        enrollmentCloseDate: new Date('2099-12-31'),
       });
 
     expect(res.status).toBe(201);
@@ -221,7 +221,7 @@ describe('Phase 3 academic structure', () => {
       rootAccountId: rootA._id,
       accountId: rootA._id,
       enrollmentOpenDate: new Date('2026-01-01'),
-      enrollmentCloseDate: new Date('2026-12-31'),
+      enrollmentCloseDate: new Date('2099-12-31'),
     });
     const termB = await AcademicTerm.create({
       name: 'Term B',

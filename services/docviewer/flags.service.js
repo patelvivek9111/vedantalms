@@ -1,6 +1,7 @@
 /**
  * DocViewer feature flags.
- * Default OFF — existing preview/grading paths must remain unchanged.
+ * On unless DOCVIEWER_ANNOTATIONS_ENABLED says otherwise: the web app always shows the marking tools,
+ * so a server that was never given the setting would open every PDF to an error.
  */
 
 function parseBool(value, defaultValue = false) {
@@ -12,7 +13,7 @@ function parseBool(value, defaultValue = false) {
 }
 
 function isDocViewerAnnotationsEnabled() {
-  return parseBool(process.env.DOCVIEWER_ANNOTATIONS_ENABLED, false);
+  return parseBool(process.env.DOCVIEWER_ANNOTATIONS_ENABLED, true);
 }
 
 module.exports = {

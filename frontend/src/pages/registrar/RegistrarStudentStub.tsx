@@ -1,9 +1,11 @@
+import { compareClasses } from '../../utils/classOrder';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import StudentCourseGradesPanel from '../../components/grades/StudentCourseGradesPanel';
 import { registrarGet, registrarPatch, registrarPost, downloadPdfBase64 } from './registrarApi';
 import { ru } from './registrarUi';
+import { useReportingTerm } from './useReportingTerm';
 import { currentAcademicYear, timetableApi } from './timetableApi';
 import type { ParentCourseGradebook } from '../parent/parentApi';
 
@@ -225,6 +227,7 @@ export function RegistrarStudent360() {
     notes: '',
   });
   const [docBusy, setDocBusy] = useState(false);
+  useReportingTerm((term, year) => setDocForm((f) => ({ ...f, term, year })));
 
   const setTab = (id: Tab) => {
     const next = new URLSearchParams(params);
@@ -298,7 +301,7 @@ export function RegistrarStudent360() {
           if (c.section) secs.add(String(c.section));
         }
         setBatchOptions([...years].sort());
-        setClassLevels([...levels].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
+        setClassLevels([...levels].sort(compareClasses));
         setSections([...secs].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
       })
       .catch(() => undefined);

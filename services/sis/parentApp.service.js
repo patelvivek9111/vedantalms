@@ -3,6 +3,7 @@
  * own school. Every read starts from Guardian.userId = the signed-in parent, so a parent can never
  * reach a student they are not linked to, whatever id they send.
  */
+const dayText = require('../../utils/dayText');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Guardian = require('../../models/sis/guardian.model');
@@ -169,7 +170,7 @@ async function requestLeave(ctx, studentId, body = {}) {
   if (cls?.classTeacherId) {
     await notify(cls.classTeacherId, {
       title: 'Leave request',
-      message: `${student.firstName}'s parent asked for leave from ${fromDate.toISOString().slice(0, 10)}.`,
+      message: `${student.firstName}'s parent asked for leave from ${dayText(fromDate)}.`,
       link: '/class-register',
       metadata: { kind: 'sis_leave_request', leaveId: String(doc._id) },
     });

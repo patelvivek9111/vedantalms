@@ -1,9 +1,10 @@
 /**
- * Frontend DocViewer flag. Default OFF — no Annotate entry points until later phases.
+ * Frontend DocViewer flag. On unless it is switched off, the same rule as the API
+ * (services/docviewer/flags.service.js), so the two cannot disagree when neither is set.
  */
 export function isDocViewerAnnotationsEnabled(): boolean {
   const raw = String(import.meta.env.VITE_DOCVIEWER_ANNOTATIONS ?? '').trim().toLowerCase();
-  return raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
+  return !['0', 'false', 'no', 'off'].includes(raw);
 }
 
 /**

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ChevronRight, Download, Eye, FileText } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Download, Eye, FileText, PenLine } from 'lucide-react';
 import { formatCanvasDateTime } from './canvas/canvasFormat';
 import type { NormalizedFile } from '../../utils/fileTypes';
+import { isDocViewerAnnotationsEnabled } from '../../features/docviewer/flags';
+import { isDocViewerPdfFile } from '../../features/docviewer/pdfGate';
 import { useFileDownload } from '../../hooks/useFileDownload';
 
 type Props = {
@@ -16,6 +18,8 @@ type Props = {
   autoGradeLabel?: string | null;
   finalGradeLabel?: string | null;
   onPreviewFile?: (file: NormalizedFile) => void;
+  /** Opens the student's own file with the teacher's marks on it. Leave out until the grade is released. */
+  onViewMarks?: (file: NormalizedFile) => void;
   className?: string;
 };
 
@@ -37,6 +41,7 @@ export default function StudentSubmissionSidebar({
   autoGradeLabel,
   finalGradeLabel,
   onPreviewFile,
+  onViewMarks,
   className = '',
 }: Props) {
   const [detailsOpen, setDetailsOpen] = useState(true);
@@ -136,6 +141,16 @@ export default function StudentSubmissionSidebar({
                         >
                           <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden />
                           Preview
+                        </button>
+                      ) : null}
+                      {onViewMarks && isDocViewerAnnotationsEnabled() && index < submissionFiles.length && isDocViewerPdfFile(file) ? (
+                        <button
+                          type="button"
+                          onClick={() => onViewMarks(file)}
+                          className={`${linkClass} ml-5`}
+                        >
+                          <PenLine className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                          See teacher&apos;s marks
                         </button>
                       ) : null}
                     </div>

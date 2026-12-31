@@ -48,7 +48,7 @@ npm run worker:grading-jobs   # BullMQ worker (requires REDIS_URL)
 |----------|---------|-------------|
 | `REDIS_URL` | — | BullMQ + Socket.IO adapter + DocViewer shared sessions |
 | `REQUIRE_REDIS` | `false` | `/health/ready` fails if Redis adapter unavailable |
-| `DOCVIEWER_ANNOTATIONS_ENABLED` | `false` | Enable DocViewer annotate API (`true` in prod) |
+| `DOCVIEWER_ANNOTATIONS_ENABLED` | `true` | Marking on PDFs. Set to `false` to turn it off |
 | `DOCVIEWER_LIBREOFFICE_PATH` | — | `soffice` path for Office→PDF (Docker: `/usr/bin/soffice`) |
 | `VITE_DOCVIEWER_ANNOTATIONS` | — | Frontend build-time flag (Vercel: `true`, then redeploy) |
 | `REQUIRE_JOB_QUEUE` | `false` | `/health/ready` fails if Redis missing for BullMQ |

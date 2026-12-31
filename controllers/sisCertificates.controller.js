@@ -1,4 +1,5 @@
 const certs = require('../services/sis/certificates.service');
+const { plainValidationMessage } = require('../utils/fieldChecks');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 
 function ctxFrom(req) {
@@ -11,7 +12,7 @@ function handle(fn, { created = false } = {}) {
       res.status(created ? 201 : 200).json({ success: true, data: await fn(req, ctxFrom(req)) });
     } catch (err) {
       if (err.status) return res.status(err.status).json({ success: false, message: err.message, code: err.code });
-      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: err.message });
+      if (err.name === 'ValidationError' || err.name === 'CastError') return res.status(400).json({ success: false, message: plainValidationMessage(err) });
       console.error('Certificates request failed:', req.originalUrl, err.message);
       return res.status(500).json({ success: false, message: 'Something went wrong' });
     }

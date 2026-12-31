@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ru } from './registrar/registrarUi';
+import { dayLabel } from '../utils/localDateTime';
 import { errorMessage } from './registrar/sisPeopleApi';
 import {
   AttendanceStatus,
@@ -49,8 +50,26 @@ export function TakeAttendance() {
       .catch(() => setLeave([]));
   }, []);
 
+  const chosen = classes?.find((c) => c._id === classId);
+  const wholeDay = chosen?.wholeDay !== false;
+  /** Periods this person may take for the chosen class and day; schools without a bell schedule get a plain list. */
+  const periods = useMemo(() => {
+    const day = new Date(`${date}T00:00:00`).getDay() || 7;
+    if (!chosen?.periods?.length && wholeDay) return Array.from({ length: 10 }, (_, i) => ({ index: i, label: `Period ${i + 1}` }));
+    return (chosen?.periods || []).filter((p) => !p.days || p.days.includes(day));
+  }, [chosen, wholeDay, date]);
+  const allowed = (period === -1 && wholeDay) || periods.some((p) => p.index === period);
+
+  useEffect(() => {
+    if (chosen && !allowed && (wholeDay || periods.length)) setPeriod(wholeDay ? -1 : periods[0].index);
+  }, [chosen, allowed, wholeDay, periods]);
+
   const load = useCallback(() => {
     if (!classId) return;
+    if (!allowed) {
+      setRegister(null);
+      return;
+    }
     setError('');
     setNotice('');
     attendanceApi
@@ -65,7 +84,7 @@ export function TakeAttendance() {
         setRegister(null);
         setError(errorMessage(err, 'Could not load the register'));
       });
-  }, [classId, date, period]);
+  }, [classId, date, period, allowed]);
 
   useEffect(load, [load]);
 
@@ -147,14 +166,21 @@ export function TakeAttendance() {
           <label className={ru.label}>
             Register
             <select aria-label="Register" className={ru.select} value={period} onChange={(e) => setPeriod(Number(e.target.value))}>
-              <option value={-1}>Whole day</option>
-              {Array.from({ length: 10 }, (_, i) => (
-                <option key={i} value={i}>
-                  Period {i + 1}
+              {wholeDay && <option value={-1}>Whole day</option>}
+              {!wholeDay && !periods.length && <option value={period}>None today</option>}
+              {periods.map((p) => (
+                <option key={p.index} value={p.index}>
+                  {p.label}
                 </option>
               ))}
             </select>
           </label>
+        </div>
+      )}
+
+      {chosen && !wholeDay && !periods.length && (
+        <div className={ru.cardMuted}>
+          <p className={ru.muted}>You don’t teach {chosen.label} on this day. Its class teacher takes the register for the whole day.</p>
         </div>
       )}
 
@@ -187,8 +213,8 @@ export function TakeAttendance() {
           <div className={ru.cardHead}>
             <div>
               <div className={ru.cardTitle}>
-                {register.class.label}, {date}
-                {period >= 0 ? `, period ${period + 1}` : ''}
+                {register.class.label}, {dayLabel(date)}
+                {period >= 0 ? `, ${periods.find((p) => p.index === period)?.label || `Period ${period + 1}`}` : ''}
               </div>
               <div className={ru.muted}>
                 {register.marked ? 'Already taken. Saving again records a correction.' : 'Not taken yet.'} {counts.present} present, {counts.absent} absent

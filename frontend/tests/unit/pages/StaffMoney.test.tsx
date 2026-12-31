@@ -85,7 +85,7 @@ describe('Payroll desk', () => {
   it('opens a locked month and downloads the bank sheet with a warning for missing details', async () => {
     route({ '/api/hr/payroll/runs/r1/bank-file': { filename: 'salary-2026-11.csv', text: 'x', missing: ['Ravi'] }, '/api/hr/payroll/runs/r1': { run, payslips: [slip] }, '/api/hr/payroll/runs': [run] });
     render(<PayrollDesk />);
-    fireEvent.click(await screen.findByText('2026-11'));
+    fireEvent.click(await screen.findByText('November 2026'));
     expect(await screen.findByText('23 / 25')).toBeTruthy();
     fireEvent.click(screen.getByText('Bank transfer sheet'));
     await waitFor(() => expect(downloadCsv).toHaveBeenCalledWith('salary-2026-11.csv', 'x'));
@@ -97,7 +97,7 @@ describe('Payroll desk', () => {
     const draft = { ...run, status: 'draft' };
     route({ '/api/hr/payroll/runs/r1': { run: draft, payslips: [slip] }, '/api/hr/payroll/runs': [draft] });
     render(<PayrollDesk />);
-    fireEvent.click(await screen.findByText('2026-11'));
+    fireEvent.click(await screen.findByText('November 2026'));
     expect(await screen.findByText(/school admin locks the month/)).toBeTruthy();
     expect(screen.queryByText('Lock this month')).toBeNull();
   });
@@ -171,7 +171,7 @@ describe('My work', () => {
     fireEvent.click(screen.getByText('Send request'));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/hr/leave', expect.objectContaining({ typeCode: 'CL', reason: 'Doctor' })));
     fireEvent.click(screen.getByText('Payslips'));
-    fireEvent.click(await screen.findByText('2026-11'));
+    fireEvent.click(await screen.findByText('November 2026'));
     expect(await screen.findByText(/paid to ••••9012/)).toBeTruthy();
     expect(patch).not.toHaveBeenCalled();
     expect(ax.put).not.toHaveBeenCalled();

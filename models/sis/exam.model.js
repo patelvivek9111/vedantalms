@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { academicYearField } = require('../../utils/fieldChecks');
 const { tenantScopePlugin } = require('../plugins/tenantScope.plugin');
 
 const componentSchema = new mongoose.Schema(
@@ -28,7 +29,7 @@ const paperSchema = new mongoose.Schema(
  */
 const examSchema = new mongoose.Schema(
   {
-    academicYear: { type: String, required: true, trim: true, maxlength: 32 },
+    academicYear: { type: String, required: true, trim: true, maxlength: 32, validate: academicYearField },
     name: { type: String, required: true, trim: true, maxlength: 120 },
     /** Report cards group exams into terms (Term 1, Term 2) in the order given. */
     term: { type: String, default: 'Term 1', trim: true, maxlength: 40 },

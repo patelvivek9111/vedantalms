@@ -571,6 +571,7 @@ async function collect(ctx, body = {}, { gateway } = {}) {
   if (['cheque', 'dd'].includes(mode) && !String(body.reference || '').trim()) throw httpError(400, 'Enter the cheque or DD number');
   const paidOn = body.paidOn ? day(body.paidOn) : today();
   if (paidOn > today()) throw httpError(400, 'The payment date cannot be in the future');
+  if (paidOn.getUTCFullYear() < today().getUTCFullYear() - 10) throw httpError(400, 'Check the payment date: the year looks wrong');
 
   const filter = { rootAccountId: tenantId, studentId: sid, status: { $in: ['open', 'partial'] } };
   if (Array.isArray(body.demandIds) && body.demandIds.length) filter._id = { $in: body.demandIds.map((x) => oid(x, 'bill')) };
@@ -587,7 +588,7 @@ async function collect(ctx, body = {}, { gateway } = {}) {
     if (late || principal) plan.push({ d, late, principal });
   }
   if (left > 0) {
-    throw httpError(400, `That is ₹${(left / 100).toFixed(2)} more than what is due on the chosen bills`, 'OVERPAYMENT');
+    throw httpError(400, `That is ₹${(left / 100).toLocaleString('en-IN')} more than what is due on the chosen bills`, 'OVERPAYMENT');
   }
 
   // Bills, receipt number and receipt are written together: all of them or none.

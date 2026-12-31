@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { academicYearField } = require('../../utils/fieldChecks');
 const { tenantScopePlugin } = require('../plugins/tenantScope.plugin');
 
 const lineSchema = new mongoose.Schema(
@@ -22,7 +23,7 @@ const instalmentSchema = new mongoose.Schema(
 const feeStructureSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
-    academicYear: { type: String, required: true, trim: true, maxlength: 32 },
+    academicYear: { type: String, required: true, trim: true, maxlength: 32, validate: academicYearField },
     classLevels: { type: [String], default: [] },
     /** Optional: only new admissions (e.g. admission fee) or everyone. */
     appliesTo: { type: String, enum: ['all', 'new_admissions'], default: 'all' },

@@ -7,6 +7,7 @@
  * Scanned papers are only for the Office and the admin. Files are stored by the normal file
  * store but never served by the generic file route to anyone else (category "system").
  */
+const { compareClasses } = require('../../utils/classOrder');
 const mongoose = require('mongoose');
 const StudentRecord = require('../../models/sis/studentRecord.model');
 const StudentDocument = require('../../models/sis/studentDocument.model');
@@ -345,7 +346,7 @@ async function siblings(ctx, studentId) {
   const gName = new Map(guardians.map((g) => [String(g._id), [g.firstName, g.lastName].filter(Boolean).join(' ')]));
   return students
     .map((st) => ({ student: st, through: [...new Set(links.filter((l) => String(l.studentId) === String(st._id)).map((l) => gName.get(String(l.guardianId))).filter(Boolean))] }))
-    .sort((a, b) => String(a.student.classLevel).localeCompare(String(b.student.classLevel), undefined, { numeric: true }));
+    .sort((a, b) => compareClasses(a.student.classLevel, b.student.classLevel));
 }
 
 module.exports = { listDocuments, addDocument, copyFromAdmission, updateDocument, removeDocument, documentFile, setPhoto, removePhoto, photoFile, history, siblings, diff };
