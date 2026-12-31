@@ -24,6 +24,7 @@ const assignmentAccess = require('../services/assignmentAccess.service');
 const timedQuizAttemptService = require('../services/timedQuizAttempt.service');
 const gradeReleaseService = require('../services/gradeRelease.service');
 const submissionVersionService = require('../services/submissionVersion.service');
+const studentAnnotationService = require('../services/docviewer/studentAnnotation.service');
 const observability = require('../services/workflowObservability.service');
 const rubricService = require('../services/rubric.service');
 const workflowCache = require('../services/workflowCache.service');
@@ -594,13 +595,17 @@ exports.createSubmission = async (req, res) => {
       }
 
       if (!assignmentDoc.isTimedQuiz) {
-        await submissionVersionService.snapshotSubmission(existingSubmission, { actorId: req.user._id });
+        // Kept as it was before a new try replaces it.
+        const before = existingSubmission.toObject();
+        if (assignmentDoc.isStudentAnnotation && existingSubmission.attemptStatus === 'submitted') {
+          await studentAnnotationService.handInNewAttempt(existingSubmission, assignmentDoc);
+        }
+        await submissionVersionService.snapshotSubmission(before, { actorId: req.user._id });
         existingSubmission.answers = answers;
         existingSubmission.submittedAt = new Date();
         existingSubmission.submittedBy = req.user._id;
         if (assignmentDoc.isStudentAnnotation) {
           existingSubmission.submissionKind = 'student_annotation';
-          // Attempt bump happens when student opens Annotate again (ensureDraft).
           existingSubmission.attemptStatus = 'submitted';
         }
       }
@@ -1555,6 +1560,9 @@ exports.getStudentSubmission = async (req, res) => {
 
     const visibility = gradeReleaseService.resolveStudentGradeVisibility(submission, assignment);
     const payload = gradeReleaseService.redactSubmissionForStudent(submission, assignment);
+    if (assignment.isStudentAnnotation && submission.attemptStatus === 'submitted') {
+      payload.canTryAgain = !studentAnnotationService.newAttemptProblem(submission, assignment);
+    }
     const clientFiles = await buildClientFileList(submission, req.user._id);
     payload.clientFiles = clientFiles;
     payload.files = clientFiles;
@@ -1875,13 +1883,15 @@ exports.deleteSubmission = async (req, res) => {
 /** Draft submission for student_annotation DocViewer marking (DV-6). */
 exports.ensureStudentAnnotationDraft = async (req, res) => {
   try {
-    const studentAnnotationService = require('../services/docviewer/studentAnnotation.service');
     const assignmentId = req.body.assignmentId || req.body.assignment;
-    const data = await studentAnnotationService.ensureDraftSubmission(req.user, assignmentId);
+    const data = await studentAnnotationService.ensureDraftSubmission(req.user, assignmentId, {
+      newAttempt: req.body.newAttempt === true,
+    });
     return res.status(200).json({ success: true, data });
   } catch (error) {
     return res.status(error.statusCode || 500).json({
       success: false,
+      code: error.code,
       message: error.message || 'Failed to open student annotation draft',
     });
   }

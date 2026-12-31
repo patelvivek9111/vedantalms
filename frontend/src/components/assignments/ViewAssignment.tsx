@@ -21,7 +21,7 @@ import DocViewerPanel from '../../features/docviewer/DocViewerPanel';
 import type { DocViewerPanelTarget } from '../../features/docviewer/DocViewerPanel';
 import DocViewerAnnotateButton from '../../features/docviewer/DocViewerAnnotateButton';
 import { listDocViewerPdfFiles } from '../../features/docviewer/pdfGate';
-import { ensureStudentAnnotationDraft } from '../../features/docviewer/api/docviewerApi';
+import StudentAnnotationSection from './StudentAnnotationSection';
 import { isDocViewerAnnotationsEnabled } from '../../features/docviewer/flags';
 import { fetchCourseLifecycleStatus } from '../../services/gradingApi';
 import ScrollableQuizSidebar from './ScrollableQuizSidebar';
@@ -154,6 +154,8 @@ interface Submission {
   submittedAt: string;
   attemptStatus?: string;
   annotationAttempt?: number;
+  annotationDraftAttempt?: number | null;
+  canTryAgain?: boolean;
   submissionKind?: string;
   answers?: Record<string, string | Record<number, string>>;
   grade?: number | null;
@@ -1171,7 +1173,11 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
       
 
       await refreshAnswerKey();
-      setSubmission(response.data);
+      // The student's own view also says whether another try is still possible.
+      const handedIn = assignment?.isStudentAnnotation
+        ? await api.get(`/submissions/student/${id}`).catch(() => response)
+        : response;
+      setSubmission(handedIn.data);
       setError('');
       
       // Clear draft from localStorage after successful submission
@@ -1821,46 +1827,20 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
           />
         )}
 
-        {showStudentAnnotationSection && (
-          <div
-            className="mt-6 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
-            data-testid="student-annotation-section"
-          >
-            <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100">
-              Annotate document
-            </h3>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Open the course file, add your marks, then submit this assignment.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {annotatableTeacherFiles.map((file) => (
-                <DocViewerAnnotateButton
-                  key={file.fileAssetId}
-                  file={file}
-                  label={`Annotate ${file.name || 'document'}`}
-                  onClick={async (f) => {
-                    if (viewAsStudent || !id) return;
-                    try {
-                      const draft = await ensureStudentAnnotationDraft(id);
-                      setDocViewerTarget({
-                        fileAssetId: f.fileAssetId || draft.annotatableAttachmentId,
-                        submissionId: draft.submissionId,
-                        attempt: draft.annotationAttempt,
-                        title: f.name || 'Student annotation',
-                      });
-                    } catch (err: unknown) {
-                      const ax = err as { response?: { data?: { message?: string } }; message?: string };
-                      setError(
-                        ax.response?.data?.message ||
-                          ax.message ||
-                          'Failed to open annotation draft'
-                      );
-                    }
-                  }}
-                />
-              ))}
-            </div>
-          </div>
+        {showStudentAnnotationSection && id && (
+          <StudentAnnotationSection
+            assignmentId={id}
+            files={annotatableTeacherFiles}
+            submission={submission}
+            preview={viewAsStudent}
+            submitting={isSubmitting}
+            onOpen={setDocViewerTarget}
+            onNewTry={(attempt) =>
+              setSubmission((current) => (current ? { ...current, annotationDraftAttempt: attempt } : current))
+            }
+            onSubmit={() => void handleSubmit()}
+            onError={setError}
+          />
         )}
 
         {paperUploadQuiz && canInteractAsStudent && !activeSubmission && (

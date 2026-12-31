@@ -24,7 +24,7 @@ function isStaffRole(user) {
 /**
  * Student may annotate only the assignment's annotatable course file when they own the submission.
  */
-async function canStudentAnnotateCourseFile(user, asset, { submissionId } = {}) {
+async function canStudentAnnotateCourseFile(user, asset, { submissionId, attempt } = {}) {
   if (!user || permissionRole(user) !== 'student') return false;
   if (!submissionId) return false;
 
@@ -36,12 +36,14 @@ async function canStudentAnnotateCourseFile(user, asset, { submissionId } = {}) 
     .lean();
   if (!assignment) return false;
 
-  const sub = await Submission.findById(submissionId).select('student assignment attemptStatus').lean();
+  const sub = await Submission.findById(submissionId).select('student assignment attemptStatus annotationDraftAttempt').lean();
   if (!sub) return false;
   if (String(sub.student) !== String(user._id)) return false;
   if (String(sub.assignment) !== String(assignment._id)) return false;
-  // Handed-in work is read-only; a new attempt reopens it under its own marks.
-  if (sub.attemptStatus === 'submitted') return false;
+  // Handed-in work is read-only. Another try has its own marks, under its own attempt number.
+  if (sub.attemptStatus === 'submitted') {
+    return Boolean(sub.annotationDraftAttempt) && Number(attempt) === sub.annotationDraftAttempt;
+  }
   return true;
 }
 
@@ -68,7 +70,7 @@ async function canAnnotateAsset(user, asset, course, opts = {}) {
 async function assertCanAnnotate(
   user,
   fileAssetId,
-  { ip, requestId, rootAccountId, submissionId } = {}
+  { ip, requestId, rootAccountId, submissionId, attempt } = {}
 ) {
   const { asset, course } = await fileAccessService.assertCanAccessFileAsset(user, fileAssetId, {
     ip,
@@ -76,7 +78,7 @@ async function assertCanAnnotate(
     rootAccountId,
   });
   const resolvedCourse = course || (await fileAccessService.resolveCourseContext(asset));
-  const allowed = await canAnnotateAsset(user, asset, resolvedCourse, { submissionId });
+  const allowed = await canAnnotateAsset(user, asset, resolvedCourse, { submissionId, attempt });
   if (!allowed) deny('Not allowed to annotate this document');
   return { asset, course: resolvedCourse };
 }

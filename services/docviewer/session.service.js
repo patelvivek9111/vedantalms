@@ -62,18 +62,18 @@ async function createSession(user, body = {}, { ip, requestId, rootAccountId } =
     : asset.submissionId
       ? String(asset.submissionId)
       : null;
-  const enableAnnotations = await canAnnotateAsset(user, asset, resolvedCourse, {
-    submissionId,
-  });
-  const converted = isOfficeAsset(asset);
-
-  const id = crypto.randomUUID();
   const attemptRaw = body.attempt;
   const attempt =
     attemptRaw == null || attemptRaw === ''
       ? 1
       : Math.max(1, Number(attemptRaw) || 1);
+  const enableAnnotations = await canAnnotateAsset(user, asset, resolvedCourse, {
+    submissionId,
+    attempt,
+  });
+  const converted = isOfficeAsset(asset);
 
+  const id = crypto.randomUUID();
   const session = {
     id,
     userId: String(user._id),

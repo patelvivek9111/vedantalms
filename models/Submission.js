@@ -139,6 +139,12 @@ const submissionSchema = new mongoose.Schema({
     min: 1,
     default: 1,
   },
+  /** A second try the student has started but not handed in. What they handed in before stays the submission. */
+  annotationDraftAttempt: {
+    type: Number,
+    min: 2,
+    default: null,
+  },
   submissionKind: {
     type: String,
     enum: ['standard', 'student_annotation'],
