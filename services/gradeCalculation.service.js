@@ -291,7 +291,8 @@ async function calculateCourseGradeForStudent(
       options.term,
       options.year
     );
-    if (frozen) {
+    // Rows locked before the course was finalised are not official, so the live grade is used.
+    if (frozen && (isFinalized || FINALIZED_STATUSES.has(frozen.lifecycleStatus))) {
       const resolved = frozen.gradingPolicySnapshot;
       const officialPercent = frozen.finalPercent;
       const officialLetter = frozen.letterGrade;

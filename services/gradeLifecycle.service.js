@@ -208,7 +208,8 @@ async function batchFreezeCourseGrades(
       lifecycleStatus,
       amendmentSequence,
       amendmentRecord,
-      allowReplaceCurrent,
+      // A row locked before the course was finalised gives way to the latest marks.
+      allowReplaceCurrent: allowReplaceCurrent || !FINALIZED_STATUSES.has(beforeSnap?.lifecycleStatus),
     });
 
     if (created || allowReplaceCurrent) {

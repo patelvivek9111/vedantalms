@@ -6,7 +6,6 @@ const User = require('../../models/user.model');
 const Course = require('../../models/course.model');
 const Thread = require('../../models/thread.model');
 const CourseEnrollmentGrade = require('../../models/courseEnrollmentGrade.model');
-const StudentCourseGradeSnapshot = require('../../models/studentCourseGradeSnapshot.model');
 const dashboardGradeSummary = require('../../services/dashboardGradeSummary.service');
 const { loadCourseGradeAssignments } = require('../../services/gradeCalculationInputs.service');
 const { copyCourseContent } = require('../../services/courseCopy.service');
@@ -113,14 +112,5 @@ describe('grades after a graded discussion is deleted', () => {
     await run({ apply: true });
     log.mockRestore();
     expect(await savedPercent()).toBe(90);
-  });
-
-  it('lists a fixed transcript grade without changing it', async () => {
-    const row = await StudentCourseGradeSnapshot.findOne({ course: courseId, student: student._id }).lean();
-    await StudentCourseGradeSnapshot.collection.updateOne({ _id: row._id }, { $set: { finalPercent: 50 } });
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
-    expect(await run({ apply: true })).toMatchObject({ savedTotals: 0, transcriptGrades: 1 });
-    log.mockRestore();
-    expect((await StudentCourseGradeSnapshot.findById(row._id).lean()).finalPercent).toBe(50);
   });
 });

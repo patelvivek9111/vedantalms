@@ -209,7 +209,6 @@ exports.getStudentTranscript = async (req, res) => {
         submissionMap,
         {
           useFrozenTranscriptSnapshot: true,
-          persistTranscriptSnapshot: true,
           term,
           year: yearNum,
         }

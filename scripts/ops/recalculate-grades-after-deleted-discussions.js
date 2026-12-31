@@ -4,8 +4,7 @@
  * This finds those courses and lists each saved total that is wrong. It only lists them, unless
  * run with --apply, which saves the correct totals and class averages.
  *
- * Transcript grades that are already fixed for a term are listed but never changed here: the
- * school corrects those with a grade amendment, which keeps the reason on record.
+ * It never touches transcript grades; list-transcript-grades-to-check.js lists those.
  *
  *   node scripts/ops/recalculate-grades-after-deleted-discussions.js [--apply]
  */
@@ -18,12 +17,11 @@ async function run({ apply = false } = {}) {
   const Thread = require('../../models/thread.model');
   const Course = require('../../models/course.model');
   const CourseEnrollmentGrade = require('../../models/courseEnrollmentGrade.model');
-  const StudentCourseGradeSnapshot = require('../../models/studentCourseGradeSnapshot.model');
   const { computeStudentCourseGrade } = require('../../services/gradeCalculation.service');
   const { loadCourseGradeAssignments } = require('../../services/gradeCalculationInputs.service');
   const { recomputeEntireCourse } = require('../../services/dashboardGradeSummary.service');
 
-  const result = { courses: 0, savedTotals: 0, transcriptGrades: 0 };
+  const result = { courses: 0, savedTotals: 0 };
   const courseIds = await Thread.distinct('course', { isGraded: true, deletedAt: { $ne: null } });
   for (const courseId of courseIds) {
     const course = await Course.findById(courseId).lean();
@@ -50,14 +48,6 @@ async function run({ apply = false } = {}) {
       console.log(`  student ${row.student}: saved ${row.currentPercent}, correct ${now}`);
     }
 
-    const frozen = await StudentCourseGradeSnapshot.find({ course: courseId, isCurrent: true }).lean();
-    for (const row of frozen) {
-      const now = await correct(row.student);
-      if (!differs(row.finalPercent, now)) continue;
-      result.transcriptGrades += 1;
-      console.log(`  student ${row.student}: transcript ${row.term} ${row.year} ${row.finalPercent}, now ${now} (not changed here)`);
-    }
-
     console.log(`Course ${courseId} "${course.title}": ${wrong} saved total(s) wrong`);
     if (!wrong) continue;
     result.courses += 1;
@@ -66,8 +56,7 @@ async function run({ apply = false } = {}) {
   }
   console.log(
     `${result.savedTotals} saved total(s) in ${result.courses} course(s)` +
-      `${apply ? ' corrected' : ' to correct. Nothing changed; add --apply to do it'}. ` +
-      `${result.transcriptGrades} transcript grade(s) for the school to check.`
+      `${apply ? ' corrected' : ' to correct. Nothing changed; add --apply to do it'}.`
   );
   return result;
 }
