@@ -6,6 +6,8 @@ const upload = require('../middleware/upload');
 const rateLimit = require('express-rate-limit');
 
 const submitLimiter = rateLimit({
+  // For each student, not each address: a whole class hands in from one college network.
+  keyGenerator: (req) => String(req.user._id),
   windowMs: 60 * 1000,
   max: 30,
   standardHeaders: true,

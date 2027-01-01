@@ -208,11 +208,17 @@ async function registrationView(ctx, studentId, termId) {
   const semester = Number(student.college?.semester || 0);
   const structure = await structureFor(tenantId, student.programId);
   const reg = await CourseRegistration.findOne({ rootAccountId: tenantId, studentId: student._id, termId: term._id }).lean();
-  const courses = await catalog(ctx, { semester: semester || undefined });
+  const offered = await catalog(ctx, { semester: semester || undefined });
   const pools = (structure?.pools || []).filter((p) => !p.semester || p.semester === semester);
   const compulsory = (structure?.compulsory || []).filter((c) => c.semester === semester).map((c) => c.courseCode);
   const registered = (reg?.courses || []).filter((c) => c.status === 'registered');
   const credits = registered.reduce((a, c) => a + (c.credits || 0), 0);
+  // A course that only another programme asks for is not one of this student's choices.
+  const mine = new Set([...compulsory, ...pools.flatMap((p) => p.courseCodes), ...registered.map((c) => c.courseCode)]);
+  const others = structure
+    ? new Set((await ProgramStructure.find({ rootAccountId: tenantId, programId: { $ne: student.programId } }).select('compulsory pools').lean()).flatMap((s) => [...(s.compulsory || []).map((c) => c.courseCode), ...(s.pools || []).flatMap((p) => p.courseCodes)]))
+    : new Set();
+  const courses = offered.filter((c) => mine.has(c.courseCode) || !others.has(c.courseCode));
   return {
     student: { _id: student._id, firstName: student.firstName, lastName: student.lastName, admissionNumber: student.admissionNumber, programId: student.programId, semester },
     term: { _id: term._id, name: term.name },

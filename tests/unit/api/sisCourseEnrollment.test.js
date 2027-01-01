@@ -212,6 +212,10 @@ describe('Approved course choices', () => {
     for (const p of people) expect((await approve(p)).status).toBe(200);
     expect([(await roster(p1)).length, (await roster(p2)).length]).toEqual([1, 1]);
     expect((await rows(term))[0].notEnrolled).toEqual([{ courseCode: 'ENG101', reason: 'no_section' }]);
+    // Once the term is over, nobody is waiting any more.
+    await term.updateOne({ $set: { status: 'closed' } });
+    expect((await rows(term))[0].notEnrolled).toEqual([]);
+    await term.updateOne({ $set: { status: 'active' } });
 
     // Linking a course to the section enrolls everyone who was waiting for it.
     const e = await section(eng, '001', null);
