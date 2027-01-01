@@ -2,7 +2,7 @@ const express = require('express');
 const AuthenticationProvider = require('../models/authenticationProvider.model');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
 const { appChallengeFor, beginOidcLogin, completeOidcLogin } = require('../services/tenancy/oidc.service');
-const { beginSamlLogin, completeSamlLogin } = require('../services/tenancy/saml.service');
+const { beginSamlLogin, completeSamlLogin, samlSettingsProblem } = require('../services/tenancy/saml.service');
 const { isChallenge, returnWithCode, returnWithError } = require('../services/app/appSignIn.service');
 const { protect, authorize } = require('../middleware/auth');
 
@@ -14,6 +14,10 @@ function publicApiBase(req) {
   const proto = req.get('x-forwarded-proto') || req.protocol || 'http';
   const host = req.get('x-forwarded-host') || req.get('host');
   return `${proto}://${host}`;
+}
+
+function samlAcsUrl(req) {
+  return `${publicApiBase(req)}/api/auth/sso/saml/${req.params.providerId}/acs`;
 }
 
 function frontendBase() {
@@ -78,12 +82,9 @@ router.get('/sso/oidc/:providerId/callback', async (req, res) => {
 
 router.get('/sso/saml/:providerId/start', async (req, res) => {
   try {
-    const rootId = rootAccountIdFromRequest(req);
-    const acsUrl = `${publicApiBase(req)}/api/auth/sso/saml/${req.params.providerId}/acs`;
     const { redirectUrl } = await beginSamlLogin({
       providerId: req.params.providerId,
-      rootAccountId: rootId,
-      acsUrl,
+      acsUrl: samlAcsUrl(req),
     });
     return res.redirect(redirectUrl);
   } catch (err) {
@@ -93,10 +94,9 @@ router.get('/sso/saml/:providerId/start', async (req, res) => {
 
 router.post('/sso/saml/:providerId/acs', express.urlencoded({ extended: false }), async (req, res) => {
   try {
-    const rootId = rootAccountIdFromRequest(req);
     const result = await completeSamlLogin({
       providerId: req.params.providerId,
-      rootAccountId: rootId,
+      acsUrl: samlAcsUrl(req),
       SAMLResponse: req.body.SAMLResponse,
     });
     const target = `${frontendBase()}/login?ssoToken=${encodeURIComponent(result.token)}`;
@@ -114,6 +114,10 @@ router.post('/sso/providers', protect, authorize('admin', 'platform_admin'), asy
     const { authType, name, settings, jitProvisioning, position, providerId } = req.body || {};
     if (!authType) {
       return res.status(400).json({ success: false, message: 'authType is required' });
+    }
+    const problem = authType === 'saml' ? samlSettingsProblem(settings) : null;
+    if (problem) {
+      return res.status(400).json({ success: false, message: problem });
     }
     let doc;
     if (providerId) {
