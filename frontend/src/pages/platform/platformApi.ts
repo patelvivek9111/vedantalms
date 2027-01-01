@@ -23,6 +23,8 @@ export type School = {
   timezone: string;
   planCode: string;
   workflowState: 'active' | 'suspended';
+  /** Made-up people for showing the product. Set when it is created. */
+  isDemo?: boolean;
   domain?: string;
   studentEmailMode?: StudentEmailMode;
   createdAt: string;
@@ -33,7 +35,7 @@ export type School = {
 
 export type SchoolChange = {
   id: string;
-  action: 'created' | 'suspended' | 'restored' | 'admin_invited' | 'deleted';
+  action: 'created' | 'suspended' | 'restored' | 'admin_invited' | 'deleted' | 'demo_dates';
   at: string;
   by: string;
   detail: { email?: string };

@@ -1,6 +1,7 @@
 const nodemailer = require('nodemailer');
 const SystemSettings = require('../models/systemSettings.model');
 const { smtpTransportTimeouts } = require('./smtpTransportTimeouts');
+const { withoutDemoPeople, DEMO_SKIPPED } = require('./demoRecipients');
 
 let transporter = null;
 
@@ -46,11 +47,15 @@ async function initializeEmailService(rootAccountId = null) {
  * @param {string} subject
  * @param {string} html
  * @param {string|null} [text]
- * @param {{ rootAccountId?: string|import('mongoose').Types.ObjectId }} [options]
+ * @param {{ rootAccountId?: string|import('mongoose').Types.ObjectId, schoolId?: string|import('mongoose').Types.ObjectId }} [options]
+ *   `rootAccountId` picks whose mail settings to use; `schoolId` only says which school it is from.
  */
 async function sendEmail(to, subject, html, text = null, options = {}) {
   try {
     const rootAccountId = options?.rootAccountId || null;
+    const allowed = await withoutDemoPeople(to, options?.schoolId || rootAccountId);
+    if (!allowed.length) return { ...DEMO_SKIPPED };
+    to = Array.isArray(to) ? allowed : allowed.join(', ');
     console.log(`📧 EMAIL SERVICE: Attempting to send email to: ${to}`);
     console.log(`📧 EMAIL SERVICE: Subject: ${subject}`);
     

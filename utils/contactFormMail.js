@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const { withoutDemoPeople, DEMO_SKIPPED } = require('./demoRecipients');
 const {
   smtpTransportTimeouts,
   SMTP_ATTEMPT_TIMEOUT_MS,
@@ -316,10 +317,9 @@ function platformFromAddress() {
  * Account mail (password links, invites) when a school has not saved its own SMTP.
  * Uses the same Resend key as the contact form, from donotreply@mysl8te.com.
  */
-async function sendPlatformMail({ to, subject, text, html }) {
-  const recipients = (Array.isArray(to) ? to : String(to || '').split(','))
-    .map((value) => String(value).trim())
-    .filter(Boolean);
+async function sendPlatformMail({ to, subject, text, html, schoolId = null }) {
+  const recipients = await withoutDemoPeople(to, schoolId);
+  if (!recipients.length && String(to || '').trim()) return { ...DEMO_SKIPPED };
   const fromAddr = platformFromAddress();
   const fromName = (process.env.MAIL_FROM_NAME || 'MySl8te').trim() || 'MySl8te';
   const from = `${fromName} <${fromAddr}>`;
