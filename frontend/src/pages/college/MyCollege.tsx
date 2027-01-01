@@ -133,6 +133,8 @@ function MyExams({ me }: { me: CollegeMe }) {
       {me.exams.map((e) => {
         const p = previews[e._id];
         const form = p?.form;
+        // A finished exam this student never took part in, such as one from before they joined.
+        if (e.status === 'published' && p && !form) return null;
         return (
           <div key={e._id} className={ru.cardMuted}>
             <p className="font-medium">

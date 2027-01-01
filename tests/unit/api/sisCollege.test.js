@@ -263,6 +263,10 @@ describe('College academics', () => {
     expect(prev.fee).toBe(50000);
     const f = (await as(u.stu.token).post(`/api/sis/college/exams/${supp._id}/students/${s1._id}/form`)).body.data;
     await o.post(`/api/sis/college/forms/${f._id}/decide`).send({ feePaid: true, status: 'approved' });
+    // A paper failed later does not appear on a form that was already sent.
+    await pastResult(s1, 'F', 0, false);
+    const sent = (await as(u.stu.token).get(`/api/sis/college/exams/${supp._id}/students/${s1._id}/form`)).body.data;
+    expect([sent.courses.map((c) => c.courseCode), sent.fee]).toEqual([['MAT201'], 50000]);
     await o.post(`/api/sis/college/exams/${supp._id}/status`).send({ status: 'forms_closed' });
     await o.post(`/api/sis/college/exams/${supp._id}/status`).send({ status: 'marks_open' });
     const row = (await o.put(`/api/sis/college/exams/${supp._id}/marks/MAT201`).send({ rows: [{ studentId: s1._id, external: 68 }] })).body.data.rows[0];
