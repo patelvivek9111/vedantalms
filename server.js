@@ -36,6 +36,11 @@ if (process.env.NODE_ENV === 'production') {
 // Create HTTP server for Socket.io
 const server = http.createServer(app);
 
+// Node closes idle connections after 5 seconds. Render's proxy reuses them, so a request
+// sent just as one closes comes back as a 502. Keep them open longer than the proxy does.
+server.keepAliveTimeout = 120000;
+server.headersTimeout = 125000;
+
 const { createCorsOriginCallback, getProductionOrigins, getDevOrigins } = require('./config/cors');
 
 const corsOptions = {
