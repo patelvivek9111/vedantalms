@@ -22,18 +22,22 @@ const shot = async (name: string, settle = 1200) => {
   await ask(`/shot?name=${name}`);
 };
 const check = (name: string, ok: boolean, detail = '') =>
-  ask(`/check?name=${encodeURIComponent(name)}&ok=${ok ? 1 : 0}&detail=${encodeURIComponent(detail.slice(0, 400))}`);
+  ask(`/check?name=${encodeURIComponent(name)}&ok=${ok ? 1 : 0}&detail=${encodeURIComponent(detail.slice(0, 1800))}`);
 
 // ---- what went wrong behind the screen -------------------------------------------------------------------------
 
 let problems: string[] = [];
+/** The last requests, with 0 for one that got no answer. */
+const requests: string[] = [];
 
 function watchForProblems(): void {
   window.addEventListener('error', (e) => problems.push(`error: ${e.message}`));
   window.addEventListener('unhandledrejection', (e) => problems.push(`error: ${e.reason?.message || e.reason}`));
   const open = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {
+    const started = Date.now();
     this.addEventListener('loadend', () => {
+      requests.push(`${this.status} ${String(url).replace(/^https?:\/\/[^/]+/, '').slice(0, 50)} ${Date.now() - started}ms`);
       if (this.status >= 400) problems.push(`${this.status} ${method} ${String(url).replace(/^https?:\/\/[^/]+/, '')}`);
     });
     return (open as (...args: unknown[]) => void).call(this, method, url, ...rest);
@@ -123,6 +127,15 @@ async function open(path: string): Promise<void> {
 
 // ---- results ---------------------------------------------------------------------------------------------------
 
+/** What helps to explain a failure. Never the sign-in itself. */
+async function state(): Promise<string> {
+  const saved = await Native.getToken().then((t) => (t.value ? 'saved' : 'none'), (e) => `unreadable: ${e.message}`);
+  const inUse = sessionStorage.getItem('lms_auth_token') ? 'in use' : 'not in use';
+  const buttons = [...document.querySelectorAll('button')].filter(shown).map(label).join(', ').slice(0, 300);
+  const pictures = [...document.querySelectorAll('img')].filter(shown).map((i) => `${i.src.slice(0, 60)} ${i.naturalWidth}`).join(', ');
+  return `sign-in ${saved}, ${inUse} | requests ${requests.slice(-8).join(', ')} | pictures ${pictures} | buttons ${buttons}`;
+}
+
 /** One thing a person does. A failure is noted with a picture, and the test goes on. */
 async function step(name: string, work: () => Promise<unknown>): Promise<void> {
   problems = [];
@@ -130,7 +143,7 @@ async function step(name: string, work: () => Promise<unknown>): Promise<void> {
     await work();
     await check(name, true, problems.join('; '));
   } catch (error) {
-    await check(name, false, `${(error as Error).message} | at ${location.pathname} | ${problems.join('; ')}`);
+    await check(name, false, `${(error as Error).message} | at ${location.pathname} | ${problems.join('; ')} | ${await state()}`);
     await shot(`problem-${name}`, 0);
   }
 }
@@ -320,11 +333,15 @@ const stops: (() => Promise<unknown>)[] = [
     await step('lost connection: opens with a message and continues when it is back', async () => {
       await sees(/You're offline/, 30);
       await shot('15-offline');
-      await ask('/server?on=1');
-      await find('button', /^Try again$/);
     });
-    // Opens the app's first page again, which is the next stop.
-    await tap('button', /^Try again$/);
+    await ask('/server?on=1');
+    await step('lost connection: Try again opens the app', async () => {
+      // Opens the app's first page again, which is the next stop.
+      await tap('button', /^Try again$/);
+    });
+    // Only gets here when the page didn't open again.
+    await wait(5000);
+    await ask('/relaunch');
   },
   async () => {
     await step('lost connection: back on the same account', async () => {

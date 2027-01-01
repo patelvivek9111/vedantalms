@@ -89,6 +89,17 @@ jobs:
           tail -40 /tmp/server.log || true
           xcrun simctl spawn booted log show --last 8m --predicate 'process == "App"' --style compact 2>/dev/null | grep -iE 'error|⚡' | tail -60 || true
 
+      # Small copies in the log, for reading a result where the download isn't reachable. Demo data only.
+      - name: Small pictures
+        if: always()
+        run: |
+          cd /tmp/pictures || exit 0
+          for f in problem-* 0* 1* 2* teacher-grad* parent-*; do
+            [ -f "$f" ] || continue
+            sips -s format jpeg -s formatOptions 55 --resampleWidth 560 "$f" --out /tmp/small.jpg > /dev/null 2>&1 || continue
+            echo "PICTURE ${f%.png} $(base64 -i /tmp/small.jpg | tr -d '\n')"
+          done
+
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -128,7 +139,7 @@ jobs:
           fi
           umask 077
           key="$RUNNER_TEMP/key.p8"
-          printf '%s\n' "$KEY" > "$key"
+          node ../../ci/readAppleKey.mjs "$key"
           trap 'rm -f "$key"' EXIT
           archive="$RUNNER_TEMP/App.xcarchive"
           # Signing while archiving needs a registered iPhone, so the archive is built unsigned. The export below signs
