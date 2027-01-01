@@ -127,9 +127,35 @@ jobs:
           key="$RUNNER_TEMP/key.p8"
           printf '%s\n' "$KEY" > "$key"
           trap 'rm -f "$key"' EXIT
-          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          archive="$RUNNER_TEMP/App.xcarchive"
+          # Signing while archiving needs a registered iPhone, so the archive is built unsigned. The export below signs
+          # it for the store and takes the permissions (push) from the placeholder signature added here.
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/App.xcarchive" "${auth[@]}" \
-            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="${{ github.run_number }}" archive -quiet
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist ../../ci/testflight.plist \
-            -exportPath "$RUNNER_TEMP/out" "${auth[@]}"
+            -archivePath "$archive" CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" archive -quiet
+          app="$archive/Products/Applications/App.app"
+          cp App/App.entitlements "$RUNNER_TEMP/app.entitlements"
+          plutil -replace aps-environment -string production "$RUNNER_TEMP/app.entitlements"
+          find "$app/Frameworks" -maxdepth 1 -name '*.framework' -exec codesign --force --sign - {} \; 2>/dev/null || true
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/app.entitlements" "$app"
+
+          send=../../ci/testflight.plist
+          check="$RUNNER_TEMP/check.plist"
+          cp "$send" "$check"
+          plutil -replace destination -string export "$check"
+          for plist in "$check" "$send"; do
+            plutil -replace teamID -string "$TEAM" "$plist"
+          done
+          export_with() {
+            xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$1" -exportPath "$2" \
+              -allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" \
+              -authenticationKeyIssuerID "$ISSUER"
+          }
+          export_with "$check" "$RUNNER_TEMP/check"
+          unzip -q "$RUNNER_TEMP"/check/*.ipa -d "$RUNNER_TEMP/ipa"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP/ipa/Payload/App.app" > "$RUNNER_TEMP/signed.plist"
+          if [ "$(plutil -extract aps-environment raw "$RUNNER_TEMP/signed.plist")" != production ]; then
+            echo "::error::The signed app can't receive notifications. Turn on Push Notifications for its App ID."
+            exit 1
+          fi
+          export_with "$send" "$RUNNER_TEMP/sent"
