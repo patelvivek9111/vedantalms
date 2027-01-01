@@ -25,11 +25,17 @@ async function main() {
     const teacher = await User.findOne({ role: 'teacher' });
     const place = { classLevel: '5', section: 'B' };
     await load('models/sis/classGroup.model').create({ ...school, ...place, academicYear: '2026-27', classTeacherId: teacher._id });
+    const group = await load('models/sis/classGroup.model').findOne({ rootAccountId: account._id, ...place });
+    const childLogin = await User.findOne({ email: /^riya\.nair@/ });
     const child = await load('models/sis/studentRecord.model').create({
-      ...school, ...place, admissionNumber: 'G-1042', firstName: 'Riya', lastName: 'Nair', rollNumber: '12',
+      ...school, ...place, userId: childLogin._id, admissionNumber: 'G-1042', firstName: 'Riya', lastName: 'Nair', rollNumber: '12',
     });
     const guardian = await load('models/sis/guardian.model').create({ ...school, firstName: 'Meera', lastName: 'Nair', email, userId: parent._id });
     await load('models/sis/guardianLink.model').create({ ...school, studentId: child._id, guardianId: guardian._id, relationship: 'mother' });
+    await load('models/sis/dailyAttendance.model').create({
+      ...school, classGroupId: group._id, academicYear: '2026-27', period: -1, markedBy: teacher._id,
+      date: new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`), entries: [{ studentId: child._id, status: 'present' }],
+    });
   }
   await mongoose.disconnect();
 }

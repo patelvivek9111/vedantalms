@@ -23,6 +23,8 @@ jobs:
       MONGODB_URI: mongodb://127.0.0.1:27017/mobileapp
       JWT_SECRET: throwaway-secret-for-the-simulator-check
       NODE_ENV: development
+      # The Mac is busy right after a build, and the server gives up on the database after 5 seconds by default.
+      MONGO_SERVER_SELECTION_TIMEOUT_MS: '60000'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -68,7 +70,7 @@ jobs:
           node scripts/seedVisualE2e.js
           node mobile/ci/seedDemo.cjs
           PORT=5055 nohup node server.js > /tmp/server.log 2>&1 &
-          curl --retry 30 --retry-delay 1 --retry-all-errors -fsS http://localhost:5055/api/app/version
+          curl --retry 90 --retry-delay 1 --retry-all-errors -fsS http://localhost:5055/api/app/version
 
       - name: Walk through the app
         working-directory: mobile
