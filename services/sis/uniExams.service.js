@@ -157,8 +157,9 @@ async function formPreview(ctx, examId, studentId) {
   return {
     exam: { _id: exam._id, name: exam.name, kind: exam.kind, status: exam.status, formOpens: exam.formOpens, formCloses: exam.formCloses, minAttendance: exam.minAttendance },
     student: { _id: student._id, name: fullName(student), admissionNumber: student.admissionNumber, semester: student.college?.semester || 0 },
-    courses,
-    fee: (courses.some((c) => !c.backlog) ? exam.fee : 0) + backlogs * exam.feePerBacklog,
+    // Once a form is sent, it shows what was sent. A paper failed later does not belong to an older exam.
+    courses: existing ? existing.courses : courses,
+    fee: existing ? existing.fee : (courses.some((c) => !c.backlog) ? exam.fee : 0) + backlogs * exam.feePerBacklog,
     attendancePercent: attendance,
     shortage: attendance !== null && attendance < exam.minAttendance,
     form: existing,

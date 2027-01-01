@@ -108,6 +108,14 @@ async function pastResult(student, grade, point, passed = true) {
 }
 
 describe('College academics', () => {
+  it('counts hand-ins for each student, so a class on one network is not stopped', async () => {
+    const codes = [];
+    for (let i = 0; i < 31; i += 1) codes.push((await as(u.stu.token).post('/api/submissions').send({})).status);
+    expect(codes[29]).not.toBe(429);
+    expect(codes[30]).toBe(429);
+    expect((await as(u.stu2.token).post('/api/submissions').send({})).status).not.toBe(429);
+  });
+
   it('lets a student choose courses within the rules, and the office approve them', async () => {
     const { o, term, s1, s2 } = await setup();
     await pastResult(s1, 'A', 8);
@@ -118,6 +126,12 @@ describe('College academics', () => {
     expect(view.window.open).toBe(true);
     expect(view.compulsory).toEqual(['ENG201']);
     expect(view.pools[0]).toMatchObject({ name: 'Multidisciplinary', picked: 0 });
+
+    // A course that only another programme asks for is not offered here. One that no programme names is.
+    const arts = await M.Program.create({ ...t(), code: 'BA', name: 'BA English', level: 'ug' });
+    for (const [courseCode, title] of [['LIT201', 'Poetry'], ['YOG201', 'Yoga']]) await o.post('/api/sis/college/catalog').send({ courseCode, title, credits: 2, category: 'vac', semester: 2 });
+    await o.put(`/api/sis/college/programs/${arts._id}/structure`).send({ compulsory: [{ semester: 2, courseCode: 'LIT201' }, { semester: 2, courseCode: 'ENG201' }] });
+    expect((await me.get(path)).body.data.courses.map((c) => c.courseCode)).toEqual(['ECO201', 'ENG201', 'HIS201', 'MAT201', 'PHY201', 'YOG201']);
 
     // Students see only their own registration.
     expect((await as(u.stu2.token).get(path)).status).toBe(403);
@@ -249,6 +263,10 @@ describe('College academics', () => {
     expect(prev.fee).toBe(50000);
     const f = (await as(u.stu.token).post(`/api/sis/college/exams/${supp._id}/students/${s1._id}/form`)).body.data;
     await o.post(`/api/sis/college/forms/${f._id}/decide`).send({ feePaid: true, status: 'approved' });
+    // A paper failed later does not appear on a form that was already sent.
+    await pastResult(s1, 'F', 0, false);
+    const sent = (await as(u.stu.token).get(`/api/sis/college/exams/${supp._id}/students/${s1._id}/form`)).body.data;
+    expect([sent.courses.map((c) => c.courseCode), sent.fee]).toEqual([['MAT201'], 50000]);
     await o.post(`/api/sis/college/exams/${supp._id}/status`).send({ status: 'forms_closed' });
     await o.post(`/api/sis/college/exams/${supp._id}/status`).send({ status: 'marks_open' });
     const row = (await o.put(`/api/sis/college/exams/${supp._id}/marks/MAT201`).send({ rows: [{ studentId: s1._id, external: 68 }] })).body.data.rows[0];

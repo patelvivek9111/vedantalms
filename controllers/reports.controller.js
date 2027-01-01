@@ -13,6 +13,10 @@ const {
   formatCourseTranscriptLabel,
 } = require('../utils/semesterUtils');
 
+/** One of the usual terms, or a term that the college named itself and this student has a course in. */
+const isStudentTerm = async (studentId, term) =>
+  isValidTerm(term) || (typeof term === 'string' && Boolean(await Course.exists({ students: studentId, 'semester.term': term })));
+
 // GET /api/reports/semesters
 exports.getAvailableSemesters = async (req, res) => {
   try {
@@ -28,7 +32,8 @@ exports.getAvailableSemesters = async (req, res) => {
       semesterMap.set(key, {
         term: semester.term,
         year: semester.year,
-        label: course.academicYearLabel || `${semester.term} ${semester.year}`,
+        // A college names its own terms, and two of them share one academic year.
+        label: isValidTerm(semester.term) ? course.academicYearLabel || `${semester.term} ${semester.year}` : semester.term,
       });
     });
 
@@ -55,11 +60,8 @@ exports.getStudentTranscript = async (req, res) => {
       });
     }
 
-    if (!isValidTerm(term)) {
-      return res.status(400).json({
-        success: false,
-        message: `Invalid term. Must be one of: ${require('../utils/semesterUtils').VALID_TERMS.join(', ')}`,
-      });
+    if (!(await isStudentTerm(studentId, term))) {
+      return res.status(400).json({ success: false, message: 'Invalid term' });
     }
 
     // Validate year
@@ -291,7 +293,7 @@ exports.getStudentReportCard = async (req, res) => {
     if (!term || !year) {
       return res.status(400).json({ success: false, message: 'Term and year are required' });
     }
-    if (!isValidTerm(term)) {
+    if (!(await isStudentTerm(studentId, term))) {
       return res.status(400).json({ success: false, message: 'Invalid term' });
     }
     const yearNum = parseInt(year, 10);
@@ -316,7 +318,7 @@ exports.getStudentReportCard = async (req, res) => {
     );
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="report-card-${term}-${yearNum}.xlsx"`
+      `attachment; filename="report-card-${term.replace(/[^\w -]+/g, '')}-${yearNum}.xlsx"`
     );
     res.send(Buffer.from(buffer));
   } catch (error) {

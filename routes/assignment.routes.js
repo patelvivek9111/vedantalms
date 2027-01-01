@@ -17,6 +17,8 @@ const { toggleAssignmentPublish, getUngradedAssignmentsTodo, getStudentAssignmen
 const rateLimit = require('express-rate-limit');
 
 const quizAttemptLimiter = rateLimit({
+  // For each student, not each address: a whole class hands in from one college network.
+  keyGenerator: (req) => String(req.user._id),
   windowMs: 60 * 1000,
   max: 60,
   standardHeaders: true,

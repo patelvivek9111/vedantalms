@@ -296,6 +296,8 @@ async function choiceGaps({ tenantId, termId, regs, students }) {
   const approved = regs.filter((r) => r.status === 'approved');
   const out = new Map(approved.map((r) => [id(r), []]));
   if (!approved.length) return out;
+  // Nobody is still waiting for a course of a term that is over.
+  if (await AcademicTerm.exists({ rootAccountId: tenantId, _id: termId, status: { $in: ['closed', 'archived'] } })) return out;
   const live = (r) => r.courses.filter((c) => c.status === 'registered');
   const [options, rows] = await Promise.all([
     openSections(tenantId, termId, [...new Set(approved.flatMap((r) => live(r).map((c) => id(c.offeringId))))].map((x) => new mongoose.Types.ObjectId(x))),

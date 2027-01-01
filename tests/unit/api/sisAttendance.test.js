@@ -12,10 +12,11 @@ jest.mock('../../../utils/emailService', () => ({
 const PW = 'Password1!';
 const HOST = 'localhost';
 const DOMAIN = '@sisattend.example.com';
-// The register is taken for today, so the class must belong to a year that has started.
-const YEAR = `${new Date().getUTCFullYear()}-${String((new Date().getUTCFullYear() + 1) % 100).padStart(2, '0')}`;
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+// The tests also mark days up to 20 days back. In January those are still in the year before.
+const START = Number(daysAgo(20).slice(0, 4));
+const YEAR = `${START}-${String((START + 1) % 100).padStart(2, '0')}`;
 
 let app;
 let User;

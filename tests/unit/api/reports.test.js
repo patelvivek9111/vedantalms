@@ -102,6 +102,17 @@ describe('Reports API', () => {
       }
     });
 
+    it('opens a term that the college named itself', async () => {
+      await Course.updateOne({ _id: courseId }, { $set: { semester: { term: 'Odd semester 2026-27', year: 2026 }, academicYearLabel: '2026-27' } });
+      const me = (path) => request(app).get(path).set('Authorization', `Bearer ${studentToken}`);
+      const list = (await me('/api/reports/semesters')).body.data;
+      expect(list).toContainEqual({ term: 'Odd semester 2026-27', year: 2026, label: 'Odd semester 2026-27' });
+      const res = await me('/api/reports/transcript?term=Odd%20semester%202026-27&year=2026');
+      expect(res.status).toBe(200);
+      expect((await me('/api/reports/transcript?term=%20&year=2026')).status).toBe(400);
+      await Course.updateOne({ _id: courseId }, { $set: { semester: { term: 'Fall', year: 2024 } }, $unset: { academicYearLabel: 1 } });
+    });
+
     it('should prevent teacher from accessing', async () => {
       const response = await request(app)
         .get('/api/reports/semesters')
