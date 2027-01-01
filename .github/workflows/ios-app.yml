@@ -14,7 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Builds the app, opens it on a simulator against a throwaway server with demo data, and takes pictures.
+  # Builds the app, then uses it on a simulator as a student, a teacher and a parent (mobile/ci/tour.ts), against a
+  # throwaway server with demo data. The pictures are attached to the run.
   simulator:
     if: github.event.action != 'labeled'
     runs-on: xcode-27
@@ -62,17 +63,15 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
             | tee /tmp/xcodebuild.log | grep -E 'error:|warning: .*App/App|BUILD'
 
-      - name: Start a throwaway server with demo data
+      - name: Make a throwaway database with demo data
         run: |
           mkdir -p /tmp/db
           nohup mongod --dbpath /tmp/db --bind_ip 127.0.0.1 > /tmp/mongod.log 2>&1 &
           for _ in $(seq 30); do nc -z 127.0.0.1 27017 && break; sleep 1; done
           node scripts/seedVisualE2e.js
           node mobile/ci/seedDemo.cjs
-          PORT=5055 nohup node server.js > /tmp/server.log 2>&1 &
-          curl --retry 90 --retry-delay 1 --retry-all-errors -fsS http://localhost:5055/api/app/version
 
-      - name: Walk through the app
+      - name: Use the whole app
         working-directory: mobile
         run: |
           phone=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')

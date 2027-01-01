@@ -32,6 +32,10 @@ async function main() {
     });
     const guardian = await load('models/sis/guardian.model').create({ ...school, firstName: 'Meera', lastName: 'Nair', email, userId: parent._id });
     await load('models/sis/guardianLink.model').create({ ...school, studentId: child._id, guardianId: guardian._id, relationship: 'mother' });
+    const course = await load('models/course.model').findOne({ students: childLogin._id });
+    await load('models/enrollment.model').create({
+      ...school, studentId: childLogin._id, lmsCourseId: course._id, role: 'student', status: 'active',
+    });
     await load('models/sis/dailyAttendance.model').create({
       ...school, classGroupId: group._id, academicYear: '2026-27', period: -1, markedBy: teacher._id,
       date: new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`), entries: [{ studentId: child._id, status: 'present' }],

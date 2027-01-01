@@ -19,7 +19,8 @@ shell made with [Capacitor](https://capacitorjs.com), so a change to a screen re
 | `src/shell.ts` | Theme, staying signed in, offline and update messages |
 | `src/push.ts` | Notifications |
 | `ios/App/App/NativePlugin.swift` | The iPhone side of `src/native.ts` |
-| `ci/` | Opens the app on a simulator and takes pictures |
+| `ci/tour.ts` | The test: uses the whole app as a student, a teacher and a parent |
+| `ci/tourServer.mjs` | Runs that test on a simulator, or in a phone-size browser, and takes pictures |
 
 ## Work on it
 
