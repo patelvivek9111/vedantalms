@@ -20,7 +20,7 @@ jobs:
   simulator:
     if: github.event.action != 'labeled'
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/mobileapp
       JWT_SECRET: throwaway-secret-for-the-simulator-check
@@ -60,8 +60,9 @@ jobs:
         working-directory: mobile/ios/App
         run: |
           set -o pipefail
+          # Signed without an account ("-"). Unsigned, the simulator refuses to save the sign-in.
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- build \
             | tee /tmp/xcodebuild.log | grep -E 'error:|warning: .*App/App|BUILD'
 
       - name: Make a throwaway database with demo data

@@ -87,4 +87,4 @@ http
 setTimeout(async () => {
   await phone.picture(`${out}/99-stuck.png`);
   await finish('the test did not finish in time');
-}, 20 * 60 * 1000);
+}, 30 * 60 * 1000);

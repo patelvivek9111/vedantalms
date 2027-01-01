@@ -4,6 +4,22 @@ html {
   overscroll-behavior: none;
 }
 
+/* An iPhone gives date and time boxes a width of their own, which can push them off the side of the screen. */
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'],
+input[type='month'] {
+  min-width: 0;
+  max-width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+input::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  text-align: left;
+}
+
 /* Buttons and menus shouldn't select text or pop up a link preview when held. */
 button,
 nav a,

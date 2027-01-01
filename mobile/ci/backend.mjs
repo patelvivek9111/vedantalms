@@ -8,7 +8,7 @@ let server = null;
 
 export async function startBackend() {
   const log = openSync('/tmp/server.log', 'a');
-  server = spawn(process.execPath, ['server.js'], { cwd: root, env: { ...process.env, PORT: '5055' }, stdio: ['ignore', log, log] });
+  server = spawn(process.execPath, ['--require', './mobile/ci/noCookies.cjs', 'server.js'], { cwd: root, env: { ...process.env, PORT: '5055' }, stdio: ['ignore', log, log] });
   for (let i = 0; i < 90; i += 1) {
     const up = await fetch('http://localhost:5055/api/app/version').then((r) => r.ok).catch(() => false);
     if (up) return;

@@ -89,7 +89,12 @@ async function tap(selector: string, text?: RegExp): Promise<void> {
 async function type(selector: string, value: string): Promise<void> {
   const el = await find(selector);
   el.scrollIntoView({ block: 'center' });
-  el.focus();
+  if (el instanceof HTMLSelectElement) {
+    // The choices may still be on their way. Not focused, because that opens the phone's own list over the screen.
+    await until(`the choice ${value} in ${selector}`, () => [...el.options].some((o) => o.value === value));
+  } else {
+    el.focus();
+  }
   if (el.isContentEditable) {
     document.execCommand('insertText', false, value);
   } else {
@@ -217,6 +222,7 @@ const stops: (() => Promise<unknown>)[] = [
     await step('student: still signed in after the app was closed', async () => {
       await until('the dashboard', () => location.pathname === '/dashboard');
       await sees(/Welcome back, Vikram/);
+      if (!(await Native.getToken()).value) throw new Error('The phone did not save the sign-in');
     });
     await look('student', {
       course: `/courses/${ids.courseId}`,
