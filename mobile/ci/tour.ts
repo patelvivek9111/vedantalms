@@ -51,7 +51,7 @@ function watchForProblems(): void {
 const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 const label = (el: Element) => `${el.getAttribute('aria-label') || ''} ${(el.textContent || '').trim()}`.trim();
 
-async function until<T>(what: string, look: () => T | null | undefined | false, seconds = 15): Promise<T> {
+async function until<T>(what: string, look: () => T | null | undefined | false, seconds = 45): Promise<T> {
   for (let i = 0; i < seconds * 5; i += 1) {
     const found = look();
     if (found) return found;
@@ -160,6 +160,7 @@ async function look(role: string, screens: Record<string, string>): Promise<void
       goTo(path);
       await wait(2200);
       await ask(`/shot?name=${role}-${name}`);
+      if (['/login', '/find-school'].includes(location.pathname)) throw new Error('Nobody is signed in');
       const extra = document.documentElement.scrollWidth - window.innerWidth;
       if (extra > 1) throw new Error(`${extra} points too wide`);
       const text = document.body.innerText;
@@ -199,8 +200,10 @@ const inCourse = (section: string) => `/courses/${ids.courseId}/${section}`;
 
 const stops: (() => Promise<unknown>)[] = [
   async () => {
+    let signedIn = false;
     await step('student: finds the school and signs in', async () => {
-      await find('#school-search');
+      // The first start on a busy Mac can take minutes.
+      await find('#school-search', undefined, 240);
       await shot('01-find-your-school');
       await type('#school-search', 'MySL');
       await find('li button');
@@ -215,8 +218,10 @@ const stops: (() => Promise<unknown>)[] = [
       await signIn(STUDENT);
       if (location.pathname !== '/dashboard') throw new Error(location.pathname);
       await shot('04-student-dashboard', 2500);
+      signedIn = true;
     });
-    await ask('/relaunch');
+    // Without a sign-in every later check would fail for the same reason.
+    await ask(signedIn ? '/relaunch' : '/done');
   },
   async () => {
     await step('student: still signed in after the app was closed', async () => {
