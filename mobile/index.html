@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: %VITE_APP_CSP_API%; media-src 'self' blob: https: %VITE_APP_CSP_API%; font-src 'self' data:; connect-src 'self' blob: data: %VITE_APP_CSP_API% https://*.cloudinary.com; frame-src 'self' blob:; worker-src 'self' blob:"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
+    <link rel="stylesheet" href="%BASE_URL%course-html-shared.css" />
+    <title>MySl8te</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

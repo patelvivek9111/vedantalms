@@ -1,0 +1,23 @@
+{
+  "name": "mysl8te-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MySl8te phone app: the website's own screens in a native shell. See README.md.",
+  "scripts": {
+    "build": "node ../frontend/node_modules/vite/bin/vite.js build --config vite.config.mjs",
+    "dev": "node ../frontend/node_modules/vite/bin/vite.js --config vite.config.mjs",
+    "typecheck": "node ../frontend/node_modules/typescript/bin/tsc -p tsconfig.json | (! grep -A3 '^src/')",
+    "sync": "npm run build && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/push-notifications": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

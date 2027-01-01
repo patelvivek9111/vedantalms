@@ -1,0 +1,135 @@
+name: iPhone app
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths: ['mobile/**', '.github/workflows/ios-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}-${{ github.event.label.name || 'check' }}
+  cancel-in-progress: true
+
+jobs:
+  # Builds the app, opens it on a simulator against a throwaway server with demo data, and takes pictures.
+  simulator:
+    if: github.event.action != 'labeled'
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/mobileapp
+      JWT_SECRET: throwaway-secret-for-the-simulator-check
+      NODE_ENV: development
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Install
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund &
+          server=$!
+          (cd frontend && npm ci --no-audit --no-fund) &
+          website=$!
+          (cd mobile && npm ci --no-audit --no-fund) &
+          app=$!
+          (brew tap mongodb/brew && brew trust mongodb/brew 2>/dev/null; brew install mongodb-community) > /tmp/brew.log 2>&1 &
+          database=$!
+          wait $server && wait $website && wait $app && { wait $database || { tail -30 /tmp/brew.log; exit 1; }; }
+
+      - name: Start a throwaway server with demo data
+        run: |
+          mkdir -p /tmp/db
+          mongod --dbpath /tmp/db --bind_ip 127.0.0.1 --fork --logpath /tmp/mongod.log
+          node scripts/seedVisualE2e.js
+          node mobile/ci/seedDemo.js
+          PORT=5055 nohup node server.js > /tmp/server.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors -fsS http://localhost:5055/api/app/version
+
+      - name: Build the screens
+        working-directory: mobile
+        env:
+          VITE_API_URL: http://localhost:5055
+          VITE_APP_TOUR: '1'
+        run: |
+          npm run typecheck
+          npm run sync
+          # The simulator talks to the throwaway server above without https. Store builds can't.
+          /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' ios/App/App/Info.plist
+
+      - name: Build the app
+        working-directory: mobile/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
+            | tee /tmp/xcodebuild.log | grep -E 'error:|warning: .*App/App|BUILD'
+
+      - name: Walk through the app
+        working-directory: mobile
+        run: |
+          phone=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install booted ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+          node ci/tourServer.mjs /tmp/pictures
+
+      - name: Logs
+        if: failure()
+        run: |
+          grep -E 'error' -A6 /tmp/xcodebuild.log | head -60 || true
+          tail -40 /tmp/server.log || true
+          xcrun simctl spawn booted log show --last 8m --predicate 'process == "App"' --style compact 2>/dev/null | grep -iE 'error|⚡' | tail -60 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-pictures
+          path: /tmp/pictures
+          if-no-files-found: ignore
+
+  # Sends a build to TestFlight, for real iPhones. Runs only when a maintainer adds the "testflight" label or starts it
+  # by hand, and needs the four secrets described in mobile/README.md. Pull requests from forks never get them.
+  testflight:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'testflight' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Build the screens
+        run: |
+          (cd frontend && npm ci --no-audit --no-fund)
+          cd mobile && npm ci --no-audit --no-fund && npm run sync
+      - name: Build, sign and send
+        working-directory: mobile/ios/App
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.APP_STORE_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          ISSUER: ${{ secrets.APP_STORE_ISSUER_ID }}
+        run: |
+          if [ -z "$TEAM" ] || [ -z "$KEY" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ]; then
+            echo "::error::Add the four Apple secrets first. See mobile/README.md."
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/key.p8"
+          printf '%s\n' "$KEY" > "$key"
+          trap 'rm -f "$key"' EXIT
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" "${auth[@]}" \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="${{ github.run_number }}" archive -quiet
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist ../../ci/testflight.plist \
+            -exportPath "$RUNNER_TEMP/out" "${auth[@]}"

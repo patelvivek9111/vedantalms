@@ -1,0 +1,56 @@
+{
+  "extends": "../frontend/tsconfig.app.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "rootDir": "..",
+    "target": "es2021",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "es2021"
+    ],
+    "jsx": "react",
+    "typeRoots": [
+      "../frontend/node_modules/@types"
+    ],
+    "types": [
+      "node",
+      "../frontend/node_modules/vite/client"
+    ],
+    "paths": {
+      "@web/*": [
+        "../frontend/src/*"
+      ],
+      "@/*": [
+        "../frontend/src/*"
+      ],
+      "@lms-shared/grading": [
+        "../shared/grading/index.d.ts"
+      ],
+      "react": [
+        "../frontend/node_modules/@types/react"
+      ],
+      "react-router-dom": [
+        "../frontend/node_modules/react-router-dom"
+      ],
+      "axios": [
+        "../frontend/node_modules/axios"
+      ],
+      "lucide-react": [
+        "../frontend/node_modules/lucide-react"
+      ],
+      "react-toastify": [
+        "../frontend/node_modules/react-toastify"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "ci/tour.ts",
+    "../frontend/src/vite-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
+}
