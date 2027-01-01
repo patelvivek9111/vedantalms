@@ -33,7 +33,7 @@ npm run typecheck
 ```
 
 Don't point it at the live server while testing. `npm run sync` builds and copies the screens into the Xcode project,
-which a Mac with Xcode 27 can open. A pull request that touches this folder builds the app on GitHub's Mac and attaches
+which a Mac with Xcode 26 or newer can open. A pull request that touches this folder builds the app on GitHub's Mac and attaches
 pictures to the run ("iPhone app" workflow).
 
 ## Put it on real iPhones (TestFlight)

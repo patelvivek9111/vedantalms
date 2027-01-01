@@ -13,12 +13,13 @@ concurrency:
   group: ios-${{ github.ref }}-${{ github.event.label.name || 'check' }}
   cancel-in-progress: true
 
+# GitHub often has no free Mac for the newer xcode-27 label (actions/runner-images#15616). Xcode 26 builds the same app.
 jobs:
   # Builds the app, then uses it on a simulator as a student, a teacher and a parent (mobile/ci/tour.ts), against a
   # throwaway server with demo data. The pictures are attached to the run.
   simulator:
     if: github.event.action != 'labeled'
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 40
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/mobileapp
@@ -102,7 +103,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'testflight' &&
        github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
