@@ -234,6 +234,7 @@ describe('Phone app API', () => {
 
     test('the live server accepts calls from the app, and the version check is public', async () => {
       expect(isOriginAllowed('capacitor://localhost', { nodeEnv: 'production', env: {} })).toBe(true);
+      expect(isOriginAllowed('capacitor://localhost', { nodeEnv: 'development', env: {} })).toBe(true);
       expect(isOriginAllowed('capacitor://evil', { nodeEnv: 'production', env: {} })).toBe(false);
       expect((await request(app).get('/api/app/version')).body).toMatchObject({ success: true, minimum: '0' });
     });
