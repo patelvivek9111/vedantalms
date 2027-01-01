@@ -110,11 +110,38 @@ jobs:
 
   # Sends a build to TestFlight, for real iPhones. Runs only when a maintainer adds the "testflight" label or starts it
   # by hand, and needs the four secrets described in mobile/README.md. Pull requests from forks never get them.
-  testflight:
+  # Checks the secrets with Apple first, because Macs are scarce.
+  apple-account:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'testflight' &&
        github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Ask Apple whether the secrets work
+        working-directory: mobile
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.APP_STORE_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          ISSUER: ${{ secrets.APP_STORE_ISSUER_ID }}
+        run: |
+          if [ -z "$TEAM" ] || [ -z "$KEY" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ]; then
+            echo "::error::Add the four Apple secrets first. See mobile/README.md."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$key"' EXIT
+          node ci/readAppleKey.mjs "$key"
+          node ci/checkAppleAccount.mjs "$key"
+
+  testflight:
+    needs: apple-account
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -134,10 +161,10 @@ jobs:
           KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
           ISSUER: ${{ secrets.APP_STORE_ISSUER_ID }}
         run: |
-          if [ -z "$TEAM" ] || [ -z "$KEY" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ]; then
-            echo "::error::Add the four Apple secrets first. See mobile/README.md."
-            exit 1
-          fi
+          # Pasted secrets can end with a space or an empty line.
+          for name in TEAM KEY_ID ISSUER; do
+            declare "$name=$(printf %s "${!name}" | tr -d '[:space:]')"
+          done
           umask 077
           key="$RUNNER_TEMP/key.p8"
           node ../../ci/readAppleKey.mjs "$key"
