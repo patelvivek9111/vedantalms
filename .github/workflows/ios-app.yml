@@ -41,15 +41,6 @@ jobs:
           database=$!
           wait $server && wait $website && wait $app && { wait $database || { tail -30 /tmp/brew.log; exit 1; }; }
 
-      - name: Start a throwaway server with demo data
-        run: |
-          mkdir -p /tmp/db
-          mongod --dbpath /tmp/db --bind_ip 127.0.0.1 --fork --logpath /tmp/mongod.log
-          node scripts/seedVisualE2e.js
-          node mobile/ci/seedDemo.js
-          PORT=5055 nohup node server.js > /tmp/server.log 2>&1 &
-          curl --retry 30 --retry-delay 1 --retry-all-errors -fsS http://localhost:5055/api/app/version
-
       - name: Build the screens
         working-directory: mobile
         env:
@@ -69,6 +60,16 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
             | tee /tmp/xcodebuild.log | grep -E 'error:|warning: .*App/App|BUILD'
 
+      - name: Start a throwaway server with demo data
+        run: |
+          mkdir -p /tmp/db
+          nohup mongod --dbpath /tmp/db --bind_ip 127.0.0.1 > /tmp/mongod.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors -sS http://127.0.0.1:27017 > /dev/null
+          node scripts/seedVisualE2e.js
+          node mobile/ci/seedDemo.js
+          PORT=5055 nohup node server.js > /tmp/server.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors -fsS http://localhost:5055/api/app/version
+
       - name: Walk through the app
         working-directory: mobile
         run: |
@@ -86,7 +87,7 @@ jobs:
           tail -40 /tmp/server.log || true
           xcrun simctl spawn booted log show --last 8m --predicate 'process == "App"' --style compact 2>/dev/null | grep -iE 'error|⚡' | tail -60 || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: iphone-pictures
