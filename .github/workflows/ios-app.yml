@@ -66,7 +66,7 @@ jobs:
           nohup mongod --dbpath /tmp/db --bind_ip 127.0.0.1 > /tmp/mongod.log 2>&1 &
           for _ in $(seq 30); do nc -z 127.0.0.1 27017 && break; sleep 1; done
           node scripts/seedVisualE2e.js
-          node mobile/ci/seedDemo.js
+          node mobile/ci/seedDemo.cjs
           PORT=5055 nohup node server.js > /tmp/server.log 2>&1 &
           curl --retry 30 --retry-delay 1 --retry-all-errors -fsS http://localhost:5055/api/app/version
 
@@ -83,7 +83,7 @@ jobs:
       - name: Logs
         if: failure()
         run: |
-          grep -E 'error' -A6 /tmp/xcodebuild.log | head -60 || true
+          grep -E 'error:' -A6 /tmp/xcodebuild.log | head -60 || true
           tail -40 /tmp/server.log || true
           xcrun simctl spawn booted log show --last 8m --predicate 'process == "App"' --style compact 2>/dev/null | grep -iE 'error|⚡' | tail -60 || true
 
