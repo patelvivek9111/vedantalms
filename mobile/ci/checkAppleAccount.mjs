@@ -30,11 +30,11 @@ function pass(who) {
 async function ask(path, who = { iss: ISSUER }) {
   const response = await fetch(`https://api.appstoreconnect.apple.com/v1/${path}`, { headers: { Authorization: `Bearer ${pass(who)}` } });
   const answer = await response.json().catch(() => ({}));
-  return { status: response.status, data: answer.data || [], why: (answer.errors || []).map((e) => e.code).join(', ') };
+  return { status: response.status, data: answer.data || [], why: (answer.errors || []).map((e) => e.code).join(', '), words: (answer.errors || []).map((e) => `${e.title} ${e.detail}`).join(' ') };
 }
 
 const apps = await ask(`apps?filter[bundleId]=${APP}&fields[apps]=bundleId`);
-console.log(`Apple answered ${apps.status} ${apps.why}`);
+console.log(`Apple answered ${apps.status} ${apps.why} ${apps.words}`);
 if (apps.status === 401) {
   const personal = await ask('apps?limit=1', { sub: 'user' });
   if (personal.status !== 401) problem('The key is an Individual Key. Make a new one under Team Keys, with the role Admin.');
@@ -43,6 +43,11 @@ if (apps.status === 401) {
       'Apple does not know this key. Either APP_STORE_KEY_ID or APP_STORE_ISSUER_ID belongs to another key, or the key was revoked, or it was made on developer.apple.com instead of in App Store Connect.'
     );
 } else if (apps.status === 403) {
+  // Tells the developer account's agreement apart from App Store Connect's own.
+  for (const path of ['bundleIds?limit=1', 'certificates?limit=1', 'users?limit=1']) {
+    const other = await ask(path);
+    console.log(`${path.split('?')[0]}: ${other.status} ${other.why} ${other.words}`);
+  }
   problem(`Apple knows the key and refuses it (${apps.why}). Look for an agreement to accept in App Store Connect, and check that the key has the role Admin.`);
 } else if (apps.status !== 200) {
   problem(`Apple answered ${apps.status} ${apps.why}.`);
