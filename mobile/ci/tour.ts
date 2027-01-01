@@ -354,23 +354,25 @@ const stops: (() => Promise<unknown>)[] = [
       await until('the dashboard', () => location.pathname === '/dashboard');
       await sees(/Welcome back, Vikram/);
     });
+    // The phone pauses the page behind its own screens, so the helper takes the picture and opens the app again.
+    await ask('/shot-and-relaunch?name=16-file-viewer');
     await step('opens a file in the phone viewer', async () => {
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob(['Science homework\n\nDraw and label a plant cell.'], { type: 'text/plain' }));
       link.download = 'Science homework.txt';
       link.click();
-      await shot('16-file-viewer', 4000);
+      await wait(1000);
+      if (/could not be opened/i.test(document.body.innerText)) throw new Error('The file could not be opened');
     });
-    await ask('/relaunch');
   },
   async () => {
+    await until('the dashboard', () => location.pathname === '/dashboard');
+    await wait(1500);
+    await ask('/shot-and-relaunch?name=17-print');
     await step('opens the phone print screen', async () => {
-      await until('the dashboard', () => location.pathname === '/dashboard');
-      await wait(1500);
-      void Native.print();
-      await shot('17-print', 5000);
+      const failed = await Promise.race([Native.print().then(() => '', (e) => e.message), wait(1000)]);
+      if (failed) throw new Error(failed);
     });
-    await ask('/relaunch');
   },
   async () => {
     await until('the dashboard', () => location.pathname === '/dashboard');

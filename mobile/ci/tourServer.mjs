@@ -67,6 +67,11 @@ const answers = {
   },
   '/server': (q) => (q.get('on') === '1' ? startBackend() : stopBackend()),
   '/relaunch': () => void setTimeout(() => phone.relaunch().catch((e) => finish(`could not open the app: ${e.message}`)), 800),
+  '/shot-and-relaunch': (q) =>
+    void setTimeout(async () => {
+      await answers['/shot'](q).catch((e) => console.log('helper:', e.message));
+      await phone.relaunch().catch((e) => finish(`could not open the app: ${e.message}`));
+    }, 7000),
   '/done': () => void setTimeout(finish, 500),
 };
 
