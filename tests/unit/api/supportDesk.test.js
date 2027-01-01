@@ -46,7 +46,22 @@ const ask = async (who, extra) => {
   expect(res.status).toBe(201);
   return res.body.data;
 };
-/** Notices go out after the response. */
+/** Notices go out after the response, so one test's can still be on their way when the next starts. */
+const notices = new Set();
+const trackNotices = () => {
+  const notify = require('../../../services/support/supportNotify.service');
+  const send = notify.inBackground;
+  notify.inBackground = (work) =>
+    send(() => {
+      const sent = Promise.resolve().then(work);
+      notices.add(sent);
+      return sent.finally(() => notices.delete(sent));
+    });
+};
+const noticesSent = async () => {
+  await new Promise((r) => setImmediate(r));
+  while (notices.size) await Promise.allSettled([...notices]);
+};
 const settle = async (check) => {
   for (let i = 0; i < 40; i += 1) {
     if (await check()) return;
@@ -58,6 +73,7 @@ const settle = async (check) => {
 beforeAll(async () => {
   await waitForMongoConnection();
   app = require('../../../server');
+  trackNotices();
   User = require('../../../models/user.model');
   Account = require('../../../models/account.model');
   Notification = require('../../../models/notification.model');
@@ -93,6 +109,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  await noticesSent();
   sendPlatformMail.mockClear();
   await Promise.all([...models.map((m) => m.deleteMany({})), Notification.deleteMany({})]);
 });

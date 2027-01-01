@@ -90,6 +90,11 @@ describe('Upload metadata checks (COURSE_ACCESS_MODE)', () => {
   };
 
   const uploadsCount = () => fs.readdirSync(UPLOADS).filter((f) => f.startsWith('files-')).length;
+  /** A refused file is removed just after the answer is sent. */
+  const expectUploadsCount = async (expected) => {
+    for (let i = 0; i < 40 && uploadsCount() !== expected; i += 1) await new Promise((r) => setTimeout(r, 50));
+    expect(uploadsCount()).toBe(expected);
+  };
 
   describe('enforce mode', () => {
     beforeEach(() => {
@@ -117,7 +122,7 @@ describe('Upload metadata checks (COURSE_ACCESS_MODE)', () => {
       const assetsBefore = await FileAsset.countDocuments({ courseId: courseOther._id });
       const res = await upload(tokens.student, { category: 'discussion', courseId: courseOther._id });
       expect(res.status).toBe(403);
-      expect(uploadsCount()).toBe(before);
+      await expectUploadsCount(before);
       expect(await FileAsset.countDocuments({ courseId: courseOther._id })).toBe(assetsBefore);
     });
 
