@@ -16,6 +16,7 @@ const {
 } = require('./notificationDedupe.service');
 const { resolveDefaultExpiresAt } = require('./notificationRetention.service');
 const { notifyNotificationInvalidated } = require('./notificationRealtime.service');
+const { pushNotification } = require('../app/push.service');
 
 function resolveUserObjectId(userId) {
   if (userId == null) return null;
@@ -155,6 +156,7 @@ async function createNotification(userId, notificationData = {}, options = {}) {
         notificationId: saved._id,
         source: source || null,
       });
+      void pushNotification(saved);
       return saved;
     } catch (error) {
       if (dedupeKey && isDuplicateKeyError(error)) {

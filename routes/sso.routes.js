@@ -1,8 +1,9 @@
 const express = require('express');
 const AuthenticationProvider = require('../models/authenticationProvider.model');
 const { rootAccountIdFromRequest } = require('../utils/tenantContext');
-const { beginOidcLogin, completeOidcLogin } = require('../services/tenancy/oidc.service');
+const { appChallengeFor, beginOidcLogin, completeOidcLogin } = require('../services/tenancy/oidc.service');
 const { beginSamlLogin, completeSamlLogin } = require('../services/tenancy/saml.service');
+const { isChallenge, returnWithCode, returnWithError } = require('../services/app/appSignIn.service');
 const { protect, authorize } = require('../middleware/auth');
 
 const router = express.Router();
@@ -46,6 +47,7 @@ router.get('/sso/oidc/:providerId/start', async (req, res) => {
       rootAccountId: rootId,
       redirectUri,
       returnTo: req.query.returnTo,
+      appChallenge: isChallenge(req.query.appChallenge) ? req.query.appChallenge : null,
     });
     return res.redirect(authorizationUrl);
   } catch (err) {
@@ -54,6 +56,7 @@ router.get('/sso/oidc/:providerId/start', async (req, res) => {
 });
 
 router.get('/sso/oidc/:providerId/callback', async (req, res) => {
+  const appChallenge = appChallengeFor(req.query.state);
   try {
     const rootId = rootAccountIdFromRequest(req);
     const redirectUri = `${publicApiBase(req)}/api/auth/sso/oidc/${req.params.providerId}/callback`;
@@ -63,9 +66,11 @@ router.get('/sso/oidc/:providerId/callback', async (req, res) => {
       redirectUri,
       query: req.query,
     });
+    if (appChallenge) return res.redirect(returnWithCode(result.user, appChallenge));
     const target = `${frontendBase()}/login?ssoToken=${encodeURIComponent(result.token)}&returnTo=${encodeURIComponent(result.returnTo || '/')}`;
     return res.redirect(target);
   } catch (err) {
+    if (appChallenge) return res.redirect(returnWithError(err.message));
     const target = `${frontendBase()}/login?ssoError=${encodeURIComponent(err.message)}`;
     return res.redirect(target);
   }

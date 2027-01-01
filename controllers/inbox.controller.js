@@ -15,6 +15,8 @@ const inboxUnread = require('../services/inboxUnread.service');
 const messageAudit = require('../services/messageAudit.service');
 const inboxAntiSpam = require('../services/inboxAntiSpam.service');
 const messagingRealtime = require('../services/messagingRealtime.service');
+const userBlocks = require('../services/app/userBlock.service');
+const { pushToUser } = require('../services/app/push.service');
 
 async function respondWithError(res, err, req) {
   if (err.statusCode === 403 && req) {
@@ -43,6 +45,15 @@ const validateObjectId = (id, paramName = 'ID') => {
   }
   return { valid: true };
 };
+
+/** A first message makes no notification on the website, only an unread count. Phones are told here. */
+function pushFirstMessage(sender, recipientId, conversationId, messageFields) {
+  void pushToUser(recipientId, {
+    title: `${sender.firstName} ${sender.lastName}`.trim(),
+    body: messageFields.bodyText,
+    link: `/inbox?c=${conversationId}`,
+  });
+}
 
 async function buildMessageDocumentFields(req, { body, attachments, fileAssetIds, courseId }) {
   messageAttachment.assertAttachmentInputs({ attachments, fileAssetIds });
@@ -222,6 +233,7 @@ exports.createConversation = async (req, res) => {
       sendIndividually: Boolean(sendIndividually),
       req,
     });
+    await userBlocks.assertNobodyBlocked(userId, participantIds);
 
     const messageFields = await buildMessageDocumentFields(req, {
       body,
@@ -306,6 +318,7 @@ exports.createConversation = async (req, res) => {
             senderId: userId,
             participantUserIds: [userId, recipientId],
           });
+          pushFirstMessage(req.user, recipientId, conversation._id, messageFields);
         })
       );
 
@@ -364,6 +377,7 @@ exports.createConversation = async (req, res) => {
         senderId: userId,
         participantUserIds: allParticipantIds,
       });
+      participantIds.forEach((pid) => pushFirstMessage(req.user, pid, conversation._id, messageFields));
       res.status(201).json({
         conversation,
         message: serializeMessageForClient(message),
@@ -426,6 +440,8 @@ exports.getMessages = async (req, res) => {
     if (cursor) {
       filter.createdAt = { $lt: new Date(cursor) };
     }
+    const hidden = await userBlocks.hiddenSenders(req.user._id);
+    if (hidden.length) filter.senderId = { $nin: hidden };
 
     const messages = await Message.find(filter)
       .sort({ createdAt: -1 })
@@ -485,6 +501,8 @@ exports.sendMessage = async (req, res) => {
       conversation,
       req,
     });
+    const otherIds = await ConversationParticipant.distinct('userId', { conversationId, userId: { $ne: userId } });
+    const blockers = await userBlocks.assertCanReply(userId, otherIds);
 
     const messageFields = await buildMessageDocumentFields(req, {
       body,
@@ -540,7 +558,7 @@ exports.sendMessage = async (req, res) => {
         ? `${messageFields.bodyText.substring(0, 100)}...`
         : messageFields.bodyText;
 
-      await Promise.all(otherParticipants.map(p =>
+      await Promise.all(otherParticipants.filter(p => !blockers.has(String(p.userId._id))).map(p =>
         createNotification(p.userId._id, {
           type: 'message',
           title: 'New Message',
@@ -716,5 +734,31 @@ exports.deleteForever = async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+};
+
+exports.listBlocks = async (req, res) => {
+  try {
+    res.json({ data: await userBlocks.listBlocks(req.user._id) });
+  } catch (err) {
+    return respondWithError(res, err);
+  }
+};
+
+exports.blockPerson = async (req, res) => {
+  try {
+    await userBlocks.block(req.user, req.params.userId);
+    res.json({ success: true });
+  } catch (err) {
+    return respondWithError(res, err);
+  }
+};
+
+exports.unblockPerson = async (req, res) => {
+  try {
+    await userBlocks.unblock(req.user._id, req.params.userId);
+    res.json({ success: true });
+  } catch (err) {
+    return respondWithError(res, err);
   }
 };

@@ -186,17 +186,19 @@ userSchema.pre('save', function() {
 });
 
 // Sign JWT and return
-userSchema.methods.getSignedJwtToken = function() {
+/** `app` marks a phone app's sign-in, which has its own length instead of the school's browser session time. */
+userSchema.methods.getSignedJwtToken = function({ app = null } = {}) {
   const payload = {
     id: this._id,
     role: this.role,
     email: this.email,
     tv: this.tokenVersion || 0,
     rid: this.rootAccountId ? String(this.rootAccountId) : undefined,
+    ...(app ? { app: true } : {}),
   };
   const secret = resolveJwtSecret();
   const { resolveJwtExpireString } = require('../utils/jwtExpire');
-  const expire = resolveJwtExpireString(this.rootAccountId);
+  const expire = app ? app.expiresIn : resolveJwtExpireString(this.rootAccountId);
   const token = jwt.sign(payload, secret, { expiresIn: expire });
   return token;
 };
@@ -210,6 +212,8 @@ userSchema.methods.suspendedMessage = function() {
 userSchema.methods.invalidateSessions = async function() {
   this.tokenVersion = (this.tokenVersion || 0) + 1;
   await this.save();
+  // Phones signed in with the app stop getting this person's notifications too.
+  await require('./pushDevice.model').deleteMany({ user: this._id });
 };
 
 // Match user entered password to hashed password in database

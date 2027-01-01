@@ -24,6 +24,8 @@ function getProductionOrigins(env = process.env) {
     'https://mysl8te.com',
     'https://www.vedantaed.com',
     'https://vedantaed.com',
+    // The iPhone app. It signs in with a token, so no cookie is ever sent from here.
+    'capacitor://localhost',
   ];
   return [...new Set([...defaults, ...fromEnv])];
 }

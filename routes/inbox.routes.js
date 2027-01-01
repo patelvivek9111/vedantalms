@@ -36,4 +36,9 @@ router.post('/conversations/:conversationId/star', protect, inboxController.togg
 // Permanently delete a conversation for the current user
 router.delete('/conversations/:conversationId/forever', protect, inboxController.deleteForever);
 
-module.exports = router; 
+// People this person does not want messages from
+router.get('/blocks', protect, inboxController.listBlocks);
+router.put('/blocks/:userId', protect, inboxController.blockPerson);
+router.delete('/blocks/:userId', protect, inboxController.unblockPerson);
+
+module.exports = router; 

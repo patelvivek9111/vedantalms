@@ -1,5 +1,6 @@
 const Notification = require('../models/notification.model');
 const { normalizeNotificationPayload } = require('./notification/notificationPayload');
+const { pushNotification } = require('./app/push.service');
 
 const VALID_NOTIFICATION_TYPES = new Set([
   'message',
@@ -40,10 +41,12 @@ async function notifyUser(userId, eventKey, { message, courseId, assignmentId, l
     metadata: { eventKey, tone: template.tone, ...metadata },
     read: false,
   });
-  return Notification.create({
+  const saved = await Notification.create({
     user: userId,
     ...normalized,
   });
+  void pushNotification(saved);
+  return saved;
 }
 
 module.exports = {
