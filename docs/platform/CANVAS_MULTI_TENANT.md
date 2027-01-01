@@ -305,6 +305,7 @@ _None from the original Canvas tenancy backlog — completed 2026-07-23:_
 
 ### Ops notes
 - OIDC: configure `AuthenticationProvider` with `settings.clientId/clientSecret/issuerUrl`
+- SAML: configure `settings.ssoUrl`, `settings.entityId` (the school's identity provider), `settings.spEntityId` (our name there) and `settings.certificate` (the school's signing certificate; a list while it changes over). Replies must be signed with that certificate and answer a sign-in started on the login page.
 - ACME: set `ACME_ENABLED=true`, `ACME_EMAIL`, optional `ACME_STAGING=true`
 - Shards: map `accountCode` in `config/tenantShardMap.js` + env URI key
 - Backfill children: `node scripts/backfillCourseChildRootAccountId.js`

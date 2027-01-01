@@ -64,7 +64,18 @@ function createCorsOriginCallback(options = {}) {
   };
 }
 
+const SAML_REPLY_PATH = /^\/api\/auth\/sso\/saml\/[^/]+\/acs\/?$/;
+
+/**
+ * A school's sign-in page posts its reply here from the school's own address, which is never on the
+ * allowed list. The reply is trusted for its signature, not for where it was sent from.
+ */
+function isSamlReply(req) {
+  return req.method === 'POST' && SAML_REPLY_PATH.test(req.path);
+}
+
 module.exports = {
+  isSamlReply,
   parseExtraOrigins,
   getDevOrigins,
   getProductionOrigins,

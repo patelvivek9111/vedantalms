@@ -41,7 +41,7 @@ const server = http.createServer(app);
 server.keepAliveTimeout = 120000;
 server.headersTimeout = 125000;
 
-const { createCorsOriginCallback, getProductionOrigins, getDevOrigins } = require('./config/cors');
+const { createCorsOriginCallback, getProductionOrigins, getDevOrigins, isSamlReply } = require('./config/cors');
 
 const corsOptions = {
   origin: createCorsOriginCallback(),
@@ -52,7 +52,8 @@ const corsOptions = {
 };
 
 // Middleware
-app.use(cors(corsOptions));
+const applyCors = cors(corsOptions);
+app.use((req, res, next) => (isSamlReply(req) ? next() : applyCors(req, res, next)));
 app.use(cookieParser());
 app.use(requestCorrelation);
 app.use(require('./middleware/hideServerErrors').hideServerErrors);
