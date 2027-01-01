@@ -4,7 +4,6 @@
  */
 import { goTo } from '../src/navigation';
 import { Native } from '../src/native';
-import { setMemoryAuthToken } from '../src/overrides/authToken';
 
 const HELPER = 'http://localhost:5066';
 const PASSWORD = 'password123';
@@ -40,10 +39,17 @@ async function signIn(email: string) {
   for (let i = 0; i < 80 && location.pathname === '/login'; i += 1) await wait(250);
 }
 
+/** Signs out with the app's own button, then opens the app again for the next stop. */
 async function signOut() {
-  setMemoryAuthToken(null);
-  await wait(500);
-  location.href = '/';
+  const shown = (el: HTMLElement) => el.getClientRects().length > 0;
+  const buttons = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter(shown);
+  const logOut = () => buttons('button, a').find((el) => /^(log ?out|sign out)$/i.test((el.textContent || '').trim()));
+  if (!logOut()) buttons('[aria-label="Open account menu"], [aria-label="Open menu"]')[0]?.click();
+  for (let i = 0; i < 20 && !logOut(); i += 1) await wait(250);
+  logOut()?.click();
+  for (let i = 0; i < 40 && location.pathname !== '/login'; i += 1) await wait(250);
+  await check('signs out', location.pathname === '/login', location.pathname);
+  await ask('/relaunch');
 }
 
 /** One entry for each time the app opens. */
