@@ -320,9 +320,11 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
           const courseId = moduleResponse.data.data.course._id || moduleResponse.data.data.course;
           setCourseId(courseId);
           // Fetch course to get groups
-          const courseRes = await axios.get(`${API_URL}/api/courses/${courseId}`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-          });
+          const headers = { 'Authorization': `Bearer ${token}` };
+          const [courseRes, modulesResponse] = await Promise.all([
+            axios.get(`${API_URL}/api/courses/${courseId}`, { headers }),
+            axios.get(`${API_URL}/api/modules/${courseId}`, { headers }),
+          ]);
           if (courseRes.data.success) {
             setCourseGroups(courseRes.data.data.groups || []);
             // If group param exists in URL and the group exists in course groups, set it
@@ -336,13 +338,6 @@ const CreateAssignmentForm: React.FC<CreateAssignmentFormProps> = ({
               setFormData(prev => ({ ...prev, isGradedQuiz: true }));
             }
           }
-          // Then fetch all modules for that course
-          const modulesResponse = await axios.get(`${API_URL}/api/modules/${courseId}`, {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
-          
           if (modulesResponse.data.success) {
             setModules(modulesResponse.data.data);
           } else {

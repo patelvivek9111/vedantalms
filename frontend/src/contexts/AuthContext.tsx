@@ -4,6 +4,8 @@ import { clearStoredInstitutionCode } from '../utils/institutionSession';
 import { disconnectMessagingSocket } from '../utils/messagingSocket';
 import { clearDownloadTokenCache } from '../services/fileUploadApi';
 import { setMemoryAuthToken } from '../utils/authToken';
+import { clearRequestCache } from '../lib/requestCache';
+import { prefetchWhileSigningIn, rememberRole } from '../lib/prefetch';
 
 export interface StudentViewClaim {
   courseId?: string;
@@ -112,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
+    prefetchWhileSigningIn();
     fetchMe()
       .then((response) => {
         if (cancelled) return;
@@ -128,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch((err: { response?: { status?: number } }) => {
         if (cancelled) return;
         if (err.response?.status === 401) {
+          rememberRole(null);
           // Do not call /auth/logout here — a stale /auth/me can race with login and wipe a fresh cookie.
           setUser(null);
           setToken(null);
@@ -154,7 +158,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return mapped;
   };
 
+  useEffect(() => {
+    if (user?.role) rememberRole(user.role);
+  }, [user?.role]);
+
   const loginWithToken = async (authToken: string) => {
+    clearRequestCache(0);
     setMemoryAuthToken(authToken);
     setToken(authToken);
     const me = await api.get('/auth/me');
@@ -195,6 +204,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearDownloadTokenCache();
     localStorage.removeItem('courseColors');
     setMemoryAuthToken(null);
+    rememberRole(null);
+    clearRequestCache(0);
     setToken(null);
     setUser(null);
   };

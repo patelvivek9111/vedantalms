@@ -6,7 +6,8 @@ import { API_URL } from '../config';
 interface UseStudentSubmissionsProps {
   course: any;
   user: any;
-  modules: any[];
+  /** Opening Assignments or Grades asks again, to pick up new marks. */
+  activeSection?: string;
   setStudentSubmissions: React.Dispatch<React.SetStateAction<any[]>>;
   setSubmissionMap: React.Dispatch<React.SetStateAction<{ [key: string]: string }>>;
   setGradebookData: React.Dispatch<React.SetStateAction<{
@@ -19,14 +20,16 @@ interface UseStudentSubmissionsProps {
 export const useStudentSubmissions = ({
   course,
   user,
-  modules,
+  activeSection,
   setStudentSubmissions,
   setSubmissionMap,
   setGradebookData,
 }: UseStudentSubmissionsProps) => {
+  const studentId = user?._id;
+  const isStudent = user?.role === 'student';
+  const section = activeSection === 'assignments' || activeSection === 'grades' ? activeSection : '';
   useEffect(() => {
-    const studentId = user?._id;
-    if (!course?._id || !studentId || user?.role !== 'student') return;
+    if (!course?._id || !studentId || !isStudent) return;
     const fetchStudentSubmissions = async () => {
       try {
         const token = getMemoryAuthToken();
@@ -75,7 +78,7 @@ export const useStudentSubmissions = ({
       }
     };
     fetchStudentSubmissions();
-  }, [course?._id, user, modules, setStudentSubmissions, setSubmissionMap, setGradebookData]);
+  }, [course?._id, studentId, isStudent, section, setStudentSubmissions, setSubmissionMap, setGradebookData]);
 };
 
 

@@ -330,7 +330,8 @@ exports.getAssignment = async (req, res) => {
   try {
     const assignment = await Assignment.findById(req.params.id)
       .populate('createdBy', 'firstName lastName profilePicture')
-      .populate('module', 'title')
+      // The course id saves the page from asking for the module as well.
+      .populate('module', 'title course')
       .populate({
         path: 'groupSet',
         select: 'name course',
@@ -920,22 +921,17 @@ exports.getCourseGroupAssignments = async (req, res) => {
     const courseId = req.params.courseId;
     const { treatAsStudent } = require('../services/studentView/visibility.service');
     const isStudent = treatAsStudent(req);
-    // Find all group assignments for the course by finding assignments with groupSet
-    // that belongs to the course
-    const assignments = await Assignment.find({
-      isGroupAssignment: true,
-      groupSet: { $ne: null }
-    })
-      .populate({ 
-        path: 'groupSet', 
-        match: { course: courseId },
-        select: 'name course'
-      })
-      .populate('createdBy', 'firstName lastName profilePicture')
-      .sort({ createdAt: -1 });
-    const courseGroupAssignments = assignments.filter(assignment => assignment.groupSet);
-    if (courseGroupAssignments.length > 0) {
-    }
+    // Start from this course's group sets, so that the school's other group work is never read.
+    const groupSets = await GroupSet.find({ course: courseId }).select('name course').lean();
+    const courseGroupAssignments = groupSets.length
+      ? await Assignment.find({
+          isGroupAssignment: true,
+          groupSet: { $in: groupSets.map((set) => set._id) },
+        })
+          .populate({ path: 'groupSet', select: 'name course' })
+          .populate('createdBy', 'firstName lastName profilePicture')
+          .sort({ createdAt: -1 })
+      : [];
     const now = new Date();
     // Apply student filter if needed
     const filteredAssignments = isStudent 

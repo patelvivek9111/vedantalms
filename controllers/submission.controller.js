@@ -1,7 +1,9 @@
+const mongoose = require('mongoose');
 const { permissionRole } = require('../utils/roles');
 const Submission = require('../models/Submission');
 const Assignment = require('../models/Assignment');
 const Group = require('../models/Group');
+const GroupSet = require('../models/GroupSet');
 const Course = require('../models/course.model');
 const fs = require('fs').promises;
 const path = require('path');
@@ -18,7 +20,7 @@ const { assertCourseFilesMutable, resolveCourseForAssignment } = require('../ser
 const { buildDownloadPath, attachFileAssets } = fileAssetService;
 const { supersedeFileAssets } = require('../services/fileVersioning.service');
 const { assertFileMutable } = require('../services/fileGovernance.service');
-const { buildClientFileList, buildTeacherFeedbackClientFiles } = require('../utils/fileResponse');
+const { preloadFileAssets, buildClientFileList, buildTeacherFeedbackClientFiles } = require('../utils/fileResponse');
 const { serializeSubmissionForApi } = require('../utils/submissionResponse');
 const assignmentAccess = require('../services/assignmentAccess.service');
 const timedQuizAttemptService = require('../services/timedQuizAttempt.service');
@@ -33,9 +35,9 @@ const { allowAnswerKey } = require('../utils/answerKey');
 const { enforceCourseAccess } = require('../services/courseAccess.service');
 
 /** Returns true when a response was sent (course access denied in enforce mode). */
-async function denySubmissionCourseAccess(req, res, assignmentId, route, opts) {
-  if (!assignmentId) return false;
-  const course = await resolveCourseForAssignment(assignmentId);
+async function denySubmissionCourseAccess(req, res, assignment, route, opts) {
+  if (!assignment) return false;
+  const course = await resolveCourseForAssignment(assignment);
   if (!course) return false;
   return enforceCourseAccess(req, res, course, 'staff', route, opts);
 }
@@ -90,7 +92,6 @@ async function invalidateStudentGradeCacheForSubmission(submission) {
     const moduleDoc = await Module.findById(assignmentDoc.module).select('course').lean();
     courseId = moduleDoc?.course;
   } else if (assignmentDoc?.groupSet) {
-    const GroupSet = require('../models/GroupSet');
     const groupSetDoc = await GroupSet.findById(assignmentDoc.groupSet).select('course').lean();
     courseId = groupSetDoc?.course;
   }
@@ -832,7 +833,7 @@ exports.getAssignmentSubmissions = async (req, res) => {
     if (!assignment) {
       return res.status(404).json({ message: 'Assignment not found' });
     }
-    if (await denySubmissionCourseAccess(req, res, assignment._id, 'submission.getAssignmentSubmissions')) return;
+    if (await denySubmissionCourseAccess(req, res, assignment, 'submission.getAssignmentSubmissions')) return;
 
     const limit = Math.min(parseInt(req.query.limit || '50', 10), 200);
     const cursor = req.query.cursor;
@@ -865,6 +866,7 @@ exports.getAssignmentSubmissions = async (req, res) => {
     const pageItems = hasMore ? submissions.slice(0, limit) : submissions;
     const nextCursor = hasMore ? pageItems[pageItems.length - 1]?.submittedAt?.toISOString() : null;
 
+    const files = await preloadFileAssets(pageItems);
     const data = await Promise.all(
       pageItems.map(async (submission) => {
         const row = serializeSubmissionForApi(submission);
@@ -872,12 +874,12 @@ exports.getAssignmentSubmissions = async (req, res) => {
           row.student = row.student || {};
           row.student.isTestStudent = true;
         }
-        const clientFiles = await buildClientFileList(submission, req.user._id);
+        const clientFiles = await buildClientFileList(submission, req.user._id, files);
         row.clientFiles = clientFiles;
         // Match student submission payload so grading preview uses the same
         // enriched file objects (fileAssetId / originalName / legacy URL).
         row.files = clientFiles;
-        row.teacherFeedbackClientFiles = await buildTeacherFeedbackClientFiles(submission, req.user._id);
+        row.teacherFeedbackClientFiles = await buildTeacherFeedbackClientFiles(submission, req.user._id, files);
         return row;
       })
     );
@@ -892,42 +894,83 @@ exports.getAssignmentSubmissions = async (req, res) => {
   }
 };
 
+/**
+ * The marks of many assignments of one course, grouped by assignment: what the assignment list needs for
+ * class averages, without the answers and files that getAssignmentSubmissions sends.
+ */
+exports.getCourseSubmissionGrades = async (req, res) => {
+  try {
+    const course = mongoose.Types.ObjectId.isValid(req.params.courseId) ? await Course.findById(req.params.courseId).lean() : null;
+    if (!course) return res.status(404).json({ message: 'Course not found' });
+    // Marks of a whole class: always refused to others, as for changes, whatever COURSE_ACCESS mode is set.
+    if (enforceCourseAccess(req, res, course, 'staff', 'submission.getCourseSubmissionGrades', { write: true })) return;
+
+    const wanted = String(req.query.assignmentIds || '')
+      .split(',')
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .slice(0, 500);
+    const [modules, groupSets, requested] = await Promise.all([
+      Module.find({ course: course._id }).select('_id').lean(),
+      GroupSet.find({ course: course._id }).select('_id').lean(),
+      Assignment.find({ _id: { $in: wanted } }),
+    ]);
+    const places = new Set([...modules, ...groupSets].map((place) => String(place._id)));
+    const assignments = requested.filter((a) => places.has(String(a.module)) || places.has(String(a.groupSet)));
+    const byId = new Map(assignments.map((a) => [String(a._id), a]));
+
+    const timed = assignments.filter((a) => a.isTimedQuiz).map((a) => a._id);
+    const open = await Submission.find({
+      assignment: { $in: timed },
+      attemptStatus: 'in_progress',
+      attemptDeadlineAt: { $lte: new Date() },
+    });
+    for (const attempt of open) await settleTimedAttempt(attempt, byId.get(String(attempt.assignment)));
+
+    const rows = await Submission.find({ assignment: { $in: assignments.map((a) => a._id) } })
+      .select('assignment student group grade excused useIndividualGrades memberGrades.student memberGrades.grade memberGrades.excused')
+      .sort({ submittedAt: -1, _id: -1 })
+      .populate('group', 'members')
+      .lean();
+    const data = Object.fromEntries([...byId.keys()].map((id) => [id, []]));
+    for (const { assignment, ...row } of rows) data[String(assignment)].push(row);
+    res.json({ success: true, data });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // Get all submissions for a student in a course
 exports.getStudentSubmissionsForCourse = async (req, res) => {
   try {
-    // Find all modules in the course
-    const modules = await Module.find({ course: req.params.courseId }).select('_id');
-    const moduleIds = modules.map(m => m._id);
-    // Find all assignments in those modules
-    const assignments = await Assignment.find({ module: { $in: moduleIds } }).select('_id');
-    const assignmentIds = assignments.map(a => a._id);
-    
-    // Scope group assignments to this course (avoid global isGroupAssignment scan).
-    const GroupSet = require('../models/GroupSet');
-    const courseGroupSets = await GroupSet.find({ course: req.params.courseId }).select('_id').lean();
-    const groupAssignments =
-      courseGroupSets.length > 0
-        ? await Assignment.find({
-            isGroupAssignment: true,
-            groupSet: { $in: courseGroupSets.map((g) => g._id) },
-          }).populate('groupSet')
-        : [];
-
-    // Find all submissions by this student for regular assignments
-    const individualSubmissions = await Submission.find({
-      assignment: { $in: assignmentIds },
-      student: req.user._id
-    }).populate('assignment').populate('group', 'members');
-
-    // Batch group membership + group submissions (2 queries instead of 2×N).
+    const courseId = req.params.courseId;
+    const studentId = req.user._id;
     const { loadGroupSubmissionsForStudent } = require('../services/gradeCalculationInputs.service');
-    const groupSubsLean = await loadGroupSubmissionsForStudent(groupAssignments, req.user._id);
-    const groupSubmissions =
-      groupSubsLean.length > 0
-        ? await Submission.find({ _id: { $in: groupSubsLean.map((s) => s._id) } })
-            .populate('assignment')
-            .populate('group', 'members')
-        : [];
+
+    const ownWork = async () => {
+      const modules = await Module.find({ course: courseId }).select('_id').lean();
+      const assignments = await Assignment.find({ module: { $in: modules.map((m) => m._id) } }).select('_id').lean();
+      return Submission.find({ assignment: { $in: assignments.map((a) => a._id) }, student: studentId })
+        .populate('assignment')
+        .populate('group', 'members');
+    };
+    const groupWork = async () => {
+      // Only this course's group assignments (avoid a global isGroupAssignment scan).
+      const groupSets = await GroupSet.find({ course: courseId }).select('_id').lean();
+      if (!groupSets.length) return [];
+      const groupAssignments = await Assignment.find({
+        isGroupAssignment: true,
+        groupSet: { $in: groupSets.map((g) => g._id) },
+      })
+        .select('_id groupSet')
+        .lean();
+      // Batch group membership + group submissions (2 queries instead of 2×N).
+      const found = await loadGroupSubmissionsForStudent(groupAssignments, studentId);
+      if (!found.length) return [];
+      return Submission.find({ _id: { $in: found.map((s) => s._id) } })
+        .populate('assignment')
+        .populate('group', 'members');
+    };
+    const [individualSubmissions, groupSubmissions] = await Promise.all([ownWork(), groupWork()]);
 
     // Combine and return all submissions with student-facing grade release rules applied.
     const allSubmissions = [...individualSubmissions, ...groupSubmissions];
@@ -1406,7 +1449,6 @@ exports.gradeSubmission = async (req, res) => {
           const courseCode = courseContext?.courseCode || null;
           
           // Ensure studentId is ObjectId format (not string)
-          const mongoose = require('mongoose');
           const studentObjectId = mongoose.Types.ObjectId.isValid(studentId) ? 
             (typeof studentId === 'string' ? new mongoose.Types.ObjectId(studentId) : studentId) : 
             studentId;

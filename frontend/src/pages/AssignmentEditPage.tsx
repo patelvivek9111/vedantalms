@@ -6,6 +6,7 @@ import CreateAssignmentForm from '../components/assignments/CreateAssignmentForm
 import { ArrowLeft } from 'lucide-react';
 import axios from 'axios';
 import { API_URL } from '../config';
+import { courseIdOfAssignment } from '../utils/assignmentCourse';
 import Breadcrumb from '../components/common/Breadcrumb';
 import { hapticNavigation } from '../utils/hapticFeedback';
 import '../styles/msTheme.css';
@@ -40,12 +41,10 @@ const AssignmentEditPage: React.FC = () => {
               typeof assignment.module === 'string' ? assignment.module : assignment.module._id;
             setModuleId(modId);
 
-            const moduleRes = await axios.get(`${API_URL}/api/modules/view/${modId}`, {
+            const courseId = await courseIdOfAssignment(assignment, {
               headers: { Authorization: `Bearer ${token}` },
             });
-
-            if (moduleRes.data.success) {
-              const courseId = moduleRes.data.data.course._id || moduleRes.data.data.course;
+            if (courseId) {
               const courseRes = await axios.get(`${API_URL}/api/courses/${courseId}`, {
                 headers: { Authorization: `Bearer ${token}` },
               });

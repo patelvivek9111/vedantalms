@@ -112,12 +112,12 @@ async function myClasses(ctx) {
     filter.$or = [{ classTeacherId: ctx.actorId }, { _id: { $in: taught } }];
   }
   const classes = await ClassGroup.find(filter).lean();
-  const slots = office ? [] : await TimetableSlot.find({ rootAccountId: tenantId, teacherId: ctx.actorId, classGroupId: { $in: classes.map((c) => c._id) } }).select('classGroupId day periodIndex').lean();
-  const schedules = await BellSchedule.find({ rootAccountId: tenantId }).sort({ isDefault: -1 }).lean();
-  const today = todayUtc();
-  const marked = await DailyAttendance.find({ rootAccountId: tenantId, date: today, period: -1, classGroupId: { $in: classes.map((c) => c._id) } })
-    .select('classGroupId')
-    .lean();
+  const classIds = classes.map((c) => c._id);
+  const [slots, schedules, marked] = await Promise.all([
+    office ? [] : TimetableSlot.find({ rootAccountId: tenantId, teacherId: ctx.actorId, classGroupId: { $in: classIds } }).select('classGroupId day periodIndex').lean(),
+    BellSchedule.find({ rootAccountId: tenantId }).sort({ isDefault: -1 }).lean(),
+    DailyAttendance.find({ rootAccountId: tenantId, date: todayUtc(), period: -1, classGroupId: { $in: classIds } }).select('classGroupId').lean(),
+  ]);
   const markedSet = new Set(marked.map((m) => String(m.classGroupId)));
   return classes
     .map((c) => ({

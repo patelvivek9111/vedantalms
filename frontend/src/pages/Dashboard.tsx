@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCourse } from '../contexts/CourseContext';
 import { useAuth } from '../contexts/AuthContext';
 import { ToDoPanel } from '../components/common/ToDoPanel';
+import { prepareCoursePage } from '../lib/prefetch';
 import { CourseCard, MAX_SHORTCUTS } from '../components/dashboard/CourseCard';
 import { Bell, Plus, QrCode } from 'lucide-react';
 import { updateUserPreferences } from '../services/api';
@@ -164,6 +165,8 @@ export function Dashboard() {
       onClose={closeJoinModal}
     />
   );
+
+  useEffect(() => prepareCoursePage(), []);
 
   // Load user preferences on mount and when user changes
   useEffect(() => {

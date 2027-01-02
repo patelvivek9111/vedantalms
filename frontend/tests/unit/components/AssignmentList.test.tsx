@@ -219,14 +219,16 @@ describe('AssignmentList', () => {
           data: Array.from({ length: 10 }, (_, index) => ({ _id: `student-${index}` })),
         });
       }
-      if (url.includes('/submissions/assignment/assign1')) {
+      if (url.includes('/submissions/course/course1/grades')) {
         return Promise.resolve({
           data: {
-            data: [
-              { student: { _id: 'student-0' }, grade: 80 },
-              { student: { _id: 'student-1' }, grade: 80 },
-            ],
-            hasMore: false,
+            success: true,
+            data: {
+              assign1: [
+                { student: 'student-0', grade: 80 },
+                { student: 'student-1', grade: 80 },
+              ],
+            },
           },
         });
       }

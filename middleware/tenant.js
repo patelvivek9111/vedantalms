@@ -11,19 +11,42 @@ const {
   findRootAccountByCode,
 } = require('../services/tenancy/institutionDirectory.service');
 
+const { remember, clearAccountLookups } = require('../utils/accountLookupCache');
+
 const SUSPENDED_MESSAGE = 'MySl8te is paused for your school. Please contact your school office.';
 
-let defaultRootCache = { id: null, loadedAt: 0 };
-const DEFAULT_CACHE_MS = 60_000;
+/** Each request gets its own Account document, made from the remembered record. */
+async function rememberAccount(key, find) {
+  const record = await remember(key, async () => {
+    const found = await find();
+    return found ? found.toObject({ depopulate: true, virtuals: false, getters: false }) : null;
+  });
+  return record ? Account.hydrate(copyPlain(record)) : null;
+}
+
+/** ObjectIds and dates are never changed in place, so a copy of the top level and plain objects is enough. */
+function copyPlain(value) {
+  if (Array.isArray(value)) return value.map(copyPlain);
+  if (value && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, copyPlain(inner)]));
+  }
+  return value;
+}
+
+/**
+ * The default school. Setting it up (ensureDefaultRootAccount) takes about twenty database trips
+ * and already ran at startup, so a request only looks the school up, and sets it up when it is missing.
+ */
+async function defaultRootAccount() {
+  const code = (process.env.DEFAULT_ROOT_ACCOUNT_CODE || 'DEFAULT').toUpperCase();
+  return rememberAccount('default', async () => {
+    const root = await Account.findOne({ parentAccountId: null, code, workflowState: { $ne: 'deleted' } });
+    return root && String(root.rootAccountId || '') === String(root._id) ? root : ensureDefaultRootAccount();
+  });
+}
 
 async function resolveDefaultRootId() {
-  const now = Date.now();
-  if (defaultRootCache.id && now - defaultRootCache.loadedAt < DEFAULT_CACHE_MS) {
-    return defaultRootCache.id;
-  }
-  const root = await ensureDefaultRootAccount();
-  defaultRootCache = { id: root._id, loadedAt: now };
-  return root._id;
+  return (await defaultRootAccount())._id;
 }
 
 function hostFromRequest(req) {
@@ -58,11 +81,9 @@ async function resolveTenant(req, res, next) {
     let isMarketingPortal = false;
 
     if (headerAccountId && mongoose.isValidObjectId(String(headerAccountId))) {
-      account = await Account.findOne({
-        _id: headerAccountId,
-        parentAccountId: null,
-        workflowState: 'active',
-      });
+      account = await rememberAccount(`id:${headerAccountId}`, () =>
+        Account.findOne({ _id: headerAccountId, parentAccountId: null, workflowState: 'active' })
+      );
       if (account) {
         rootAccountId = account._id;
         resolvedVia = 'accountId';
@@ -70,7 +91,7 @@ async function resolveTenant(req, res, next) {
     }
 
     if (!rootAccountId && accountCode) {
-      account = await findRootAccountByCode(accountCode);
+      account = await rememberAccount(`code:${accountCode}`, () => findRootAccountByCode(accountCode));
       if (account) {
         rootAccountId = account._id;
         resolvedVia = 'accountCode';
@@ -86,9 +107,14 @@ async function resolveTenant(req, res, next) {
     }
 
     if (!rootAccountId && host && !marketingHost) {
-      const domain = await AccountDomain.findOne({ host }).lean();
+      // Most requests come in on an address that belongs to no school, so that answer is kept too.
+      const { domain } = await remember(`host:${host}`, async () => ({
+        domain: await AccountDomain.findOne({ host }).lean(),
+      }));
       if (domain) {
-        const candidate = await Account.findOne({ _id: domain.rootAccountId });
+        const candidate = await rememberAccount(`any:${domain.rootAccountId}`, () =>
+          Account.findOne({ _id: domain.rootAccountId })
+        );
         if (!candidate || candidate.workflowState !== 'active') {
           return res.status(404).json({
             success: false,
@@ -104,14 +130,14 @@ async function resolveTenant(req, res, next) {
     if (!rootAccountId && marketingHost) {
       // Canvas gateway: marketing site is not a school login until the user picks one.
       isMarketingPortal = true;
-      rootAccountId = await resolveDefaultRootId();
-      account = (await Account.findById(rootAccountId)) || (await ensureDefaultRootAccount());
+      account = await defaultRootAccount();
+      rootAccountId = account._id;
       resolvedVia = 'marketing';
     }
 
     if (!rootAccountId) {
-      rootAccountId = await resolveDefaultRootId();
-      account = (await Account.findById(rootAccountId)) || (await ensureDefaultRootAccount());
+      account = await defaultRootAccount();
+      rootAccountId = account._id;
       resolvedVia = 'default';
     }
 
@@ -143,7 +169,7 @@ async function resolveTenant(req, res, next) {
 }
 
 function clearTenantCache() {
-  defaultRootCache = { id: null, loadedAt: 0 };
+  clearAccountLookups();
 }
 
 module.exports = {

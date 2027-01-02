@@ -77,22 +77,26 @@ function sortAssignmentsChronologically(assignments) {
  * Canonical assignment column list for gradebook + student grade API (dedupe by id only).
  */
 async function loadCourseGradeAssignments(courseId, options = {}) {
-  const modules = await Module.find({ course: courseId }).select('_id title createdAt').lean();
-  const moduleIds = modules.map((m) => m._id);
-  const moduleAssignments = moduleIds.length
-    ? await Assignment.find({ module: { $in: moduleIds } }).lean()
-    : [];
-
-  const courseGroupSets = await GroupSet.find({ course: courseId }).select('_id').lean();
-  const groupAssignments =
-    courseGroupSets.length > 0
-      ? await Assignment.find({
-          isGroupAssignment: true,
-          groupSet: { $in: courseGroupSets.map((g) => g._id) },
-        }).lean()
-      : [];
-
-  const threads = await Thread.find({ course: courseId, isGraded: true, deletedAt: null }).lean();
+  const [moduleAssignments, groupAssignments, threads] = await Promise.all([
+    Module.find({ course: courseId })
+      .select('_id')
+      .lean()
+      .then((modules) =>
+        modules.length ? Assignment.find({ module: { $in: modules.map((m) => m._id) } }).lean() : []
+      ),
+    GroupSet.find({ course: courseId })
+      .select('_id')
+      .lean()
+      .then((groupSets) =>
+        groupSets.length
+          ? Assignment.find({
+              isGroupAssignment: true,
+              groupSet: { $in: groupSets.map((g) => g._id) },
+            }).lean()
+          : []
+      ),
+    Thread.find({ course: courseId, isGraded: true, deletedAt: null }).lean(),
+  ]);
   const discussions = threads.map((thread) => ({
     _id: thread._id,
     title: thread.title,
@@ -394,17 +398,15 @@ async function buildStudentGradeInputs(course, studentId, assignments, audience 
   const discussions = assignments.filter((a) => a.isDiscussion);
 
   const assignmentIds = regularAssignments.map((a) => a._id);
-  const regularSubmissions = assignmentIds.length
-    ? await Submission.find({
-        assignment: { $in: assignmentIds },
-        student: studentId,
-      }).lean()
-    : [];
-
-  const groupSubmissions = await loadGroupSubmissionsForStudent(groupAssignments, studentId);
-
   const threadIds = discussions.map((d) => d._id);
-  const [repliedThreadIds, firstReplyAtByThread] = await Promise.all([
+  const [regularSubmissions, groupSubmissions, repliedThreadIds, firstReplyAtByThread] = await Promise.all([
+    assignmentIds.length
+      ? Submission.find({
+          assignment: { $in: assignmentIds },
+          student: studentId,
+        }).lean()
+      : [],
+    loadGroupSubmissionsForStudent(groupAssignments, studentId),
     discussionReplyService.batchThreadIdsRepliedByUser(threadIds, studentId),
     discussionReplyService.batchFirstReplyCreatedAtByUser(threadIds, studentId),
   ]);

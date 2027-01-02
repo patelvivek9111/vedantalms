@@ -19,10 +19,11 @@ export async function fetchGradebookColumnItems(
     }))
   );
 
-  const groupAssignmentsResponse = await axios.get(
-    `${API_URL}/api/assignments/course/${courseId}/group-assignments`,
-    { headers }
-  );
+  // The course page asks for the same two lists, so these usually share its requests.
+  const [groupAssignmentsResponse, threadsResponse] = await Promise.all([
+    axios.get(`${API_URL}/api/assignments/course/${courseId}/group-assignments`, { headers }),
+    axios.get(`${API_URL}/api/threads/course/${courseId}?includeGrades=true`, { headers }),
+  ]);
   const groupAssignments = Array.isArray(groupAssignmentsResponse.data)
     ? groupAssignmentsResponse.data.map((assignment: any) => ({
         ...assignment,
@@ -30,9 +31,6 @@ export async function fetchGradebookColumnItems(
       }))
     : [];
 
-  const threadsResponse = await axios.get(`${API_URL}/api/threads/course/${courseId}`, {
-    headers,
-  });
   const threadsData = threadsResponse.data?.data || threadsResponse.data || [];
   const gradedDiscussions = Array.isArray(threadsData)
     ? threadsData

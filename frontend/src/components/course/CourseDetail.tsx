@@ -1,10 +1,11 @@
-import React, { Suspense, useEffect, useState, useRef, useCallback } from 'react';
+import React, { Suspense, useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { getMemoryAuthToken, authFetchInit } from '../../utils/authToken';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { useCourse } from '../../contexts/CourseContext';
 import { useAuth } from '../../contexts/AuthContext';
 import CreateModuleForm from '../modules/CreateModuleForm';
 import api from '../../services/api';
+import { loadShowingLast } from '../../lib/requestCache';
 import { API_URL } from '../../config';
 import { getImageUrl } from '../../services/api';
 import axios from 'axios';
@@ -80,7 +81,6 @@ import PollsSection from '../course/PollsSection';
 import CourseMeetingsSection from '../course/CourseMeetingsSection';
 import { useStudentSubmissions } from '../../hooks/useStudentSubmissions';
 import { useGradeManagement } from '../../hooks/useGradeManagement';
-import { useSubmissionIds } from '../../hooks/useSubmissionIds';
 import { usePaginatedGradebook } from '../../hooks/usePaginatedGradebook';
 import { useDiscussions } from '../../hooks/useDiscussions';
 import { useStudentGradeData } from '../../hooks/useStudentGradeData';
@@ -115,7 +115,7 @@ const CourseDetail: React.FC = () => {
   const { id, section } = useParams<{ id: string; section?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { getCourse, getCourses, loading, error, enrollStudent, unenrollStudent, courses } = useCourse();
+  const { getCourses, enrollStudent, unenrollStudent, courses } = useCourse();
   const { user, logout } = useAuth();
   const isPhone = usePhoneDevice();
   const [course, setCourse] = useState<any>(null);
@@ -125,7 +125,10 @@ const CourseDetail: React.FC = () => {
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState(section || 'overview');
-  const getCourseRef = useRef(getCourse);
+  const [courseError, setCourseError] = useState<string | null>(null);
+  const wantedCourseId = useRef<string | undefined>(id);
+  /** What belongs to the course loads with it, not after it. */
+  const courseFromUrl = useMemo(() => (id && id !== 'undefined' && id !== 'null' ? { _id: id } : null), [id]);
   const [assignmentPublishing, setAssignmentPublishing] = useState<string | null>(null);
   const [assignmentPublished, setAssignmentPublished] = useState<{ [id: string]: boolean }>({});
   const [gradebookData, setGradebookData] = useState<any>({ students: [], assignments: [], grades: {} });
@@ -291,43 +294,50 @@ const CourseDetail: React.FC = () => {
     }
   }, [isMobileMenuOpen]);
 
-  // 1. Move fetchCourseAndModulesWithAssignments outside of useEffect so it can be called from multiple places
+  // The course, its modules and their assignments load together, and show what was here last time until
+  // the new answers arrive.
   const fetchCourseAndModulesWithAssignments = useCallback(async () => {
-    if (id && id !== 'undefined' && id !== 'null' && id.trim() !== '') {
-      try {
-        const courseData = await getCourseRef.current(id);
-        setCourse(courseData);
+    if (!id || id === 'undefined' || id === 'null' || id.trim() === '') return;
+    wantedCourseId.current = id;
+    const wanted = () => wantedCourseId.current === id;
+    setCourseError(null);
 
-        // Fetch modules for the course
-        const token = getMemoryAuthToken();
-        const modulesResponse = await api.get(`/modules/${id}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
+    let shown = false;
+    const loadCourse = loadShowingLast<any>(api, `/courses/${id}`, (answer) => {
+      if (!wanted()) return;
+      if (!answer.success) throw new Error(answer.message || 'Error fetching course');
+      shown = true;
+      setCourse(answer.data);
+    }).catch((err: any) => {
+      // A lost connection does not take away a course that is already on the page.
+      if (!wanted() || (shown && !err.response)) return;
+      setCourse(null);
+      setCourseError(err.response?.data?.message || 'Error fetching course');
+    });
 
-        if (modulesResponse.data.success) {
-          const modulesRaw = modulesResponse.data.data;
-          let byModuleId: Record<string, any[]> = {};
-          try {
-            const bulk = await api.get(`/assignments/course/${id}/module-assignments`);
-            byModuleId = bulk.data?.byModuleId || {};
-          } catch {
-            byModuleId = {};
-          }
-          const modulesWithAssignments = modulesRaw.map((module: any) => ({
-            ...module,
-            assignments: byModuleId[module._id] || byModuleId[String(module._id)] || []
-          }));
-          setModules(modulesWithAssignments);
-        }
-      } catch (err) {
-        // Log more details for debugging
-        if (err instanceof Error) {
-          }
-      }
-    }
-  }, [id, getCourseRef]);
+    let modulesRaw: any[] | null = null;
+    let byModuleId: Record<string, any[]> | null = null;
+    const showModules = () => {
+      if (!wanted() || !modulesRaw || !byModuleId) return;
+      const assignments = byModuleId;
+      setModules(
+        modulesRaw.map((module: any) => ({ ...module, assignments: assignments[String(module._id)] || [] }))
+      );
+    };
+    const loadModules = loadShowingLast<any>(api, `/modules/${id}`, (answer) => {
+      if (!answer.success) return;
+      modulesRaw = answer.data;
+      showModules();
+    }).catch(() => {});
+    const loadAssignments = loadShowingLast<any>(api, `/assignments/course/${id}/module-assignments`, (answer) => {
+      byModuleId = answer?.byModuleId || {};
+      showModules();
+    }).catch(() => {
+      byModuleId = byModuleId || {};
+      showModules();
+    });
+    await Promise.all([loadCourse, loadModules, loadAssignments]);
+  }, [id]);
 
   // 2. On mount, fetch course and modules
   useEffect(() => {
@@ -336,6 +346,8 @@ const CourseDetail: React.FC = () => {
 
   // Avoid showing another course's gradebook counts/columns while the new course loads
   useEffect(() => {
+    setCourse((shown: any) => (shown && String(shown._id) !== String(id) ? null : shown));
+    setModules((shown) => (shown.length && String(shown[0].course?._id || shown[0].course || id) !== String(id) ? [] : shown));
     setGradebookData({ students: [], assignments: [], grades: {} });
     setGradebookStudentTotals({});
     setGradebookStudentFinalTotals({});
@@ -405,7 +417,7 @@ const CourseDetail: React.FC = () => {
     user?.studentView?.courseId || '',
   ].join(':');
   useDiscussions({
-    course,
+    course: courseFromUrl,
     setDiscussions,
     setDiscussionsLoading,
     refreshToken: discussionsRefreshToken,
@@ -427,9 +439,9 @@ const CourseDetail: React.FC = () => {
 
   // Load grading periods for the course and default to the current period (Canvas behavior).
   const loadGradingPeriods = useCallback(async () => {
-    if (!course?._id) return;
+    if (!courseFromUrl) return;
     try {
-      const res = await fetchCourseGradingPeriods(course._id);
+      const res = await fetchCourseGradingPeriods(courseFromUrl._id);
       const periods = res.success ? res.data || [] : [];
       const settings = res.settings || {
         allowStudentAllPeriods: true,
@@ -452,7 +464,7 @@ const CourseDetail: React.FC = () => {
     } catch {
       setGradingPeriods([]);
     }
-  }, [course?._id, gradingPeriodDefaulted, user?.role, selectedGradingPeriod]);
+  }, [courseFromUrl, gradingPeriodDefaulted, user?.role, selectedGradingPeriod]);
 
   // Re-pull assignments + discussions after grading-period changes reslot them.
   const refreshGradedItems = useCallback(() => {
@@ -484,25 +496,20 @@ const CourseDetail: React.FC = () => {
     enabled: isMobileDevice && !isMobileMenuOpen // Only enable when mobile menu is closed
   });
 
-  // Update ref when getCourse changes
-  useEffect(() => {
-    getCourseRef.current = getCourse;
-  }, [getCourse]);
-
   // Fetch group assignments when course changes
   useEffect(() => {
-    if (!course?._id) return;
+    if (!courseFromUrl) return;
     const fetchGroupAssignments = async () => {
       try {
         const token = getMemoryAuthToken();
-        const res = await axios.get(`${API_URL}/api/assignments/course/${course._id}/group-assignments`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
+        const res = await axios.get(`${API_URL}/api/assignments/course/${courseFromUrl._id}/group-assignments`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
         setGroupAssignments(res.data);
       } catch (err) {
         setGroupAssignments([]);
       }
     };
     fetchGroupAssignments();
-  }, [course?._id]);
+  }, [courseFromUrl]);
 
   const handleSearch = async (query: string) => {
     if (!query.trim()) {
@@ -568,7 +575,7 @@ const CourseDetail: React.FC = () => {
       setSearchQuery('');
       // Refresh course data to show updated student list
       if (id) {
-        const updatedCourse = await getCourseRef.current(id);
+        const updatedCourse = (await api.get(`/courses/${id}`)).data.data;
         setCourse(updatedCourse);
       }
     } catch (err) {
@@ -579,7 +586,7 @@ const CourseDetail: React.FC = () => {
     if (!id) return;
     try {
       await unenrollStudent(id, studentId);
-      const updatedCourse = await getCourseRef.current(id);
+      const updatedCourse = (await api.get(`/courses/${id}`)).data.data;
       setCourse(updatedCourse);
     } catch (err) {
       }
@@ -597,7 +604,7 @@ const CourseDetail: React.FC = () => {
       
       // Refresh course data to show updated student list and enrollment requests
       if (id) {
-        const updatedCourse = await getCourseRef.current(id);
+        const updatedCourse = (await api.get(`/courses/${id}`)).data.data;
         setCourse(updatedCourse);
       }
       
@@ -619,7 +626,7 @@ const CourseDetail: React.FC = () => {
       
       // Refresh course data to show updated enrollment requests
       if (id) {
-        const updatedCourse = await getCourseRef.current(id);
+        const updatedCourse = (await api.get(`/courses/${id}`)).data.data;
         setCourse(updatedCourse);
       }
       
@@ -647,23 +654,11 @@ const CourseDetail: React.FC = () => {
     }
   };
 
-  useSubmissionIds({
-    gradebookData,
-    isInstructor,
-    isAdmin,
-    course,
-    user,
-    studentDiscussions,
-    setSubmissionMap,
-    setGradebookData,
-    setStudentSubmissions,
-  });
-
   // Fetch student submissions and grades for the student as soon as course/modules are loaded (not just in grades tab)
   useStudentSubmissions({
-    course,
+    course: courseFromUrl,
     user,
-    modules,
+    activeSection,
     setStudentSubmissions,
     setSubmissionMap,
     setGradebookData,
@@ -699,7 +694,7 @@ const CourseDetail: React.FC = () => {
     activeSection,
     isInstructor,
     isAdmin,
-    course,
+    course: courseFromUrl,
     user,
     gradingPeriodId: gradingPeriodParam,
     setStudentTotalGrade,
@@ -729,6 +724,16 @@ const CourseDetail: React.FC = () => {
     setGradeOverrides: setGradebookOverrides,
     setPolicyMeta: setGradebookPolicyMeta,
   });
+  /** When each piece of work was handed in, for the late marks. */
+  const gradebookSubmissions = useMemo(
+    () =>
+      Object.values(gradebookCellMeta as Record<string, Record<string, any>>).flatMap((cells) =>
+        Object.values(cells || {})
+          .filter((cell) => cell?.submissionId)
+          .map((cell) => ({ _id: cell.submissionId, submittedAt: cell.submittedAt }))
+      ),
+    [gradebookCellMeta]
+  );
 
 
   // Grade management handlers
@@ -764,7 +769,7 @@ const CourseDetail: React.FC = () => {
         gradebookData,
         course,
         submissionMap,
-        studentSubmissions,
+        gradebookSubmissions,
         gradingPolicyManagement.resolved,
         {
           studentTotals: gradebookStudentTotals,
@@ -852,7 +857,7 @@ const CourseDetail: React.FC = () => {
   };
 
 
-  if (loading) {
+  if (!course && !courseError) {
     return (
       <div className="ms-theme ms-app flex h-64 items-center justify-center bg-ms-page text-ms-ink" role="status" aria-label="Loading course">
         <div className="h-10 w-10 animate-spin rounded-full border-2 border-ms-line border-t-ms-accent motion-reduce:animate-none" />
@@ -860,10 +865,10 @@ const CourseDetail: React.FC = () => {
     );
   }
 
-  if (error) {
+  if (courseError) {
     return (
       <div className="ms-theme ms-app bg-ms-page p-6 text-center text-[16px] text-red-700 dark:text-red-300">
-        {typeof error === 'string' ? error : 'An error occurred. Please try again.'}
+        {courseError}
       </div>
     );
   }
@@ -1026,7 +1031,7 @@ const CourseDetail: React.FC = () => {
 
       case 'quizwave':
         // Wait for course to load
-        if (loading || !course || !course._id) {
+        if (!course || !course._id) {
           return (
             <div className="text-center py-12">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
@@ -1117,7 +1122,7 @@ const CourseDetail: React.FC = () => {
             gradebookPolicyMeta={gradebookPolicyMeta}
             cellMeta={gradebookCellMeta}
             submissionMap={submissionMap}
-            studentSubmissions={studentSubmissions}
+            studentSubmissions={gradebookSubmissions}
             isInstructor={isInstructor}
             isAdmin={isAdmin}
             userRole={user?.role}

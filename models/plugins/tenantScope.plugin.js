@@ -49,6 +49,18 @@ function tenantClause(rootAccountId) {
   // `null` also matches documents where the field is missing (legacy rows).
   return { $or: [{ rootAccountId: id }, { rootAccountId: null }] };
 }
+/** True for a query that can only answer "nothing", such as { _id: { $in: [] } }. */
+function matchesNothing(filter) {
+  return Object.values(filter || {}).some(
+    (value) =>
+      value !== null &&
+      typeof value === 'object' &&
+      Object.getPrototypeOf(value) === Object.prototype &&
+      Array.isArray(value.$in) &&
+      value.$in.length === 0
+  );
+}
+
 function tenantScopePlugin(schema, options = {}) {
   const { optionalOnRead = true, skipDefaultIndexes = false } = options;
 
@@ -85,6 +97,13 @@ function tenantScopePlugin(schema, options = {}) {
       throw new Error('rootAccountId is required');
     }
     return;
+  });
+
+  // Looking up an empty list of ids has a known answer, so it does not need a trip to the database.
+  schema.pre(['find', 'countDocuments'], function () {
+    // A cursor is read row by row and never runs exec(); leave it alone.
+    if (!(this._execCount > 0) || !matchesNothing(this.getFilter())) return;
+    throw mongoose.skipMiddlewareFunction(this.op === 'countDocuments' ? 0 : []);
   });
 
   schema.pre(SCOPED_QUERY_OPS, function () {

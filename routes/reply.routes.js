@@ -52,11 +52,18 @@ router.get('/:replyId/children', protect, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Reply not found' });
     }
 
-    const resolved = await discussionReplyService.getReplyOrLegacy(thread, req.params.replyId);
-    if (!resolved) {
+    if (!collectionReply && !(await discussionReplyService.getReplyOrLegacy(thread, req.params.replyId))) {
       return res.status(404).json({ success: false, message: 'Reply not found' });
     }
 
+    // Read the replies while checking access; they are only sent when that check passes.
+    const pageRequest = discussionReplyService.listChildReplies(req.params.replyId, {
+      page: req.query.page,
+      limit: req.query.limit,
+      cursor: req.query.cursor,
+      thread,
+    });
+    pageRequest.catch(() => {});
     await discussionAccess.assertStudentCanViewDiscussion(req.user, thread, { allowArchivedRead: true });
 
     if (
@@ -72,11 +79,7 @@ router.get('/:replyId/children', protect, async (req, res) => {
       });
     }
 
-    const page = await discussionReplyService.listChildReplies(req.params.replyId, {
-      page: req.query.page,
-      limit: req.query.limit,
-      cursor: req.query.cursor,
-    });
+    const page = await pageRequest;
     discussionObservability.replyPageTiming({
       parentReplyId: String(req.params.replyId),
       threadId: String(thread._id),

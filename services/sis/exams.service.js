@@ -444,6 +444,13 @@ function score(exams, allMarks, settings) {
   return { terms, rows, ...verdict(rows, settings) };
 }
 
+/** Every register of that year the student is on, so a section change mid-year keeps the days from the old section. */
+async function registersOf(tenantId, academicYear, studentId) {
+  if (!academicYear) return [];
+  const classIds = await ClassGroup.find({ rootAccountId: tenantId, academicYear }).distinct('_id');
+  return DailyAttendance.find({ rootAccountId: tenantId, classGroupId: { $in: classIds }, period: -1, 'entries.studentId': studentId }).select('entries').lean();
+}
+
 /**
  * Build one student's report card for a year. Parents (forParent) see only published exams,
  * and nothing while a fee hold is on (when the school chose that).
@@ -451,9 +458,12 @@ function score(exams, allMarks, settings) {
 async function reportCard(ctx, studentId, { academicYear, forParent } = {}) {
   const tenantId = tenantOf(ctx);
   const sid = oid(studentId, 'student');
-  const student = await StudentRecord.findOne({ rootAccountId: tenantId, _id: sid }).select('-medical').lean();
+  const [student, settings, school] = await Promise.all([
+    StudentRecord.findOne({ rootAccountId: tenantId, _id: sid }).select('-medical').lean(),
+    settingsFor(tenantId),
+    require('../../models/account.model').findById(tenantId).select('name').lean(),
+  ]);
   if (!student) throw httpError(404, 'Student not found');
-  const settings = await settingsFor(tenantId);
   if (forParent && settings.respectFeeHold) {
     const fees = require('./fees.service');
     const hold = await fees.holdStatus(tenantId, sid);
@@ -498,13 +508,11 @@ async function reportCard(ctx, studentId, { academicYear, forParent } = {}) {
               ? 'Third division'
               : '';
 
-  const assessments = await TermAssessment.find({ rootAccountId: tenantId, academicYear: year, studentId: sid }).lean();
-  const cls = await ClassGroup.findOne({ rootAccountId: tenantId, academicYear: year, classLevel, section }).lean();
-  // Every register of that year the student is on, so a section change mid-year keeps the days from the old section.
-  const yearClassIds = year ? await ClassGroup.find({ rootAccountId: tenantId, academicYear: year }).distinct('_id') : [];
-  const att = yearClassIds.length
-    ? await DailyAttendance.find({ rootAccountId: tenantId, classGroupId: { $in: yearClassIds }, period: -1, 'entries.studentId': sid }).select('entries').lean()
-    : [];
+  const [assessments, cls, att] = await Promise.all([
+    TermAssessment.find({ rootAccountId: tenantId, academicYear: year, studentId: sid }).lean(),
+    ClassGroup.findOne({ rootAccountId: tenantId, academicYear: year, classLevel, section }).lean(),
+    registersOf(tenantId, year, sid),
+  ]);
   const attendance = summarise(att.map((r) => r.entries.find((e) => String(e.studentId) === String(sid)).status));
 
   let rank = null;
@@ -516,10 +524,8 @@ async function reportCard(ctx, studentId, { academicYear, forParent } = {}) {
     const mine = peers.find((p) => String(p._id) === String(sid));
     if (mine) rank = 1 + peers.filter((p) => p.got / (p.max || 1) > mine.got / (mine.max || 1)).length;
   }
-  const Account = require('../../models/account.model');
-  const school = (await Account.findById(tenantId).select('name').lean())?.name || '';
   return {
-    school,
+    school: school?.name || '',
     format: settings.format,
     academicYear: year,
     student: { _id: student._id, firstName: student.firstName, middleName: student.middleName, lastName: student.lastName, admissionNumber: student.admissionNumber, rollNumber: student.rollNumber, dateOfBirth: student.dateOfBirth, classLevel, section },
@@ -551,8 +557,10 @@ async function myReportCard(ctx, { academicYear } = {}) {
   const tenantId = tenantOf(ctx);
   const student = await StudentRecord.findOne({ rootAccountId: tenantId, userId: oid(ctx.actorId, 'student') }).select('_id').lean();
   if (!student) throw httpError(404, 'The school office has not linked your login to a student record yet', 'NO_RECORD');
-  const past = await PromotionRecord.find({ rootAccountId: tenantId, studentId: student._id }).distinct('academicYear');
-  const card = await reportCard(ctx, student._id, { academicYear: academicYear ? String(academicYear) : undefined, forParent: true });
+  const [past, card] = await Promise.all([
+    PromotionRecord.find({ rootAccountId: tenantId, studentId: student._id }).distinct('academicYear'),
+    reportCard(ctx, student._id, { academicYear: academicYear ? String(academicYear) : undefined, forParent: true }),
+  ]);
   return { card, years: [...new Set([...past, card.academicYear].filter(Boolean))].sort().reverse() };
 }
 

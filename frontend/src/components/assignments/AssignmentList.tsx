@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { getMemoryAuthToken, authFetchInit } from '../../utils/authToken';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { courseIdOfAssignment } from '../../utils/assignmentCourse';
 import api from '../../services/api';
 import { format } from 'date-fns';
 import ConfirmationModal from '../common/ConfirmationModal';
@@ -539,45 +540,35 @@ async function fetchDiscussionAveragePercent(
   }
 }
 
-async function fetchAllAssignmentSubmissions(assignmentId: string): Promise<any[]> {
-  const submissions: any[] = [];
-  let cursor: string | null = null;
+/** Keeps the address of the request short enough for every server on the way. */
+const GRADES_PER_REQUEST = 100;
 
-  for (;;) {
-    const params: { limit: number; cursor?: string } = { limit: 200 };
-    if (cursor) params.cursor = cursor;
-
-    const res = await api.get(`/submissions/assignment/${assignmentId}`, { params });
-    const page = res.data?.data || res.data || [];
-    if (!Array.isArray(page)) break;
-
-    submissions.push(...page);
-    if (!res.data?.hasMore || !res.data?.nextCursor) break;
-    cursor = res.data.nextCursor;
-  }
-
-  return submissions;
+/** The marks of these assignments, by assignment: one request instead of one for each assignment. */
+async function fetchSubmissionGrades(
+  courseId: string | undefined,
+  moduleId: string | undefined,
+  assignmentIds: string[]
+): Promise<Record<string, any[]>> {
+  if (!assignmentIds.length) return {};
+  const inCourse = courseId || (await courseIdOfAssignment({ module: moduleId }));
+  if (!inCourse) return {};
+  const groups: string[][] = [];
+  for (let i = 0; i < assignmentIds.length; i += GRADES_PER_REQUEST) groups.push(assignmentIds.slice(i, i + GRADES_PER_REQUEST));
+  const answers = await Promise.all(
+    groups.map((ids) => api.get(`/submissions/course/${inCourse}/grades`, { params: { assignmentIds: ids.join(',') } }))
+  );
+  return Object.assign({}, ...answers.map((res) => res.data?.data));
 }
 
-async function fetchAssignmentAveragePercent(
-  assignmentId: string,
+function computeAssignmentAveragePercent(
+  submissions: any[] | undefined,
   totalPoints: number,
   enrolledStudentIds: string[]
-): Promise<number | null> {
+): number | null {
   const total = Math.max(0, Number(totalPoints) || 0);
-  if (total <= 0) return null;
-  try {
-    const submissions = await fetchAllAssignmentSubmissions(assignmentId);
-    const { pointsByStudentId, excusedStudentIds } = buildAssignmentGradeMap(submissions);
-    return computeAveragePercent(
-      pointsByStudentId,
-      excusedStudentIds,
-      enrolledStudentIds,
-      total
-    );
-  } catch {
-    return null;
-  }
+  if (total <= 0 || !submissions) return null;
+  const { pointsByStudentId, excusedStudentIds } = buildAssignmentGradeMap(submissions);
+  return computeAveragePercent(pointsByStudentId, excusedStudentIds, enrolledStudentIds, total);
 }
 
 function formatAveragePercentLabel(value: number | null | undefined): string {
@@ -830,6 +821,10 @@ const AssignmentList: React.FC<AssignmentListProps> = ({ moduleId, assignments: 
     setLoadingAverages(true);
 
     const loadAverages = async () => {
+      const assignmentIds = flatList
+        .filter((item) => item.type !== 'discussion' && Number(item.totalPoints) > 0)
+        .map((item) => String(item._id));
+      const grades = await fetchSubmissionGrades(courseId, moduleId, assignmentIds).catch(() => ({}) as Record<string, any[]>);
       const results = await Promise.all(
         flatList.map(async item => {
           if (item.type === 'discussion') {
@@ -841,8 +836,8 @@ const AssignmentList: React.FC<AssignmentListProps> = ({ moduleId, assignments: 
             );
             return [item._id, percent] as const;
           }
-          const percent = await fetchAssignmentAveragePercent(
-            item._id,
+          const percent = computeAssignmentAveragePercent(
+            grades[String(item._id)],
             item.totalPoints,
             enrolledStudentIds
           );

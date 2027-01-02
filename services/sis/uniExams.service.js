@@ -336,9 +336,11 @@ async function planSeating(ctx, examId) {
 
 async function canEnterMarks(ctx, tenantId, exam, courseCode) {
   if (isOffice(ctx)) return;
-  const off = await CourseOffering.findOne({ rootAccountId: tenantId, courseCode }).select('_id').lean();
   // A re-exam is often held in a later term, so whoever taught these candidates the course may mark it too.
-  const candidates = await ExamForm.distinct('studentId', { rootAccountId: tenantId, examId: exam._id, status: 'approved', 'courses.courseCode': courseCode });
+  const [off, candidates] = await Promise.all([
+    CourseOffering.findOne({ rootAccountId: tenantId, courseCode }).select('_id').lean(),
+    ExamForm.distinct('studentId', { rootAccountId: tenantId, examId: exam._id, status: 'approved', 'courses.courseCode': courseCode }),
+  ]);
   const earlier = await CourseResult.distinct('termId', { rootAccountId: tenantId, courseCode, studentId: { $in: candidates }, examId: { $ne: exam._id } });
   const mine = off && (await CourseSection.exists({ rootAccountId: tenantId, offeringId: off._id, academicTermId: { $in: [exam.termId, ...earlier] }, instructorId: ctx.actorId }));
   if (!mine) throw httpError(403, 'Only the course teacher or the office can enter these marks', 'NOT_YOUR_COURSE');
@@ -363,11 +365,17 @@ async function marksSheet(ctx, examId, courseCode) {
   const tenantId = tenantOf(ctx);
   const exam = await examOr404(tenantId, examId);
   const code = String(courseCode).toUpperCase();
-  await canEnterMarks(ctx, tenantId, exam, code);
-  const offering = await CourseOffering.findOne({ rootAccountId: tenantId, courseCode: code }).lean();
-  const forms = await ExamForm.find({ rootAccountId: tenantId, examId: exam._id, status: 'approved', 'courses.courseCode': code }).lean();
-  const students = await StudentRecord.find({ rootAccountId: tenantId, _id: { $in: forms.map((f) => f.studentId) } }).select('firstName lastName admissionNumber college').lean();
-  const results = await CourseResult.find({ rootAccountId: tenantId, examId: exam._id, courseCode: code }).lean();
+  const candidates = async () => {
+    const forms = await ExamForm.find({ rootAccountId: tenantId, examId: exam._id, status: 'approved', 'courses.courseCode': code }).lean();
+    return StudentRecord.find({ rootAccountId: tenantId, _id: { $in: forms.map((f) => f.studentId) } }).select('firstName lastName admissionNumber college').lean();
+  };
+  // Read while checking who is asking; nothing is sent unless that check passes.
+  const [, offering, students, results] = await Promise.all([
+    canEnterMarks(ctx, tenantId, exam, code),
+    CourseOffering.findOne({ rootAccountId: tenantId, courseCode: code }).lean(),
+    candidates(),
+    CourseResult.find({ rootAccountId: tenantId, examId: exam._id, courseCode: code }).lean(),
+  ]);
   const r = new Map(results.map((x) => [String(x.studentId), x]));
   return {
     exam: { _id: exam._id, name: exam.name, status: exam.status, kind: exam.kind },

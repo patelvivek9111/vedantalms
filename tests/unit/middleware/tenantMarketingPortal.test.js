@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 jest.mock('../../../models/account.model', () => ({
   findOne: jest.fn(),
   findById: jest.fn(),
+  hydrate: (record) => record,
 }));
 jest.mock('../../../models/accountDomain.model', () => ({
   normalizeHost: (raw) => {
@@ -19,7 +20,7 @@ jest.mock('../../../models/accountDomain.model', () => ({
   findOne: jest.fn(),
 }));
 jest.mock('../../../services/tenancy/ensureDefaultRootAccount.service', () => ({
-  ensureDefaultRootAccount: jest.fn(async () => ({ _id: 'default-root' })),
+  ensureDefaultRootAccount: jest.fn(async () => ({ _id: 'default-root', toObject: () => ({ _id: 'default-root' }) })),
 }));
 jest.mock('../../../services/tenancy/institutionDirectory.service', () => {
   const actual = jest.requireActual('../../../services/tenancy/institutionDirectory.service');
@@ -39,6 +40,9 @@ const {
   findRootAccountByCode,
 } = require('../../../services/tenancy/institutionDirectory.service');
 const { resolveTenant } = require('../../../middleware/tenant');
+
+/** A stand-in for a saved Account document. */
+const accountDoc = (fields) => ({ ...fields, toObject: () => ({ ...fields }) });
 
 function mockRes() {
   return {
@@ -68,8 +72,6 @@ describe('resolveTenant marketing portal', () => {
     const res = mockRes();
     const next = jest.fn();
 
-    Account.findById.mockResolvedValue({ _id: 'default-root', code: 'DEFAULT', name: 'MySL8TE' });
-
     await resolveTenant(req, res, next);
 
     expect(next).toHaveBeenCalled();
@@ -78,13 +80,13 @@ describe('resolveTenant marketing portal', () => {
   });
 
   it('resolves ?account=CODE on marketing host as a school tenant', async () => {
-    const lincoln = {
+    const lincoln = accountDoc({
       _id: new mongoose.Types.ObjectId(),
       code: 'LINCOLN',
       name: 'Lincoln High',
       workflowState: 'active',
       parentAccountId: null,
-    };
+    });
     findRootAccountByCode.mockResolvedValue(lincoln);
 
     const req = {
@@ -114,11 +116,9 @@ describe('resolveTenant marketing portal', () => {
     AccountDomain.findOne.mockReturnValue({
       lean: () => Promise.resolve({ rootAccountId: lincolnId, host: 'lincoln.localhost' }),
     });
-    Account.findOne.mockResolvedValue({
-      _id: lincolnId,
-      code: 'LINCOLN',
-      workflowState: 'active',
-    });
+    Account.findOne.mockResolvedValue(
+      accountDoc({ _id: lincolnId, code: 'LINCOLN', workflowState: 'active' })
+    );
 
     const req = {
       get: (name) => (name === 'host' ? 'lincoln.localhost' : undefined),

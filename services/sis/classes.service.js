@@ -533,11 +533,13 @@ async function scheduleForClass(tenantId, cls) {
 
 async function slotsWithNames(tenantId, filter) {
   const slots = await TimetableSlot.find({ rootAccountId: tenantId, ...filter }).lean();
-  const subjects = await ClassSubject.find({ rootAccountId: tenantId, _id: { $in: slots.map((s) => s.classSubjectId) } }).select('subject code').lean();
-  const classes = await ClassGroup.find({ rootAccountId: tenantId, _id: { $in: slots.map((s) => s.classGroupId) } }).select('classLevel section').lean();
+  const [subjects, classes, names] = await Promise.all([
+    ClassSubject.find({ rootAccountId: tenantId, _id: { $in: slots.map((s) => s.classSubjectId) } }).select('subject code').lean(),
+    ClassGroup.find({ rootAccountId: tenantId, _id: { $in: slots.map((s) => s.classGroupId) } }).select('classLevel section').lean(),
+    teacherNames(slots.map((s) => s.teacherId)),
+  ]);
   const subjectOf = Object.fromEntries(subjects.map((s) => [String(s._id), s]));
   const classOf = Object.fromEntries(classes.map((c) => [String(c._id), c.section ? `${c.classLevel}-${c.section}` : c.classLevel]));
-  const names = await teacherNames(slots.map((s) => s.teacherId));
   return slots.map((s) => ({
     ...s,
     subject: subjectOf[String(s.classSubjectId)]?.subject || '',
@@ -549,8 +551,10 @@ async function slotsWithNames(tenantId, filter) {
 async function classTimetable(ctx, classGroupId) {
   const tenantId = tenantOf(ctx);
   const cls = await findClassOr404(tenantId, classGroupId);
-  const schedule = await scheduleForClass(tenantId, cls);
-  const slots = await slotsWithNames(tenantId, { academicYear: cls.academicYear, classGroupId: cls._id });
+  const [schedule, slots] = await Promise.all([
+    scheduleForClass(tenantId, cls),
+    slotsWithNames(tenantId, { academicYear: cls.academicYear, classGroupId: cls._id }),
+  ]);
   return { class: cls.toObject(), schedule, slots };
 }
 
@@ -559,8 +563,10 @@ async function teacherTimetable(ctx, teacherId, academicYear) {
   const tid = oid(teacherId, 'teacher id');
   const filter = { teacherId: tid };
   if (academicYear) filter.academicYear = String(academicYear);
-  const slots = await slotsWithNames(tenantId, filter);
-  const schedule = await BellSchedule.findOne({ rootAccountId: tenantId, isDefault: true }).lean();
+  const [slots, schedule] = await Promise.all([
+    slotsWithNames(tenantId, filter),
+    BellSchedule.findOne({ rootAccountId: tenantId, isDefault: true }).lean(),
+  ]);
   return { schedule, slots };
 }
 
@@ -849,14 +855,13 @@ async function myTimetable(ctx, { date } = {}) {
     return { ...view, cover: [] };
   }
   const tenantId = tenantOf(ctx);
-  const week = await teacherTimetable(ctx, ctx.actorId);
-  let cover = [];
-  if (date) {
-    const d = dayStart(date);
-    const subs = await Substitution.find({ rootAccountId: tenantId, date: d, substituteTeacherId: ctx.actorId }).lean();
+  const coverOn = async (day) => {
+    const subs = await Substitution.find({ rootAccountId: tenantId, date: dayStart(day), substituteTeacherId: ctx.actorId }).lean();
+    if (!subs.length) return [];
     const slots = await slotsWithNames(tenantId, { _id: { $in: subs.map((s) => s.timetableSlotId) } });
-    cover = slots.map((s) => ({ ...s, reason: subs.find((x) => String(x.timetableSlotId) === String(s._id))?.reason || '' }));
-  }
+    return slots.map((s) => ({ ...s, reason: subs.find((x) => String(x.timetableSlotId) === String(s._id))?.reason || '' }));
+  };
+  const [week, cover] = await Promise.all([teacherTimetable(ctx, ctx.actorId), date ? coverOn(date) : []]);
   return { ...week, cover };
 }
 

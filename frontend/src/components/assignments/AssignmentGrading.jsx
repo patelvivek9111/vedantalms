@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { courseIdOfAssignment } from '../../utils/assignmentCourse';
 import api from '../../services/api';
 import { API_URL } from '../../config';
 import { format } from 'date-fns';
@@ -575,34 +576,11 @@ const AssignmentGrading = () => {
       assignmentData.questions = Array.isArray(assignmentData.questions) ? assignmentData.questions : [];
       setAssignment(assignmentData);
 
-      // Fetch course data for course shell (module or group assignment)
+      // The course shell (module or group assignment) and the submissions load together
+      const submissionsRequest = fetchAllSubmissions(id);
+      submissionsRequest.catch(() => {});
       try {
-        let courseId = null;
-        if (assignmentData.isGroupAssignment || assignmentData.groupSet) {
-          const gs = assignmentData.groupSet;
-          if (gs && typeof gs === 'object' && gs.course) {
-            courseId = gs.course._id || (typeof gs.course === 'string' ? gs.course : null);
-          } else {
-            const groupSetId = typeof gs === 'object' && gs?._id ? gs._id : gs;
-            if (groupSetId) {
-              const groupSetRes = await api.get(`/groups/sets/id/${groupSetId}`);
-              const groupSetData = groupSetRes.data;
-              courseId =
-                groupSetData?.course?._id ||
-                (typeof groupSetData?.course === 'string' ? groupSetData.course : null);
-            }
-          }
-        } else if (assignmentData.module) {
-          const moduleId =
-            typeof assignmentData.module === 'string'
-              ? assignmentData.module
-              : assignmentData.module._id;
-          const moduleRes = await api.get(`/modules/view/${moduleId}`);
-
-          if (moduleRes.data.success) {
-            courseId = moduleRes.data.data.course._id || moduleRes.data.data.course;
-          }
-        }
+        const courseId = await courseIdOfAssignment(assignmentData);
         if (courseId) {
           const courseRes = await api.get(`/courses/${courseId}`);
           if (courseRes.data.success) {
@@ -613,7 +591,7 @@ const AssignmentGrading = () => {
         console.error('Error fetching course data:', err);
       }
 
-      const submissionsData = await fetchAllSubmissions(id);
+      const submissionsData = await submissionsRequest;
       setSubmissions(submissionsData);
       
       setLoading(false);
@@ -1016,7 +994,7 @@ const AssignmentGrading = () => {
       }
 
       // Refresh submissions
-      const submissionsData = await fetchAllSubmissions(id);
+      const submissionsData = await submissionsRequest;
       setSubmissions(submissionsData);
 
       setSelectedSubmissions(new Set());
@@ -1073,7 +1051,7 @@ const AssignmentGrading = () => {
       }
 
       // Refresh submissions
-      const submissionsData = await fetchAllSubmissions(id);
+      const submissionsData = await submissionsRequest;
       setSubmissions(submissionsData);
 
       setSelectedSubmissions(new Set());

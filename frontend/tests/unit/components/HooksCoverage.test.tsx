@@ -114,7 +114,7 @@ describe('Hooks coverage', () => {
       useStudentSubmissions({
         course: { _id: 'course-1' },
         user: { _id: 'student-1', role: 'student' },
-        modules: [],
+        activeSection: 'grades',
         setStudentSubmissions,
         setSubmissionMap,
         setGradebookData

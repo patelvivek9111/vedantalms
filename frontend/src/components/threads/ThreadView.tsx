@@ -918,6 +918,16 @@ const ThreadView: React.FC = () => {
     try {
       const token = getMemoryAuthToken();
       
+      // The course and its modules load while the thread does
+      const courseRequest = api.get(`/courses/${resolvedCourseId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const modulesRequest = api.get(`/modules/${resolvedCourseId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      courseRequest.catch(() => {});
+      modulesRequest.catch(() => {});
+
       // First, fetch the thread to check settings
       const threadRes = await api.get(`/threads/${threadId}${isModerator ? '?includeGrades=true' : ''}`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -952,9 +962,7 @@ const ThreadView: React.FC = () => {
         setError('Failed to load thread');
       }
         // Fetch course to get students
-        const courseRes = await api.get(`/courses/${resolvedCourseId}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const courseRes = await courseRequest;
         if (courseRes.data.success) {
           const courseData = courseRes.data.data;
           const studentsData = courseData.students;
@@ -968,9 +976,7 @@ const ThreadView: React.FC = () => {
         }
         
         // Fetch modules for the course
-        const modulesRes = await api.get(`/modules/${resolvedCourseId}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const modulesRes = await modulesRequest;
         if (modulesRes.data.success) {
           setModules(modulesRes.data.data || []);
         }

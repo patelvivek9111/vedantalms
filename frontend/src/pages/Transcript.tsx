@@ -149,26 +149,25 @@ const Transcript: React.FC = () => {
 
     setLoadingAllCourses(true);
     try {
-      const allCourses: CourseGrade[] = [];
-
-      for (const semester of availableSemesters) {
-        try {
-          const response = await axios.get(`${API_URL}/api/reports/transcript`, {
-            headers: getAuthHeaders(),
-            withCredentials: true,
-            params: {
-              term: semester.term,
-              year: semester.year,
-            },
-          });
-
-          if (response.data.success && response.data.data.courses) {
-            allCourses.push(...response.data.data.courses);
+      const perSemester = await Promise.all(
+        availableSemesters.map(async (semester): Promise<CourseGrade[]> => {
+          try {
+            const response = await axios.get(`${API_URL}/api/reports/transcript`, {
+              headers: getAuthHeaders(),
+              withCredentials: true,
+              params: {
+                term: semester.term,
+                year: semester.year,
+              },
+            });
+            return (response.data.success && response.data.data.courses) || [];
+          } catch (err) {
+            // One period failing should not hide the others.
+            return [];
           }
-        } catch (err) {
-          // One period failing should not hide the others.
-        }
-      }
+        })
+      );
+      const allCourses = perSemester.flat();
 
       setAllCoursesData({
         courses: allCourses,

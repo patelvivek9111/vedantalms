@@ -12,6 +12,7 @@ import MobileNavigation from '../course/MobileNavigation';
 import CourseSidebar from '../course/CourseSidebar';
 import StudentViewButton from '../course/StudentViewButton';
 import { useSidebarConfig } from '../../hooks/useSidebarConfig';
+import { courseIdOfAssignment } from '../../utils/assignmentCourse';
 import { useCourseShellMobile } from '../../hooks/useCourseShellMobile';
 
 const AssignmentDetailsWrapper: React.FC = () => {
@@ -40,14 +41,10 @@ const AssignmentDetailsWrapper: React.FC = () => {
         if (assignmentRes.data) {
           const assignment = assignmentRes.data;
           if (assignment.module) {
-            const moduleId =
-              typeof assignment.module === 'string' ? assignment.module : assignment.module._id;
-            const moduleRes = await axios.get(`${API_URL}/api/modules/view/${moduleId}`, {
+            const courseId = await courseIdOfAssignment(assignment, {
               headers: { Authorization: `Bearer ${token}` },
             });
-
-            if (moduleRes.data.success) {
-              const courseId = moduleRes.data.data.course._id || moduleRes.data.data.course;
+            if (courseId) {
               const courseRes = await axios.get(`${API_URL}/api/courses/${courseId}`, {
                 headers: { Authorization: `Bearer ${token}` },
               });
