@@ -64,6 +64,25 @@ if (apps.status === 401) {
   if (!apps.data.length) problem(`There is no app with the bundle ID ${APP} yet in App Store Connect, under Apps.`);
 }
 
+// What TestFlight says about the newest build and the testers. No names or addresses: this log is public.
+if (apps.data.length) {
+  const app = apps.data[0].id;
+  const builds = await ask(`builds?filter[app]=${app}&sort=-uploadedDate&limit=1&fields[builds]=version,processingState,expired`);
+  for (const build of builds.data) {
+    const detail = await ask(`builds/${build.id}/buildBetaDetail`);
+    console.log(`TestFlight build ${build.attributes.version}: ${build.attributes.processingState}, for internal testers ${detail.data.attributes?.internalBuildState}`);
+  }
+  const groups = await ask(`betaGroups?filter[app]=${app}&limit=20`);
+  for (const group of groups.data) {
+    const testers = await ask(`betaGroups/${group.id}/betaTesters?limit=50`);
+    const held = await ask(`betaGroups/${group.id}/builds?limit=5&fields[builds]=version`);
+    console.log(
+      `TestFlight group: ${group.attributes.isInternalGroup ? 'internal' : 'external'}, every build ${group.attributes.hasAccessToAllBuilds}, ` +
+        `builds [${held.data.map((b) => b.attributes.version)}], testers [${testers.data.map((t) => t.attributes.state || t.attributes.inviteType)}] ${testers.words}`
+    );
+  }
+}
+
 for (const text of problems) console.log(`::error::${text}`);
 if (!problems.length) console.log('The four secrets work, and the app exists at Apple.');
 process.exit(problems.length ? 1 : 0);
