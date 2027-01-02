@@ -49,6 +49,8 @@ const corsOptions = {
   optionsSuccessStatus: 200,
   // Required so the browser can read Location on 302 stream/download redirects to Cloudinary.
   exposedHeaders: ['Location'],
+  // The iPhone app asks permission before each call. It may remember the answer for 10 minutes.
+  maxAge: 600,
 };
 
 // Middleware

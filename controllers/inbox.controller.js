@@ -98,17 +98,18 @@ exports.getConversations = async (req, res) => {
       return res.json([]);
     }
 
-    const conversations = await Conversation.find({ _id: { $in: participantConversationIds } })
-      .sort({ updatedAt: -1 })
-      .limit(limit)
-      .lean();
-    const conversationIds = conversations.map((c) => c._id);
-    if (conversationIds.length === 0) {
-      return res.json([]);
-    }
+    const findConversations = async () =>
+      Conversation.find({ _id: { $in: participantConversationIds } })
+        .sort({ updatedAt: -1 })
+        .limit(limit)
+        .lean();
+    // When everything fits on the page, all of it is asked for at once. Otherwise the page is chosen first.
+    const page = participantConversationIds.length > limit ? await findConversations() : null;
+    const conversationIds = page ? page.map((c) => c._id) : participantConversationIds;
 
     // Aggregate participant/message metadata only for the bounded page
     const baseQueries = [
+      page || findConversations(),
       ConversationParticipant.find({ conversationId: { $in: conversationIds } })
         .populate('userId', 'firstName lastName email profilePicture')
         .lean(),
@@ -119,15 +120,20 @@ exports.getConversations = async (req, res) => {
       ]),
       Message.distinct('conversationId', { conversationId: { $in: conversationIds }, senderId: userId }),
       Message.distinct('conversationId', { conversationId: { $in: conversationIds }, senderId: { $ne: userId } }),
+      inboxUnread.aggregateUnreadByConversation(conversationIds, userId),
     ];
 
-    const [conversationParticipants, latestMessages, sentMessageConversationIds, receivedMessageConversationIds] =
-      await Promise.all(baseQueries);
-
-    const unreadByConversation = await inboxUnread.aggregateUnreadByConversation(
-      conversationIds,
-      userId
-    );
+    const [
+      conversations,
+      conversationParticipants,
+      latestMessages,
+      sentMessageConversationIds,
+      receivedMessageConversationIds,
+      unreadByConversation,
+    ] = await Promise.all(baseQueries);
+    if (conversations.length === 0) {
+      return res.json([]);
+    }
 
     const participantByConversation = conversationParticipants.reduce((acc, p) => {
       const key = String(p.conversationId);

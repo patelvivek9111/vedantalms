@@ -17,7 +17,7 @@ export function getOtherParticipantNames(conversation: any, currentUserId: strin
     .map((p: any) =>
       p.firstName && p.lastName
         ? `${p.firstName} ${p.lastName}`.trim()
-        : p.firstName || p.lastName || p.email || 'Unknown'
+        : p.firstName || p.lastName || p.email || 'Former user'
     )
     .join(', ');
 }

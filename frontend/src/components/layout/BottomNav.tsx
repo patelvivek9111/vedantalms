@@ -189,7 +189,7 @@ const BottomNav: React.FC = () => {
               to={item.to}
               onClick={() => hapticNavigation()}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-1.5 px-1 py-2 transition-colors focus-visible:![outline-offset:-2px] ${
+              className={`relative flex min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-1 px-1 py-2 transition-colors focus-visible:![outline-offset:-2px] ${
                 active
                   ? 'text-ms-accent'
                   : 'text-ms-muted'
@@ -203,7 +203,7 @@ const BottomNav: React.FC = () => {
                 )}
                 {item.id === 'help-desk' && <WaitingBadge variant="light" />}
               </div>
-              <span className="max-w-full truncate text-[13px] font-medium leading-none">{item.label}</span>
+              <span className="max-w-full truncate text-[13px] font-medium leading-[1.3]">{item.label}</span>
             </Link>
           );
         })}

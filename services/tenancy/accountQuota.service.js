@@ -55,6 +55,7 @@ async function updateQuota(rootAccountId, patch = {}) {
     for (const key of Object.keys(defaults)) if (patch[key] === undefined) doc[key] = defaults[key];
   }
   await doc.save();
+  apiLimits.delete(String(rootAccountId));
 
   if (patch.planCode) {
     const Account = require('../../models/account.model');
@@ -119,13 +120,26 @@ async function assertStorageWithinQuota(rootAccountId, additionalBytes = 0) {
   return { used, maxStorageBytes: quota.maxStorageBytes };
 }
 
+// Every request asks for its school's limit, so each server remembers it for a minute.
+const LIMIT_MS = 60_000;
+const apiLimits = new Map();
+
+async function apiLimitFor(rootAccountId) {
+  const key = String(rootAccountId);
+  const known = apiLimits.get(key);
+  if (known && Date.now() - known.at < LIMIT_MS) return known.limit;
+  const quota = await ensureQuota(rootAccountId);
+  const limit = quota.apiRateLimitPerMinute || 600;
+  apiLimits.set(key, { limit, at: Date.now() });
+  return limit;
+}
+
 /**
  * Per-tenant API rate limit. Falls back to allow when Redis unavailable.
  */
 async function assertApiRateLimit(rootAccountId) {
   if (!rootAccountId) return { allowed: true, skipped: true };
-  const quota = await ensureQuota(rootAccountId);
-  const limit = quota.apiRateLimitPerMinute || 600;
+  const limit = await apiLimitFor(rootAccountId);
   const minute = Math.floor(Date.now() / 60000);
   const key = `tenant:api:${rootAccountId}:${minute}`;
   const count = await incrWithExpire(key, 90);

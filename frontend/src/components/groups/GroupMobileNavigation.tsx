@@ -32,7 +32,7 @@ const GroupMobileNavigation: React.FC<GroupMobileNavigationProps> = ({
   if (!isMobileDevice) return null;
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-[150] border-b border-gray-200 bg-white shadow-sm safe-area-inset-top dark:border-gray-700 dark:bg-gray-800">
+    <nav className="ms-theme ms-app fixed top-0 left-0 right-0 z-[150] border-b border-ms-line bg-ms-page text-ms-ink safe-area-inset-top">
       <div className="relative flex items-center justify-between gap-2 px-4 py-3">
         <div className="relative min-w-0 max-w-[60%] flex-1">
           {canSwitchGroup ? (

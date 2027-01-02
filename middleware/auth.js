@@ -27,15 +27,16 @@ exports.protect = async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+    // Asked together, because every signed-in request waits for both.
+    const [revoked, user] = await Promise.all([isTokenRevoked(token), User.findById(decoded.id)]);
+
     // Signed-out tokens stop working. If the check can't be made, the catch below answers 503 (fail closed).
-    if (await isTokenRevoked(token)) {
+    if (revoked) {
       return res.status(401).json({
         success: false,
         error: 'Session expired. Please sign in again.',
       });
     }
-
-    const user = await User.findById(decoded.id);
 
     if (!user) {
       return res.status(401).json({
