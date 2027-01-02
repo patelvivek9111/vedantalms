@@ -59,7 +59,7 @@ async function getClient(provider, redirectUri) {
   });
 }
 
-async function beginOidcLogin({ providerId, rootAccountId, redirectUri, returnTo }) {
+async function beginOidcLogin({ providerId, rootAccountId, redirectUri, returnTo, appChallenge }) {
   pruneState();
   const provider = await loadOidcProvider(providerId, rootAccountId);
   const client = await getClient(provider, redirectUri);
@@ -74,6 +74,7 @@ async function beginOidcLogin({ providerId, rootAccountId, redirectUri, returnTo
     codeVerifier,
     nonce,
     returnTo: returnTo || '/',
+    appChallenge: appChallenge || null,
     exp: Date.now() + 10 * 60 * 1000,
   });
 
@@ -97,6 +98,8 @@ async function completeOidcLogin({ providerId, rootAccountId, redirectUri, query
     throw err;
   }
   stateStore.delete(query.state);
+  // The app starts on the shared address, so the return can't tell the school from the host.
+  if (stored.appChallenge) rootAccountId = stored.rootAccountId;
 
   const provider = await loadOidcProvider(providerId, rootAccountId || stored.rootAccountId);
   const client = await getClient(provider, redirectUri);
@@ -180,7 +183,11 @@ async function completeOidcLogin({ providerId, rootAccountId, redirectUri, query
   };
 }
 
+/** Set when the phone app started this sign-in. Read before completing it, so an error can go back there too. */
+const appChallengeFor = (state) => stateStore.get(state)?.appChallenge || null;
+
 module.exports = {
+  appChallengeFor,
   beginOidcLogin,
   completeOidcLogin,
   loadOidcProvider,

@@ -11,6 +11,7 @@ import { loginRedirectPath } from '../utils/loginRedirect';
 import { getImageUrl } from '../services/api';
 import { DEFAULT_BRAND_PRIMARY } from '../utils/brandPalette';
 import { API_URL } from '../config';
+import { goToSchoolSignIn } from '../services/ssoRedirect';
 import { readKeyboardInset, scrollDeltaToRevealField } from '../utils/loginKeyboard';
 import '../styles/msTheme.css';
 
@@ -124,7 +125,9 @@ export function Login() {
       authType === 'saml'
         ? `/api/auth/sso/saml/${providerId}/start`
         : `/api/auth/sso/oidc/${providerId}/start`;
-    window.location.href = `${apiBase}${path}?returnTo=${encodeURIComponent(redirectTo)}`;
+    goToSchoolSignIn(`${apiBase}${path}?returnTo=${encodeURIComponent(redirectTo)}`).catch((err: unknown) =>
+      setError(err instanceof Error ? err.message : 'SSO login failed')
+    );
   };
 
   useEffect(() => {

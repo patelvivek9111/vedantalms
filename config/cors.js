@@ -1,3 +1,6 @@
+/** The iPhone app. It signs in with a token, so no cookie is ever sent from here. */
+const APP_ORIGIN = 'capacitor://localhost';
+
 function parseExtraOrigins(raw) {
   return String(raw || '')
     .split(',')
@@ -13,6 +16,7 @@ function getDevOrigins() {
     'http://127.0.0.1:3000',
     'http://127.0.0.1:3001',
     'http://127.0.0.1:5173',
+    APP_ORIGIN,
   ];
 }
 
@@ -24,6 +28,7 @@ function getProductionOrigins(env = process.env) {
     'https://mysl8te.com',
     'https://www.vedantaed.com',
     'https://vedantaed.com',
+    APP_ORIGIN,
   ];
   return [...new Set([...defaults, ...fromEnv])];
 }

@@ -5,6 +5,7 @@ import RichTextEditor from '../common/RichTextEditor';
 import FileAttachmentPanel from '../files/FileAttachmentPanel';
 import MessageAttachments from './MessageAttachments';
 import PersonAvatar from './PersonAvatar';
+import ReportContent from '../safety/ReportContent';
 import { messageHtmlForRender } from '../../utils/messageSanitizer';
 import type { NormalizedFile } from '../../utils/fileTypes';
 import { getOtherParticipantNames, parseThreadSubject } from './inboxUtils';
@@ -149,6 +150,9 @@ const MessageThread: React.FC<MessageThreadProps> = ({
                       className="mt-3"
                     />
                   </div>
+                  {String(sender?._id) !== String(currentUserId) && (
+                    <ReportContent kind="message" author={sender} html={messageHtmlForRender(message)} />
+                  )}
                 </li>
               );
             })}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import ReportContent from '../safety/ReportContent';
 import { getMemoryAuthToken, authFetchInit } from '../../utils/authToken';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -499,6 +500,7 @@ const ReplyComponent: React.FC<ReplyComponentProps> = ({
               </div>
             </div>
             
+            {!ownReply && replyIsVisible && <ReportContent kind="post" author={reply.author} html={reply.content} />}
             {isAuthorOrTeacher && replyIsVisible && (
               <div className="relative" ref={menuRef}>
                 <button
@@ -1809,6 +1811,9 @@ const ThreadView: React.FC = () => {
                       </div>
                     </div>
 
+                    {!isModerator && normalizeMongoIdRef(thread.author._id) !== normalizeMongoIdRef(user?._id) && (
+                      <ReportContent kind="post" author={thread.author} html={thread.content} />
+                    )}
                     {isModerator && (
                       <div className="flex w-auto shrink-0 flex-wrap items-center gap-0.5 self-start rounded-xl border border-slate-200 bg-slate-50/80 p-1 shadow-sm dark:border-slate-700 dark:bg-slate-800/60 sm:self-auto">
                         <button

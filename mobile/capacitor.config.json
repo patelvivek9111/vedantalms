@@ -1,0 +1,11 @@
+{
+  "appId": "com.mysl8te.app",
+  "appName": "MySl8te",
+  "webDir": "dist",
+  "loggingBehavior": "debug",
+  "ios": { "contentInset": "never", "allowsLinkPreview": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "showSpinner": false, "backgroundColor": "#ffffff" },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "banner", "list"] }
+  }
+}

@@ -7,6 +7,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import api, { updateUserPreferences } from '../../services/api';
 import { ms } from '../../styles/ms';
 import { passwordPolicyHint } from '../../utils/passwordPolicy';
+import { AppSettings } from './AppSettings';
 import { dangerButton, ErrorNote, errorText, SectionHeading, SettingRow } from './accountUi';
 
 const THEMES = [
@@ -223,6 +224,7 @@ export function SettingsSection() {
       <div className={`${ms.sheet} divide-y divide-ms-line`}>
         <Appearance />
         {ownAccount && <SignInSecurity />}
+        {ownAccount && <AppSettings />}
       </div>
     </section>
   );

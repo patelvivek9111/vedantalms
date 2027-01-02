@@ -55,6 +55,12 @@ jest.mock('../../../services/notification', () => ({
   createNotification: jest.fn().mockResolvedValue(true)
 }));
 
+jest.mock('../../../services/app/userBlock.service', () => ({
+  assertNobodyBlocked: jest.fn().mockResolvedValue(undefined),
+  assertCanReply: jest.fn().mockResolvedValue(new Set()),
+  hiddenSenders: jest.fn().mockResolvedValue([]),
+}));
+
 const Conversation = require('../../../models/Conversation');
 const Message = require('../../../models/Message');
 const ConversationParticipant = require('../../../models/ConversationParticipant');

@@ -616,6 +616,7 @@ app.use('/api/support', require('./routes/support.routes'));
 app.use('/api/student-activation', studentActivationLimiter, require('./routes/studentActivation.routes'));
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/auth', require('./routes/sso.routes'));
+app.use('/api/app', require('./routes/app.routes'));
 app.use('/api/catalog', require('./routes/catalog.routes'));
 app.use('/api/courses', require('./routes/course.routes'));
 app.use('/api/modules', require('./routes/module.routes'));
