@@ -509,18 +509,16 @@ async function createStudent(ctx, body = {}, { classYear } = {}) {
 async function getStudent(ctx, studentId, { includeMedical = false } = {}) {
   const tenantId = requireTenant(ctx.tenantId);
   const student = (await findStudentOr404(tenantId, studentId)).toObject();
-  const links = await GuardianLink.find({ rootAccountId: tenantId, studentId: student._id })
-    .populate('guardianId')
-    .lean();
-  const consents = await ConsentRecord.find({ rootAccountId: tenantId, studentId: student._id })
-    .sort({ decidedAt: -1 })
-    .lean();
-  const login = student.userId
-    ? await User.findOne({ _id: student.userId, rootAccountId: tenantId })
-        .select('firstName lastName email personalEmail pendingPasswordSetup accountStatus studentProfile')
-        .setOptions({ skipTenantScope: true })
-        .lean()
-    : null;
+  const [links, consents, login] = await Promise.all([
+    GuardianLink.find({ rootAccountId: tenantId, studentId: student._id }).populate('guardianId').lean(),
+    ConsentRecord.find({ rootAccountId: tenantId, studentId: student._id }).sort({ decidedAt: -1 }).lean(),
+    student.userId
+      ? User.findOne({ _id: student.userId, rootAccountId: tenantId })
+          .select('firstName lastName email personalEmail pendingPasswordSetup accountStatus studentProfile')
+          .setOptions({ skipTenantScope: true })
+          .lean()
+      : null,
+  ]);
   // Older login profiles sometimes hold address/DOB that never made it onto the SIS record.
   if (login?.studentProfile) fillEmptyFromLoginProfile(student, login.studentProfile);
   withLinkedApaar(student);

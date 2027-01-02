@@ -98,37 +98,43 @@ exports.getStudentTranscript = async (req, res) => {
       return courseSemester.term === term && courseSemester.year === yearNum;
     });
 
-    const courseGrades = [];
-
-    for (const course of courses) {
-      // Fetch all modules for the course
-      const modules = await Module.find({ course: course._id }).select('_id title');
-      const moduleIds = modules.map(m => m._id);
-
-      // Fetch all assignments for these modules
-      const assignments = await Assignment.find({ module: { $in: moduleIds } });
-
+    const courseGrades = await Promise.all(courses.map(async (course) => {
       const GroupSet = require('../models/GroupSet');
-      const courseGroupSets = await GroupSet.find({ course: course._id }).select('_id').lean();
-      const courseGroupSetIds = courseGroupSets.map((gs) => gs._id);
-      const groupAssignments =
-        courseGroupSetIds.length > 0
+      const { loadGroupSubmissionsForStudent } = require('../services/gradeCalculationInputs.service');
+      const ownWork = async () => {
+        const modules = await Module.find({ course: course._id }).select('_id').lean();
+        const assignments = await Assignment.find({ module: { $in: modules.map((m) => m._id) } });
+        const regularSubmissions = await Submission.find({
+          assignment: { $in: assignments.map((a) => a._id) },
+          student: studentId,
+        });
+        return { assignments, regularSubmissions };
+      };
+      const groupWork = async () => {
+        const groupSets = await GroupSet.find({ course: course._id }).select('_id').lean();
+        const groupAssignments = groupSets.length
           ? await Assignment.find({
               isGroupAssignment: true,
-              groupSet: { $in: courseGroupSetIds },
+              groupSet: { $in: groupSets.map((gs) => gs._id) },
             }).lean()
           : [];
-
-      // Fetch all submissions for this student for regular assignments
-      const assignmentIds = assignments.map(a => a._id);
-      const regularSubmissions = await Submission.find({
-        assignment: { $in: assignmentIds },
-        student: studentId
-      });
-
-      // Batch group membership + group submissions (2 queries instead of 2×N).
-      const { loadGroupSubmissionsForStudent } = require('../services/gradeCalculationInputs.service');
-      const groupSubmissions = await loadGroupSubmissionsForStudent(groupAssignments, studentId);
+        // Batch group membership + group submissions (2 queries instead of 2×N).
+        const groupSubmissions = await loadGroupSubmissionsForStudent(groupAssignments, studentId);
+        return { groupAssignments, groupSubmissions };
+      };
+      const discussionWork = async () => {
+        const threads = await Thread.find({ course: course._id, isGraded: true, deletedAt: null });
+        const repliedThreadIds = await discussionReplyService.batchThreadIdsRepliedByUser(
+          threads.map((t) => t._id),
+          studentId
+        );
+        return { threads, repliedThreadIds };
+      };
+      const [
+        { assignments, regularSubmissions },
+        { groupAssignments, groupSubmissions },
+        { threads, repliedThreadIds },
+      ] = await Promise.all([ownWork(), groupWork(), discussionWork()]);
 
       // Combine all submissions
       const allSubmissions = [...regularSubmissions, ...groupSubmissions];
@@ -137,13 +143,6 @@ exports.getStudentTranscript = async (req, res) => {
         submissionMap[sub.assignment.toString()] = sub;
       });
 
-      // Fetch all graded discussions (threads) for the course
-      const threads = await Thread.find({ course: course._id, isGraded: true, deletedAt: null });
-      
-      const repliedThreadIds = await discussionReplyService.batchThreadIdsRepliedByUser(
-        threads.map((t) => t._id),
-        studentId
-      );
       const discussionAssignments = [];
       for (const thread of threads) {
         const studentGradeObj = thread.studentGrades.find(g => g.student.toString() === studentId.toString());
@@ -226,7 +225,7 @@ exports.getStudentTranscript = async (req, res) => {
             ? 0
             : 3;
 
-      courseGrades.push({
+      return {
         courseId: course._id.toString(),
         courseTitle: course.title,
         courseCode: courseCode,
@@ -245,8 +244,8 @@ exports.getStudentTranscript = async (req, res) => {
         gradingEngineVersion: gradeResult.gradingEngineVersion,
         lifecycleStatus: gradeResult.lifecycleStatus,
         fromFrozenSnapshot: !!gradeResult.fromFrozenSnapshot,
-      });
-    }
+      };
+    }));
 
     const payload = {
       studentId: String(studentId),

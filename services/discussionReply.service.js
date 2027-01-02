@@ -400,10 +400,14 @@ async function listRootReplies(thread, options = {}) {
   };
 }
 
+/** Pass the reply's thread as options.thread when it is already loaded. */
 async function listChildReplies(parentReplyId, options = {}) {
   const parentId = normalizeId(parentReplyId);
-  const parent = await DiscussionReply.findById(parentId).lean();
-  let threadId = parent ? normalizeId(parent.threadId) : null;
+  let threadId = options.thread ? normalizeId(options.thread) : null;
+  if (!threadId) {
+    const parent = await DiscussionReply.findById(parentId).lean();
+    threadId = parent ? normalizeId(parent.threadId) : null;
+  }
 
   if (!threadId) {
     const threadDoc = await Thread.findOne({ 'replies._id': parentId }).select('_id').lean();
@@ -419,8 +423,11 @@ async function listChildReplies(parentReplyId, options = {}) {
     threadId = normalizeId(threadDoc._id);
   }
 
-  const migratedLegacyIds = await getMigratedLegacyReplyIds(threadId);
-  const embedded = await loadEmbeddedReplies(threadId, null);
+  const [migratedLegacyIds, embedded] = await Promise.all([
+    getMigratedLegacyReplyIds(threadId),
+    // Only old discussions still hold replies inside the thread; those need their authors loaded.
+    options.thread && !options.thread.replies?.length ? [] : loadEmbeddedReplies(threadId, null),
+  ]);
   const unmigratedEmbedded = activeEmbeddedReplies(embedded, migratedLegacyIds);
   const legacyChildren = unmigratedEmbedded
     .filter((reply) => replyParentId(reply) === parentId)

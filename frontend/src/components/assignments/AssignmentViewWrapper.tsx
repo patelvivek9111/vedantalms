@@ -9,6 +9,8 @@ import Breadcrumb from '../common/Breadcrumb';
 import CourseSidebar from '../course/CourseSidebar';
 import StudentViewButton from '../course/StudentViewButton';
 import { useSidebarConfig } from '../../hooks/useSidebarConfig';
+import { prefetch } from '../../lib/prefetch';
+import { courseIdOfAssignment } from '../../utils/assignmentCourse';
 import { useCourseShellMobile } from '../../hooks/useCourseShellMobile';
 
 const AssignmentViewWrapper: React.FC = () => {
@@ -25,6 +27,7 @@ const AssignmentViewWrapper: React.FC = () => {
   useEffect(() => {
     const fetchCourseData = async () => {
       if (!assignmentId) return;
+      if (user?.role === 'student') prefetch(`/submissions/student/${assignmentId}`);
 
       try {
         const authConfig = withAuthCredentials();
@@ -32,37 +35,7 @@ const AssignmentViewWrapper: React.FC = () => {
 
         if (assignmentRes.data) {
           const assignment = assignmentRes.data;
-          let resolvedCourseId: string | null = null;
-
-          if (assignment.isGroupAssignment || assignment.groupSet) {
-            const gs = assignment.groupSet;
-            if (gs && typeof gs === 'object' && gs.course) {
-              resolvedCourseId =
-                gs.course._id || (typeof gs.course === 'string' ? gs.course : null);
-            } else {
-              const groupSetId =
-                typeof gs === 'object' && gs?._id ? gs._id : gs;
-              if (groupSetId) {
-                const groupSetRes = await axios.get(
-                  `${API_URL}/api/groups/sets/id/${groupSetId}`,
-                  authConfig
-                );
-                const groupSetData = groupSetRes.data;
-                resolvedCourseId =
-                  groupSetData?.course?._id ||
-                  (typeof groupSetData?.course === 'string' ? groupSetData.course : null);
-              }
-            }
-          } else if (assignment.module) {
-            const moduleId =
-              typeof assignment.module === 'string' ? assignment.module : assignment.module._id;
-            const moduleRes = await axios.get(`${API_URL}/api/modules/view/${moduleId}`, authConfig);
-
-            if (moduleRes.data.success) {
-              resolvedCourseId =
-                moduleRes.data.data.course._id || moduleRes.data.data.course;
-            }
-          }
+          const resolvedCourseId = await courseIdOfAssignment(assignment, authConfig);
 
           if (resolvedCourseId) {
             const courseRes = await axios.get(`${API_URL}/api/courses/${resolvedCourseId}`, authConfig);
@@ -79,7 +52,7 @@ const AssignmentViewWrapper: React.FC = () => {
     };
 
     fetchCourseData();
-  }, [assignmentId]);
+  }, [assignmentId, user?.role]);
 
   if (loading) {
     return (

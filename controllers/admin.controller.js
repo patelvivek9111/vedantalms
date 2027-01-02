@@ -322,9 +322,7 @@ exports.getAnalytics = async (req, res) => {
     }
 
     // User growth by month
-    const userGrowth = [];
-    const months = [];
-    for (let i = 5; i >= 0; i--) {
+    const countUserGrowth = () => Promise.all([5, 4, 3, 2, 1, 0].map(async (i) => {
       const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const nextMonth = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
       const monthName = monthDate.toLocaleDateString('en-US', { month: 'short' });
@@ -333,34 +331,35 @@ exports.getAnalytics = async (req, res) => {
         createdAt: { $gte: monthDate, $lt: nextMonth }
       });
       
-      userGrowth.push({ month: monthName, users: count });
-    }
-
-    // Course engagement
-    const courses = await Course.find({ published: true })
-      .populate('instructor', 'firstName lastName')
-      .select('title students')
-      .limit(10);
-    
-    const courseEngagement = await Promise.all(courses.map(async (course) => {
-      // Get modules for this course
-      const modules = await Module.find({ course: course._id }).select('_id');
-      const moduleIds = modules.map(m => m._id);
-      
-      const assignmentCount = await Assignment.countDocuments({
-        module: { $in: moduleIds }
-      });
-      
-      return {
-        course: course.title,
-        students: course.students?.length || 0,
-        assignments: assignmentCount
-      };
+      return { month: monthName, users: count };
     }));
 
+    // Course engagement
+    const loadCourseEngagement = async () => {
+      const courses = await Course.find({ published: true })
+        .populate('instructor', 'firstName lastName')
+        .select('title students')
+        .limit(10);
+    
+      return Promise.all(courses.map(async (course) => {
+        // Get modules for this course
+        const modules = await Module.find({ course: course._id }).select('_id');
+        const moduleIds = modules.map(m => m._id);
+      
+        const assignmentCount = await Assignment.countDocuments({
+          module: { $in: moduleIds }
+        });
+      
+        return {
+          course: course.title,
+          students: course.students?.length || 0,
+          assignments: assignmentCount
+        };
+      }));
+    };
+
     // System usage (daily active users for last 7 days)
-    const systemUsage = [];
-    for (let i = 6; i >= 0; i--) {
+    const countSystemUsage = () => Promise.all([6, 5, 4, 3, 2, 1, 0].map(async (i) => {
       const date = new Date();
       date.setDate(date.getDate() - i);
       date.setHours(0, 0, 0, 0);
@@ -374,19 +373,29 @@ exports.getAnalytics = async (req, res) => {
         ]
       });
       
-      systemUsage.push({
+      return {
         date: date.toISOString().split('T')[0],
         activeUsers: activeUsers
-      });
-    }
+      };
+    }));
 
-    // Top courses by enrollment
-    const topCourses = await Course.find({ published: true })
-      .select('title students')
-      .sort({ students: -1 })
-      .limit(10)
-      .lean();
-    
+    // None of these depends on another, so they run together.
+    const [userGrowth, courseEngagement, systemUsage, topCourses, recentUser, recentCourse, recentSubmission, publishedCourses] =
+      await Promise.all([
+        countUserGrowth(),
+        loadCourseEngagement(),
+        countSystemUsage(),
+        // Top courses by enrollment
+        Course.find({ published: true }).select('title students').sort({ students: -1 }).limit(10).lean(),
+        User.findOne().sort({ createdAt: -1 }).select('firstName lastName role createdAt'),
+        Course.findOne()
+          .sort({ createdAt: -1 })
+          .populate('instructor', 'firstName lastName')
+          .select('title instructor createdAt'),
+        Submission.findOne().sort({ submittedAt: -1 }).populate('assignment', 'title').select('assignment submittedAt'),
+        Course.countDocuments({ published: true }),
+      ]);
+
     const topCoursesData = topCourses.map(course => ({
       name: course.title,
       enrollment: course.students?.length || 0,
@@ -396,9 +405,6 @@ exports.getAnalytics = async (req, res) => {
     // Recent activity - simplified version
     const recentActivity = [];
     
-    const recentUser = await User.findOne()
-      .sort({ createdAt: -1 })
-      .select('firstName lastName role createdAt');
     if (recentUser) {
       recentActivity.push({
         type: 'user_registration',
@@ -407,10 +413,6 @@ exports.getAnalytics = async (req, res) => {
       });
     }
     
-    const recentCourse = await Course.findOne()
-      .sort({ createdAt: -1 })
-      .populate('instructor', 'firstName lastName')
-      .select('title instructor createdAt');
     if (recentCourse) {
       recentActivity.push({
         type: 'course_creation',
@@ -419,10 +421,6 @@ exports.getAnalytics = async (req, res) => {
       });
     }
     
-    const recentSubmission = await Submission.findOne()
-      .sort({ submittedAt: -1 })
-      .populate('assignment', 'title')
-      .select('assignment submittedAt');
     if (recentSubmission && recentSubmission.assignment) {
       recentActivity.push({
         type: 'assignment_submission',
@@ -436,7 +434,7 @@ exports.getAnalytics = async (req, res) => {
       data: {
         userGrowth,
         courseEngagement,
-        publishedCourses: await Course.countDocuments({ published: true }),
+        publishedCourses,
         systemUsage,
         topCourses: topCoursesData,
         recentActivity

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API_URL, getBackendOrigin } from '../config';
+import { installRequestCache, isPrefetch } from '../lib/requestCache';
 import { getMemoryAuthToken } from '../utils/authToken';
 import { optimizeCloudinaryUrl } from '../utils/cloudinaryUrl';
 import { resolveInstitutionCodeFromLocation } from '../utils/institutionSession';
@@ -18,6 +19,8 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+installRequestCache(api, axios.getAdapter);
 
 const PUBLIC_APP_PATHS = new Set([
   '/login',
@@ -92,6 +95,7 @@ api.interceptors.response.use(
       // land as 401. Do not hard-redirect to /login — Leave swaps back to the instructor JWT.
       if (
         !isSessionBootstrapRequest(requestUrl) &&
+        !isPrefetch(error.config) &&
         !isPublicAppPath() &&
         !isStudentViewSessionEndedError(error)
       ) {

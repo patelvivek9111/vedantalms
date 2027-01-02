@@ -291,6 +291,7 @@ async function getCourseGradebookPage(
           gradeHidden: sub.gradeHidden === true,
           feedbackReleasedAt: sub.feedbackReleasedAt || null,
           attemptStatus: sub.attemptStatus || null,
+          submittedAt: sub.submittedAt || null,
           hasSubmitted: true,
         };
       } else if (assignment.isDiscussion) {

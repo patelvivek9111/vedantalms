@@ -134,4 +134,6 @@ accountSchema.methods.isRoot = function () {
   return !this.parentAccountId;
 };
 
+accountSchema.plugin(require('../utils/accountLookupCache').clearsAccountLookups);
+
 module.exports = mongoose.model('Account', accountSchema);

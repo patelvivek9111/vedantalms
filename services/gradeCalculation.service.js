@@ -67,19 +67,25 @@ async function computeStudentCourseGrade(course, studentId, options = {}) {
   const sid = String(studentId);
   const audience = options.audience || 'student';
 
-  const assignments =
-    options.assignments ||
-    (await loadCourseGradeAssignments(courseId, {
-      gradingPeriodId: options.gradingPeriodId,
-    }));
-
-  const { resolved: rawResolved, courseContext: rawContext, fromStoredSnapshot } =
-    await gradingPolicySnapshotService.getGradingContextForCalculation(coursePlain, {
-      storedPolicySnapshot: options.storedPolicySnapshot,
-      skipInstitution: options.skipInstitution,
-      teacherPolicy: options.teacherPolicy,
-      policyCache: options.policyCache,
-    });
+  const needsPeriods = !options.gradingPeriodId && !options.skipPeriodRollup;
+  // None of these depends on another, so they are loaded together.
+  const [assignments, { resolved: rawResolved, courseContext: rawContext, fromStoredSnapshot }, loadedPeriods, override] =
+    await Promise.all([
+      // Only needed to work out what the caller did not pass in.
+      (options.allAssignments && options.grades && options.submissionMap && []) ||
+        options.assignments ||
+        loadCourseGradeAssignments(courseId, { gradingPeriodId: options.gradingPeriodId }),
+      gradingPolicySnapshotService.getGradingContextForCalculation(coursePlain, {
+        storedPolicySnapshot: options.storedPolicySnapshot,
+        skipInstitution: options.skipInstitution,
+        teacherPolicy: options.teacherPolicy,
+        policyCache: options.policyCache,
+      }),
+      needsPeriods ? options.coursePeriods || gradingPeriodRollupService.listCoursePeriods(courseId) : null,
+      options.gradeOverride !== undefined
+        ? options.gradeOverride
+        : courseStudentGradeOverrideService.getActiveOverride(courseId, sid),
+    ]);
 
   let { allAssignments, grades, submissionMap } = options;
   if (!allAssignments || !grades || !submissionMap) {
@@ -107,9 +113,8 @@ async function computeStudentCourseGrade(course, studentId, options = {}) {
   let gradingPeriodBreakdown = null;
 
   // Canvas: when viewing all periods and periods are weighted, course total = weighted period average.
-  if (!options.gradingPeriodId && !options.skipPeriodRollup) {
-    const periods =
-      options.coursePeriods || (await gradingPeriodRollupService.listCoursePeriods(courseId));
+  if (needsPeriods) {
+    const periods = loadedPeriods;
     if (gradingPeriodRollupService.shouldUseWeightedRollup(periods)) {
       const rollup = await gradingPeriodRollupService.rollupWeightedPeriodGrades(
         coursePlain,
@@ -140,10 +145,6 @@ async function computeStudentCourseGrade(course, studentId, options = {}) {
     }
   }
 
-  const override =
-    options.gradeOverride !== undefined
-      ? options.gradeOverride
-      : await courseStudentGradeOverrideService.getActiveOverride(courseId, sid);
   if (override) {
     dualTotals = {
       ...dualTotals,

@@ -33,6 +33,9 @@ router.get('/assignment/:assignmentId', protect, authorize(['teacher', 'admin'])
 router.get('/student/course/:courseId', protect, submissionController.getStudentSubmissionsForCourse);
 
 // Get a student's submission for an assignment (less specific route after)
+// Just the marks of a course's assignments, in one answer (class averages on the assignment list)
+router.get('/course/:courseId/grades', protect, authorize(['teacher', 'admin']), submissionController.getCourseSubmissionGrades);
+
 router.get('/student/:assignmentId', protect, submissionController.getStudentSubmission);
 
 // Grade a submission (instructor only)

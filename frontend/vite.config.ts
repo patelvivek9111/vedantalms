@@ -42,7 +42,9 @@ export default defineConfig({
           if (id.includes('i18next')) return 'i18nVendor';
           if (id.includes('axios')) return 'httpVendor';
           if (id.includes('@hello-pangea') || id.includes('react-beautiful-dnd')) return 'dndVendor';
-          if (id.includes('html5-qrcode') || id.includes('qrcode')) return 'qrVendor';
+          // The camera scanner loads when it is opened; drawing a QR code is small and used on the first page.
+          if (id.includes('html5-qrcode')) return 'qrScannerVendor';
+          if (id.includes('qrcode')) return 'qrVendor';
           if (id.includes('lottie-react') || id.includes('lottie-web')) return 'lottieVendor';
           if (
             id.includes('/node_modules/react/') ||

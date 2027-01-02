@@ -1,8 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Check, File, GripVertical, Megaphone, MessageSquare, MoreVertical } from 'lucide-react';
 import type { ReorderHandleProps } from '../../hooks/useGridReorder';
 import { inkOn } from '../../utils/brandPalette';
+import { courseLinkHandlers } from '../../lib/prefetch';
 
 const COURSE_COLORS = [
   { name: 'Olive Green', value: '#556B2F' },
@@ -74,6 +75,7 @@ export function CourseCard({
 }: CourseCardProps) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const name = code || title;
+  const loadAhead = useMemo(() => courseLinkHandlers(courseId), [courseId]);
   const hasGrade = typeof grade?.value === 'number' && !Number.isNaN(grade.value);
 
   const closeOnEscape = (event: React.KeyboardEvent) => {
@@ -88,6 +90,7 @@ export function CourseCard({
       data-course-card
       data-reorder-item
       onClick={onOpen}
+      {...loadAhead}
       className={`group relative flex h-full cursor-pointer flex-col rounded-lg border bg-ms-page transition-colors hover:border-ms-muted ${
         dragging ? 'border-ms-accent shadow-lg' : 'border-ms-line'
       } ${menuOpen ? 'z-30' : ''}`}

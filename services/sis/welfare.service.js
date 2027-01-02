@@ -304,12 +304,14 @@ function reporterCan(ctx, incident, withLogin) {
 const isSerious = (i) => i.kind === 'concern' && i.severity === 'serious';
 
 async function withNames(ctx, tenantId, incidents) {
-  const withLogin = await studentsWithParentLogin(tenantId, incidents.flatMap((i) => i.studentIds));
-  const sMap = await studentsIn(tenantId, incidents.flatMap((i) => i.studentIds));
-  const users = await User.find({ _id: { $in: incidents.flatMap((i) => [i.reportedBy, i.resolvedBy].filter(Boolean)) } })
-    .select('firstName lastName')
-    .setOptions({ skipTenantScope: true })
-    .lean();
+  const [withLogin, sMap, users] = await Promise.all([
+    studentsWithParentLogin(tenantId, incidents.flatMap((i) => i.studentIds)),
+    studentsIn(tenantId, incidents.flatMap((i) => i.studentIds)),
+    User.find({ _id: { $in: incidents.flatMap((i) => [i.reportedBy, i.resolvedBy].filter(Boolean)) } })
+      .select('firstName lastName')
+      .setOptions({ skipTenantScope: true })
+      .lean(),
+  ]);
   const uMap = new Map(users.map((u) => [String(u._id), name(u)]));
   return incidents.map(({ acknowledgements, ...i }) => ({
     ...i,
@@ -761,7 +763,10 @@ async function lmsStats(tenantId, students, since) {
   const Assignment = require('../../models/Assignment');
   const Submission = require('../../models/Submission');
   const userIds = withLogin.map((s) => s.userId);
-  const users = await User.find({ _id: { $in: userIds } }).select('lastLogin').setOptions({ skipTenantScope: true }).lean();
+  const [users, courses] = await Promise.all([
+    User.find({ _id: { $in: userIds } }).select('lastLogin').setOptions({ skipTenantScope: true }).lean(),
+    Course.find({ rootAccountId: tenantId, students: { $in: userIds } }).select('_id students').setOptions({ skipTenantScope: true }).lean(),
+  ]);
   const lastLogin = new Map(users.map((u) => [String(u._id), u.lastLogin || null]));
   const missingLogin = users.filter((u) => !u.lastLogin).map((u) => u._id);
   if (missingLogin.length) {
@@ -771,7 +776,6 @@ async function lmsStats(tenantId, students, since) {
     ]);
     latest.forEach((row) => lastLogin.set(String(row._id), row.last));
   }
-  const courses = await Course.find({ rootAccountId: tenantId, students: { $in: userIds } }).select('_id students').setOptions({ skipTenantScope: true }).lean();
   const modules = await Module.find({ rootAccountId: tenantId, course: { $in: courses.map((c) => c._id) } }).select('_id course').setOptions({ skipTenantScope: true }).lean();
   const courseOfModule = new Map(modules.map((m) => [String(m._id), String(m.course)]));
   const now = new Date();

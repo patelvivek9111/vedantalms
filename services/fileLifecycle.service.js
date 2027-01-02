@@ -5,10 +5,14 @@ const GroupSet = require('../models/GroupSet');
 const { getSemesterFromCourse } = require('../utils/semesterUtils');
 const { FINALIZED_STATUSES } = require('./gradeLifecycleConstants');
 
-async function resolveCourseForAssignment(assignmentId) {
-  const assignment = await Assignment.findById(assignmentId)
-    .select('module groupSet isGroupAssignment')
-    .lean();
+/** Takes an assignment that is already loaded (with its module and groupSet), or its id. */
+async function resolveCourseForAssignment(assignmentOrId) {
+  const loaded = assignmentOrId instanceof Assignment;
+  const assignment = loaded
+    ? { module: assignmentOrId.module?._id || assignmentOrId.module, groupSet: assignmentOrId.groupSet?._id || assignmentOrId.groupSet }
+    : await Assignment.findById(assignmentOrId)
+        .select('module groupSet isGroupAssignment')
+        .lean();
   if (!assignment) return null;
   if (assignment.module) {
     const mod = await Module.findById(assignment.module).select('course').lean();

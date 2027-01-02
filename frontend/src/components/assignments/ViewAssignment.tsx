@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { courseIdOfAssignment } from '../../utils/assignmentCourse';
 import api from '../../services/api';
 import { API_URL } from '../../config';
 import ReactMarkdown from 'react-markdown';
@@ -725,15 +726,9 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
         
         // Fetch courseId if not provided
         if (!courseId && assignmentData?.module) {
-          const moduleId = typeof assignmentData.module === 'string' 
-            ? assignmentData.module 
-            : assignmentData.module._id;
           try {
-            const moduleRes = await api.get(`/modules/view/${moduleId}`);
-            if (moduleRes.data.success) {
-              const fetchedCourseId = moduleRes.data.data.course._id || moduleRes.data.data.course;
-              setCourseId(fetchedCourseId);
-            }
+            const fetchedCourseId = await courseIdOfAssignment(assignmentData);
+            if (fetchedCourseId) setCourseId(fetchedCourseId);
           } catch (err) {
             logger.error('Error fetching module for courseId', err);
           }
@@ -854,7 +849,8 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
           !studentPreviewMode
         ) {
           try {
-            const submissionRes = await api.get(`/submissions/assignment/${id}`);
+            // Only the newest one is shown here; the list below loads its own pages.
+            const submissionRes = await api.get(`/submissions/assignment/${id}`, { params: { limit: 1 } });
             const submissionList = Array.isArray(submissionRes.data?.data)
               ? submissionRes.data.data
               : Array.isArray(submissionRes.data) ? submissionRes.data : [];

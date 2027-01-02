@@ -1,5 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { API_URL } from '../config';
+import { installRequestCache } from '../lib/requestCache';
 
 function isOwnApi(url: string): boolean {
   if (API_URL) return url.startsWith(`${API_URL}/`);
@@ -20,3 +21,4 @@ export function attachSession(config: InternalAxiosRequestConfig): InternalAxios
 }
 
 axios.interceptors.request.use(attachSession);
+installRequestCache(axios, axios.getAdapter);

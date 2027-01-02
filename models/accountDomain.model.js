@@ -73,4 +73,6 @@ accountDomainSchema.statics.normalizeHost = function (raw) {
   return host;
 };
 
+accountDomainSchema.plugin(require('../utils/accountLookupCache').clearsAccountLookups);
+
 module.exports = mongoose.model('AccountDomain', accountDomainSchema);
