@@ -1466,17 +1466,17 @@ const ViewAssignment: React.FC<ViewAssignmentProps> = ({ courseId: propCourseId 
       }
     >
       {/* Top Navigation Bar (Mobile Only) */}
-      <nav className="lg:hidden fixed top-0 left-0 right-0 z-[150] bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
+      <nav className="ms-theme ms-app lg:hidden fixed top-0 left-0 right-0 z-[150] border-b border-ms-line bg-ms-page text-ms-ink">
         <div className="relative flex items-center justify-between px-4 py-3 gap-2">
           <BackButton 
             fallbackPath={listFallbackPath}
             useFallbackPath
             alwaysShow
-            className="flex-shrink-0"
+            className="flex-shrink-0 !border-ms-line !bg-ms-page !shadow-none"
             ariaLabel={isQuiz ? 'Go back to quizzes' : 'Go back to assignments'}
           />
-          <h1 className="text-lg font-semibold text-gray-800 dark:text-gray-100 truncate px-2 flex-1 text-center">{assignment.title}</h1>
-          <div className="w-10 flex-shrink-0" aria-hidden />
+          <h1 className="text-lg font-semibold truncate px-2 flex-1 text-center">{assignment.title}</h1>
+          <div className="w-11 flex-shrink-0" aria-hidden />
         </div>
       </nav>
 

@@ -1625,7 +1625,7 @@ const ThreadView: React.FC = () => {
 
   const mobileThreadNav = (
     <nav
-      className={`lg:hidden fixed inset-x-0 z-[150] w-screen max-w-[100vw] border-b border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 ${mobileThreadNavTop}`}
+      className={`ms-theme ms-app lg:hidden fixed inset-x-0 z-[150] w-screen max-w-[100vw] border-b border-ms-line bg-ms-page text-ms-ink ${mobileThreadNavTop}`}
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
       aria-label="Discussion navigation"
     >
@@ -1633,13 +1633,13 @@ const ThreadView: React.FC = () => {
         <BackButton
           fallbackPath={discussionsFallbackPath}
           alwaysShow
-          className="flex-shrink-0"
+          className="flex-shrink-0 !border-ms-line !bg-ms-page !shadow-none"
           ariaLabel="Go back to discussions"
         />
-        <h1 className="flex-1 truncate px-2 text-center text-base font-semibold text-gray-800 dark:text-gray-100">
+        <h1 className="flex-1 truncate px-2 text-center text-base font-semibold">
           {thread.title}
         </h1>
-        <div className="w-10 flex-shrink-0" aria-hidden />
+        <div className="w-11 flex-shrink-0" aria-hidden />
       </div>
     </nav>
   );

@@ -482,7 +482,7 @@ const CalendarPage: React.FC = () => {
         <button
           type="button"
           onClick={startNewOnSelectedDay}
-          className="mobile-fixed-chrome fixed bottom-20 right-4 z-[90] inline-flex h-14 w-14 items-center justify-center rounded-lg bg-ms-accent !p-0 text-ms-on-accent shadow-lg"
+          className="mobile-fixed-chrome fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-4 z-[90] inline-flex h-14 w-14 items-center justify-center rounded-lg bg-ms-accent !p-0 text-ms-on-accent shadow-lg"
           aria-label="New event"
         >
           <Plus className="h-7 w-7" aria-hidden />

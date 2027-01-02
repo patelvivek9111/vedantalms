@@ -81,13 +81,13 @@ const MobileTopNav: React.FC<MobileTopNavProps> = ({
 
   const renderLeftAction = () => {
     const buttonClass =
-      'text-gray-700 dark:text-gray-300 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center flex-shrink-0';
+      'text-ms-ink p-2 rounded-lg hover:bg-ms-sunk transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center flex-shrink-0';
 
     if (resolvedLeftAction === 'back' && backButtonPath) {
       return (
         <BackButton
           fallbackPath={backButtonPath}
-          className="flex-shrink-0"
+          className="flex-shrink-0 !border-ms-line !bg-ms-page !shadow-none"
           ariaLabel={backButtonLabel}
           alwaysShow
         />
@@ -119,7 +119,7 @@ const MobileTopNav: React.FC<MobileTopNavProps> = ({
     }
     
     const iconClass = "w-6 h-6";
-    const buttonClass = "text-gray-700 dark:text-gray-300 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center flex-shrink-0";
+    const buttonClass = "text-ms-ink p-2 rounded-lg hover:bg-ms-sunk transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center flex-shrink-0";
     
     if (rightAction === 'menu') {
       return (
@@ -149,17 +149,18 @@ const MobileTopNav: React.FC<MobileTopNavProps> = ({
   };
 
   return (
-    <nav className={`${mobileOnly ? 'lg:hidden' : ''} fixed top-0 left-0 right-0 z-[150] bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm safe-area-inset-top ${className}`}>
-      <div className="relative flex items-center justify-between px-4 py-3 gap-2">
-        {renderLeftAction()}
+    <nav className={`${mobileOnly ? 'lg:hidden' : ''} ms-theme ms-app fixed top-0 left-0 right-0 z-[150] border-b border-ms-line bg-ms-page text-ms-ink safe-area-inset-top ${className}`}>
+      {/* Equal sides keep the title in the middle, whatever the buttons beside it. */}
+      <div className="grid grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center gap-2 px-4 py-3">
+        <div className="flex justify-start">{renderLeftAction()}</div>
         
         {/* Title */}
-        <h1 className="text-lg font-semibold text-gray-800 dark:text-gray-100 flex-1 text-center truncate px-2">
+        <h1 className="min-w-0 truncate text-center text-lg font-semibold">
           {title}
         </h1>
         
         {/* Right Action */}
-        {renderRightAction()}
+        <div className="flex justify-end">{renderRightAction()}</div>
       </div>
     </nav>
   );

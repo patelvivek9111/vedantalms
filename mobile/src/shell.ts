@@ -4,6 +4,9 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import axios from 'axios';
 import api from '@web/services/api';
 import { API_URL } from '@web/config';
+import { queryClient } from '@web/lib/queryClient';
+import { inboxQueryKeys } from '@web/hooks/inbox/inboxQueryKeys';
+import { fetchConversations } from '@web/services/inboxService';
 import { getMemoryAuthToken, setMemoryAuthToken } from '@web/utils/authToken';
 import { Native } from './native';
 import { showNotice } from './notice';
@@ -48,6 +51,13 @@ async function longerSignIn(token: string): Promise<string> {
   }
 }
 
+/** Fetches the messages before anyone taps Inbox, and keeps them while the app is open, so the list shows at once. */
+function readyInbox(userId: string): void {
+  const queryKey = inboxQueryKeys.conversations(userId);
+  queryClient.setQueryDefaults(queryKey, { gcTime: Infinity });
+  void queryClient.prefetchQuery({ queryKey, queryFn: () => fetchConversations(), staleTime: 10_000 });
+}
+
 function watchSignIn(): void {
   api.interceptors.request.use(async (config) => {
     if (/^\/?auth\/logout$/.test(config.url || '')) await stopPush().catch(() => undefined);
@@ -58,6 +68,10 @@ function watchSignIn(): void {
       if (/^\/?auth\/login$/.test(response.config.url || '') && response.data?.token) {
         response.data.token = await longerSignIn(response.data.token);
       }
+      const person = response.data?.user;
+      const inboxOf = /^\/?auth\/(me|login)$/.test(response.config.url || '') && person?.role !== 'parent' && String(person?.id || person?._id || '');
+      // After the screen has its sign-in, and without holding up the first page.
+      if (inboxOf) setTimeout(() => getMemoryAuthToken() && readyInbox(inboxOf), 1500);
       const signedIn = /^\/?auth\/(me|login)$/.test(response.config.url || '') && response.data?.user;
       if (signedIn && !response.data.user.isTestStudent) {
         quietly(startPush());

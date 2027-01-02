@@ -187,14 +187,15 @@ async function getInboxUnreadTotal(userId) {
   if (!participantRows.length) return 0;
 
   const conversationIds = participantRows.map((r) => r.conversationId);
-  const receivedConversationIds = await Message.distinct('conversationId', {
-    conversationId: { $in: conversationIds },
-    senderId: { $ne: uid },
-  });
+  const [receivedConversationIds, unreadMap] = await Promise.all([
+    Message.distinct('conversationId', {
+      conversationId: { $in: conversationIds },
+      senderId: { $ne: uid },
+    }),
+    // Always derive badge totals from message history + lastReadAt so denorm drift cannot inflate counts.
+    aggregateUnreadByConversation(conversationIds, uid),
+  ]);
   const receivedSet = new Set(receivedConversationIds.map(String));
-
-  // Always derive badge totals from message history + lastReadAt so denorm drift cannot inflate counts.
-  const unreadMap = await aggregateUnreadByConversation(conversationIds, uid);
   return participantRows.reduce((sum, row) => {
     const key = String(row.conversationId);
     if (!receivedSet.has(key)) return sum;
